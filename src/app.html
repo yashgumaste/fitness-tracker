@@ -1263,6 +1263,12 @@ const TIME_OF_DAY=[
   {id:'night',label:'Night',emoji:'🌙'},
   {id:'after_dinner',label:'After Dinner',emoji:'🍽️'},
 ];
+// Roughly when each part of the day starts: used to place a symptom whose start is only "afternoon" etc.
+const TOD_AT={morning:'08:00',after_breakfast:'09:30',afternoon:'13:00',after_lunch:'14:30',evening:'17:30',after_snack:'17:30',night:'21:00',after_dinner:'21:30'};
+const todsOf=e=>(Array.isArray(e.timeOfDay)?e.timeOfDay:[e.timeOfDay]).filter(t=>TOD_AT[t]);
+const todLabel=ids=>ids.map(id=>TIME_OF_DAY.find(t=>t.id===id)?.label).filter(Boolean).join(' / ');
+// A symptom's start known only as a part of the day ("Afternoon"): no clock time is shown for it
+const todStart=e=>!!e&&(e.sinceOpt==='tod'||(!e.since&&todsOf(e).length>0));
 // Belly regions, drawn as YOU look down at your own belly (your left on the left).
 // Hints = what pain in that region commonly comes from. Not a diagnosis.
 const BELLY_AREAS=[
@@ -1307,7 +1313,7 @@ function symptomText(e,dayKey){
     const parts=[];
     if(e.temp)parts.push(e.temp+' °F');
     if(e.level)parts.push(e.level);
-    if(e.since)parts.push(fmtSince(e.since,dayKey)+' (about '+sinceDuration(e.since)+')');
+    if(e.since)parts.push(e.sinceOpt==='tod'?'since '+todLabel(todsOf(e)).toLowerCase():fmtSince(e.since,dayKey)+' (about '+sinceDuration(e.since)+')');
     t+=' ('+parts.join('; ')+')';
   }
   if(e.id==='pain'){
@@ -1315,11 +1321,11 @@ function symptomText(e,dayKey){
     if(Array.isArray(e.area)&&e.area.length)parts.push(e.area.map(a=>BELLY_AREAS.find(x=>x.id===a)?.label).filter(Boolean).join(' + '));
     if(e.level)parts.push(e.level);
     if(e.relMeal)parts.push('started '+e.relMeal.rel+' eating "'+e.relMeal.food+'"');
-    if(e.since)parts.push(fmtSince(e.since,dayKey)+' (about '+sinceDuration(e.since)+')');
+    if(e.since)parts.push(e.sinceOpt==='tod'?'since '+todLabel(todsOf(e)).toLowerCase():fmtSince(e.since,dayKey)+' (about '+sinceDuration(e.since)+')');
     if(parts.length)t+=' ('+parts.join('; ')+')';
   }
   const tods=(Array.isArray(e.timeOfDay)?e.timeOfDay:[e.timeOfDay]).filter(Boolean).map(tid=>TIME_OF_DAY.find(t=>t.id===tid)?.label).filter(Boolean);
-  if(tods.length)t+=' '+tods.join('/');
+  if(tods.length&&!(e.sinceOpt==='tod'&&(e.id==='pain'||e.level||e.temp||e.since)))t+=' '+tods.join('/');   // already said as "since afternoon"
   return t;
 }
 // Meal times. Meals added to past days have no real time → typical time for the meal type, flagged approximate.
@@ -3743,7 +3749,8 @@ Reply ONLY with valid JSON (no markdown):
         meta:[`${(recDist(rec).m/1000).toFixed(2)} km`,fmtDur((rec.movingMs||0)/1000),hk&&rec.gainM>=1?`↑ ${Math.round(rec.gainM)} m`:null,rec.steps?`${fmtN(rec.steps)} steps`:null].filter(Boolean).join(' · ')});}
     if(weightLog[day])items.push({kind:'weight',id:'wt',ts:at('07:30'),approx:true,emoji:'⚖️',title:`${weightLog[day]} kg`,meta:'Body weight'});
     (symptomLog[day]||[]).forEach(e=>{const sx=SYMPTOMS.find(x=>x.id===e.id);
-      items.push({kind:'feel',id:'f'+e.ts,ts:e.since&&localDate(new Date(e.since))===day?e.since:e.ts,entry:e,emoji:sx?.emoji||'😶',title:sx?.label||e.id,meta:(t=>!t||t===sx?.label?'Feeling':t)(symptomText(e,day).replace((sx?.label||'')+' ',''))});});
+      const tods=todsOf(e),tod=todStart(e)&&tods.length?todLabel(tods):null;
+      items.push({kind:'feel',id:'f'+e.ts,ts:tod?new Date(day+'T'+TOD_AT[tods.slice().sort((a,b)=>TOD_AT[a].localeCompare(TOD_AT[b]))[0]]+':00').getTime():e.since&&localDate(new Date(e.since))===day?e.since:e.ts,when:tod,entry:e,emoji:sx?.emoji||'😶',title:sx?.label||e.id,meta:(t=>!t||t===sx?.label?'Feeling':t)(symptomText(e,day).replace((sx?.label||'')+' ',''))});});
     return items.sort((a,b)=>a.ts-b.ts);
   }
 
@@ -3914,7 +3921,7 @@ Reply ONLY with valid JSON (no markdown):
     const mv=moveDay(day),out=[];
     const at=ts=>fmtTime(ts);
     buildTimeline(day).forEach(it=>{
-      const t=(it.approx?'~':'')+at(it.ts);
+      const t=it.when||((it.approx?'~':'')+at(it.ts));
       if(it.kind==='meal'){const e=it.entry,m=entryMacros(e);
         const flags=[e.carbHeavy?'CARB-HEAVY':'',e.gasRisk?'GAS-RISK':''].filter(Boolean).join(',');
         out.push(`${painSince?mealTag(e,painSince):t} · ${e.mealType}: ${e.food} — ${rnd(m.cal)} kcal, ${rnd(m.pro)} g protein, ${rnd(m.carbs)} g carbs, ${rnd(m.fat)} g fat${flags?` [${flags}]`:''}`);}
@@ -4739,7 +4746,7 @@ Reply with ONLY this JSON:
                 <span style={{display:'block',fontWeight:720,fontSize:15,lineHeight:1.3,overflowWrap:'anywhere'}}>{it.title}</span>
                 <span className="x-sub" style={{fontSize:12.5}}>{it.meta}</span>
               </span>
-              <span className="tm">{fmtTime(it.ts)}{it.approx?' ~':''}</span>
+              <span className="tm">{it.when||fmtTime(it.ts)}{!it.when&&it.approx?' ~':''}</span>
             </button>);})}
         </div>
       </div>);
@@ -6361,7 +6368,8 @@ Reply with ONLY this JSON:
             <div className="x-chips">{PAIN_LEVELS.map(l=><button key={l.id} className={`x-chip${e.level===l.id?' on':''}`} onClick={()=>patch({level:e.level===l.id?null:l.id})}>{l.label}</button>)}</div>
             {lab('Started')}
             <div className="x-chips">{PAIN_SINCE.map(o=><button key={o.id} className={`x-chip${e.sinceOpt===o.id?' on':''}`} onClick={()=>patch(e.sinceOpt===o.id?{since:null,sinceOpt:null,relMeal:null}:{since:o.at(),sinceOpt:o.id,relMeal:null})}>{o.label}</button>)}</div>
-            <button className="x-item" onClick={()=>setSinceEdit(x=>x===date+e.id?null:date+e.id)} style={{marginTop:8,borderRadius:20,background:sinceEdit===date+e.id?'var(--s3)':'var(--s2)'}}>
+            {e.sinceOpt==='tod'?<div className="x-sub" style={{marginTop:8}}>Started in the <b style={{color:'var(--fg)'}}>{todLabel(todsOf(e)).toLowerCase()}</b>, from “When do you feel it?” below. Tap a chip above to set it another way.</div>
+            :<><button className="x-item" onClick={()=>setSinceEdit(x=>x===date+e.id?null:date+e.id)} style={{marginTop:8,borderRadius:20,background:sinceEdit===date+e.id?'var(--s3)':'var(--s2)'}}>
               <span style={{flex:1,minWidth:0}}><span className="s" style={{display:'block',margin:0}}>Exact start</span>
                 <b style={{fontSize:15}}>{e.since?`${dateNice(localDate(new Date(e.since)))}, ${fmt12(hmOf(e.since))}`:'Pick a day and time'}</b></span>
               <span className="x-chip" style={{background:'var(--s4)'}}>{sinceEdit===date+e.id?'Done':'Change'}</span>
@@ -6370,8 +6378,8 @@ Reply with ONLY this JSON:
               const put=(k,t)=>{const ts=Math.min(Date.now(),new Date(k+'T'+t+':00').getTime());patch({since:ts,sinceOpt:'exact',relMeal:null});};
               return(<><DatePicker value={dk} max={date} min={calAddDays(date,-14)} onChange={k=>put(k,hm)}
                   quick={[[date===TODAY?'Today':'That day',date],['Day before',calAddDays(date,-1)]]}/>
-                <TimePicker value={hm} onChange={t=>put(dk,t)}/></>);})()}
-            {e.since&&<div className="x-sub" style={{marginTop:6}}>{e.relMeal?`Started ${e.relMeal.rel} ${e.relMeal.food} · `:''}{fmtSince(e.since,date)} · about {sinceDuration(e.since)}</div>}
+                <TimePicker value={hm} onChange={t=>put(dk,t)} max={dk===TODAY?hmOf(Date.now()):undefined}/></>);})()}
+            {e.since&&<div className="x-sub" style={{marginTop:6}}>{e.relMeal?`Started ${e.relMeal.rel} ${e.relMeal.food} · `:''}{fmtSince(e.since,date)} · about {sinceDuration(e.since)}</div>}</>}
           </>}
           {e.id==='pain'&&<>
             {lab('Where — as you look down at your belly')}
@@ -6391,8 +6399,13 @@ Reply with ONLY this JSON:
                 </div>);})}</div></>}
           </>}
           {lab('When do you feel it?')}
-          <div className="x-sub" style={{margin:'-4px 0 8px'}}>Pick any that fit. {DETAIL_IDS.includes(e.id)||e.id==='pain'?'This doesn’t change when it started (above).':''}</div>
-          <div className="x-chips">{TIME_OF_DAY.map(t=>{const on=times.includes(t.id);return <button key={t.id} className={`x-chip${on?' on':''}`} onClick={()=>logSymptomForDate(e.id,date,count,on?times.filter(x=>x!==t.id):[...times,t.id])}>{t.emoji} {t.label}</button>;})}</div>
+          <div className="x-sub" style={{margin:'-4px 0 8px'}}>Pick any that fit.{(DETAIL_IDS.includes(e.id)||e.id==='pain')&&!['yday','days','week'].includes(e.sinceOpt)?' The first one becomes when it started, shown instead of a clock time.':''}</div>
+          <div className="x-chips">{TIME_OF_DAY.map(t=>{const on=times.includes(t.id);return <button key={t.id} className={`x-chip${on?' on':''}`} onClick={()=>{
+            const nt=on?times.filter(x=>x!==t.id):[...times,t.id];logSymptomForDate(e.id,date,count,nt);
+            if(['yday','days','week'].includes(e.sinceOpt))return;          // started days ago: these only say when you feel it
+            const first=nt.filter(x=>TOD_AT[x]).sort((a,b)=>TOD_AT[a].localeCompare(TOD_AT[b]))[0];
+            if(first){patch({since:Math.min(Date.now(),new Date(date+'T'+TOD_AT[first]+':00').getTime()),sinceOpt:'tod',relMeal:null});setSinceEdit(null);}
+            else if(e.sinceOpt==='tod')patch({since:null,sinceOpt:null});}}>{t.emoji} {t.label}</button>;})}</div>
           {(flagPain||flagFever)&&<div className="x-card err" style={{marginTop:14,borderRadius:18,padding:'12px 14px',fontSize:13,lineHeight:1.5}}>
             <b>See a doctor soon</b> {flagPain?'if the pain is severe or getting worse, lasts more than 2–3 days, is in the lower right with fever or vomiting, or comes with blood. Upper-middle pain with chest pressure, sweating or breathlessness needs emergency care.':'if the fever is 102 °F or higher, lasts more than 3 days, or comes with a severe headache, stiff neck, rash, breathing trouble, or you can’t keep fluids down.'}</div>}
           <button className="x-btn ghost" style={{marginTop:10,color:'var(--err)'}} onClick={()=>{logSymptomForDate(e.id,date,0);setDraft(d=>({...d,open:null}));}}>Remove {sx.label.toLowerCase()}</button>

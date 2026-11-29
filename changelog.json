@@ -4,7 +4,7 @@
       "text": "You can no longer log something for today at a time that hasn’t come yet. If you scroll the time picker past now (food, water, walks, naps), it slides back to now and says why. Shortcuts like “Usual dinner” stay hidden until that time has passed."
     },
     {
-      "text": "How do you feel: “When” is now “When do you feel it?”, with a note that those chips (Morning, Afternoon…) don’t change when the symptom started. The start time is set under Started."
+      "text": "How do you feel: tap a part of the day under “When do you feel it?” (e.g. Afternoon) and that becomes when it started. The exact-time picker hides, and the timeline shows “Afternoon” instead of a clock time. Tap a Started chip to set it another way."
     }
   ],
   "releases": [

@@ -344,6 +344,18 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     await p.click('[aria-label="Switch to clock dial"]');await W(400);if(!(await p.$('[aria-label="Hour dial"]')))throw new Error('no clock dial');
     await p.click('[aria-label="Switch to scrolling wheel"]');await W(400);if(!(await p.$('[role=listbox][aria-label=Hour]')))throw new Error('back to the wheel');
     await close();});
+  await step('Feeling: a part of the day as the start, shown instead of a clock time',async()=>{
+    await p.evaluate(()=>window.__lmLogSymptom('bodyache'));await W(400);
+    await tab(0);await p.evaluate(()=>document.querySelector('.dock-add').click());await W(600);await click('.x-sheet button','Feeling');await W(600);
+    await p.evaluate(()=>[...document.querySelectorAll('.x-sheet .x-item, .x-sheet button')].find(e=>/Body ache/.test(e.innerText)&&/details/i.test(e.innerText)).click());await W(500);
+    await click('.x-sheet .x-chip','Just now');await W(300);await expect('Exact start');
+    await click('.x-sheet .x-chip','Afternoon');await W(400);
+    if(await has('Exact start'))throw new Error('picking Afternoon should hide the exact start time');
+    await expect('Started in the afternoon');
+    await close();await tab(0);await W(500);
+    const tms=await p.evaluate(()=>[...document.querySelectorAll('.tm')].map(e=>e.innerText).join('|'));
+    if(!/Afternoon/.test(tms))throw new Error('the timeline should show "Afternoon" for the body ache, not a time: '+tms);
+    await p.evaluate(()=>window.__lmLogSymptom('bodyache',true));await W(300);});
   await step('Log food with AI',async()=>{await tab(0);await p.evaluate(()=>document.querySelector('.dock-add').click());await W();
     // logged straight away; the macros follow when the AI answers
     await p.evaluate(()=>{window.__slowAI=true;});
