@@ -362,7 +362,16 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     // pick the drink, set the time, then one Log button (picking doesn't log on its own)
     const nDr=async()=>p.evaluate(()=>document.querySelectorAll('.x-sheet [aria-label^="Edit "]').length);const n0=await nDr();
     await click('.x-sheet button','Glass');await W(200);if(await nDr()!==n0)throw new Error('picking a drink should not log it yet');
-    await click('.x-sheet button','Drank at');await click('.x-sheet button','30 min ago');await W(200);
+    await click('.x-sheet button','Drank at');await W(400);
+    // today can't be logged at a later time than now: scrolling 2 hours on snaps back to now, with a note
+    await p.evaluate(()=>{const w=document.querySelector('.x-sheet [role=listbox][aria-label=Hour]');w.scrollTop+=2*+w.dataset.row;});await W(1200);
+    await expect('later than now');let ftl=await p.evaluate(()=>document.querySelector('.x-sheet-foot').innerText);
+    if(!/8:30\s*PM/i.test(ftl))throw new Error('a later time should snap back to now (8:30 PM), got '+ftl);
+    const hw=await p.evaluate(()=>document.querySelector('.x-sheet [role=listbox][aria-label=Hour] [aria-selected=true]').innerText);
+    if(hw!=='08')throw new Error('the hour box should scroll back to 08, shows '+hw);
+    await p.evaluate(()=>[...document.querySelectorAll('.x-sheet button')].find(b=>b.innerText.trim()==='AM').click());await W(400);   // PM → AM is earlier, fine; AM → PM later than now isn't
+    ftl=await p.evaluate(()=>document.querySelector('.x-sheet-foot').innerText);if(!/8:30\s*AM/i.test(ftl))throw new Error('AM should be allowed, got '+ftl);
+    await click('.x-sheet button','30 min ago');await W(200);
     const ft=await p.evaluate(()=>document.querySelector('.x-sheet-foot').innerText);if(!/Log 250 ml · 8:00\s*PM/i.test(ft))throw new Error('foot should be "Log 250 ml · 8:00 PM", got '+ft);
     await click('.x-sheet-foot button','Log 250 ml');await W(600);if(await p.$('.x-sheet'))throw new Error('water sheet should close after logging');
     await p.evaluate(()=>document.querySelector('.dock-add').click());await W();await click('.x-sheet button','Water');await W(300);

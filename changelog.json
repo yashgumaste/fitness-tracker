@@ -1,5 +1,9 @@
 {
-  "unreleased": [],
+  "unreleased": [
+    {
+      "text": "You can no longer log something for today at a time that hasn’t come yet. If you scroll the time picker past now (food, water, walks, naps), it slides back to now and says why. Shortcuts like “Usual dinner” stay hidden until that time has passed."
+    }
+  ],
   "releases": [
     {
       "version": "1.65",
