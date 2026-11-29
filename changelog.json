@@ -2,6 +2,9 @@
   "unreleased": [
     {
       "text": "You can no longer log something for today at a time that hasn’t come yet. If you scroll the time picker past now (food, water, walks, naps), it slides back to now and says why. Shortcuts like “Usual dinner” stay hidden until that time has passed."
+    },
+    {
+      "text": "How do you feel: “When” is now “When do you feel it?”, with a note that those chips (Morning, Afternoon…) don’t change when the symptom started. The start time is set under Started."
     }
   ],
   "releases": [

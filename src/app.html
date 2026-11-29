@@ -6390,7 +6390,8 @@ Reply with ONLY this JSON:
                   <button className={`x-chip${rel==='after'?' on':''}`} onClick={()=>pin('after')}>After</button>
                 </div>);})}</div></>}
           </>}
-          {lab('When')}
+          {lab('When do you feel it?')}
+          <div className="x-sub" style={{margin:'-4px 0 8px'}}>Pick any that fit. {DETAIL_IDS.includes(e.id)||e.id==='pain'?'This doesn’t change when it started (above).':''}</div>
           <div className="x-chips">{TIME_OF_DAY.map(t=>{const on=times.includes(t.id);return <button key={t.id} className={`x-chip${on?' on':''}`} onClick={()=>logSymptomForDate(e.id,date,count,on?times.filter(x=>x!==t.id):[...times,t.id])}>{t.emoji} {t.label}</button>;})}</div>
           {(flagPain||flagFever)&&<div className="x-card err" style={{marginTop:14,borderRadius:18,padding:'12px 14px',fontSize:13,lineHeight:1.5}}>
             <b>See a doctor soon</b> {flagPain?'if the pain is severe or getting worse, lasts more than 2–3 days, is in the lower right with fever or vomiting, or comes with blood. Upper-middle pain with chest pressure, sweating or breathlessness needs emergency care.':'if the fever is 102 °F or higher, lasts more than 3 days, or comes with a severe headache, stiff neck, rash, breathing trouble, or you can’t keep fluids down.'}</div>}
