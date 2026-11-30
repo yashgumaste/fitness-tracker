@@ -4871,11 +4871,12 @@ Reply with ONLY this JSON:
       <span style={{position:'relative'}}>{label}</span></button>);
   function renderRaceScreen(plan,sec,m,now,{paused,onPause,onFinish,preview}){
     const v=raceView(plan,sec,m,now);
+    if(paused&&!v.done){v.word='PAUSED';v.tone='paused';}
     // short words for a glance: "4 mins", "1 min 30 secs", "2 hrs 41 mins"
     const fmtDur=x=>{x=Math.max(0,Math.round(x));const h=Math.floor(x/3600),mi=Math.floor(x%3600/60),se=x%60,pl=(n,w)=>`${n} ${w}${n===1?'':'s'}`;
       return h?[pl(h,'hr'),mi?pl(mi,'min'):null].filter(Boolean).join(' '):mi?[pl(mi,'min'),se?pl(se,'sec'):null].filter(Boolean).join(' '):pl(se,'sec');};
     const fmtMins=x=>fmtDur(Math.round(x/60)*60);
-    const T={run:{bg:'#003d1c',fg:'#d9ffe6',ac:'#00FF66',tr:'#0d5a30'},walk:{bg:'#0b2e57',fg:'#dcecff',ac:'#7cc2ff',tr:'#1b4a80'},alert:{bg:'#4a3300',fg:'#fff1cf',ac:'#FFC233',tr:'#6b4b00'}}[v.tone];
+    const T={paused:{bg:'#26292c',fg:'#e8eaed',ac:'#c4c7cb',tr:'#3c4043'},run:{bg:'#003d1c',fg:'#d9ffe6',ac:'#00FF66',tr:'#0d5a30'},walk:{bg:'#0b2e57',fg:'#dcecff',ac:'#7cc2ff',tr:'#1b4a80'},alert:{bg:'#4a3300',fg:'#fff1cf',ac:'#FFC233',tr:'#6b4b00'}}[v.tone];
     const R=110,C=2*Math.PI*R,frac=v.len?Math.max(0,Math.min(1,v.left/v.len)):1;
     const mmss=x=>`${Math.floor(x/60)}:${String(Math.floor(x%60)).padStart(2,'0')}`;
     const nx=v.next&&v.next.kind!=='steady'?`Then: ${v.next.kind==='drink'?'drink, walking':v.next.jog?'run':'walk'} ${fmtDur(((plan.blocks[v.i+2]||{}).from||v.next.from+60)-v.next.from)}`:null;
@@ -4885,7 +4886,7 @@ Reply with ONLY this JSON:
         padding:'calc(env(safe-area-inset-top,0px) + 18px) 22px calc(env(safe-area-inset-bottom,0px) + 18px)',transition:'background .5s',overflow:'hidden'}}>
       <div style={{display:'flex',justifyContent:'space-between',fontWeight:750,fontSize:15,opacity:.85}}>
         <span>🏁 {preview?'Preview · ':plan.rehearse?'Rehearsal · ':''}{el}{paused?' · paused':''}</span><span>{plan.vib===false?'':'📳'} {plan.voice===false?'🔇':'🔊'}</span></div>
-      <div data-race-word="" style={{fontSize:v.word.length>5?78:100,fontWeight:950,lineHeight:1,textAlign:'center',marginTop:'3vh',color:T.ac,letterSpacing:'-.02em'}}>{paused?'PAUSED':v.word}</div>
+      <div data-race-word="" style={{fontSize:v.word.length>5?74:v.word.length>4?88:100,fontWeight:950,lineHeight:1,textAlign:'center',marginTop:'3vh',color:T.ac,letterSpacing:'-.02em',whiteSpace:'nowrap'}}>{v.word}</div>
       <div style={{position:'relative',width:'min(62vw,250px)',aspectRatio:'1',margin:'2.5vh auto 0'}}>
         <svg viewBox="0 0 250 250" style={{position:'absolute',inset:0,width:'100%',height:'100%'}}>
           <circle cx="125" cy="125" r={R} fill="none" stroke={T.tr} strokeWidth="16"/>
@@ -4904,10 +4905,10 @@ Reply with ONLY this JSON:
       <div style={{height:14,borderRadius:7,background:T.tr,marginTop:'2.5vh',overflow:'hidden'}}><div style={{height:'100%',width:`${Math.min(100,m/plan.goalM*100)}%`,background:T.ac,borderRadius:7,transition:'width .9s linear'}}/></div>
       <div style={{display:'flex',justifyContent:'space-between',fontSize:13.5,fontWeight:700,opacity:.75,marginTop:5}}><span>{(m/1000).toFixed(1)} km</span><span>{(plan.goalM/1000).toFixed(1)} km</span></div>
       <div style={{flex:1}}/>
-      {(nx||drinkAt)&&<div style={{display:'flex',justifyContent:'space-between',gap:10,borderRadius:22,padding:'13px 18px',background:T.tr,fontWeight:750,fontSize:17}}>
+      {!v.done&&(nx||drinkAt)&&<div style={{display:'flex',justifyContent:'space-between',gap:10,borderRadius:22,padding:'13px 18px',background:T.tr,fontWeight:750,fontSize:17}}>
         <span>{nx||''}</span><span>{v.b.kind==='drink'?'':drinkAt||''}</span></div>}
       <div style={{display:'flex',gap:10,marginTop:10}}>
-        {holdBtn('pause',preview?'Hold to stop preview':paused?'Hold to resume':'Hold to pause',onPause,T.tr)}
+        {!(v.done&&!preview)&&holdBtn('pause',preview?'Hold to stop preview':paused?'Hold to resume':'Hold to pause',onPause,T.tr)}
         {!preview&&holdBtn('finish','Hold to finish',onFinish,T.tr)}
       </div>
     </div>);
@@ -7621,7 +7622,8 @@ Only facts you actually found; use null when unsure; never guess times, cutoffs 
     {tab==='progress'&&renderProgressX()}
   </>;
   if(overlayEl)pagePills.length=nOverlayPills;   // a full-screen page is up: only its own prompts
-  const pillsNow=sheet||setupOpen?[]:allPills(pagePills);
+  const raceScreen=!!racePrev||!!(recOpen&&rec&&rec.train&&rec.train.race&&rec.state!=='idle');
+  const pillsNow=sheet||setupOpen||raceScreen?[]:allPills(pagePills);   // nothing floats over the race screen
   const dockSpec=overlayEl?{acts:[{id:'back',icon:ICON.back,label:'Back',act:closeOverlay},...((pageDockSpec&&pageDockSpec.acts)||[]).filter(Boolean)],fab:(pageDockSpec&&pageDockSpec.fab)||null}
     :{fab:tabFab()};
   const dockOn=!kbOpen&&!sheet&&!setupOpen&&!recOpen;

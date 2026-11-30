@@ -17,6 +17,9 @@
     },
     {
       "text": "Steps page: one Start button with a Walk · Hike · Race switch, instead of separate buttons. It remembers your last choice."
+    },
+    {
+      "text": "Race mode: no water or meal reminders (and no pills on screen) while you race, only the race’s own cues. Paused shows grey, and the finish screen keeps just “Hold to finish”."
     }
   ],
   "releases": [

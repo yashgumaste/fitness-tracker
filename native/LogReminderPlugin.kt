@@ -186,6 +186,7 @@ object Logs {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
 
     fun post(c: Context, o: JSONObject): Boolean {
+        if (WalkState.race && WalkState.state != "idle") return false              // no reminders during a race: only the race cues
         channel(c)
         if (!NotificationManagerCompat.from(c).areNotificationsEnabled()) return false
         val kind = o.optString("kind", "sleep"); val bed = kind == "bedtime"; val sleep = kind == "sleep" || bed

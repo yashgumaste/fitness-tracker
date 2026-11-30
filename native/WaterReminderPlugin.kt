@@ -221,6 +221,7 @@ object Water {
     }
 
     fun post(c: Context, test: Boolean): Boolean {
+        if (!test && WalkState.race && WalkState.state != "idle") return false     // no reminders during a race: only the race cues
         channel(c)
         if (!NotificationManagerCompat.from(c).areNotificationsEnabled()) return false
         val p = prefs(c); val goal = p.getInt("goal", 3000); val tot = todayTotal(c)
