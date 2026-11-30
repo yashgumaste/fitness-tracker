@@ -8,23 +8,23 @@
     "test": "node tests/smoke.cjs"
   },
   "dependencies": {
-    "@capacitor/android": "latest",
-    "@capacitor/app": "latest",
-    "@capacitor/browser": "latest",
-    "@capacitor/core": "latest",
-    "@capacitor/filesystem": "latest",
-    "@capacitor/local-notifications": "latest",
-    "@capacitor/preferences": "latest",
-    "@capacitor/share": "latest",
-    "@capacitor/status-bar": "latest",
+    "@capacitor/android": "^8.0.0",
+    "@capacitor/app": "^8.0.0",
+    "@capacitor/browser": "^8.0.0",
+    "@capacitor/core": "^8.0.0",
+    "@capacitor/filesystem": "^8.0.0",
+    "@capacitor/local-notifications": "^8.0.0",
+    "@capacitor/preferences": "^8.0.0",
+    "@capacitor/share": "^8.0.0",
+    "@capacitor/status-bar": "^8.0.0",
     "@fontsource-variable/roboto-flex": "latest",
     "@fontsource-variable/roboto-serif": "latest",
     "react": "18.3.1",
     "react-dom": "18.3.1"
   },
   "devDependencies": {
-    "@capacitor/assets": "latest",
-    "@capacitor/cli": "latest",
+    "@capacitor/assets": "^3.0.0",
+    "@capacitor/cli": "^8.0.0",
     "esbuild": "latest",
     "playwright": "latest"
   }
