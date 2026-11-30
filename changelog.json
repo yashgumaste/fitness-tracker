@@ -1,28 +1,33 @@
 {
-  "unreleased": [
-    {
-      "text": "Rest of today: only suggests meals you haven’t had yet (no second snack once one is logged), lists them in time order, and shows the same “kcal to go” range as the Fuel card."
-    },
-    {
-      "text": "New in How do you feel: Injury / hurt. Say where (knee, ankle, back…), which side, how it happened (fell, twisted…) and whether you can walk on it. If you’re limping or can’t walk, walk training goes easy (no jogs or pace targets) and the coach plans gentle walks only."
-    },
-    {
-      "text": "Move reminders no longer nag you while you’re on a bus, in a car or on a train; the sitting time starts again when you get off. A walk you’ve just finished now always counts as getting up, even on phones that report steps late."
-    },
-    {
-      "text": "Race mode 🏁: Steps → Race → Start race mode. One big word for what to do now (RUN, WALK, DRINK, EASE UP), a ring with the time left in this step, and km to go. The whole screen turns green for running, blue for walking and amber when something needs you. Voice and buzz cues do the rest: 3 quick buzzes 10 seconds before each change, “Kilometre 18, … 3.1 kilometres to go” every km, a drink every 25 minutes, a nudge to walk a minute if you’re slowing, and “Well done” at the full distance. Pause and finish need a 1-second hold."
-    },
-    {
-      "text": "Try race mode before race day: your race in Profile now has Preview (the whole race in a few minutes, standing still, with the real voice and buzz) and Rehearse (a 2 km walk with 1-minute steps, so every cue comes quickly). After a rehearsal, the walk shows when each cue came."
-    },
-    {
-      "text": "Steps page: one Start button with a Walk · Hike · Race switch, instead of separate buttons. It remembers your last choice."
-    },
-    {
-      "text": "Race mode: no water or meal reminders (and no pills on screen) while you race, only the race’s own cues. Paused shows grey, and the finish screen keeps just “Hold to finish”."
-    }
-  ],
+  "unreleased": [],
   "releases": [
+    {
+      "version": "1.73",
+      "date": "2026-12-01",
+      "items": [
+        {
+          "text": "Rest of today: only suggests meals you haven’t had yet (no second snack once one is logged), lists them in time order, and shows the same “kcal to go” range as the Fuel card."
+        },
+        {
+          "text": "New in How do you feel: Injury / hurt. Say where (knee, ankle, back…), which side, how it happened (fell, twisted…) and whether you can walk on it. If you’re limping or can’t walk, walk training goes easy (no jogs or pace targets) and the coach plans gentle walks only."
+        },
+        {
+          "text": "Move reminders no longer nag you while you’re on a bus, in a car or on a train; the sitting time starts again when you get off. A walk you’ve just finished now always counts as getting up, even on phones that report steps late."
+        },
+        {
+          "text": "Race mode 🏁: Steps → Race → Start race mode. One big word for what to do now (RUN, WALK, DRINK, EASE UP), a ring with the time left in this step, and km to go. The whole screen turns green for running, blue for walking and amber when something needs you. Voice and buzz cues do the rest: 3 quick buzzes 10 seconds before each change, “Kilometre 18, … 3.1 kilometres to go” every km, a drink every 25 minutes, a nudge to walk a minute if you’re slowing, and “Well done” at the full distance. Pause and finish need a 1-second hold."
+        },
+        {
+          "text": "Try race mode before race day: your race in Profile now has Preview (the whole race in a few minutes, standing still, with the real voice and buzz) and Rehearse (a 2 km walk with 1-minute steps, so every cue comes quickly). After a rehearsal, the walk shows when each cue came."
+        },
+        {
+          "text": "Steps page: one Start button with a Walk · Hike · Race switch, instead of separate buttons. It remembers your last choice."
+        },
+        {
+          "text": "Race mode: no water or meal reminders (and no pills on screen) while you race, only the race’s own cues. Paused shows grey, and the finish screen keeps just “Hold to finish”."
+        }
+      ]
+    },
     {
       "version": "1.67",
       "date": "2026-11-30",
