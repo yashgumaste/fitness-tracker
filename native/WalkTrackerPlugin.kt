@@ -226,7 +226,7 @@ object WalkState {
             out.add(Block(b.optLong("from"), b.optString("kind"), b.optString("label"), b.optDouble("cadMin", 0.0).let { if (it.isNaN()) 0.0 else it },
                 b.optDouble("kmhMin", 0.0).let { if (it.isNaN()) 0.0 else it }, b.optDouble("strideMin", 0.0).let { if (it.isNaN()) 0.0 else it },
                 b.optDouble("cadMax", 0.0).let { if (it.isNaN()) 0.0 else it }, b.optBoolean("jog", false), b.optString("say", ""), b.optString("word", ""))) }
-        trainJson = p.toString(); blocks = out; race = p.optBoolean("race", false); goalM = p.optDouble("goalM", 0.0).let { if (it.isNaN()) 0.0 else it }; cueLog.clear() trainVib = p.optBoolean("vib", true); trainVoice = p.optBoolean("voice", true); kmVoice = p.optBoolean("kmVoice", true); voiceName = p.optString("voiceName", "")
+        trainJson = p.toString(); blocks = out; race = p.optBoolean("race", false); goalM = p.optDouble("goalM", 0.0).let { if (it.isNaN()) 0.0 else it }; cueLog.clear(); trainVib = p.optBoolean("vib", true); trainVoice = p.optBoolean("voice", true); kmVoice = p.optBoolean("kmVoice", true); voiceName = p.optString("voiceName", "")
     }
     /** Speed over the last ~15 s of fixes (km/h); 0 if no fix for 6 s; null before there are two. */
     @Synchronized fun recentKmh(): Double? {
