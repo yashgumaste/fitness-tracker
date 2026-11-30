@@ -8,6 +8,15 @@
     },
     {
       "text": "Move reminders no longer nag you while you’re on a bus, in a car or on a train; the sitting time starts again when you get off. A walk you’ve just finished now always counts as getting up, even on phones that report steps late."
+    },
+    {
+      "text": "Race mode 🏁: Steps → Race → Start race mode. One big word for what to do now (RUN, WALK, DRINK, EASE UP), a ring with the time left in this step, and km to go. The whole screen turns green for running, blue for walking and amber when something needs you. Voice and buzz cues do the rest: 3 quick buzzes 10 seconds before each change, “Kilometre 18, … 3.1 kilometres to go” every km, a drink every 25 minutes, a nudge to walk a minute if you’re slowing, and “Well done” at the full distance. Pause and finish need a 1-second hold."
+    },
+    {
+      "text": "Try race mode before race day: your race in Profile now has Preview (the whole race in a few minutes, standing still, with the real voice and buzz) and Rehearse (a 2 km walk with 1-minute steps, so every cue comes quickly). After a rehearsal, the walk shows when each cue came."
+    },
+    {
+      "text": "Steps page: one Start button with a Walk · Hike · Race switch, instead of separate buttons. It remembers your last choice."
     }
   ],
   "releases": [

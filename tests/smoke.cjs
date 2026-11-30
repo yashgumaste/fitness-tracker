@@ -207,7 +207,7 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     await p.evaluate(()=>{const W=window.LMNative.walk;W.start=async function(kind){this._st='recording';this._kind=kind;this._t0=Date.now()-60*60000;const c=[18.366,73.747];
       this._pts=Array.from({length:300},(_,i)=>{const up=i<150?i:300-i;return[this._t0+i*12000,c[0]+i*0.00006,c[1]+0.0003*Math.sin(i/20),700+up*3+Math.random()*8,6,660+up*3];});return this.status(0);};
       const st=W.status;W.status=async function(from){const r=await st.call(this,from);r.kind=this._kind;r.gainM=120;r.alt=900;r.distanceM=4000;return r;};});
-    await tab(0);await p.click('[aria-label="Steps and walks"]');await W(400);await click('.x-btn','Start a hike');await W(4800);
+    await tab(0);await p.click('[aria-label="Steps and walks"]');await W(400);await click('[data-startbox] [role=tab]','Hike');await W(200);await click('.x-btn','Start a hike');await W(4800);
     await expect('Climb');await expect('m above sea');if(await p.$('nav.dock-pill'))throw new Error('island should be hidden');await click('button','Finish');await expect('Finish this hike');await click('.x-btn','Save hike');await W(900);
     await expect('Elevation gain');await expect('Highest point');await expect('Each km: pace and climb');await expect('Speed');
     await p.click('[aria-label="Back"]');await W();});
@@ -523,7 +523,7 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     await p.click('[aria-label="Hear India 2"]');await W(200);if(await p.evaluate(()=>window.__said)!=='en-in-x-enb-local')throw new Error('Hear should speak in that voice');
     await p.evaluate(()=>{const b=[...document.querySelectorAll('.x-item')].filter(e=>/Voice 2/.test(e.innerText))[0];[...b.querySelectorAll('button')].find(x=>x.innerText==='Use').click();});await W(300);await expect('Voice 2 ✓');
     await p.click('[aria-label="Back to settings"]');await W();
-    await tab(0);await p.click('[aria-label="Steps and walks"]');await W(400);await click('.x-btn','Start a walk');await W(4800);
+    await tab(0);await p.click('[aria-label="Steps and walks"]');await W(400);await click('[data-startbox] [role=tab]','Walk');await W(200);await click('.x-btn','Start a walk');await W(4800);
     const pl=await p.evaluate(()=>window.__trainPlan);if(!pl||!pl.blocks||pl.blocks.length<4)throw new Error('no training plan sent to the recorder');
     if(pl.voiceName!=='en-in-x-enb-local')throw new Error('the chosen voice should go to the recorder: '+pl.voiceName);
     if(!(await p.$('[data-train]')))throw new Error('no training card on the walk screen');await expect('Training ·');
@@ -583,6 +583,40 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     await p.click('[aria-label="Get a fresh review"]').catch(()=>{});await W(2800);
     if(!(await p.evaluate(()=>(window.__aiBodies||[]).some(b=>/race phase \\"eve\\"/.test(b)&&/Thane Lakes Half Marathon/.test(b)))))throw new Error('the coach was not told about the race');
     await p.click('[aria-label="Back"]').catch(()=>{});await W(500);
+    // ── race mode ──
+    const rp=await p.evaluate(()=>{const P=window.__lmRacePlan,V=window.__lmRaceView,base={name:'H',km:21.1,how:'mix',timed:true,cutoffMin:210};
+      const mix=P(base),walk=P({...base,how:'walk'}),limp=P(base,{hurt:{walk:'limp'}}),cant=P(base,{hurt:{walk:'cant'}}),reh=P(base,{rehearse:true});
+      const len=(pl,k)=>{const i=pl.blocks.findIndex(b=>b.kind===k);return pl.blocks[i+1].from-pl.blocks[i].from;};
+      const firstDrink=pl=>(pl.blocks.find(b=>b.kind==='drink')||{}).from;
+      const rb=mix.blocks.find(b=>b.kind==='run'),db=mix.blocks.find(b=>b.kind==='drink');
+      return{runLen:len(mix,'run'),walkLen:len(mix,'walk'),drink:firstDrink(mix),end:mix.blocks[mix.blocks.length-1].from>=mix.goalMin*60,goalM:mix.goalM,
+        walkOnly:walk.blocks.every(b=>!b.jog),limpRun:len(limp,'run'),limpWalk:len(limp,'walk'),cantJog:cant.blocks.some(b=>b.jog),
+        rehRun:len(reh,'run'),rehGoal:reh.goalM,rehDrink:firstDrink(reh),
+        vRun:V(mix,rb.from+30,5000,{cad:160}).word+'/'+V(mix,rb.from+30,5000,{cad:160}).tone,vDrink:V(mix,db.from+10,8000,null).word+'/'+V(mix,db.from+10,8000,null).tone,
+        vTired:V(mix,rb.from+60,5000,{cad:100}).word,vDone:V(mix,9000,21100,null).word,togo:V(mix,rb.from+30,17600,null).kmLeft.toFixed(1)};});
+    const rwant={runLen:240,walkLen:60,end:true,goalM:21100,walkOnly:true,limpRun:60,limpWalk:120,cantJog:false,rehRun:60,rehGoal:2000,vRun:'RUN/run',vDrink:'DRINK/alert',vTired:'EASE UP',vDone:'DONE',togo:'3.5'};
+    for(const [k,v] of Object.entries(rwant))if(rp[k]!==v)throw new Error(`race plan ${k}: got ${rp[k]}, want ${v}`);
+    if(!(rp.drink>=1500&&rp.drink<=1900)||!(rp.rehDrink>=240&&rp.rehDrink<=360))throw new Error('drinks should come every ~25 min (rehearsal: ~5 min): '+rp.drink+' / '+rp.rehDrink);
+    // Preview: the whole race fast, standing still, with the phone's voice and buzz
+    await p.evaluate(()=>{window.__said=null;window.__buzz=[];window.LMNative.walk.sayTest=async v=>{(window.__saidAll=window.__saidAll||[]).push(v.text);window.__said=v;};});
+    await tab(4);await p.click('[aria-label="Back to settings"]').catch(()=>{});await W();await click('.x-item','Profile');await W(300);
+    await p.click('[aria-label="Preview race mode"]');await W(2500);
+    if(!(await p.$('[data-race-screen]')))throw new Error('Preview should show the race screen');
+    const said=await p.evaluate(()=>(window.__saidAll||[]).join(' | '));if(!/Start easy/.test(said))throw new Error('Preview should speak the cues: '+said);
+    const pb=await p.$('[aria-label="Hold to stop preview"]');const bb=await pb.boundingBox();await p.mouse.move(bb.x+20,bb.y+10);await p.mouse.down();await W(1200);await p.mouse.up();await W(300);
+    if(await p.$('[data-race-screen]'))throw new Error('holding should stop the preview');
+    // Race day: Steps → Race → Start race mode
+    await tab(0);await p.click('[aria-label="Steps and walks"]');await W(400);await click('[data-startbox] [role=tab]','Race');await W(200);
+    await click('.x-btn','Start race mode');await W(4800);
+    const rpl=await p.evaluate(()=>window.__trainPlan);if(!rpl||!rpl.race||rpl.goalM!==21100)throw new Error('race plan not sent to the recorder: '+JSON.stringify(rpl&&{race:rpl.race,goalM:rpl.goalM}));
+    if(!(await p.$('[data-race-screen]')))throw new Error('no race screen');await expect('km to go');
+    const fb=await p.$('[aria-label="Hold to finish"]');const fbb=await fb.boundingBox();await p.mouse.move(fbb.x+20,fbb.y+10);await p.mouse.down();await W(300);await p.mouse.up();await W(300);
+    if(!(await p.$('[data-race-screen]')))throw new Error('a short tap must not finish the race');
+    await p.mouse.down();await W(1200);await p.mouse.up();await W(1200);
+    if(await p.$('[data-race-screen]'))throw new Error('holding should finish the race');
+    // the walk it saved shows when each cue came (to check them after a rehearsal)
+    if(!(await has('cues given'))){await p.evaluate(()=>window.scrollTo(0,0));}
+    await expect('cues given');await p.click('[aria-label="Back"]').catch(()=>{});await W(500);
     // remove it again so the rest of the checks see a normal day
     await tab(4);await p.click('[aria-label="Back to settings"]').catch(()=>{});await W();await click('.x-item','Profile');await W(300);
     await click('[data-race] button','Remove');await W(300);await expect('Add a race');

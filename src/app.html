@@ -2281,7 +2281,7 @@ function App(){
   const [sleepLog,setSleepLog]=useState({}); // see SLEEP_KEY
   const [waterLog,setWaterLog]=useState({}); // see WATER_KEY
   const [tracks,setTracks]=useState({});      // walks recorded with Start/Finish (GPS)
-  window.__lmTest={addTrack:t=>setTracks(p=>({...p,[t.id]:t})),dropTrack:id=>setTracks(p=>{const n={...p};delete n[id];return n;}),moveDay:d=>moveDay(d)};   // for the tests
+  window.__lmTest={addTrack:t=>setTracks(p=>({...p,[t.id]:t})),dropTrack:id=>setTracks(p=>{const n={...p};delete n[id];return n;}),moveDay:d=>moveDay(d),setRace:r=>setPrefs(p=>({...p,race:r}))};   // for the tests
   const [stepsLog,setStepsLog]=useState({});  // {date:{b:[144 ten-minute step counts],at}} from Health Connect
   const [walkLog,setWalkLog]=useState({});   // {date:{morning:{from,to,steps,km},night:{…},dayTotal}}
   function deleteWalk(date,slot){ // slot=null → whole-day phone steps
@@ -3545,17 +3545,34 @@ Reply ONLY with valid JSON (no markdown):
   function makeTrain(indoorNow){const c=trainCtx(indoorNow),pl=trainPlan(c);
     return{...pl,indoor:c.indoor,slot:c.slot,vib:trainCfg.vib!==false,voice:trainCfg.voice!==false,kmVoice:trainCfg.km!==false,voiceName:trainCfg.voiceName||'',ctx:{ateMin:c.ateMin,learned:c.learned,reps:c.prog.reps,jogSec:c.prog.jogSec}};}
 
-  function startRecording(kind){
+  // ── the Start button: one button, a switch for what you're starting (walk, hike, race); remembers the last one ──
+  const raceOn=!!(RACE&&RACE.date&&daysBetween(TODAY,RACE.date)>=0);
+  const START_MODES={walk:{label:'Walk',emoji:'🚶',hint:'Route, pace and steps'},hike:{label:'Hike',emoji:'🥾',hint:'Route, climb and height'},
+    race:{label:'Race',emoji:'🏁',hint:raceOn?`${RACE.name||raceKmLabel(RACE.km)}: run/walk steps, drinks, km to go, big screen`:''}};
+  function startModeNow(){const m=prefs.startMode;return m==='hike'?'hike':m==='race'&&raceOn?'race':'walk';}
+  function startMode(m){setPrefs(p=>({...p,startMode:m}));if(m==='race')startRecording('walk',{race:true});else startRecording(m);}
+  function renderStartBox(){
+    const m=startModeNow(),modes=['walk','hike',...(raceOn?['race']:[])];
+    return(<div style={{display:'flex',flexDirection:'column',gap:8}} data-startbox="">
+      <div className="x-seg" role="tablist" aria-label="What to start">{modes.map(k=><button key={k} role="tab" aria-selected={m===k} className={m===k?'on':''}
+        onClick={()=>setPrefs(p=>({...p,startMode:k}))}>{START_MODES[k].emoji} {START_MODES[k].label}</button>)}</div>
+      <button className="x-btn" onClick={()=>startMode(m)} style={{height:60,borderRadius:30,fontSize:17}} aria-label={`Start a ${m}`}>▶  Start {m==='race'?'race mode':'a '+m}</button>
+      <div className="x-sub" style={{fontSize:12.5,textAlign:'center'}}>{START_MODES[m].hint}</div>
+    </div>);
+  }
+  function startRecording(kind,opts={}){
     kind=kind==='hike'?'hike':'walk';
+    if(opts.race&&!RACE){showToast('Add your race in Profile first','var(--warn)');return;}
     const W=window.LMNative?.walk;
     if(!W||!W.available()){showToast(`Recording a ${kind} works in the Android app`,'var(--warn)');return;}
     setSheet(null);
     cdT.current.forEach(clearTimeout);cdT.current=[];
     const at=(ms,f)=>cdT.current.push(setTimeout(f,ms));
-    setCd({kind,n:3});raceBeep(3);
-    at(1000,()=>{setCd({kind,n:2});raceBeep(2);});
-    at(2000,()=>{setCd({kind,n:1});raceBeep(1);});
-    at(3000,()=>{setCd({kind,n:0});raceBeep(0);beginRecording(kind);});
+    const ck=opts.race?(opts.rehearse?'rehearsal':'race'):kind;
+    setCd({kind:ck,n:3});raceBeep(3);
+    at(1000,()=>{setCd({kind:ck,n:2});raceBeep(2);});
+    at(2000,()=>{setCd({kind:ck,n:1});raceBeep(1);});
+    at(3000,()=>{setCd({kind:ck,n:0});raceBeep(0);beginRecording(kind,opts);});
     at(3750,()=>setCd(null));
   }
   function cancelCountdown(){cdT.current.forEach(clearTimeout);cdT.current=[];setCd(null);showToast('Cancelled · nothing recorded');}
@@ -3563,7 +3580,7 @@ Reply ONLY with valid JSON (no markdown):
     const go=cd.n===0;
     return(<div role="dialog" aria-label={go?'Go':`Starting in ${cd.n}`} style={{position:'fixed',inset:0,zIndex:290,background:'var(--bg)',display:'flex',flexDirection:'column',
         alignItems:'center',justifyContent:'center',gap:30,animation:go?'lm-cd-out .35s var(--m-effects) .4s both':undefined}}>
-      <div className="x-eyebrow" style={{fontSize:14}}>{go?'Recording':`${cd.kind==='hike'?'Hike':'Walk'} starts in`}</div>
+      <div className="x-eyebrow" style={{fontSize:14}}>{go?'Recording':`${{hike:'Hike',race:'Race',rehearsal:'Rehearsal'}[cd.kind]||'Walk'} starts in`}</div>
       <div key={cd.n} style={{animation:'lm-cd-pop .55s var(--m-spatial) both'}}>
         <Shape kind={['sunny','clover','flower','cookie9'][cd.n]} size={230} fill={go?'var(--mint)':'var(--pri-c)'} color={go?'var(--bg)':'var(--pri)'} font={go?72:130}>
           <span className="x-num" style={{lineHeight:1}}>{go?'Go!':cd.n}</span></Shape>
@@ -3571,11 +3588,14 @@ Reply ONLY with valid JSON (no markdown):
       {!go&&<button className="x-btn tonal" style={{position:'absolute',bottom:'calc(48px + env(safe-area-inset-bottom,0px))',minWidth:190}} onClick={cancelCountdown}>✕  Cancel</button>}
     </div>);
   }
-  async function beginRecording(kind){
+  function makeRace(rehearse){const pl=racePlan(RACE,{rehearse,hurt:walkHurt(symptomLog,TODAY)});
+    return{...pl,vib:trainCfg.vib!==false,voice:trainCfg.voice!==false,kmVoice:true,voiceName:trainCfg.voiceName||''};}
+  async function beginRecording(kind,opts={}){
     const W=window.LMNative?.walk;
     // the Go! screen covers the switch, so no page transition: the recording is simply there when it fades
     try{const st=await W.start(kind);vtBack.current.push({y:window.scrollY,key:null});
-      if(trainCfg.on&&kind==='walk'&&W.train){const pl=makeTrain();try{await W.train(pl);st.train=pl;}catch(_){}}
+      if(opts.race&&W.train){const pl=makeRace(!!opts.rehearse);try{await W.train(pl);st.train=pl;}catch(_){}}
+      else if(trainCfg.on&&kind==='walk'&&W.train){const pl=makeTrain();try{await W.train(pl);st.train=pl;}catch(_){}}
       setRec({...st,pts:st.points||[]});setRecOpen_(true);setActPage_(null);window.scrollTo(0,0);}
     catch(e){const m=String(e&&(e.message||e.code)||e);
       showToast(/location/i.test(m)?'Allow precise location so the app can draw your route':'Couldn’t start recording: '+m,'var(--warn)');}
@@ -3592,7 +3612,8 @@ Reply ONLY with valid JSON (no markdown):
     const alt=p=>useBaro?(p[5]==null?null:p[5]+off):p[3];
     const pts=thinTrack(raw.map(p=>{const a=alt(p);return[Math.max(0,Math.round((p[0]-start)/1000)),+(+p[1]).toFixed(6),+(+p[2]).toFixed(6),a==null?null:Math.round(a*10)/10,p[6]==null?null:+p[6]];}));
     const id=String(start);
-    setTracks(p=>({...p,[id]:{id,start,end,kind:st.kind==='hike'?'hike':'walk',altSrc:useBaro?'baro':'gps',movingMs:st.movingMs||0,steps:st.steps||0,distGps:Math.round(st.distanceM||0),
+    const race=st.train&&st.train.race?{name:st.train.name,rehearse:!!st.train.rehearse,goalM:st.train.goalM,cues:Array.isArray(st.cues)?st.cues.slice(0,400):[]}:null;
+    setTracks(p=>({...p,[id]:{id,start,end,kind:st.kind==='hike'?'hike':'walk',...(race?{race}:{}),altSrc:useBaro?'baro':'gps',movingMs:st.movingMs||0,steps:st.steps||0,distGps:Math.round(st.distanceM||0),
       distSteps:Math.round(((raw[0]&&raw[0][6]!=null?+raw[0][6]:raw.length?0:st.steps)||0)*kmPerStep()*1000),pts}}));
     if(st.train&&st.train.blocks){const pl=st.train,js=trackStats(pts).jogSec||0,jb=pl.blocks.filter(b=>b.jog),plannedJog=jb.reduce((a,b,i)=>{const nx=pl.blocks[pl.blocks.indexOf(b)+1];return a+(nx?nx.from-b.from:0);},0);
       const reached=jb.filter(b=>b.from<(st.movingMs||0)/1000).length;
@@ -3858,7 +3879,7 @@ Reply ONLY with valid JSON (no markdown):
     if(tab==='diet'&&dietView==='today')return{id:'food',icon:ICON.food,label:'Log food',act:()=>openFood(TODAY,null)};
     if(tab==='fitness'&&fitView==='day'){
       if(rec)return{id:'rec',icon:ICON.rec,label:'Back to the recording',act:()=>setRecOpen(true)};
-      if(selectedDate===TODAY)return{id:'walk',icon:ICON.play,label:'Start a walk',act:()=>startRecording('walk')};}
+      if(selectedDate===TODAY)return{id:'walk',icon:ICON.play,label:startModeNow()==='race'?'Start race mode':`Start a ${startModeNow()}`,act:()=>startMode(startModeNow())};}
     if(tab==='progress')return{id:'weight',icon:ICON.scale,label:'Log weight',act:()=>openWeight(TODAY)};
     return{id:'log',icon:ICON.add,label:'Log something',act:()=>openSheet('log')};
   }
@@ -4838,8 +4859,65 @@ Reply with ONLY this JSON:
     // GPS barely moving while you walk (indoors): a step of under 40 cm isn't real, so count steps instead
     if(steps>=200&&m/steps<0.4)return{m:steps*ks,pre,est:true};
     return{m,pre,est:false};}
+  // Race mode: one big word for what to do now, a ring for the time left in this step, km to go; the whole
+  // screen's colour says run (green) / walk (blue) / needs you (amber). Pause and finish need a 1-second hold.
+  const holdT=useRef(null);const [holding,setHolding]=useState(null);
+  const holdBtn=(id,label,act,bg)=>(<button key={id} aria-label={label}
+      onPointerDown={()=>{clearTimeout(holdT.current);setHolding(id);holdT.current=setTimeout(()=>{setHolding(null);act();},900);}}
+      onPointerUp={()=>{clearTimeout(holdT.current);setHolding(null);}} onPointerLeave={()=>{clearTimeout(holdT.current);setHolding(null);}}
+      onClick={e=>{if(e.detail===0)act();}}
+      style={{flex:1,position:'relative',overflow:'hidden',border:'none',borderRadius:22,padding:'16px 8px',fontWeight:800,fontSize:16,background:bg,color:'inherit'}}>
+      <span style={{position:'absolute',inset:0,background:'currentColor',opacity:.18,transformOrigin:'left',transform:`scaleX(${holding===id?1:0})`,transition:holding===id?'transform .9s linear':'none'}}/>
+      <span style={{position:'relative'}}>{label}</span></button>);
+  function renderRaceScreen(plan,sec,m,now,{paused,onPause,onFinish,preview}){
+    const v=raceView(plan,sec,m,now);
+    // short words for a glance: "4 mins", "1 min 30 secs", "2 hrs 41 mins"
+    const fmtDur=x=>{x=Math.max(0,Math.round(x));const h=Math.floor(x/3600),mi=Math.floor(x%3600/60),se=x%60,pl=(n,w)=>`${n} ${w}${n===1?'':'s'}`;
+      return h?[pl(h,'hr'),mi?pl(mi,'min'):null].filter(Boolean).join(' '):mi?[pl(mi,'min'),se?pl(se,'sec'):null].filter(Boolean).join(' '):pl(se,'sec');};
+    const fmtMins=x=>fmtDur(Math.round(x/60)*60);
+    const T={run:{bg:'#003d1c',fg:'#d9ffe6',ac:'#00FF66',tr:'#0d5a30'},walk:{bg:'#0b2e57',fg:'#dcecff',ac:'#7cc2ff',tr:'#1b4a80'},alert:{bg:'#4a3300',fg:'#fff1cf',ac:'#FFC233',tr:'#6b4b00'}}[v.tone];
+    const R=110,C=2*Math.PI*R,frac=v.len?Math.max(0,Math.min(1,v.left/v.len)):1;
+    const mmss=x=>`${Math.floor(x/60)}:${String(Math.floor(x%60)).padStart(2,'0')}`;
+    const nx=v.next&&v.next.kind!=='steady'?`Then: ${v.next.kind==='drink'?'drink, walking':v.next.jog?'run':'walk'} ${fmtDur(((plan.blocks[v.i+2]||{}).from||v.next.from+60)-v.next.from)}`:null;
+    const drinkAt=(()=>{const d=plan.blocks.slice(v.i+1).find(b=>b.kind==='drink');return d?`💧 in ${fmtMins(Math.max(60,d.from-sec))}`:null;})();
+    const hh=Math.floor(sec/3600),el=hh?`${hh} h ${Math.floor(sec%3600/60)} min`:`${Math.floor(sec/60)} min`;
+    return(<div role="main" aria-label="Race mode" data-race-screen={v.tone} style={{position:'fixed',inset:0,zIndex:240,background:T.bg,color:T.fg,display:'flex',flexDirection:'column',
+        padding:'calc(env(safe-area-inset-top,0px) + 18px) 22px calc(env(safe-area-inset-bottom,0px) + 18px)',transition:'background .5s',overflow:'hidden'}}>
+      <div style={{display:'flex',justifyContent:'space-between',fontWeight:750,fontSize:15,opacity:.85}}>
+        <span>🏁 {preview?'Preview · ':plan.rehearse?'Rehearsal · ':''}{el}{paused?' · paused':''}</span><span>{plan.vib===false?'':'📳'} {plan.voice===false?'🔇':'🔊'}</span></div>
+      <div data-race-word="" style={{fontSize:v.word.length>5?78:100,fontWeight:950,lineHeight:1,textAlign:'center',marginTop:'3vh',color:T.ac,letterSpacing:'-.02em'}}>{paused?'PAUSED':v.word}</div>
+      <div style={{position:'relative',width:'min(62vw,250px)',aspectRatio:'1',margin:'2.5vh auto 0'}}>
+        <svg viewBox="0 0 250 250" style={{position:'absolute',inset:0,width:'100%',height:'100%'}}>
+          <circle cx="125" cy="125" r={R} fill="none" stroke={T.tr} strokeWidth="16"/>
+          <circle cx="125" cy="125" r={R} fill="none" stroke={T.ac} strokeWidth="16" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C*(1-frac)} transform="rotate(-90 125 125)" style={{transition:'stroke-dashoffset .9s linear'}}/></svg>
+        <div style={{position:'absolute',inset:0,display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',textAlign:'center'}}>
+          {v.b.kind==='drink'&&!v.done?<span style={{fontSize:64,lineHeight:1}}>💧</span>:null}
+          {v.left!=null&&!v.done?<><b className="x-num" style={{fontSize:v.b.kind==='drink'?40:68,lineHeight:1,color:T.fg}}>{mmss(v.left)}</b>
+            <span style={{fontSize:19,fontWeight:800,opacity:.85,marginTop:4}}>of {fmtDur(v.len)}</span></>
+            :<span style={{fontSize:56}}>{v.done?'🏅':'🏃'}</span>}
+        </div></div>
+      <div style={{textAlign:'center',marginTop:'2.5vh'}}>
+        {v.sub?<><b style={{display:'block',fontSize:24,lineHeight:1.2}}>{v.sub}</b><span style={{fontSize:19,fontWeight:700,opacity:.85}}>{v.done?'':`${v.kmLeft.toFixed(1)} km to go`}</span></>
+          :<><b style={{display:'block',fontSize:26,lineHeight:1.2}}>{v.kmLeft.toFixed(1)} km to go</b>
+            <span style={{fontSize:19,fontWeight:700,opacity:.85}}>about {fmtMins(v.minLeft*60)}{v.pace?` · ${{ahead:'ahead of pace',on:'on pace',behind:'behind pace'}[v.pace]}`:''}</span></>}
+      </div>
+      <div style={{height:14,borderRadius:7,background:T.tr,marginTop:'2.5vh',overflow:'hidden'}}><div style={{height:'100%',width:`${Math.min(100,m/plan.goalM*100)}%`,background:T.ac,borderRadius:7,transition:'width .9s linear'}}/></div>
+      <div style={{display:'flex',justifyContent:'space-between',fontSize:13.5,fontWeight:700,opacity:.75,marginTop:5}}><span>{(m/1000).toFixed(1)} km</span><span>{(plan.goalM/1000).toFixed(1)} km</span></div>
+      <div style={{flex:1}}/>
+      {(nx||drinkAt)&&<div style={{display:'flex',justifyContent:'space-between',gap:10,borderRadius:22,padding:'13px 18px',background:T.tr,fontWeight:750,fontSize:17}}>
+        <span>{nx||''}</span><span>{v.b.kind==='drink'?'':drinkAt||''}</span></div>}
+      <div style={{display:'flex',gap:10,marginTop:10}}>
+        {holdBtn('pause',preview?'Hold to stop preview':paused?'Hold to resume':'Hold to pause',onPause,T.tr)}
+        {!preview&&holdBtn('finish','Hold to finish',onFinish,T.tr)}
+      </div>
+    </div>);
+  }
   function renderRecPage(){
-    const r=rec||{state:'idle',pts:[]};const paused=r.state==='paused',running=r.state==='recording';
+    const r=rec||{state:'idle',pts:[]};
+    if(r.train&&r.train.race&&r.state!=='idle'){const W=window.LMNative?.walk,d=recDist(r),n0=recNow(r.pts,r.spm);
+      return renderRaceScreen(r.train,(r.movingMs||0)/1000,d.m,n0,{paused:r.state==='paused',
+        onPause:async()=>{try{const st=r.state==='paused'?await W.resume():await W.pause();setRec(p=>({...p,state:st.state,_at:Date.now()}));}catch(_){}},
+        onFinish:()=>finishRecording(true)});}const paused=r.state==='paused',running=r.state==='recording';
     const dist=recDist(r),est=dist.est&&(r.steps||0)>0;
     const sec=(r.movingMs||0)/1000,km=dist.m/1000,pace=km>=0.02?sec/km:NaN,min=sec/60;
     const cadAvg=r.steps&&min>=0.5?Math.round(r.steps/min):null,now0=recNow(r.pts,r.spm);
@@ -4977,7 +5055,7 @@ Reply with ONLY this JSON:
     return{prev,next};
   }
   const walkFab=()=>rec?{id:'rec',icon:ICON.rec,label:'Back to the recording',act:()=>setRecOpen(true)}
-    :{id:'walk',icon:ICON.play,label:'Start a walk',act:()=>startRecording('walk')};
+    :{id:'walk',icon:ICON.play,label:startModeNow()==='race'?'Start race mode':`Start a ${startModeNow()}`,act:()=>startMode(startModeNow())};
   function renderActPage(){
     const {date,id,del}=actPage;const mv=moveDay(date);const w=mv.walks.find(x=>x.id===id);
     const head=(title,sub,emoji)=>(<div className="x-head" style={{alignItems:'center',justifyContent:'flex-start'}}>
@@ -5014,6 +5092,14 @@ Reply with ONLY this JSON:
       {head(w.name,`${dateLong(date)} · ${w.end?fmtSpan(w.start,w.end):'time not set'}`,w.kind==='run'?'🏃':w.emoji)}
       <div className="x-wrap" style={{paddingTop:0}}>
         {gps&&<RouteMap pts={w.track.pts} height={290} dark={!isLight} jogs={st.jogs||[]}/>}
+        {gps&&w.track.race&&(()=>{const R=w.track.race,cs=(R.cues||[]).filter(c=>c[1]!=='say'||c[2]);
+          const lab={soon:'📳 10 s warning',jog:'📳 Run',walk:'📳 Walk',drink:'💧 Drink',tired:'🐢 Slowing: walk a minute',km:'🔊',finish:'🏅',say:'🔊',block:'📳'};
+          return(<div className="x-card" data-cuelog="" style={{display:'flex',flexDirection:'column',gap:6}}>
+            <div className="x-eyebrow">🏁 {R.rehearse?'Rehearsal':R.name||'Race'} · cues given ({cs.length})</div>
+            <div className="x-sub" style={{fontSize:12.5}}>When each buzz and voice cue came, by moving time. Tell Claude if any came too early, too late or not at all.</div>
+            <div style={{maxHeight:260,overflowY:'auto',display:'flex',flexDirection:'column',gap:4}}>
+              {cs.map((c,i)=><div key={i} style={{display:'flex',gap:10,fontSize:13.5}}><b className="x-num" style={{width:54,flex:'none'}}>{fmtDur(+c[0]||0)}</b><span>{lab[c[1]]||c[1]} {c[2]}</span></div>)}
+              {!cs.length&&<div className="x-sub">No cues were recorded.</div>}</div></div>);})()}
         <div className="x-card mint sa" style={{display:'flex',alignItems:'baseline',gap:10,flexWrap:'wrap'}}>
           <span className="x-num" style={{fontSize:64,lineHeight:1,color:'var(--fg)'}}>{e}{w.km.toFixed(2)}</span><span style={{fontWeight:800,fontSize:18}}>km</span>
           <span style={{flex:1}}/><span style={{fontWeight:800}}>{fmtDur(sec)} · {hike?`↑ ${fmtN(st.gain)} m`:`${fmtPaceS(pace)} min/km`}</span>
@@ -5247,10 +5333,7 @@ Reply with ONLY this JSON:
       body=<>
         {navRow(isT?'Today':dateLong(date),null,()=>set({date:calAddDays(date,-1),sel:null}),()=>set({date:calAddDays(date,1),sel:null}),date<TODAY,
           !isT&&<button className="x-btn sm outline" onClick={()=>set({date:TODAY,sel:null})} style={{alignSelf:'center'}}>Back to today</button>)}
-        {isT&&(rec?null
-          :<div style={{display:'flex',gap:10}}>
-            <button className="x-btn" onClick={()=>startRecording('walk')} style={{flex:1,height:60,borderRadius:'30px 12px 12px 30px',fontSize:16}}>▶  Start a walk</button>
-            <button className="x-btn tonal" onClick={()=>startRecording('hike')} style={{flex:1,height:60,borderRadius:'12px 30px 30px 12px',fontSize:16}}>▶  Start a hike</button></div>)}
+        {isT&&(rec?null:renderStartBox())}
         <div className="x-card mint sa" style={{display:'flex',flexDirection:'column',gap:12}}>
           <div style={{display:'flex',alignItems:'baseline',gap:8,flexWrap:'wrap'}}>
             <span className="x-num" style={{fontSize:52,color:'var(--fg)',lineHeight:1}}>{fmtN(mv.steps)}</span>
@@ -5594,7 +5677,7 @@ Reply with ONLY this JSON:
         </div>
 
         <div className="x-sec"><h2 className="x-h2">Walks</h2><span style={{display:'flex',gap:6}}>
-          {isT&&!rec&&<><button className="x-btn sm" style={{whiteSpace:'nowrap',padding:'0 12px'}} onClick={()=>startRecording('walk')} aria-label="Start a walk">▶ Walk</button><button className="x-btn sm" style={{whiteSpace:'nowrap',padding:'0 12px'}} onClick={()=>startRecording('hike')} aria-label="Start a hike">▶ Hike</button></>}<button className="x-btn sm tonal" style={{whiteSpace:'nowrap',padding:'0 12px'}} onClick={()=>openStepsPage(date)}>By hour</button></span></div>
+          {isT&&!rec&&<button className="x-btn sm" style={{whiteSpace:'nowrap',padding:'0 12px'}} onClick={()=>startMode(startModeNow())} aria-label={`Start a ${startModeNow()}`}>▶ {START_MODES[startModeNow()].label}</button>}<button className="x-btn sm tonal" style={{whiteSpace:'nowrap',padding:'0 12px'}} onClick={()=>openStepsPage(date)}>By hour</button></span></div>
         {mv.walks.length?<div style={{display:'flex',flexDirection:'column',gap:10}}>{mv.walks.map(w=>renderWalkRow(date,w))}</div>
           :<button className="x-card" onClick={()=>openStepsPage(date)} style={{textAlign:'left',color:'var(--fg)',display:'flex',gap:12,alignItems:'center'}}>
             <Shape kind="sunny" size={42} fill="var(--s3)" font={20}>🚶</Shape>
@@ -7361,6 +7444,20 @@ Only facts you actually found; use null when unsure; never guess times, cutoffs 
     if(!(r.km>0)){showToast('Pick the distance','var(--warn)');return;}
     setPrefs(p=>({...p,race:r}));setRaceDraft(null);showToast('Race saved: the coach and reminders will plan around it','var(--ok)');
   }
+  const [racePrev,setRacePrev]=useState(null);
+  useEffect(()=>{if(!racePrev)return;const W=window.LMNative?.walk,pl=racePrev.plan,t0=racePrev.t0,x=racePrev.x;let lastI=-1,lastKm=0,soon=-1,end=false;
+    const say=t=>{if(t&&W&&W.sayTest&&pl.voice!==false)Promise.resolve(W.sayTest({voice:pl.voiceName||'',text:t})).catch(()=>{});};
+    const buzz=k=>{if(W&&W.buzz&&pl.vib!==false)Promise.resolve(W.buzz(k)).catch(()=>{});};
+    const id=setInterval(()=>{if(end)return;const sec=(Date.now()-t0)/1000*x,m=sec/60/pl.pace*1000,v=raceView(pl,sec,m,null);
+      if(v.i!==lastI){if(lastI>=0)buzz(v.b.kind==='drink'?'drink':v.b.jog?'jog':'walk');say(v.b.say);lastI=v.i;}
+      else if(v.next&&soon!==v.i&&v.left<=4*x&&(v.next.jog!==v.b.jog||v.next.kind==='drink')){soon=v.i;buzz('soon');}
+      const k=Math.floor(m/1000);if(k>lastKm){lastKm=k;const left=(pl.goalM-m)/1000;say(`Kilometre ${k}.`+(left<1&&left>0.05?' Less than a kilometre to go.':left>=1?` ${left>=10?Math.floor(left):left.toFixed(1)} kilometres to go.`:''));}
+      if(m>=pl.goalM){end=true;say('That’s the full distance. Well done!');buzz('jog');setTimeout(()=>setRacePrev(null),4000);}
+      setRacePrev(p=>p&&p.t0===t0?{...p,sec,m:Math.min(m,pl.goalM)}:p);},250);
+    return()=>clearInterval(id);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[racePrev&&racePrev.t0]);
+  function previewRace(){const pl=makeRace(false);setRacePrev({plan:pl,t0:Date.now(),x:30,sec:0,m:0});}
   function renderRaceSection(){
     const r=prefs.race&&prefs.race.date?prefs.race:null,d=raceDraft;
     if(!d){
@@ -7389,6 +7486,10 @@ Only facts you actually found; use null when unsure; never guess times, cutoffs 
             {r.place&&<span className="x-tag">📍 {r.place}</span>}
           </div>
           {r.timed&&r.cutoffMin&&<div className="x-sub">To finish inside the cutoff you need {fmtPace(r.cutoffMin/r.km)} min/km on average{r.goalMin?`; your goal is ${fmtPace(r.goalMin/r.km)} min/km`:''}.</div>}
+          {dl>=0&&<><div style={{display:'flex',gap:8}}>
+            <button className="x-btn tonal" style={{flex:1}} onClick={previewRace} aria-label="Preview race mode">▶ Preview</button>
+            <button className="x-btn tonal" style={{flex:1}} onClick={()=>startRecording('walk',{race:true,rehearse:true})} aria-label="Rehearse race mode">🚶 Rehearse</button></div>
+            <div className="x-sub" style={{fontSize:12.5}}><b style={{color:'var(--fg)'}}>Preview</b> plays the whole race in a few minutes, standing still: every screen, with the real voice and buzz. <b style={{color:'var(--fg)'}}>Rehearse</b> is a 2 km walk with 1-minute steps, to try the cues for real. On race day: Steps → <b style={{color:'var(--fg)'}}>🏁 Race</b> → Start.</div></>}
           {r.course&&r.course.desc&&<div className="x-sub">{r.course.desc}</div>}
           {r.course&&r.course.pts&&r.course.pts.length>1&&<>
             <RouteMap pts={r.course.pts.map(p=>[0,p[0],p[1]])} height={210} dark={!isLight} round={22}/>
@@ -7531,6 +7632,7 @@ Only facts you actually found; use null when unsure; never guess times, cutoffs 
       {toast&&<div className="x-snack" role="status" style={sheet?{top:'calc(12px + env(safe-area-inset-top,0px))',bottom:'auto'}:null}><i style={{background:toast.color}}/>{toast.msg}</div>}
       {setupOpen&&!sheet&&renderSetup()}
       {renderBigWater()}
+      {racePrev&&renderRaceScreen(racePrev.plan,racePrev.sec||0,racePrev.m||0,null,{preview:true,onPause:()=>setRacePrev(null)})}
       {overlayEl&&<div className="page-pad" data-cloth={recOpen?undefined:''} style={{flex:1,display:'flex',flexDirection:'column',viewTransitionName:'lm-hero'}}>
         {pillsNow.length>0&&<div style={{height:46,flexShrink:0}} aria-hidden="true"/>}
         {overlayEl}</div>}
@@ -7849,6 +7951,49 @@ function trainPlan(ctx){
   return{mode:'pace',why:ate?'You ate in the last 90 min: pace walking only, no jogs.':ctx.indoor?'Indoors: quicker steps (no jogs, stride doesn’t count in a small space).':'Pace walking: pushes a little above your usual.',blocks:withSay(out,ctx),canJog};
 }
 /** What the phone says when each block starts (blocks can bring their own). */
+/** Race mode: the whole race as steps by moving time — run / walk / drink — with what to say at each.
+ *  r: the race profile ({km, how:'walk'|'run'|'mix', goalMin, timed, cutoffMin, name}).
+ *  o.hurt: an injury that affects walking → walk it, gently.  o.rehearse: a 2 km practice with 1-minute steps,
+ *  so every kind of cue comes in the first 10–15 minutes (at walking pace: "run" means brisk walking). */
+function racePlan(r,o={}){
+  const hurt=o.hurt&&o.hurt.walk&&o.hurt.walk!=='ok',how=hurt&&o.hurt.walk==='cant'?'walk':(r.how||'walk');
+  const km=o.rehearse?2:Math.max(1,+r.km||5);
+  const pace=o.rehearse?9:r.goalMin?r.goalMin/r.km:r.timed&&r.cutoffMin?r.cutoffMin/r.km*0.92:how==='run'?7:how==='mix'?8.5:10;   // min/km
+  const goalMin=Math.round(pace*km);
+  const run=o.rehearse?60:how==='run'?(hurt?120:540):how==='mix'?(hurt?60:240):0, walk=o.rehearse?60:how==='run'?60:how==='mix'?(hurt?120:60):0;
+  const drinkEvery=o.rehearse?240:25*60, out=[];let t=0,nextDrink=drinkEvery;
+  const add=(sec,kind,word,label,say,x={})=>{out.push({from:t,kind,word,label,say,jog:kind==='run'||kind==='start'&&how!=='walk',...x});t+=sec;};
+  const end=goalMin*60*1.35;
+  add(o.rehearse?60:300,'start',how==='walk'?'WALK':'EASY','Start easy',how==='walk'?`Start easy. Walk at a comfortable pace${o.rehearse?' for a minute':' for 5 minutes'}.`:`Start easy. Run gently ${o.rehearse?'for a minute':'for 5 minutes'}; let the crowd thin out.`);
+  if(how==='walk'){
+    while(t<end){const on=Math.max(60,nextDrink-t);add(on,'walk','WALK','Walk: steady',`Walk steady for ${sayDur(on)}.`);
+      add(60,'drink','DRINK','Drink while you walk','Drink now. A few sips while you walk.',{drink:true});nextDrink=t+drinkEvery;}
+  }else{
+    while(t<end){add(run,'run','RUN','Run',`Run for ${sayDur(run)}.`);
+      const dr=t>=nextDrink;add(Math.max(walk,dr?60:0),dr?'drink':'walk',dr?'DRINK':'WALK',dr?'Walk and drink':'Walk break',dr?`Walk for ${sayDur(Math.max(walk,60))}. Drink a few sips.`:`Walk for ${sayDur(walk)}.`,dr?{drink:true}:{});
+      if(dr)nextDrink=t+drinkEvery;}
+  }
+  add(0,'steady','GO','Keep going','Keep going. You’re nearly there.');
+  return{mode:'race',race:true,rehearse:!!o.rehearse,name:r.name||'Your race',how,goalM:km*1000,goalMin,pace,hurt:!!hurt,hasGoal:!o.rehearse&&!!(r.goalMin||r.timed&&r.cutoffMin),blocks:out,
+    why:o.rehearse?'Rehearsal: 2 km with 1-minute steps, so you hear every kind of cue.':`${r.name||'Your race'}: ${how==='walk'?'walking':how==='run'?`run ${fmtDur(run)}, walk ${fmtDur(walk)}`:`run ${fmtDur(run)}, walk ${fmtDur(walk)}`}, a drink every 25 mins${hurt?', gently because you’re hurt':''}.`};
+}
+/** Race screen: what to show now. sec: moving seconds; m: metres so far; plan: racePlan(); now: live {cad, kmh}.
+ *  → {word, tone:'run'|'walk'|'alert', left (s), len (s), next, kmLeft, minLeft, pace:'ahead'|'on'|'behind'|null, sub} */
+function raceView(plan,sec,m,now){
+  const bl=plan.blocks;let i=0;for(let k=0;k<bl.length;k++)if(bl[k].from<=sec)i=k;
+  const b=bl[i],nx=bl[i+1]||null,left=nx?nx.from-sec:null,len=nx?nx.from-b.from:null,into=sec-b.from;
+  const kmLeft=Math.max(0,(plan.goalM-m)/1000),done=m>=plan.goalM;
+  const avg=m>=500?sec/60/(m/1000):plan.pace;                          // min/km so far
+  const minLeft=Math.round(kmLeft*avg);
+  const exp=plan.pace*m/1000/1*60;                                     // seconds the plan expected for this distance
+  const pace=m>=1000&&plan.hasGoal?(sec<exp*0.97?'ahead':sec>exp*1.05?'behind':'on'):null;
+  const tired=b.jog&&into>=45&&now&&now.cad!=null&&now.cad>0&&now.cad<120;
+  let word=b.word||'GO',tone=b.kind==='drink'?'alert':b.jog?'run':'walk',sub=null;
+  if(done){word='DONE';tone='run';sub='That’s the full distance. Well done!';}
+  else if(tired){word='EASE UP';tone='alert';sub='You’re slowing: walk a minute, then run easy';}
+  else if(b.kind==='drink')sub='a few sips while you walk';
+  return{i,b,next:nx,word,tone,left,len,kmLeft,minLeft,pace,sub,done};
+}
 function withSay(blocks,ctx){
   return blocks.map((b,i)=>{if(b.say)return b;const nx=blocks[i+1],len=nx?nx.from-b.from:0,d=len?' for '+sayDur(len):'';
     const aim=[b.kmhMin&&`${b.kmhMin} kilometres an hour`,b.cadMin&&!b.jog&&`${b.cadMin} steps a minute`].filter(Boolean).join(', ');
@@ -7886,7 +8031,7 @@ function trainNow(plan,sec,now){
   return{i,b,next,left,cue,msg};
 }
 
-if(typeof window!=='undefined'){window.__lmTrainPlan=c=>trainPlan(c);window.__lmTrainNow=(p,s,n)=>trainNow(p,s,n);window.__lmLiveAbove=(b,n,a)=>liveAbove(b,n,a);}   // for the tests
+if(typeof window!=='undefined'){window.__lmTrainPlan=c=>trainPlan(c);window.__lmTrainNow=(p,s,n)=>trainNow(p,s,n);window.__lmLiveAbove=(b,n,a)=>liveAbove(b,n,a);window.__lmRacePlan=(r,o)=>racePlan(r,o);window.__lmRaceView=(p,s,m,n)=>raceView(p,s,m,n);}   // for the tests
 function recNow(pts,spm){
   let cad=spm!=null?Math.round(spm):null,kmh=null;
   if(pts&&pts.length>=2){

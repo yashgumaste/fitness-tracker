@@ -207,7 +207,12 @@ object WalkState {
     private var accGapStart = 0L; private var hwAtGap = 0L
 
     // walk training (set by the app when the walk starts): the plan and its blocks
-    class Block(val from: Long, val kind: String, val label: String, val cadMin: Double, val kmhMin: Double, val strideMin: Double, val cadMax: Double, val jog: Boolean, val say: String)
+    class Block(val from: Long, val kind: String, val label: String, val cadMin: Double, val kmhMin: Double, val strideMin: Double, val cadMax: Double, val jog: Boolean, val say: String, val word: String = "")
+    // race mode: the race's distance (for "km to go"), and a log of every cue given (shown after the race, to check them)
+    @Volatile var race = false
+    @Volatile var goalM = 0.0
+    val cueLog = ArrayList<String>()
+    @Synchronized fun logCue(kind: String, text: String) { if (cueLog.size < 400) cueLog.add(JSONArray().put(movingMs() / 1000).put(kind).put(text).toString()) }
     @Volatile var trainJson: String? = null
     @Volatile var blocks: List<Block>? = null
     @Volatile var trainVib = true
@@ -220,8 +225,8 @@ object WalkState {
         for (i in 0 until a.length()) { val b = a.optJSONObject(i) ?: continue
             out.add(Block(b.optLong("from"), b.optString("kind"), b.optString("label"), b.optDouble("cadMin", 0.0).let { if (it.isNaN()) 0.0 else it },
                 b.optDouble("kmhMin", 0.0).let { if (it.isNaN()) 0.0 else it }, b.optDouble("strideMin", 0.0).let { if (it.isNaN()) 0.0 else it },
-                b.optDouble("cadMax", 0.0).let { if (it.isNaN()) 0.0 else it }, b.optBoolean("jog", false), b.optString("say", ""))) }
-        trainJson = p.toString(); blocks = out; trainVib = p.optBoolean("vib", true); trainVoice = p.optBoolean("voice", true); kmVoice = p.optBoolean("kmVoice", true); voiceName = p.optString("voiceName", "")
+                b.optDouble("cadMax", 0.0).let { if (it.isNaN()) 0.0 else it }, b.optBoolean("jog", false), b.optString("say", ""), b.optString("word", ""))) }
+        trainJson = p.toString(); blocks = out; race = p.optBoolean("race", false); goalM = p.optDouble("goalM", 0.0).let { if (it.isNaN()) 0.0 else it }; cueLog.clear() trainVib = p.optBoolean("vib", true); trainVoice = p.optBoolean("voice", true); kmVoice = p.optBoolean("kmVoice", true); voiceName = p.optString("voiceName", "")
     }
     /** Speed over the last ~15 s of fixes (km/h); 0 if no fix for 6 s; null before there are two. */
     @Synchronized fun recentKmh(): Double? {
@@ -409,6 +414,7 @@ object WalkState {
         o.put("spm", liveSpm() ?: JSONObject.NULL)
         o.put("stepSrc", stepSrc())
         o.put("train", trainJson?.let { try { JSObject(it) } catch (e: Exception) { null } } ?: JSONObject.NULL)
+        if (race) { val cl = JSArray(); for (x in cueLog) try { cl.put(JSONArray(x)) } catch (e: Exception) { }; o.put("cues", cl) }
         o.put("stepIssue", if (!stepPerm) "permission" else if (!hasCounter && !hasDetector) "nosensor" else JSONObject.NULL)
         o.put("sats", JSArray().put(satsUsed).put(satsSeen))
         val a = JSArray()
@@ -498,6 +504,7 @@ class WalkService : Service(), LocationListener, SensorEventListener {
             .setContentText(WalkState.line())
             .setOngoing(true).setOnlyAlertOnce(true).setSilent(true)
             .setCategory(NotificationCompat.CATEGORY_WORKOUT)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)           // readable on the lock screen
             .setContentIntent(pi)
             .build()
     }
@@ -526,7 +533,7 @@ class WalkService : Service(), LocationListener, SensorEventListener {
     }
 
     // walk training: a buzz when a block starts, and when you're off its target for 15 s (once a minute at most)
-    private var trainIdx = -1; private var offTicks = 0; private var lastCue = 0L; private var lastKind = ""
+    private var trainIdx = -1; private var offTicks = 0; private var lastCue = 0L; private var lastKind = ""; private var soonIdx = -1; private var lastTired = 0L
     private fun trainBlock(): Pair<Int, Long>? {
         val bl = WalkState.blocks ?: return null; if (bl.isEmpty()) return null
         val sec = WalkState.movingMs() / 1000; var i = 0
@@ -541,11 +548,20 @@ class WalkService : Service(), LocationListener, SensorEventListener {
         if (i != trainIdx) {
             val prevJog = trainIdx >= 0 && trainIdx < bl.size && bl[trainIdx].jog
             val first = trainIdx < 0; trainIdx = i; offTicks = 0
-            if (!first || sec > 5) cue(if (b.jog) "jog" else if (prevJog) "walk" else if (b.kind == "push" || b.kind == "race") "faster" else if (b.kind == "cool" || b.kind == "easy") "easy" else "block")
-            say(b.say)
+            if (!first || sec > 5) cue(if (b.kind == "drink") "drink" else if (b.jog) "jog" else if (prevJog) "walk" else if (b.kind == "push" || b.kind == "race") "faster" else if (b.kind == "cool" || b.kind == "easy") "easy" else "block")
+            say(b.say); if (WalkState.race) WalkState.logCue("say", b.say)
             return
         }
         val into = sec - b.from; val spm = WalkState.liveSpm(); val kmh = WalkState.recentKmh()
+        if (WalkState.race) {
+            // 3 quick buzzes 10 s before you switch between running and walking, or reach a drink
+            val nx = if (i + 1 < bl.size) bl[i + 1] else null
+            if (nx != null && soonIdx != i && nx.from - sec in 1L..10L && (nx.jog != b.jog || nx.kind == "drink")) { soonIdx = i; if (WalkState.trainVib) Cues.buzz(this, "soon"); WalkState.logCue("soon", "") }
+            // running but your steps have dropped well off for 20 s: suggest a walk, at most every 5 minutes (no nagging)
+            if (b.jog && into >= 45 && spm != null && spm < 120) { if (++offTicks >= 20 && now - lastTired > 300_000) { lastTired = now; offTicks = 0; cue("tired", b) } }
+            else offTicks = 0
+            return
+        }
         val stride = if (spm != null && spm >= 40 && kmh != null && kmh > 0.5) kmh / 3.6 * 60 / spm else null
         val c: String? = when {
             b.jog -> if (into >= 15 && (spm == null || spm < 135)) "jog" else null
@@ -563,8 +579,10 @@ class WalkService : Service(), LocationListener, SensorEventListener {
     }
     private fun cue(kind: String, b: WalkState.Block? = null) {
         lastCue = SystemClock.elapsedRealtime(); lastKind = kind; if (WalkState.trainVib) Cues.buzz(this, kind)
+        if (WalkState.race) WalkState.logCue(kind, "")
         if (b == null) return
         say(when (kind) {
+            "tired" -> "You're slowing. Walk a minute, then run easy."
             "faster" -> if (b.cadMin > 0) "Pick up the pace. ${b.cadMin.toInt()} steps a minute." else "A bit faster. ${fmt1(b.kmhMin)} kilometres an hour."
             "longer" -> if (b.kmhMin > 0) "Good rhythm. Now longer steps, for ${fmt1(b.kmhMin)} kilometres an hour." else "Longer steps. Push off from your back foot."
             "jog" -> "Jog now. Light, quick steps."
@@ -621,11 +639,29 @@ class WalkService : Service(), LocationListener, SensorEventListener {
         fun words(t: Long): String { val s = t / 1000; val h = s / 3600; val m = (s % 3600) / 60; val x = s % 60
             return listOfNotNull(if (h > 0) "$h hour" + (if (h > 1) "s" else "") else null, if (m > 0) "$m minute" + (if (m != 1L) "s" else "") else null,
                 if (x > 0 && h == 0L) "$x second" + (if (x != 1L) "s" else "") else null).joinToString(" ") }
+        val g = WalkState.goalM
+        if (WalkState.race && g > 0) {
+            val left = (g - WalkState.distanceM) / 1000
+            val line = "Kilometre $k. ${words(ms)}." + when {
+                left <= 0.05 -> ""
+                left < 1 -> " Less than a kilometre to go. Give it what's left."
+                else -> " " + (if (left >= 10) left.toInt().toString() else String.format(Locale.US, "%.1f", left)) + " kilometres to go." }
+            say(line); WalkState.logCue("km", line)
+            return
+        }
         say("Kilometre $k. ${words(ms)}." + (if (k > 1) " Last kilometre ${words(split)}." else ""))
+    }
+    // race: once, at the full distance
+    private var finished = false
+    private fun finishWatch() {
+        val g = WalkState.goalM; if (!WalkState.race || g <= 0 || WalkState.state != "recording") return
+        if (!finished && WalkState.distanceM >= g) { finished = true; if (WalkState.trainVib) Cues.buzz(this, "jog"); val l = "That's the full distance. Well done!"; say(l); WalkState.logCue("finish", l) }
     }
     private fun trainTitle(): String? {
         val bl = WalkState.blocks ?: return null; val (i, sec) = trainBlock() ?: return null
         val nx = if (i + 1 < bl.size) bl[i + 1].from - sec else -1L
+        val togo = if (WalkState.race && WalkState.goalM > 0) " · " + String.format(Locale.US, "%.1f", Math.max(0.0, (WalkState.goalM - WalkState.distanceM) / 1000)) + " km to go" else ""
+        if (WalkState.race && bl[i].word.isNotEmpty()) return bl[i].word + (if (nx > 0) " · " + String.format(Locale.US, "%d:%02d", nx / 60, nx % 60) + " left" else "") + togo
         if (nx <= 0) return bl[i].label
         val m = nx / 60; val sc = nx % 60
         val left = (if (m > 0) "$m min" + (if (m > 1) "s" else "") else "") + (if (sc > 0) (if (m > 0) " " else "") + "$sc sec" + (if (sc > 1) "s" else "") else "")
@@ -637,6 +673,7 @@ class WalkService : Service(), LocationListener, SensorEventListener {
         try { stepWatch() } catch (e: Exception) { }
         try { trainWatch() } catch (e: Exception) { }
         try { kmWatch() } catch (e: Exception) { }
+        try { finishWatch() } catch (e: Exception) { }
         try { (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).notify(NOTE_ID, note()) } catch (e: Exception) { }
     }
 
@@ -674,7 +711,10 @@ object Cues {
         "faster" to longArrayOf(0, 120, 100, 120, 100, 120),   // 3 quick: pick up the pace
         "longer" to longArrayOf(0, 120, 150, 500),             // short + long: longer steps
         "easy" to longArrayOf(0, 500, 300, 500),               // 2 medium: ease off
-        "block" to longArrayOf(0, 200))                        // a new block starts
+        "block" to longArrayOf(0, 200),
+        "soon" to longArrayOf(0, 80, 120, 80, 120, 80),        // 3 very short: a change in 10 s
+        "drink" to longArrayOf(0, 150, 100, 150, 100, 700),    // 2 short + long: drink
+        "tired" to longArrayOf(0, 500, 300, 500))              // 2 medium: ease off, walk a bit                        // a new block starts
     @Suppress("DEPRECATION")
     fun buzz(c: Context, kind: String) {
         val p = PAT[kind] ?: PAT["block"]!!
