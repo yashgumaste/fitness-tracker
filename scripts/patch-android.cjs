@@ -7,7 +7,7 @@ const run=parseInt(process.env.RUN||'1',10);
 // Manifest
 const mf=path.join(app,'src/main/AndroidManifest.xml');
 let m=fs.readFileSync(mf,'utf8');
-for(const perm of ['android.permission.POST_NOTIFICATIONS','android.permission.VIBRATE','android.permission.RECEIVE_BOOT_COMPLETED','android.permission.WAKE_LOCK','android.permission.REQUEST_INSTALL_PACKAGES','android.permission.ACTIVITY_RECOGNITION',
+for(const perm of ['android.permission.POST_NOTIFICATIONS','android.permission.VIBRATE','android.permission.RECEIVE_BOOT_COMPLETED','android.permission.WAKE_LOCK','android.permission.REQUEST_INSTALL_PACKAGES','android.permission.ACTIVITY_RECOGNITION','com.google.android.gms.permission.ACTIVITY_RECOGNITION',
   'android.permission.ACCESS_FINE_LOCATION','android.permission.ACCESS_COARSE_LOCATION','android.permission.FOREGROUND_SERVICE','android.permission.FOREGROUND_SERVICE_LOCATION']){
   if(!m.includes(perm))m=m.replace('</manifest>',`    <uses-permission android:name="${perm}" />\n</manifest>`);
 }
@@ -181,6 +181,13 @@ if(!m.includes('WaterAlarmReceiver')){
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
+    </application>`);
+  fs.writeFileSync(mf,m);
+}
+// Move reminders: told when a bus/car ride starts and ends (no reminder while travelling)
+m=fs.readFileSync(mf,'utf8');
+if(!m.includes('MoveVehicleReceiver')){
+  m=m.replace('</application>',`        <receiver android:name=".MoveVehicleReceiver" android:exported="false" />
     </application>`);
   fs.writeFileSync(mf,m);
 }

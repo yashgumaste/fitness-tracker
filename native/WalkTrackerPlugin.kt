@@ -165,6 +165,7 @@ class WalkTrackerPlugin : Plugin() {
     fun stop(call: PluginCall) {
         val r = WalkState.status(0); r.put("end", System.currentTimeMillis())
         WalkState.state = "idle"
+        MoveCheck.prefs(context).edit().putLong("movedAt", System.currentTimeMillis()).apply()   // just walked: no "you've been sitting" nudge
         context.stopService(Intent(context, WalkService::class.java))
         call.resolve(r)
     }

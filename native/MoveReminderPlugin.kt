@@ -14,6 +14,12 @@ import android.hardware.SensorManager
 import android.os.Build
 import android.os.PowerManager
 import android.app.KeyguardManager
+import android.content.BroadcastReceiver
+import com.google.android.gms.location.ActivityRecognition
+import com.google.android.gms.location.ActivityTransition
+import com.google.android.gms.location.ActivityTransitionRequest
+import com.google.android.gms.location.ActivityTransitionResult
+import com.google.android.gms.location.DetectedActivity
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -47,6 +53,9 @@ import kotlin.coroutines.resume
  * Any check with real steps since the last one (walking, carrying the phone to another room) restarts
  * the sitting time. It reminds only after the chosen sitting time, with fewer than [MoveCheck.MIN_STEPS]
  * steps in it, when the average weight says you were most likely sitting with the phone.
+ * Never while you're travelling in a vehicle (you can't get up and walk on a bus): the phone's activity
+ * recognition says when a ride starts and ends, and the sitting time starts again once you're off.
+ * A walk recorded in the app, or one that just ended, also counts as getting up.
  */
 @CapacitorPlugin(
     name = "MoveReminder",
@@ -129,7 +138,8 @@ object MoveCheck {
 
     fun schedule(c: Context, on: Boolean) {
         val wm = WorkManager.getInstance(c)
-        if (!on) { wm.cancelUniqueWork(WORK); return }
+        if (!on) { wm.cancelUniqueWork(WORK); MoveVehicle.stop(c); return }
+        MoveVehicle.watch(c)
         val req = PeriodicWorkRequestBuilder<MoveWorker>(15, TimeUnit.MINUTES).build()
         wm.enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.UPDATE, req)
     }
@@ -176,8 +186,11 @@ object MoveCheck {
     suspend fun check(c: Context) {
         val p = prefs(c)
         if (!p.getBoolean("on", false)) return
+        MoveVehicle.watch(c)                                       // (re)start ride detection; cheap, and survives restarts
         val steps = readCounter(c)
         val now = System.currentTimeMillis()
+        // recording a walk in the app right now: that's moving
+        if (WalkState.state == "recording" || WalkState.state == "paused") p.edit().putLong("movedAt", now).apply()
         val mins = p.getInt("mins", 60)
         // samples: [[time, count, sitting weight], ...] for the last few hours
         var samples = try { JSONArray(p.getString("samples", "[]")) } catch (e: Exception) { JSONArray() }
@@ -205,6 +218,8 @@ object MoveCheck {
         if (now - p.getLong("movedAt", 0) < mins * 60_000L) return    // got up recently: not sitting long enough
         if (now - p.getLong("lastAlert", 0) < mins * 60_000L) return  // at most one reminder per sitting
         if (count - base.getLong(1) >= MIN_STEPS) return
+        // on a bus, in a car or a train: no reminder (the sitting time restarts when the ride ends)
+        if (p.getBoolean("inVehicle", false) && now - p.getLong("vehicleAt", 0) < 6 * 3600_000L) return
         // how sure are we that you were sitting with the phone, over the window?
         var sum = 0.0; var n = 0; var used = 0
         for (i in 0 until keep.length()) { val s = keep.getJSONArray(i)
@@ -218,19 +233,19 @@ object MoveCheck {
             ContextCompat.checkSelfPermission(c, Manifest.permission.ACTIVITY_RECOGNITION) != PackageManager.PERMISSION_GRANTED) return null
         val sm = c.getSystemService(Context.SENSOR_SERVICE) as SensorManager
         val sensor = sm.getDefaultSensor(Sensor.TYPE_STEP_COUNTER) ?: return null
-        return withTimeoutOrNull(5000) {
-            suspendCancellableCoroutine<Long> { cont ->
-                val l = object : SensorEventListener {
-                    override fun onSensorChanged(e: SensorEvent) {
-                        sm.unregisterListener(this)
-                        if (cont.isActive) cont.resume(e.values[0].toLong())
-                    }
-                    override fun onAccuracyChanged(s: Sensor?, a: Int) {}
-                }
-                sm.registerListener(l, sensor, SensorManager.SENSOR_DELAY_NORMAL)
-                cont.invokeOnCancellation { sm.unregisterListener(l) }
-            }
+        // Some phones hold steps back for minutes while the screen is off: flush, then take the newest count
+        // over ~2 s, so a walk you just finished is seen (and doesn't get you a "you've been sitting" nudge)
+        var best: Long? = null
+        val l = object : SensorEventListener {
+            override fun onSensorChanged(e: SensorEvent) { val v = e.values[0].toLong(); if (best == null || v > best!!) best = v }
+            override fun onAccuracyChanged(s: Sensor?, a: Int) {}
         }
+        sm.registerListener(l, sensor, SensorManager.SENSOR_DELAY_NORMAL)
+        try { sm.flush(l) } catch (e: Exception) { }
+        val t0 = System.currentTimeMillis()
+        while (System.currentTimeMillis() - t0 < 5000 && (best == null || System.currentTimeMillis() - t0 < 2000)) kotlinx.coroutines.delay(200)
+        sm.unregisterListener(l)
+        return best
     }
 
     fun notify(c: Context, mins: Int, test: Boolean, onPhone: Boolean = false): Boolean {
@@ -262,5 +277,36 @@ class MoveWorker(c: Context, p: WorkerParameters) : CoroutineWorker(c, p) {
     override suspend fun doWork(): Result {
         try { MoveCheck.check(applicationContext) } catch (e: Exception) { }
         return Result.success()
+    }
+}
+
+/** Ride detection with the phone's activity recognition: on a bus, car or train there's no move reminder. */
+object MoveVehicle {
+    private fun pi(c: Context) = PendingIntent.getBroadcast(c, 7102, Intent(c, MoveVehicleReceiver::class.java),
+        PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0))
+    fun watch(c: Context) {
+        if (Build.VERSION.SDK_INT >= 29 &&
+            ContextCompat.checkSelfPermission(c, Manifest.permission.ACTIVITY_RECOGNITION) != PackageManager.PERMISSION_GRANTED) return
+        val t = listOf(DetectedActivity.IN_VEHICLE, DetectedActivity.ON_BICYCLE).flatMap { a ->
+            listOf(ActivityTransition.ACTIVITY_TRANSITION_ENTER, ActivityTransition.ACTIVITY_TRANSITION_EXIT).map {
+                ActivityTransition.Builder().setActivityType(a).setActivityTransition(it).build() } }
+        try { ActivityRecognition.getClient(c).requestActivityTransitionUpdates(ActivityTransitionRequest(t), pi(c)) } catch (e: Exception) { }
+    }
+    fun stop(c: Context) { try { ActivityRecognition.getClient(c).removeActivityTransitionUpdates(pi(c)) } catch (e: Exception) { } }
+}
+
+class MoveVehicleReceiver : BroadcastReceiver() {
+    override fun onReceive(c: Context, i: Intent) {
+        if (!ActivityTransitionResult.hasResult(i)) return
+        val r = ActivityTransitionResult.extractResult(i) ?: return
+        val e = MoveCheck.prefs(c).edit(); val now = System.currentTimeMillis()
+        for (ev in r.transitionEvents) {
+            val enter = ev.transitionType == ActivityTransition.ACTIVITY_TRANSITION_ENTER
+            if (ev.activityType == DetectedActivity.IN_VEHICLE) {
+                e.putBoolean("inVehicle", enter).putLong("vehicleAt", now)
+                if (!enter) e.putLong("movedAt", now)          // off the bus: the sitting time starts again now
+            } else e.putLong("movedAt", now)                    // cycling counts as moving
+        }
+        e.apply()
     }
 }

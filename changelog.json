@@ -2,6 +2,12 @@
   "unreleased": [
     {
       "text": "Rest of today: only suggests meals you haven’t had yet (no second snack once one is logged), lists them in time order, and shows the same “kcal to go” range as the Fuel card."
+    },
+    {
+      "text": "New in How do you feel: Injury / hurt. Say where (knee, ankle, back…), which side, how it happened (fell, twisted…) and whether you can walk on it. If you’re limping or can’t walk, walk training goes easy (no jogs or pace targets) and the coach plans gentle walks only."
+    },
+    {
+      "text": "Move reminders no longer nag you while you’re on a bus, in a car or on a train; the sitting time starts again when you get off. A walk you’ve just finished now always counts as getting up, even on phones that report steps late."
     }
   ],
   "releases": [

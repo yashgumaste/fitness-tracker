@@ -476,6 +476,17 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     await tab(0);await W(300);await p.evaluate(()=>{const b=[...document.querySelectorAll('button')].find(e=>/Burned/.test(e.getAttribute('aria-label')||'')||/In & out/.test(e.getAttribute('aria-label')||''));b&&b.click();});await W(800);
     await p.clock.setFixedTime(new Date('2026-11-09T22:45:00+05:30'));await tab(1);await W(1200);await expect('Kitchen’s closed');
     await p.clock.setFixedTime(t0);await W(300);});
+  await step('Injury: where, side, how, walking; walk training goes easy',async()=>{
+    await p.evaluate(()=>window.__lmLogSymptom('injury'));await W(400);
+    await tab(0);await p.evaluate(()=>document.querySelector('.dock-add').click());await W(600);await click('.x-sheet button','Feeling');await W(600);
+    await p.evaluate(()=>[...document.querySelectorAll('.x-sheet button')].find(e=>/Injury \/ hurt/.test(e.innerText)&&/details|▾|▴/.test(e.innerText)).click());await W(500);
+    for(const c of ['Knee','Left','Fell','Walking with a limp','Moderate'])await click('.x-sheet .x-chip',c);await W(300);
+    await expect('left knee · fell · walking with a limp');await expect('Walk training goes easy');
+    await click('.x-sheet .x-chip','Can’t walk on it');await W(300);await expect('get it checked by a doctor');
+    await close();
+    const pl=await p.evaluate(()=>window.__lmTrainPlan({slot:'morning',indoor:false,ateMin:null,base:{cad:108,kmh:5.2,stride:0.75,min:30},prog:{reps:4,jogSec:90},hurt:{walk:'limp',parts:['knee']}}));
+    if(pl.mode!=='easy'||pl.canJog||pl.blocks.some(b=>b.jog||b.kmhMin||b.cadMin))throw new Error('hurt: walk training should be easy only: '+JSON.stringify(pl).slice(0,300));
+    await p.evaluate(()=>window.__lmLogSymptom('injury',true));await W(300);});
   await step('Walk training: plans and cues',async()=>{
     const r=await p.evaluate(()=>{const P=window.__lmTrainPlan,N=window.__lmTrainNow,base={cad:108,kmh:5.2,stride:0.75,min:30};
       const jog=P({slot:'morning',indoor:false,ateMin:null,base,prog:{reps:4,jogSec:90}});

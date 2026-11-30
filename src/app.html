@@ -1243,6 +1243,7 @@ const SYMPTOMS=[
   {id:'cough',label:'Cough',emoji:'😷',group:'body'},
   {id:'headache',label:'Headache',emoji:'🤕',group:'body'},
   {id:'bodyache',label:'Body ache',emoji:'💢',group:'body'},
+  {id:'injury',label:'Injury / hurt',emoji:'🩹',group:'body'},
   {id:'dizzy',label:'Dizzy',emoji:'💫',group:'body'},
   {id:'energy_low',label:'Low Energy',emoji:'😴',group:'mind'},
   {id:'sleep',label:'Sleepy',emoji:'🥱',group:'mind'},
@@ -1250,8 +1251,26 @@ const SYMPTOMS=[
   {id:'good',label:'Feeling Good',emoji:'✅',group:'mind'},
 ];
 const COUNT_IDS=['loose','vomit'];                       // "how many times" stepper
-const DETAIL_IDS=['fever','cold','throat','cough','headache','bodyache','dizzy','constipation']; // how bad + since
+const DETAIL_IDS=['fever','cold','throat','cough','headache','bodyache','injury','dizzy','constipation']; // how bad + since
 const ILLNESS_IDS=['fever','cold','throat','cough','bodyache','headache'];
+// An injury: where, which side, how it happened, and whether you can walk on it
+const HURT_PARTS=[['head','Head'],['neck','Neck'],['shoulder','Shoulder'],['arm','Arm / elbow'],['wrist','Wrist / hand'],['back','Back'],['chest','Chest / ribs'],
+  ['hip','Hip'],['thigh','Thigh'],['knee','Knee'],['leg','Leg / calf'],['ankle','Ankle'],['foot','Foot / toe']];
+const HURT_SIDES=[['left','Left'],['right','Right'],['both','Both']];
+const HURT_HOW=[['fell','Fell'],['twisted','Twisted'],['bumped','Bumped / hit'],['strain','Strained / pulled'],['cut','Cut / scrape'],['overuse','From exercise']];
+const HURT_WALK=[['ok','Walking fine'],['limp','Walking with a limp'],['cant','Can’t walk on it']];
+const LEG_PARTS=['hip','thigh','knee','leg','ankle','foot','back'];
+function hurtText(e){
+  const parts=(e.parts||[]).map(p=>HURT_PARTS.find(x=>x[0]===p)?.[1].toLowerCase()).filter(Boolean),side=HURT_SIDES.find(x=>x[0]===e.side)?.[1].toLowerCase();
+  return[parts.length?(side&&side!=='both'?side+' ':'')+parts.join(', ')+(side==='both'?' (both sides)':''):null,HURT_HOW.find(x=>x[0]===e.how)?.[1].toLowerCase(),
+    e.walk&&e.walk!=='ok'?HURT_WALK.find(x=>x[0]===e.walk)?.[1].toLowerCase():null].filter(Boolean).join(' · ');
+}
+/** The newest injury from the last 5 days that still affects walking (legs, hips or back, a limp, or can't walk) */
+function walkHurt(log,today){
+  for(let i=0;i<5;i++){const d=calAddDays(today,-i),e=(log[d]||[]).find(x=>x.id==='injury');
+    if(e&&(e.walk==='limp'||e.walk==='cant'||(e.walk!=='ok'&&(e.parts||[]).some(p=>LEG_PARTS.includes(p)))))return{...e,day:d};}
+  return null;
+}
 
 const TIME_OF_DAY=[
   {id:'morning',label:'Morning',emoji:'🌅'},
@@ -1309,6 +1328,7 @@ function symptomText(e,dayKey){
   const sx=SYMPTOMS.find(x=>x.id===e.id);
   let t=sx?.label||e.id;
   if(COUNT_IDS.includes(e.id)&&(e.count||1)>1)t+=' ×'+e.count;
+  if(e.id==='injury'&&hurtText(e))t+=': '+hurtText(e);
   if(e.id!=='pain'&&(e.level||e.temp||e.since)){
     const parts=[];
     if(e.temp)parts.push(e.temp+' °F');
@@ -3102,7 +3122,7 @@ Give a JSON response ONLY (no markdown):
     "Lunch": "<same for lunch>", "Snack": "<same for the snack, or null>", "Dinner": "<same for dinner, e.g. timing or a lighter plate>",
     "walk_morning": "<the morning brisk walk: a target pace in m:ss min/km, steps/min or minutes, from this day's walks>",
     "walk_second": "<a second brisk walk ${(()=>{const W=usualWalks();return W.lunchOff!=null||W.pm==null?'right after lunch (that is when this person takes it)':'later in the day';})()}, only if the plan or this day's steps call for one; else null>",
-    "walk_targets": {"_":"Numbers for the app's walk coaching on ${planDay}: it turns them into blocks with buzz, voice and on-screen cues while walking. From this day's walks, a little better; jogs only for a walk outdoors and not within 90 min of a meal (the after-lunch and night walks follow meals, so pace walking there); fit the race phase if there is one. null for a walk you don't plan.",
+    "walk_targets": {"_":"Numbers for the app's walk coaching on ${planDay}: it turns them into blocks with buzz, voice and on-screen cues while walking. From this day's walks, a little better; jogs only for a walk outdoors and not within 90 min of a meal (the after-lunch and night walks follow meals, so pace walking there); fit the race phase if there is one; if they logged an injury that affects walking (a leg, hip or back, a limp, or can't walk), only easy walks: no jogs, no pace or stride targets. null for a walk you don't plan.",
       "morning": {"min": <total minutes>, "kmh": <target brisk speed>, "cadence": <steps/min>, "stride_cm": <cm>, "jogs": {"count": <n>, "min": <minutes each, or null>, "m": <metres each, or null>} or null} or null,
       "afternoon": <same shape, or null>, "night": <same shape, or null>},
     "keep": [{"at":"morning"|"Breakfast"|"Lunch"|"Snack"|"Dinner"|"evening"|"bedtime","text":"<cheer on one good habit from this day so it happens again, naming it, e.g. 'Yesterday's 60-min walk at 5.1 km/h was your best yet. Same again?'>"}],
@@ -3426,7 +3446,8 @@ Reply ONLY with valid JSON (no markdown):
     if(!base.stride)base.stride=kmPerStep()*1000;
     const wt=(planFor(TODAY)||{}).walk_targets||null,ck={morning:'morning',lunch:'afternoon',evening:'afternoon',dinner:'night'}[slot];
     const coach=wt&&(wt[ck]||(slot==='evening'?wt.night:null))||null;
-    return{today:TODAY,coach,slot,we,indoor:indoorNow!=null?indoorNow:(row.n>=2&&row.indoor>=0.5),ateMin:ate,phase:racePhase(TODAY),race:RACE,base,prog:trainProg(),learned:row.n||0};
+    const hurt=walkHurt(symptomLog,TODAY);
+    return{today:TODAY,coach,slot,we,indoor:indoorNow!=null?indoorNow:(row.n>=2&&row.indoor>=0.5),ateMin:ate,phase:racePhase(TODAY),race:RACE,base,prog:trainProg(),learned:row.n||0,hurt};
   }
   // the training card on the walk screen: this block, time left, what's next, and the cue for right now
   function renderTrainCard(r,now,running,sec){
@@ -6015,7 +6036,7 @@ Reply with ONLY this JSON:
             <PickTime label="From" value={c.start} onChange={v=>setM({start:v})} quick={[['9 AM','09:00'],['10 AM','10:00'],['11 AM','11:00']]}/>
             <PickTime label="Until" value={c.end} onChange={v=>setM({end:v})} quick={[['6 PM','18:00'],['7 PM','19:00'],['8 PM','20:00'],['9 PM','21:00']]}/>
           </div>
-          <div className="x-sub">“Barely moved” means fewer than 60 steps. The nudge comes when you’ve most likely been sitting <i>with</i> your phone: using it, or holding it or carrying it in a pocket. A phone lying flat and still with the screen off might mean you’re away from it, so that counts much less. Getting up and walking a few steps, even carrying the phone to another room, starts the sitting time again. You get at most one nudge per sitting, and Android may delay a check by a few minutes to save battery.
+          <div className="x-sub">“Barely moved” means fewer than 60 steps. The nudge comes when you’ve most likely been sitting <i>with</i> your phone: using it, or holding it or carrying it in a pocket. A phone lying flat and still with the screen off might mean you’re away from it, so that counts much less. Getting up and walking a few steps, even carrying the phone to another room, starts the sitting time again. No nudges while you’re travelling in a bus, car or train; the sitting time starts again when you get off. A walk you’ve just recorded counts as getting up. You get at most one nudge per sitting, and Android may delay a check by a few minutes to save battery.
             {!native?' Works in the Android app.':''}</div>
           {native&&<button className="x-btn outline" onClick={()=>window.LMNative.testMove().then(ok=>showToast(ok?'Test nudge sent':'Notifications are blocked','var(--ok)'))}>Send a test nudge</button>}
         </>}
@@ -6361,7 +6382,7 @@ Reply with ONLY this JSON:
       <div key={e.id} className="x-card" style={{background:'var(--s2)',marginTop:8,padding:open?'14px 16px 16px':'10px 14px'}}>
         <button onClick={()=>setDraft(d=>({...d,open:open?null:e.id}))} style={{display:'flex',alignItems:'center',gap:12,width:'100%',border:'none',background:'transparent',color:'var(--fg)',textAlign:'left',padding:0}}>
           <Shape kind="flower" size={40} fill={sx.id==='good'?'var(--mint-c)':'var(--pink-c)'} font={20}>{sx.emoji}</Shape>
-          <span style={{flex:1,minWidth:0}}><b style={{display:'block'}}>{sx.label}</b><span className="x-sub" style={{fontSize:12}}>{symptomText(e,date).replace(sx.label,'').trim()||'Tap to add details'}</span></span>
+          <span style={{flex:1,minWidth:0}}><b style={{display:'block'}}>{sx.label}</b><span className="x-sub" style={{fontSize:12}}>{symptomText(e,date).replace(sx.label,'').replace(/^:\s*/,'').trim()||'Tap to add details'}</span></span>
           <span style={{color:'var(--fg3)',fontSize:18}}>{open?'▴':'▾'}</span>
         </button>
         {open&&<>
@@ -6373,6 +6394,18 @@ Reply with ONLY this JSON:
                 onChange={ev=>{const v=parseFloat(ev.target.value.replace(',','.'));patch({temp:isNaN(v)?null:v});}}/>
               <b>°F</b>{e.temp?<span className={`x-chip ${e.temp>=100.4?'err':'mint'}`}>{e.temp>=100.4?'Fever':'No fever'}</span>:null}
             </div></>}
+          {e.id==='injury'&&<>{lab('Where')}
+            <div className="x-chips">{HURT_PARTS.map(([id,l])=>{const on=(e.parts||[]).includes(id);return <button key={id} className={`x-chip${on?' on':''}`} onClick={()=>patch({parts:on?(e.parts||[]).filter(x=>x!==id):[...(e.parts||[]),id]})}>{l}</button>;})}</div>
+            {lab('Side')}
+            <div className="x-chips">{HURT_SIDES.map(([id,l])=><button key={id} className={`x-chip${e.side===id?' on':''}`} onClick={()=>patch({side:e.side===id?null:id})}>{l}</button>)}</div>
+            {lab('How it happened')}
+            <div className="x-chips">{HURT_HOW.map(([id,l])=><button key={id} className={`x-chip${e.how===id?' on':''}`} onClick={()=>patch({how:e.how===id?null:id})}>{l}</button>)}</div>
+            {lab('Walking')}
+            <div className="x-chips">{HURT_WALK.map(([id,l])=><button key={id} className={`x-chip${e.walk===id?' on':''}`} onClick={()=>patch({walk:e.walk===id?null:id})}>{l}</button>)}</div>
+            {(e.walk==='cant'||e.level==='severe')&&<div className="x-card" style={{marginTop:10,background:'var(--err-c)',color:'var(--on-err-c)',padding:'10px 14px',fontSize:13.5,lineHeight:1.45}}>
+              If you can’t put weight on it, it’s swelling or bruising badly, or it’s no better in a day or two, get it checked by a doctor: a fall can hide a small fracture.</div>}
+            {(e.walk==='limp'||e.walk==='cant')&&<div className="x-sub" style={{marginTop:8}}>Walk training goes easy (no jogs, no pace targets) until it’s better. Log “Walking fine” when it is.</div>}
+          </>}
           {(DETAIL_IDS.includes(e.id)||e.id==='pain')&&<>{lab('How bad')}
             <div className="x-chips">{PAIN_LEVELS.map(l=><button key={l.id} className={`x-chip${e.level===l.id?' on':''}`} onClick={()=>patch({level:e.level===l.id?null:l.id})}>{l.label}</button>)}</div>
             {lab('Started')}
@@ -7766,6 +7799,10 @@ function trainPlan(ctx){
   const outdoor=!ctx.indoor,ate=ctx.ateMin!=null&&ctx.ateMin<90,ph=ctx.phase,r=ctx.race;
   const tg=(c,k,s)=>({cadMin:c?Math.round(c):null,kmhMin:outdoor&&k?+k.toFixed(1):null,strideMin:outdoor&&s?+s.toFixed(2):null});
   const canJog=outdoor&&!ate&&(ctx.slot==='morning'||(b.jogShare||0)>0.2||(r&&r.how!=='walk'));
+  // hurt (a leg, hip or back, or walking with a limp): an easy walk only, whatever the coach or a race says
+  if(ctx.hurt&&ctx.hurt.walk!=='ok'){
+    add(Math.min(len,20)*60,'easy',ctx.hurt.walk==='cant'?'Rest it: only walk if it doesn’t hurt':'Easy walk: go gently on it',{cadMax:cad});
+    return{mode:'easy',why:'You’re hurt'+(hurtText(ctx.hurt)?' ('+hurtText(ctx.hurt)+')':'')+': no jogs or pace targets until it’s better.',blocks:withSay(out,ctx),canJog:false};}
   // the days around a race: easy, nothing to push
   if(ph==='load'||ph==='eve'||ph==='race'||ph==='recover'){
     add(len*60,'easy',ph==='recover'?'Easy recovery walk':'Easy walk: save it for the race',{cadMax:cad+4});
