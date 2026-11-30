@@ -1,5 +1,9 @@
 {
-  "unreleased": [],
+  "unreleased": [
+    {
+      "text": "Rest of today: only suggests meals you haven’t had yet (no second snack once one is logged), lists them in time order, and shows the same “kcal to go” range as the Fuel card."
+    }
+  ],
   "releases": [
     {
       "version": "1.67",

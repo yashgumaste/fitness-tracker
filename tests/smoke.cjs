@@ -52,7 +52,7 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
         text:async()=>JSON.stringify({error:{message:'This model is currently experiencing high demand.'}}),json:async()=>({}),clone(){return this;}};
       if(/Split each meal/.test(body))return reply('[]');
       if(/Rest of today plan/.test(body)){window.__rodCalls=(window.__rodCalls||0)+1;return reply(JSON.stringify({headline:'Protein-first dinner, light and early',
-        meals:[{meal:'Dinner',by:'8:30 PM',eat:'2 chapati, 1 katori dal, 1 katori paneer bhurji, salad',kcal:620,protein:34}],tip:'Have a glass of buttermilk if hungry later'}));}
+        meals:[{meal:'Dinner',by:'8:30 PM',eat:'2 chapati, 1 katori dal, 1 katori paneer bhurji, salad',kcal:620,protein:34},{meal:'Snack',by:'6:00 PM',eat:'1 katori paneer bhurji with 1 chapati',kcal:250,protein:16}],tip:'Have a glass of buttermilk if hungry later'}));}
       if(/reviewing one whole day/.test(body))return reply(JSON.stringify({rating:'✅ Solid',summary:'A steady day.',food_insight:'Protein was low at lunch.',walk_insight:null,workout_insight:null,body_insight:'Slept well.',top_win:'Good sleep.',focus_next:'Add dal at dinner.',recovery_tip:'Drink water early.',tomorrow:{Breakfast:'Protein first: 2 boiled eggs with 1 chapati.',Lunch:window.__lunchTip||null,Snack:null,Dinner:'Dinner by 8 PM, half the rice.',walk_morning:'Aim for 11:30 min/km at 105 steps a minute.',walk_second:'A 20-minute brisk walk after tea.',keep:[{at:'Lunch',text:'Yesterday’s dal-and-sabji lunch was spot on. Same again?'}],water:'500 ml before 10 AM this time.',move:'Yesterday’s walk was great. Stand up and keep it rolling.'}}));
       // the free AI sometimes answers in words: first reply prose, the retry wraps JSON in a sentence
       if(/cabbage rice/.test(body)){window.__jsonMode=/responseMimeType|nutrition data API/.test(body);
@@ -463,6 +463,11 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     await tab(1);await W(300);await p.evaluate(()=>{window.dispatchEvent(new Event('lm-resume'));});
     for(let i=0;i<20&&!(await has('paneer bhurji'));i++)await W(300);
     await expect('Rest of today');await expect('paneer bhurji');await expect('From the coach');
+    // only meals still ahead (no second snack once one is logged), earliest first
+    const rm=await p.evaluate(()=>{const F=window.__lmRodMeals,L=[{meal:'Dinner',by:'9:00 PM'},{meal:'Snack',by:'8:00 PM'},{meal:'Breakfast',by:'9:00 AM'},{meal:'Dinner',by:'10 PM'}];
+      return[F(L,[{meal:'Dinner',at:1260}]).map(x=>x.meal).join(),F(L,[{meal:'Snack',at:1200},{meal:'Dinner',at:1260}]).map(x=>x.meal).join()];});
+    if(rm[0]!=='Dinner'||rm[1]!=='Snack,Dinner')throw new Error('rest-of-day meals: '+rm.join(' | '));
+    if(!/–[\d,]+ kcal more|kcal over|in range/.test(await p.evaluate(()=>document.querySelector('[data-rod]').innerText)))throw new Error('rest of today should say a range, like the Fuel card');
     const n0=await p.evaluate(()=>window.__rodCalls||0);await p.click('[aria-label="Refresh suggestions"]');await W(1500);
     if(await p.evaluate(()=>window.__rodCalls||0)<=n0)throw new Error('refresh did not ask the coach again');
     const snap=await p.evaluate(()=>window.__lmWidgetSnap());

@@ -4375,6 +4375,14 @@ Reply ONLY with valid JSON (no markdown):
   // the coach's suggestions come in the background and are redone whenever a meal is logged (or a meal time passes). ──
   const [rodBusy,setRodBusy]=useState(false);
   const rodFail=useRef('');
+  // the coach's suggestions, kept to the meals still ahead (no second snack once one's logged), in time order
+  function rodMeals(list,ahead){
+    const ok=new Map(ahead.map(a=>[a.meal,a.at]));
+    const byM=x=>{const m=/(\d{1,2})(?::(\d\d))?\s*([AP]M)/i.exec(x.by||'');return m?(+m[1]%12+(/p/i.test(m[3])?12:0))*60+(+m[2]||0):ok.get(x.meal)||0;};
+    const seen=new Set();
+    return list.filter(x=>x&&ok.has(x.meal)&&!seen.has(x.meal)&&seen.add(x.meal)).sort((a,b)=>byM(a)-byM(b));
+  }
+  if(typeof window!=='undefined')window.__lmRodMeals=(l,a)=>rodMeals(l,a);   // for the tests
   function rodNumbers(){
     const m=macrosOf(TODAY),eat=Math.round(m.cal),pro=Math.round(m.pro),lo=GOALS.calories.min,hi=GOALS.calories.max,mid=Math.round((lo+hi)/2);
     const nd=new Date(),nowM=nd.getHours()*60+nd.getMinutes(),U=usualTimes(),we=isWeekend(TODAY);
@@ -4404,13 +4412,13 @@ ${ents.length?ents.map(fmtE).join('\n'):'nothing yet'}
 - Daily target: ${n.lo}–${n.hi} kcal (goal: ${profile.goal||'lose'} fat, keeping muscle), protein ${GOALS.protein.target} g, carbs ~${MACRO_T.carbs} g, fat ~${MACRO_T.fat} g.
 - Left to eat: about ${n.loLeft}–${n.hiLeft} kcal${n.over?` (already ${n.over} kcal over the top of the target)`:''} and ${n.proLeft} g protein.
 - Burned so far today: ${n.burned} kcal. Resting burn is ${Math.round(bmrOf(TODAY))} kcal for the whole day; never suggest ending the day below it.
-- Meals still ahead and roughly when: ${n.ahead.map(a=>`${a.meal} ~${fmt12(m2hm(a.at))}`).join(', ')}.
+- Meals still ahead and roughly when: ${n.ahead.map(a=>`${a.meal} ~${fmt12(m2hm(a.at))}`).join(', ')}. Suggest ONLY these, one each, in this order${MEAL_TYPES.filter(t=>!n.ahead.some(a=>a.meal===t)&&(dietGrouped[TODAY]||[]).some(e=>e.mealType===t)).length?` (${MEAL_TYPES.filter(t=>!n.ahead.some(a=>a.meal===t)&&(dietGrouped[TODAY]||[]).some(e=>e.mealType===t)).join(', ').toLowerCase()} already eaten: don't suggest another)`:''}. Their kcal should add up to ${n.loLeft}–${n.hiLeft}.
 - Foods they often eat: ${fav||'typical Indian home food'}.${plan?`\n- The coach's plan for today: ${Object.entries(plan).filter(([k,v])=>typeof v==='string'&&MEAL_TYPES.includes(k)).map(([k,v])=>k+': '+v).join(' | ')}`:''}${syms?`\n- Feeling today: ${syms}. Suit the food to it.`:''}${raceCtx(TODAY)?'\n'+raceCtx(TODAY):''}
 Rules: Indian home food they can actually get; specific amounts (e.g. "2 chapati, 1 katori dal, 1 katori paneer bhurji"); protein first; lighter and earlier for dinner; if they're far under target, say to eat enough rather than skip; if already over, keep the rest small and filling. Split the remaining calories sensibly over the meals ahead.
 Reply with ONLY this JSON:
 {"headline":"one short line (max 70 chars) on the rest of the day","meals":[{"meal":"Dinner","by":"8:30 PM","eat":"what and how much (max 90 chars)","kcal":450,"protein":30}],"tip":"one short practical tip (max 80 chars) or null"}`;
       const raw=await callAI(prompt,700,'fast',true);const j=JSON.parse(raw);
-      const meals=(Array.isArray(j.meals)?j.meals:[]).filter(x=>x&&x.eat).slice(0,4).map(x=>({meal:String(x.meal||'Meal'),by:String(x.by||''),eat:String(x.eat),kcal:Math.round(+x.kcal||0),protein:Math.round(+x.protein||0)}));
+      const meals=rodMeals((Array.isArray(j.meals)?j.meals:[]).filter(x=>x&&x.eat),n.ahead).slice(0,4).map(x=>({meal:String(x.meal||'Meal'),by:String(x.by||''),eat:String(x.eat),kcal:Math.round(+x.kcal||0),protein:Math.round(+x.protein||0)}));
       if(!meals.length)throw new Error('no meals');
       setPrefs(p=>({...p,rod:{date:TODAY,sig,at:Date.now(),headline:String(j.headline||'').slice(0,90),meals,tip:j.tip?String(j.tip).slice(0,100):null}}));
     }catch(e){rodFail.current=sig;}
@@ -4418,8 +4426,9 @@ Reply with ONLY this JSON:
   }
   function renderRestOfDay(){
     const n=rodN;if(!n)return null;
-    const fresh=rodCur&&rodCur.sig===rodSig,show=rodCur&&rodCur.meals&&rodCur.meals.length?rodCur:null;
-    const big=n.over?`${fmtN(n.over)} kcal over`:n.loLeft>0?`~${fmtN(n.left)} kcal more`:'You’re in range';
+    const fresh=rodCur&&rodCur.sig===rodSig,showMeals=rodCur&&rodCur.meals?rodMeals(rodCur.meals,n.ahead):[],show=showMeals.length?{...rodCur,meals:showMeals}:null;
+    // the same "to go" as the Fuel card: up to the bottom of the target, then how far you can go
+    const big=n.over?`${fmtN(n.over)} kcal over`:n.loLeft>0?`${fmtN(n.loLeft)}–${fmtN(n.hiLeft)} kcal more`:'You’re in range';
     const sub=n.over?'Keep anything else small: fruit, buttermilk, salad.':n.loLeft>0?`to land in ${fmtN(n.lo)}–${fmtN(n.hi)} kcal${n.proLeft?` · ${n.proLeft} g protein to go`:' · protein done ✓'}`:`${n.hiLeft?`up to ${fmtN(n.hiLeft)} kcal more is fine`:'that’s the day done'}${n.proLeft?` · ${n.proLeft} g protein to go`:''}`;
     return(<div className="x-card sb" data-rod="" style={{display:'flex',flexDirection:'column',gap:12}}>
       <div style={{display:'flex',alignItems:'center',gap:10}}>
