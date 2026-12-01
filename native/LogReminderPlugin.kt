@@ -33,7 +33,7 @@ import org.json.JSONObject
 class LogReminderPlugin : Plugin() {
     private var pending: String? = null
 
-    override fun load() { check(activity?.intent) }
+    override fun load() { check(activity?.intent); try { UpdateCheck.schedule(context) } catch (e: Exception) { } }   // and the "update ready" check
 
     override fun handleOnNewIntent(intent: Intent) { super.handleOnNewIntent(intent); check(intent) }
 

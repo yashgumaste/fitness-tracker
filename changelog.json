@@ -14,6 +14,9 @@
     },
     {
       "text": "A race-mode recording is saved under the race’s name with a 🏁 (a rehearsal as “Rehearsal · race name”), not “Afternoon stroll”, and only the part you recorded in race mode. The list of cues after it is tidier: one line per moment, times as 1:51."
+    },
+    {
+      "text": "A notification tells you when a new version is ready, even with the app closed (checked every few hours, once per version). Tap it to go straight to About & updates and install."
     }
   ],
   "releases": [

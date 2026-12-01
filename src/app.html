@@ -4399,6 +4399,7 @@ Reply ONLY with valid JSON (no markdown):
   const logOpenRef=useRef(null);
   logOpenRef.current=k=>{setTab('home');window.scrollTo(0,0);
     if(k==='bedtime'||k==='home')return;
+    if(k==='update'){setTab('settings');setSettingsPage('app');return;}   // "Update ready" notification
     if(k==='coach'){openCoach(TODAY,!(prefs.coach||{})[TODAY]);return;}
     if(k==='walk'){startRecording('walk');return;}
     // home-screen widgets: open their page

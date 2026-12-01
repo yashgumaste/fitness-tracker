@@ -361,6 +361,10 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     const ft=await p.evaluate(()=>document.querySelector('.x-sheet-foot').innerText.trim());
     if(/^0|\b0\b/.test(ft))throw new Error('stray 0 in the sleep sheet footer: '+ft);
     await close();});
+  await step('"Update ready" notification tapped: opens About & updates',async()=>{
+    await p.evaluate(()=>window.__lmLogOpen('update'));await W(600);
+    if(!(await p.$('[aria-label="Back to settings"]')))throw new Error('should open a settings page');await expect('Version');
+    await p.click('[aria-label="Back to settings"]');await W(300);await tab(0);});
   await step('Log food with AI',async()=>{await tab(0);await p.evaluate(()=>document.querySelector('.dock-add').click());await W();
     // logged straight away; the macros follow when the AI answers
     await p.evaluate(()=>{window.__slowAI=true;});

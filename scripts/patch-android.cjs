@@ -101,6 +101,7 @@ fs.copyFileSync(path.join(__dirname,'..','native','WaterReminderPlugin.kt'),path
 fs.copyFileSync(path.join(__dirname,'..','native','WalkTrackerPlugin.kt'),path.join(javaDir,'WalkTrackerPlugin.kt'));
 fs.copyFileSync(path.join(__dirname,'..','native','DriveBackupPlugin.kt'),path.join(javaDir,'DriveBackupPlugin.kt'));
 fs.copyFileSync(path.join(__dirname,'..','native','LogReminderPlugin.kt'),path.join(javaDir,'LogReminderPlugin.kt'));
+fs.copyFileSync(path.join(__dirname,'..','native','UpdateCheck.kt'),path.join(javaDir,'UpdateCheck.kt'));
 fs.copyFileSync(path.join(__dirname,'..','native','WidgetPlugin.kt'),path.join(javaDir,'WidgetPlugin.kt'));
 const ma=path.join(javaDir,'MainActivity.java');
 let j=fs.readFileSync(ma,'utf8');
