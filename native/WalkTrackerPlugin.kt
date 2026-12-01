@@ -449,7 +449,16 @@ class WalkService : Service(), LocationListener, SensorEventListener {
         }
     } else null
     private val handler = Handler(Looper.getMainLooper())
-    private val tick = object : Runnable { override fun run() { update(); handler.postDelayed(this, 5000) } }
+    // every 5 s; every 1 s with training or race cues, so a change is cued on time. With cues on, a partial wake lock keeps
+    // this running with the screen off (otherwise the phone can doze between GPS fixes and the cues come late or not at all)
+    private var wake: android.os.PowerManager.WakeLock? = null
+    private val tick = object : Runnable { override fun run() {
+        update()
+        val cues = WalkState.blocks != null && WalkState.state != "idle"
+        try { if (cues && wake == null) wake = (getSystemService(Context.POWER_SERVICE) as android.os.PowerManager)
+                .newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "lm:walkcues").apply { setReferenceCounted(false); acquire(6 * 3600_000L) }
+              else if (!cues && wake != null) { wake?.release(); wake = null } } catch (e: Exception) { }
+        handler.postDelayed(this, if (cues) 1000 else 5000) } }
 
     companion object {
         const val NOTE_ID = 7400
@@ -575,7 +584,7 @@ class WalkService : Service(), LocationListener, SensorEventListener {
             else -> null
         }
         if (c == null) { offTicks = 0; return }
-        if (++offTicks >= 3 && now - lastCue > 60_000) { cue(c, b); offTicks = 0 }
+        if (++offTicks >= 15 && now - lastCue > 60_000) { cue(c, b); offTicks = 0 }   // off target for 15 s (1 tick a second)
     }
     private fun cue(kind: String, b: WalkState.Block? = null) {
         lastCue = SystemClock.elapsedRealtime(); lastKind = kind; if (WalkState.trainVib) Cues.buzz(this, kind)
@@ -693,6 +702,7 @@ class WalkService : Service(), LocationListener, SensorEventListener {
     override fun onAccuracyChanged(s: Sensor?, a: Int) {}
 
     override fun onDestroy() {
+        try { wake?.release(); wake = null } catch (e: Exception) { }
         handler.removeCallbacks(tick)
         try { tts?.stop(); tts?.shutdown(); tts = null; unduck() } catch (e: Exception) { }
         try { (getSystemService(Context.LOCATION_SERVICE) as LocationManager).removeUpdates(this) } catch (e: Exception) { }
@@ -722,7 +732,11 @@ object Cues {
             val v: Vibrator? = if (Build.VERSION.SDK_INT >= 31) (c.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager).defaultVibrator
                 else c.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
             if (v == null || !v.hasVibrator()) return
-            if (Build.VERSION.SDK_INT >= 26) v.vibrate(VibrationEffect.createWaveform(p, -1)) else v.vibrate(p, -1)
+            // as an alarm vibration: Android (and Samsung's vibration settings) can drop an ordinary vibration from an
+            // app that isn't on screen, which is the whole point of these cues
+            val aa = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
+            if (Build.VERSION.SDK_INT >= 33) v.vibrate(VibrationEffect.createWaveform(p, -1), android.os.VibrationAttributes.createForUsage(android.os.VibrationAttributes.USAGE_ALARM))
+            else if (Build.VERSION.SDK_INT >= 26) v.vibrate(VibrationEffect.createWaveform(p, -1), aa) else v.vibrate(p, -1, aa)
         } catch (e: Exception) { }
     }
 }
