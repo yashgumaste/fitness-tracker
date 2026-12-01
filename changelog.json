@@ -1,5 +1,9 @@
 {
-  "unreleased": [],
+  "unreleased": [
+    {
+      "text": "Fixed a stray “0” next to Save on the Sleep sheet (and the same slip on the walk and weight sheets) when nothing was saved yet for that day."
+    }
+  ],
   "releases": [
     {
       "version": "1.73",

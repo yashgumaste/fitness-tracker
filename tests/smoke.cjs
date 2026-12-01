@@ -356,6 +356,11 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     const tms=await p.evaluate(()=>[...document.querySelectorAll('.tm')].map(e=>e.innerText).join('|'));
     if(!/Afternoon/.test(tms))throw new Error('the timeline should show "Afternoon" for the body ache, not a time: '+tms);
     await p.evaluate(()=>window.__lmLogSymptom('bodyache',true));await W(300);});
+  await step('Sleep sheet with no sleep saved: no stray 0 by Save',async()=>{
+    await p.evaluate(()=>window.__lmLogOpen('sleep'));await W(600);
+    const ft=await p.evaluate(()=>document.querySelector('.x-sheet-foot').innerText.trim());
+    if(/^0|\b0\b/.test(ft))throw new Error('stray 0 in the sleep sheet footer: '+ft);
+    await close();});
   await step('Log food with AI',async()=>{await tab(0);await p.evaluate(()=>document.querySelector('.dock-add').click());await W();
     // logged straight away; the macros follow when the AI answers
     await p.evaluate(()=>{window.__slowAI=true;});

@@ -6795,7 +6795,7 @@ Reply with ONLY this JSON:
       foot=<button className="x-btn" style={{background:'var(--sky)',color:'var(--bg)'}} onClick={()=>{addWater(date,sel,hm);close();}}>Log {selWord} · {fmt12(shown)}</button>;
     }
     else if(s.type==='sleep'){
-      const date=s.date;const has=sleepMin(sleepLog[date]);
+      const date=s.date;const has=sleepMin(sleepLog[date])>0;
       const m=walkMinutes(d.bed,d.wake);
       title='Sleep';sub=`Night before ${dateLong(date)}`;
       lead=<Shape kind="clover" size={52} fill="var(--night-c)" color="var(--on-sky-c)" font={24}>😴</Shape>;
@@ -6881,7 +6881,7 @@ Reply with ONLY this JSON:
         <button className="x-btn" onClick={save}>Save nap</button></>;
     }
     else if(s.type==='steps'){
-      const date=s.date;const has=walkLog[date]?.dayTotal;
+      const date=s.date;const has=!!walkLog[date]?.dayTotal;
       title='Phone steps';sub=`Whole-day total for ${dateNice(date)}`;
       lead=<Shape kind="cookie12" size={52} fill="var(--pri-c)" font={24}>📱</Shape>;
       const save=()=>{const v=String(d.v||'').replace(/[^0-9]/g,'');patchWalk(date,null,{dayTotal:v});showToast('Day steps saved','var(--ok)');close();};
@@ -6891,7 +6891,7 @@ Reply with ONLY this JSON:
       foot=<>{has&&delBtn('Delete',()=>{deleteWalk(date,null);close();})}<button className="x-btn" disabled={!d.v} onClick={save}>Save</button></>;
     }
     else if(s.type==='weight'){
-      const date=s.date;const has=weightLog[date];
+      const date=s.date;const has=!!weightLog[date];
       const prevK=Object.keys(weightLog).filter(k=>weightLog[k]&&k<date).sort().pop();
       title='Weight';sub=dateLong(date);
       lead=<Shape kind="cookie4" size={52} fill="var(--violet-c)" font={24}>⚖️</Shape>;
