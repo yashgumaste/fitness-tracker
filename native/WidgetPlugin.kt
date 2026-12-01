@@ -191,7 +191,7 @@ object Widgets {
         for ((k, cls) in KINDS) try { for (id in m.getAppWidgetIds(ComponentName(c, cls))) draw(c, m, id, k) } catch (e: Exception) { }
     }
 
-    fun draw(c: Context, m: AppWidgetManager, id: Int, kind: String) {
+    @Synchronized fun draw(c: Context, m: AppWidgetManager, id: Int, kind: String) {
         try {
             val o = m.getAppWidgetOptions(id)
             // on a phone held upright the widget is its narrowest width and tallest height
@@ -200,16 +200,20 @@ object Widgets {
             if (w < 30 || h < 30) { w = if (kind == "io") 184f else 184f; h = 184f }
             val dm = c.resources.displayMetrics
             var k = dm.density
-            val maxPx = 1_600_000f
+            val maxPx = 1_000_000f                                   // two pictures (dark and light) per widget
             if (w * h * k * k > maxPx) k = kotlin.math.sqrt(maxPx / (w * h))
-            val bmp = Bitmap.createBitmap((w * k).roundToInt().coerceAtLeast(1), (h * k).roundToInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
-            val cv = Canvas(bmp); cv.scale(k, k)
             val radius = if (Build.VERSION.SDK_INT >= 31) try { c.resources.getDimension(android.R.dimen.system_app_widget_background_radius) / dm.density } catch (e: Exception) { 24f } else 24f
             val md = model(c)
-            val desc = Draw(cv, md, w, h, radius.coerceIn(12f, 32f)).widget(kind)
             val rv = RemoteViews(c.packageName, R.layout.lm_widget)
-            rv.setImageViewBitmap(R.id.lm_img, bmp)
-            rv.setContentDescription(R.id.lm_img, desc)
+            for (lt in listOf(false, true)) {
+                val bmp = Bitmap.createBitmap((w * k).roundToInt().coerceAtLeast(1), (h * k).roundToInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+                val cv = Canvas(bmp); cv.scale(k, k)
+                C.light = lt
+                val desc = try { Draw(cv, md, w, h, radius.coerceIn(12f, 32f)).widget(kind) } finally { C.light = false }
+                val img = if (lt) R.id.lm_img_l else R.id.lm_img
+                rv.setImageViewBitmap(img, bmp)
+                rv.setContentDescription(img, desc)
+            }
             rv.setOnClickPendingIntent(R.id.lm_root, open(c, kind))
             m.updateAppWidget(id, rv)
         } catch (e: Exception) { android.util.Log.w("Widgets", "draw $kind", e) }
@@ -313,26 +317,40 @@ object Widgets {
     }
 }
 
-/** The app's colours (dark theme). */
+/** The app's colours. Every widget is drawn twice, dark and light; the home screen shows the one that
+ *  matches the phone's dark/light mode (layout and layout-night), so it switches by itself. */
 object C {
-    const val BG = 0xFF131B1D.toInt(); const val S3 = 0xFF1C2628.toInt(); const val S4 = 0xFF263235.toInt()
-    const val FG = 0xFFEAFEFE.toInt(); const val FG2 = 0xFFA4BEC0.toInt(); const val FG3 = 0xFF6F888A.toInt(); const val LINE = 0xFF2B3B3E.toInt()
-    const val MINT = 0xFF5CF2A6.toInt(); const val MINT_C = 0xFF00391F.toInt()
-    const val AMBER = 0xFFFFC247.toInt(); const val AMBER_C = 0xFF463000.toInt(); const val ON_AMBER_C = 0xFFFFE5B0.toInt(); const val REST = 0xFF8A6A2C.toInt()
-    const val VIOLET = 0xFFB9A2FF.toInt(); const val PINK = 0xFFFF6FD1.toInt(); const val ERR = 0xFFFF6B6B.toInt(); const val SKY = 0xFF7AB8FF.toInt()
-    const val BAR = 0xFF3A5154.toInt()
-    /** a of colour x over black (the app's color-mix(x, #000)) */
+    @Volatile var light = false
+    private fun t(d: Long, l: Long) = (if (light) l else d).toInt()
+    val BG get() = t(0xFF131B1D, 0xFFF6FAFA); val S3 get() = t(0xFF1C2628, 0xFFE6EEEE); val S4 get() = t(0xFF263235, 0xFFD5E1E2)
+    val FG get() = t(0xFFEAFEFE, 0xFF0C1A1C); val FG2 get() = t(0xFFA4BEC0, 0xFF3D5154); val FG3 get() = t(0xFF6F888A, 0xFF677B7E); val LINE get() = t(0xFF2B3B3E, 0xFFC5D2D3)
+    val MINT get() = t(0xFF5CF2A6, 0xFF00764A); val MINT_C get() = t(0xFF00391F, 0xFFB2F5CF)
+    val AMBER get() = t(0xFFFFC247, 0xFFB57700); val AMBER_C get() = t(0xFF463000, 0xFFFFDFA6); val ON_AMBER_C get() = t(0xFFFFE5B0, 0xFF2B1A00); val REST get() = t(0xFF8A6A2C, 0xFFE2C68A)
+    val REST_LATER get() = t(0xFF2A2416, 0xFFF3EAD5)
+    val VIOLET get() = t(0xFFB9A2FF, 0xFF5B3FD0); val PINK get() = t(0xFFFF6FD1, 0xFFB3207D); val ERR get() = t(0xFFFF6B6B, 0xFFBA1A1A); val SKY get() = t(0xFF7AB8FF, 0xFF1F63B0)
+    val BAR get() = t(0xFF3A5154, 0xFFAFC0C1)
+    /** a of colour x over black in the dark (the app's color-mix(x, #000)); over white in the light */
     fun dim(x: Int, a: Double): Int {
-        val r = ((x shr 16 and 255) * a).roundToInt(); val g = ((x shr 8 and 255) * a).roundToInt(); val b = ((x and 255) * a).roundToInt()
-        return (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+        val bg = if (light) 255.0 else 0.0
+        fun ch(v: Int) = (v * a + bg * (1 - a)).roundToInt().coerceIn(0, 255)
+        return (0xFF shl 24) or (ch(x shr 16 and 255) shl 16) or (ch(x shr 8 and 255) shl 8) or ch(x and 255)
     }
+    /** In the light: the accent darkened until it reads on white (as the app does) */
+    fun onWhite(x: Int): Int {
+        if (!light) return x
+        val hsv = FloatArray(3); android.graphics.Color.colorToHSV(x, hsv); var c = x
+        while (lum(c) > 0.17 && hsv[2] > 0.15f) { hsv[2] -= 0.02f; c = android.graphics.Color.HSVToColor(hsv) }
+        return c
+    }
+    private fun lum(c: Int): Double { fun f(v: Int): Double { val s = v / 255.0; return if (s <= 0.03928) s / 12.92 else Math.pow((s + 0.055) / 1.055, 2.4) }
+        return 0.2126 * f(c shr 16 and 255) + 0.7152 * f(c shr 8 and 255) + 0.0722 * f(c and 255) }
 }
 
 /** Draws one widget at its size (in dp). Layouts follow the mockups; sizes in between stretch the nearest one. */
 class Draw(private val cv: Canvas, private val m: Widgets.Model, private val W0: Float, private val H0: Float, private val radius: Float) {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private var W = W0; private var H = H0
-    private val acc = m.accent; private val accC = C.dim(m.accent, 0.3)
+    private val acc = C.onWhite(m.accent); private val accC = C.dim(acc, if (C.light) 0.2 else 0.3)
 
     private fun face(w: Int): Typeface = if (Build.VERSION.SDK_INT >= 28) Typeface.create(Typeface.SANS_SERIF, w, false)
         else Typeface.create(Typeface.SANS_SERIF, if (w >= 600) Typeface.BOLD else Typeface.NORMAL)
@@ -519,7 +537,7 @@ class Draw(private val cv: Canvas, private val m: Widgets.Model, private val W0:
         val restH = m.restDay / 24.0; val perStep = if (m.steps > 0) (m.walkKcal + m.everyday).toDouble() / m.steps else 0.0
         val moves = DoubleArray(24) { m.hours[it] * perStep }; val top = restH + max(1.0, moves.maxOrNull() ?: 1.0)
         val step = w / 24; val bw = step * 0.62f
-        for (i in 0..23) { val fut = i > m.nowH; val rh = (restH / top * h).toFloat(); fill(x + i * step, y + h - rh, bw, rh, 2f, if (fut) 0xFF2A2416.toInt() else C.REST)
+        for (i in 0..23) { val fut = i > m.nowH; val rh = (restH / top * h).toFloat(); fill(x + i * step, y + h - rh, bw, rh, 2f, if (fut) C.REST_LATER else C.REST)
             if (!fut && moves[i] > 0.5) { val mh = (moves[i] / top * h).toFloat(); fill(x + i * step, y + h - rh - mh - 1.5f, bw, mh, 2f, C.AMBER) } }
     }
     private fun weekBars(x: Float, y: Float, w: Float) {

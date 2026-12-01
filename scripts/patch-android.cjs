@@ -211,14 +211,19 @@ const WIDGETS=[['StepsWidget','Steps',2,2,40,40,'steps'],['BurnWidget','Calories
   ['FoodWidget','Calories eaten',2,2,40,40,'food'],['InOutWidget','In & out',4,2,110,110,'io'],
   ['InTodayWidget','In & out today',2,2,40,40,'today'],['EatWidget','What to eat',4,2,40,40,'eat']];
 {const res=path.join(app,'src/main/res');
-  for(const d of ['layout','xml','drawable-nodpi'])fs.mkdirSync(path.join(res,d),{recursive:true});
-  fs.writeFileSync(path.join(res,'layout','lm_widget.xml'),`<?xml version="1.0" encoding="utf-8"?>
+  for(const d of ['layout','layout-night','xml','drawable-nodpi'])fs.mkdirSync(path.join(res,d),{recursive:true});
+  // two pictures, dark (lm_img) and light (lm_img_l): the phone's dark/light mode picks the layout, so widgets switch by themselves
+  const wl=night=>`<?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/lm_root"
     android:layout_width="match_parent" android:layout_height="match_parent">
     <ImageView android:id="@+id/lm_img" android:layout_width="match_parent" android:layout_height="match_parent"
-        android:scaleType="fitCenter" android:importantForAccessibility="yes" />
+        android:scaleType="fitCenter" android:importantForAccessibility="yes" android:visibility="${night?'visible':'gone'}" />
+    <ImageView android:id="@+id/lm_img_l" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:scaleType="fitCenter" android:importantForAccessibility="yes" android:visibility="${night?'gone':'visible'}" />
 </FrameLayout>
-`);
+`;
+  fs.writeFileSync(path.join(res,'layout','lm_widget.xml'),wl(false));
+  fs.writeFileSync(path.join(res,'layout-night','lm_widget.xml'),wl(true));
   for(const [cls,label,cw,ch,rw,rh,key] of WIDGETS){
     const pv=path.join(__dirname,'..','native','widgets',key+'.png'),has=fs.existsSync(pv);
     if(has)fs.copyFileSync(pv,path.join(res,'drawable-nodpi','lm_preview_'+key+'.png'));
