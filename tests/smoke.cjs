@@ -598,8 +598,10 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
         walkOnly:walk.blocks.every(b=>!b.jog),limpRun:len(limp,'run'),limpWalk:len(limp,'walk'),cantJog:cant.blocks.some(b=>b.jog),
         rehRun:len(reh,'run'),rehGoal:reh.goalM,rehDrink:firstDrink(reh),
         vRun:V(mix,rb.from+30,5000,{cad:160}).word+'/'+V(mix,rb.from+30,5000,{cad:160}).tone,vDrink:V(mix,db.from+10,8000,null).word+'/'+V(mix,db.from+10,8000,null).tone,
-        vTired:V(mix,rb.from+60,5000,{cad:100}).word,vDone:V(mix,9000,21100,null).word,togo:V(mix,rb.from+30,17600,null).kmLeft.toFixed(1)};});
-    const rwant={runLen:240,walkLen:60,end:true,goalM:21100,walkOnly:true,limpRun:60,limpWalk:120,cantJog:false,rehRun:60,rehGoal:2000,vRun:'RUN/run',vDrink:'DRINK/alert',vTired:'EASE UP',vDone:'DONE',togo:'3.5'};
+        vTired:V(mix,rb.from+60,5000,{cad:100}).word,
+        // the recorder moved the plan on (you ran in a walk break): the screen follows, and pace still uses real time
+        vShift:V({...mix,shift:rb.from-100},rb.from+30,1500,null).word+'/'+V({...mix,shift:600,hasGoal:true},600+mix.pace*2*60,2000,null).pace,vDone:V(mix,9000,21100,null).word,togo:V(mix,rb.from+30,17600,null).kmLeft.toFixed(1)};});
+    const rwant={runLen:240,walkLen:60,end:true,goalM:21100,walkOnly:true,limpRun:60,limpWalk:120,cantJog:false,rehRun:60,rehGoal:2000,vRun:'RUN/run',vDrink:'DRINK/alert',vTired:'EASE UP',vShift:'RUN/on',vDone:'DONE',togo:'3.5'};
     for(const [k,v] of Object.entries(rwant))if(rp[k]!==v)throw new Error(`race plan ${k}: got ${rp[k]}, want ${v}`);
     if(!(rp.drink>=1500&&rp.drink<=1900)||!(rp.rehDrink>=240&&rp.rehDrink<=360))throw new Error('drinks should come every ~25 min (rehearsal: ~5 min): '+rp.drink+' / '+rp.rehDrink);
     // Preview: the whole race fast, standing still, with the phone's voice and buzz
@@ -621,7 +623,8 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     if(await p.$('[data-race-screen]'))throw new Error('holding should finish the race');
     // the walk it saved shows when each cue came (to check them after a rehearsal)
     if(!(await has('cues given'))){await p.evaluate(()=>window.scrollTo(0,0));}
-    await expect('cues given');await p.click('[aria-label="Back"]').catch(()=>{});await W(500);
+    await expect('cues given');await expect('Thane Lakes Half Marathon');   // named after the race, not "Afternoon walk"
+    await p.click('[aria-label="Back"]').catch(()=>{});await W(500);
     // remove it again so the rest of the checks see a normal day
     await tab(4);await p.click('[aria-label="Back to settings"]').catch(()=>{});await W();await click('.x-item','Profile');await W(300);
     await click('[data-race] button','Remove');await W(300);await expect('Add a race');

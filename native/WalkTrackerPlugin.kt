@@ -211,6 +211,9 @@ object WalkState {
     // race mode: the race's distance (for "km to go"), and a log of every cue given (shown after the race, to check them)
     @Volatile var race = false
     @Volatile var goalM = 0.0
+    // race mode follows you: running in a walk break (or walking in a run) moves the plan on to the step you're doing.
+    // The plan is read at (moving seconds + planShift).
+    @Volatile var planShift = 0L
     val cueLog = ArrayList<String>()
     @Synchronized fun logCue(kind: String, text: String) { if (cueLog.size < 400) cueLog.add(JSONArray().put(movingMs() / 1000).put(kind).put(text).toString()) }
     @Volatile var trainJson: String? = null
@@ -226,7 +229,7 @@ object WalkState {
             out.add(Block(b.optLong("from"), b.optString("kind"), b.optString("label"), b.optDouble("cadMin", 0.0).let { if (it.isNaN()) 0.0 else it },
                 b.optDouble("kmhMin", 0.0).let { if (it.isNaN()) 0.0 else it }, b.optDouble("strideMin", 0.0).let { if (it.isNaN()) 0.0 else it },
                 b.optDouble("cadMax", 0.0).let { if (it.isNaN()) 0.0 else it }, b.optBoolean("jog", false), b.optString("say", ""), b.optString("word", ""))) }
-        trainJson = p.toString(); blocks = out; race = p.optBoolean("race", false); goalM = p.optDouble("goalM", 0.0).let { if (it.isNaN()) 0.0 else it }; cueLog.clear(); trainVib = p.optBoolean("vib", true); trainVoice = p.optBoolean("voice", true); kmVoice = p.optBoolean("kmVoice", true); voiceName = p.optString("voiceName", "")
+        trainJson = p.toString(); blocks = out; race = p.optBoolean("race", false); goalM = p.optDouble("goalM", 0.0).let { if (it.isNaN()) 0.0 else it }; cueLog.clear(); planShift = 0L; trainVib = p.optBoolean("vib", true); trainVoice = p.optBoolean("voice", true); kmVoice = p.optBoolean("kmVoice", true); voiceName = p.optString("voiceName", "")
     }
     /** Speed over the last ~15 s of fixes (km/h); 0 if no fix for 6 s; null before there are two. */
     @Synchronized fun recentKmh(): Double? {
@@ -414,6 +417,7 @@ object WalkState {
         o.put("spm", liveSpm() ?: JSONObject.NULL)
         o.put("stepSrc", stepSrc())
         o.put("train", trainJson?.let { try { JSObject(it) } catch (e: Exception) { null } } ?: JSONObject.NULL)
+        o.put("planShift", planShift)
         if (race) { val cl = JSArray(); for (x in cueLog) try { cl.put(JSONArray(x)) } catch (e: Exception) { }; o.put("cues", cl) }
         o.put("stepIssue", if (!stepPerm) "permission" else if (!hasCounter && !hasDetector) "nosensor" else JSONObject.NULL)
         o.put("sats", JSArray().put(satsUsed).put(satsSeen))
@@ -542,10 +546,19 @@ class WalkService : Service(), LocationListener, SensorEventListener {
     }
 
     // walk training: a buzz when a block starts, and when you're off its target for 15 s (once a minute at most)
+    private var runTicks = 0; private var walkTicks = 0
+    /** Move the plan on so block nb starts now; the block change is cued with this line instead of the planned one */
+    private fun adapt(nb: WalkState.Block, sec: Long, kind: String, line: String) {
+        WalkState.planShift += nb.from - sec
+        val (i, _) = trainBlock() ?: return; trainIdx = i; soonIdx = -1; offTicks = 0
+        if (WalkState.trainVib) Cues.buzz(this, kind); say(line); WalkState.logCue("adapt", line)
+    }
+    private fun sayDur(s: Long): String { val m = s / 60; val x = s % 60
+        return listOfNotNull(if (m > 0) "$m minute" + (if (m != 1L) "s" else "") else null, if (x > 0) "$x seconds" else null).joinToString(" ").ifEmpty { "a minute" } }
     private var trainIdx = -1; private var offTicks = 0; private var lastCue = 0L; private var lastKind = ""; private var soonIdx = -1; private var lastTired = 0L
     private fun trainBlock(): Pair<Int, Long>? {
         val bl = WalkState.blocks ?: return null; if (bl.isEmpty()) return null
-        val sec = WalkState.movingMs() / 1000; var i = 0
+        val sec = WalkState.movingMs() / 1000 + WalkState.planShift; var i = 0
         for (k in bl.indices) if (bl[k].from <= sec) i = k
         return Pair(i, sec)
     }
@@ -566,8 +579,17 @@ class WalkService : Service(), LocationListener, SensorEventListener {
             // 3 quick buzzes 10 s before you switch between running and walking, or reach a drink
             val nx = if (i + 1 < bl.size) bl[i + 1] else null
             if (nx != null && soonIdx != i && nx.from - sec in 1L..10L && (nx.jog != b.jog || nx.kind == "drink")) { soonIdx = i; if (WalkState.trainVib) Cues.buzz(this, "soon"); WalkState.logCue("soon", "") }
-            // running but your steps have dropped well off for 20 s: suggest a walk, at most every 5 minutes (no nagging)
-            if (b.jog && into >= 45 && spm != null && spm < 120) { if (++offTicks >= 20 && now - lastTired > 300_000) { lastTired = now; offTicks = 0; cue("tired", b) } }
+            // follow what you're actually doing: running for 20 s in a walk break → the next run starts now;
+            // walking (not just a slow jog) for 25 s in a run → the next walk break starts now. The plan moves on, never back.
+            val nextOf = { want: Boolean -> (i + 1 until bl.size).firstOrNull { bl[it].jog == want && bl[it].kind != "steady" } }
+            if (!b.jog && b.kind != "steady" && into >= 15 && spm != null && spm >= 140) {
+                if (++runTicks >= 20) { runTicks = 0; nextOf(true)?.let { k -> adapt(bl[k], sec, "jog", "You're running. Run for ${sayDur(bl.getOrNull(k + 1)?.let { it.from - bl[k].from } ?: 0L)}.") } }
+            } else runTicks = 0
+            if (b.jog && into >= 30 && spm != null && spm < 110) {
+                if (++walkTicks >= 25) { walkTicks = 0; nextOf(false)?.let { k -> adapt(bl[k], sec, "walk", "You're walking. Walk for ${sayDur(bl.getOrNull(k + 1)?.let { it.from - bl[k].from } ?: 0L)}, then run again.") } }
+            } else walkTicks = 0
+            // running but slowing (a slow jog, not a walk) for 20 s: suggest a walk, at most every 5 minutes (no nagging)
+            if (b.jog && into >= 45 && spm != null && spm in 110.0..125.0) { if (++offTicks >= 20 && now - lastTired > 300_000) { lastTired = now; offTicks = 0; cue("tired", b) } }
             else offTicks = 0
             return
         }

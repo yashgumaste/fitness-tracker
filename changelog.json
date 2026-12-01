@@ -8,6 +8,12 @@
     },
     {
       "text": "Race mode and walk training: buzzes now come with the screen off too (they’re sent as alarm vibrations, which phones don’t skip), and cues are checked every second instead of every 5 seconds, so changes are buzzed on time."
+    },
+    {
+      "text": "Race mode follows what you do: run for 20 seconds during a walk break and the next run starts now (“You’re running…”); walk for 25 seconds during a run and the walk break starts now. The plan moves on with you, and the screen and cues follow."
+    },
+    {
+      "text": "A race-mode recording is saved under the race’s name with a 🏁 (a rehearsal as “Rehearsal · race name”), not “Afternoon stroll”, and only the part you recorded in race mode. The list of cues after it is tidier: one line per moment, times as 1:51."
     }
   ],
   "releases": [

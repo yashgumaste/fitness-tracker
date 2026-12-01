@@ -3370,7 +3370,9 @@ Reply ONLY with valid JSON (no markdown):
       const kcal=(hike&&st.kcalPerKg>0?Math.round(st.kcalPerKg*kg*1.2):Math.round((WALK_MET[kind]-1)*kg*min/60))
         +Math.round(Math.max(0,8.5-WALK_MET[kind])*kg*st.jogSec/3600);   // short jogs burn more than walking
       return{id:'gps-'+t.id,src:'gps',trackId:t.id,start,end:start+(t.end-t.start)/60000,min,steps,km,gpsWeak,cadence:t.steps?Math.round(t.steps/min):null,kind,kmh,
-        name:t.name||(hike?`${partOfDay(start)[0]} hike`:walkName(kind,start)),emoji:hike?'🥾':partOfDay(start)[1],kcal,stats:st,track:t};});
+        // recorded in race mode: named after the race (a rehearsal says so); only the race-mode recording, nothing before or after
+        name:t.name||(t.race?(t.race.rehearse?`Rehearsal · ${t.race.name||'race'}`:t.race.name||'Race'):hike?`${partOfDay(start)[0]} hike`:walkName(kind,start)),
+        emoji:t.race?'🏁':hike?'🥾':partOfDay(start)[1],race:t.race||null,kcal,stats:st,track:t};});
     const det=(sb?detectWalks(sb):[]).filter(d=>!gps.some(g=>d.start<g.end&&d.end>g.start));
     const kcalOf=w=>Math.round(w.min?(WALK_MET[w.kind]-1)*kg*w.min/60:(w.km||w.steps*kmStep)*kg*0.5);
     det.forEach(w=>{w.km=w.steps*kmStep;w.kcal=kcalOf(w);});
@@ -4881,7 +4883,7 @@ Reply with ONLY this JSON:
     const mmss=x=>`${Math.floor(x/60)}:${String(Math.floor(x%60)).padStart(2,'0')}`;
     const nx=v.next&&v.next.kind!=='steady'?`Then: ${v.next.kind==='drink'?'drink, walking':v.next.jog?'run':'walk'} ${fmtDur(((plan.blocks[v.i+2]||{}).from||v.next.from+60)-v.next.from)}`:null;
     const drinkAt=(()=>{const d=plan.blocks.slice(v.i+1).find(b=>b.kind==='drink');return d?`💧 in ${fmtMins(Math.max(60,d.from-sec))}`:null;})();
-    const hh=Math.floor(sec/3600),el=hh?`${hh} h ${Math.floor(sec%3600/60)} min`:`${Math.floor(sec/60)} min`;
+    const real=sec-(plan.shift||0),hh=Math.floor(real/3600),el=hh?`${hh} h ${Math.floor(real%3600/60)} min`:`${Math.floor(real/60)} min`;
     return(<div role="main" aria-label="Race mode" data-race-screen={v.tone} style={{position:'fixed',inset:0,zIndex:240,background:T.bg,color:T.fg,display:'flex',flexDirection:'column',
         padding:'calc(env(safe-area-inset-top,0px) + 18px) 22px calc(env(safe-area-inset-bottom,0px) + 18px)',transition:'background .5s',overflow:'hidden'}}>
       <div style={{display:'flex',justifyContent:'space-between',fontWeight:750,fontSize:15,opacity:.85}}>
@@ -4916,7 +4918,7 @@ Reply with ONLY this JSON:
   function renderRecPage(){
     const r=rec||{state:'idle',pts:[]};
     if(r.train&&r.train.race&&r.state!=='idle'){const W=window.LMNative?.walk,d=recDist(r),n0=recNow(r.pts,r.spm);
-      return renderRaceScreen(r.train,(r.movingMs||0)/1000,d.m,n0,{paused:r.state==='paused',
+      return renderRaceScreen({...r.train,shift:+r.planShift||0},(r.movingMs||0)/1000+(+r.planShift||0),d.m,n0,{paused:r.state==='paused',
         onPause:async()=>{try{const st=r.state==='paused'?await W.resume():await W.pause();setRec(p=>({...p,state:st.state,_at:Date.now()}));}catch(_){}},
         onFinish:()=>finishRecording(true)});}const paused=r.state==='paused',running=r.state==='recording';
     const dist=recDist(r),est=dist.est&&(r.steps||0)>0;
@@ -5094,12 +5096,16 @@ Reply with ONLY this JSON:
       <div className="x-wrap" style={{paddingTop:0}}>
         {gps&&<RouteMap pts={w.track.pts} height={290} dark={!isLight} jogs={st.jogs||[]}/>}
         {gps&&w.track.race&&(()=>{const R=w.track.race,cs=(R.cues||[]).filter(c=>c[1]!=='say'||c[2]);
-          const lab={soon:'📳 10 s warning',jog:'📳 Run',walk:'📳 Walk',drink:'💧 Drink',tired:'🐢 Slowing: walk a minute',km:'🔊',finish:'🏅',say:'🔊',block:'📳'};
+          const lab={soon:'📳 10 s warning',jog:'📳 Run',walk:'📳 Walk',drink:'📳 Drink',tired:'📳 Slowing',adapt:'🔀',km:'🔊',finish:'🏅',say:'🔊',block:'📳'};
           return(<div className="x-card" data-cuelog="" style={{display:'flex',flexDirection:'column',gap:6}}>
             <div className="x-eyebrow">🏁 {R.rehearse?'Rehearsal':R.name||'Race'} · cues given ({cs.length})</div>
             <div className="x-sub" style={{fontSize:12.5}}>When each buzz and voice cue came, by moving time. Tell Claude if any came too early, too late or not at all.</div>
-            <div style={{maxHeight:260,overflowY:'auto',display:'flex',flexDirection:'column',gap:4}}>
-              {cs.map((c,i)=><div key={i} style={{display:'flex',gap:10,fontSize:13.5}}><b className="x-num" style={{width:54,flex:'none'}}>{fmtDur(+c[0]||0)}</b><span>{lab[c[1]]||c[1]} {c[2]}</span></div>)}
+            <div style={{maxHeight:300,overflowY:'auto',display:'flex',flexDirection:'column',gap:6}}>
+              {(()=>{const rows=[];for(const c of cs){const t=Math.round(+c[0]||0),last=rows[rows.length-1];   // a buzz and its voice line at the same moment: one row
+                  const part=`${lab[c[1]]||c[1]}${c[2]?' '+c[2]:''}`;if(last&&Math.abs(last.t-t)<=1)last.parts.push(part);else rows.push({t,parts:[part]});}
+                return rows.map((r,i)=><div key={i} style={{display:'flex',gap:12,fontSize:13.5,lineHeight:1.35}}>
+                  <b className="x-num" style={{width:40,flex:'none',textAlign:'right'}}>{Math.floor(r.t/60)}:{String(r.t%60).padStart(2,'0')}</b>
+                  <span style={{flex:1,minWidth:0}}>{r.parts.join(' · ')}</span></div>);})()}
               {!cs.length&&<div className="x-sub">No cues were recorded.</div>}</div></div>);})()}
         <div className="x-card mint sa" style={{display:'flex',alignItems:'baseline',gap:10,flexWrap:'wrap'}}>
           <span className="x-num" style={{fontSize:64,lineHeight:1,color:'var(--fg)'}}>{e}{w.km.toFixed(2)}</span><span style={{fontWeight:800,fontSize:18}}>km</span>
@@ -7985,10 +7991,11 @@ function raceView(plan,sec,m,now){
   const bl=plan.blocks;let i=0;for(let k=0;k<bl.length;k++)if(bl[k].from<=sec)i=k;
   const b=bl[i],nx=bl[i+1]||null,left=nx?nx.from-sec:null,len=nx?nx.from-b.from:null,into=sec-b.from;
   const kmLeft=Math.max(0,(plan.goalM-m)/1000),done=m>=plan.goalM;
-  const avg=m>=500?sec/60/(m/1000):plan.pace;                          // min/km so far
+  const real=sec-(plan.shift||0);                                      // the plan may have moved on to follow you; time is real time
+  const avg=m>=500?real/60/(m/1000):plan.pace;                         // min/km so far
   const minLeft=Math.round(kmLeft*avg);
-  const exp=plan.pace*m/1000/1*60;                                     // seconds the plan expected for this distance
-  const pace=m>=1000&&plan.hasGoal?(sec<exp*0.97?'ahead':sec>exp*1.05?'behind':'on'):null;
+  const exp=plan.pace*m/1000*60;                                       // seconds the plan expected for this distance
+  const pace=m>=1000&&plan.hasGoal?(real<exp*0.97?'ahead':real>exp*1.05?'behind':'on'):null;
   const tired=b.jog&&into>=45&&now&&now.cad!=null&&now.cad>0&&now.cad<120;
   let word=b.word||'GO',tone=b.kind==='drink'?'alert':b.jog?'run':'walk',sub=null;
   if(done){word='DONE';tone='run';sub='That’s the full distance. Well done!';}
