@@ -1,13 +1,18 @@
 {
-  "unreleased": [
-    {
-      "text": "Time picker wheels move like a real wheel: flick harder and they spin further, then slow down and settle on a number. Each number that passes gives the phone’s clock-tick buzz and click, like Android’s own time pickers (they follow your phone’s touch-feedback and touch-sound settings)."
-    },
-    {
-      "text": "Timeline: drinks within 45 minutes share one row; the row now says when, e.g. “3 drinks, 9:13–9:36 PM”."
-    }
-  ],
+  "unreleased": [],
   "releases": [
+    {
+      "version": "1.80",
+      "date": "2026-12-03",
+      "items": [
+        {
+          "text": "Time picker wheels move like a real wheel: flick harder and they spin further, then slow down and settle on a number. Each number that passes gives the phone’s clock-tick buzz and click, like Android’s own time pickers (they follow your phone’s touch-feedback and touch-sound settings)."
+        },
+        {
+          "text": "Timeline: drinks within 45 minutes share one row; the row now says when, e.g. “3 drinks, 9:13–9:36 PM”."
+        }
+      ]
+    },
     {
       "version": "1.78",
       "date": "2026-12-02",
