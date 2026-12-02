@@ -357,6 +357,8 @@
   /* ── Launcher icon follows the accent colour. Switched when you leave the app,
         because some launchers restart an app whose icon changes while it is open. ── */
   const AppIcon=plug('AppIcon');let wantIcon=null;
+  // a scrolling wheel passed a number: the phone's clock-tick haptic and click (as Android's time pickers do)
+  function tick(){if(AppIcon&&AppIcon.tick)AppIcon.tick().catch(()=>{});}
   async function applyIcon(){
     if(!AppIcon||!wantIcon)return;
     try{const cur=await AppIcon.get();if(cur.name!==wantIcon)await AppIcon.set({name:wantIcon});}catch(e){console.warn('icon',e);}
@@ -418,5 +420,5 @@
     setGeminiKey:async k=>{gemKeyCache=k||null;await kv.set('gemini_key',k||null);},hasGeminiKey:async()=>!!(await kv.get('gemini_key')),
 isNative,kv,ask,usage,MODELS,setKey:async k=>{keyCache=k||null;await kv.set('anthropic_key',k||null);},hasKey:async()=>!!(await apiKey()),
     walk,drive,planLogs,testLog,clearLog,planWater,reminderExtras,testNotification,takeLoggedWater,planMove,testMove,shareBackup,openUrl,bars,setIcon,iconFor,logo:LOGO,checkUpdate,downloadUpdate,updateStatus,installUpdate,installSource,rawBase:RAW,version:'__APP_VERSION__',
-    releasesUrl:'https://github.com/'+REPO+'/releases/latest'};
+    tick,releasesUrl:'https://github.com/'+REPO+'/releases/latest'};
 })();

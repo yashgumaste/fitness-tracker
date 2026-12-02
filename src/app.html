@@ -3786,7 +3786,7 @@ Reply ONLY with valid JSON (no markdown):
         if(grp&&x.ts-grp.last<=45*60000){grp.ml+=+x.ml||0;grp.n++;grp.last=x.ts;grp.run=run;}
         else{grp={ts:x.ts,last:x.ts,ml:+x.ml||0,n:1,run};items.push(grp);}});
       items.forEach(g=>{if(g.run!=null&&!g.kind){Object.assign(g,{kind:'water',id:'wa'+g.ts,emoji:'💧',title:`Water · ${fmtL(g.ml)}`,
-        meta:`${g.n>1?g.n+' drinks · ':''}${fmtL(g.run)} so far · ${Math.round(g.run/WATER_GOAL.ml*100)}% of ${fmtL(WATER_GOAL.ml)}`});}});}
+        meta:`${g.n>1?`${g.n} drinks, ${fmtTime(g.ts)}–${fmtTime(g.last)} · `:''}${fmtL(g.run)} so far · ${Math.round(g.run/WATER_GOAL.ml*100)}% of ${fmtL(WATER_GOAL.ml)}`});}});}
     // a walk or hike being recorded right now
     if(day===TODAY&&rec&&rec.start&&rec.state&&rec.state!=='idle'){const hk=rec.kind==='hike';
       items.push({kind:'rec',id:'rec',ts:rec.start,emoji:hk?'🥾':'🚶',title:`${rec.state==='paused'?'Paused':'Recording'} ${hk?'hike':'walk'} · now`,
@@ -8480,28 +8480,56 @@ function PickTime({label,value,onChange,emoji='🕐',quick=[]}){
 }
 /** One scrolling column of the time picker (Material 3 Expressive): a rounded box with the chosen number big in the
  *  middle and only part of the one above and below peeking in; snaps to a number. `loop` runs round (59 → 00). */
+/** One scrolling column of the time picker (Material 3 Expressive): a rounded box with the chosen number big in the
+ *  middle and only part of the one above and below peeking in. It moves like a real wheel: drag it, or flick it and it
+ *  keeps spinning (further the harder you flick), slows down and settles on a number. Each number that passes gives
+ *  the phone's clock-tick haptic and click sound, as Android's own time pickers do (both follow the phone's touch
+ *  feedback and touch sound settings). `loop` runs round (59 → 00). */
 function Wheel({items,value,onPick,label,loop,fmt=String,sync}){
-  const IH=60,n=items.length,R=loop?9:1,mid=loop?Math.floor(R/2)*n:0,ref=useRef(null),tm=useRef(null);
+  const IH=60,n=items.length,R=loop?9:1,mid=loop?Math.floor(R/2)*n:0,ref=useRef(null),tm=useRef(null),anim=useRef(0),drag=useRef(null),lastI=useRef(null);
   const idx=Math.max(0,items.indexOf(value));
   const [cur,setCur]=useState(idx);
-  const mod=a=>((a%n)+n)%n;
-  const go=(i,smooth)=>{const el=ref.current;if(el)el.scrollTo({top:i*IH,behavior:smooth?'smooth':'auto'});};
-  useEffect(()=>{go(mid+idx,false);setCur(idx);},[]);
-  useEffect(()=>{const el=ref.current;if(!el)return;const at=Math.round(el.scrollTop/IH);if(mod(at)===idx)return;
+  const mod=a=>((a%n)+n)%n,maxTop=(R*n-1)*IH;
+  const stop=()=>{cancelAnimationFrame(anim.current);anim.current=0;};
+  // glide to `top` (px): an exponential ease, starting at the speed it was given (TAU ~ how long a flick coasts)
+  const TAU=325;
+  const glide=(top)=>{const el=ref.current;if(!el)return;stop();top=Math.max(0,Math.min(maxTop,top));
+    const p0=el.scrollTop,A=top-p0,t0=performance.now();
+    const f=now=>{const t=now-t0,d=A*Math.exp(-t/TAU);if(Math.abs(d)<0.5){el.scrollTop=top;anim.current=0;onScroll();return;}
+      el.scrollTop=top-d;onScroll();anim.current=requestAnimationFrame(f);};
+    anim.current=requestAnimationFrame(f);};
+  const go=(i,smooth)=>{const el=ref.current;if(!el)return;if(smooth)glide(i*IH);else{stop();el.scrollTop=i*IH;}};
+  useEffect(()=>{go(mid+idx,false);setCur(idx);lastI.current=mid+idx;return stop;},[]);
+  useEffect(()=>{const el=ref.current;if(!el||drag.current)return;const at=Math.round(el.scrollTop/IH);if(mod(at)===idx)return;
     let to=at-mod(at)+idx;if(loop&&Math.abs(to+n-at)<Math.abs(to-at))to+=n;if(loop&&Math.abs(to-n-at)<Math.abs(to-at))to-=n;go(to,true);},[value,sync]);
-  const onScroll=()=>{const el=ref.current;setCur(mod(Math.round(el.scrollTop/IH)));clearTimeout(tm.current);
-    tm.current=setTimeout(()=>{const at=Math.round(el.scrollTop/IH),i=mod(at);
-      if(loop&&(at<2*n||at>=(R-2)*n))el.scrollTop=(mid+i)*IH;     // keep a full turn either way
+  const tickT=useRef(0);
+  const onScroll=()=>{const el=ref.current;if(!el)return;const at=Math.round(el.scrollTop/IH);setCur(mod(at));
+    if(lastI.current!=null&&at!==lastI.current){const t=performance.now();if(t-tickT.current>35){tickT.current=t;window.LMNative?.tick?.();}}
+    lastI.current=at;clearTimeout(tm.current);
+    tm.current=setTimeout(()=>{if(drag.current||anim.current)return;const at=Math.round(el.scrollTop/IH),i=mod(at);
+      if(loop&&(at<2*n||at>=(R-2)*n)){el.scrollTop=(mid+i)*IH;lastI.current=mid+i;}     // keep a full turn either way
       if(items[i]!==value)onPick(items[i]);},120);};
+  // touch: follow the finger, then coast with the flick's speed and settle on the nearest number
+  const down=e=>{if(e.pointerType==='mouse'&&e.button!==0)return;stop();const el=ref.current;
+    drag.current={y:e.clientY,top:el.scrollTop,moved:false,pts:[[performance.now(),e.clientY]]};try{el.setPointerCapture(e.pointerId);}catch(_){}};
+  const move=e=>{const d=drag.current;if(!d)return;const dy=e.clientY-d.y;if(Math.abs(dy)>4)d.moved=true;
+    const el=ref.current;el.scrollTop=Math.max(0,Math.min(maxTop,d.top-dy));onScroll();
+    d.pts.push([performance.now(),e.clientY]);if(d.pts.length>8)d.pts.shift();};
+  const up=e=>{const d=drag.current;drag.current=null;if(!d)return;const el=ref.current;
+    if(!d.moved){const r=el.getBoundingClientRect(),row=Math.floor((el.scrollTop+e.clientY-r.top-IH/2)/IH);go(Math.max(0,Math.min(R*n-1,row)),true);return;}   // a tap: that number
+    const now=performance.now(),old=d.pts.find(q=>now-q[0]<=100)||d.pts[0],last=d.pts[d.pts.length-1];
+    const v=now-old[0]>0&&now-last[0]<80?-(last[1]-old[1])/(now-old[0]):0;     // px/ms, + = down the list
+    const land=el.scrollTop+v*TAU;glide(Math.round(land/IH)*IH);};
+  const wheel=e=>{e.preventDefault?.();const el=ref.current;glide((Math.round(el.scrollTop/IH)+(e.deltaY>0?1:-1))*IH);};
   const all=[];for(let k=0;k<R;k++)items.forEach((v,i)=>all.push([k*n+i,v,i]));
   return(
-    <div ref={ref} onScroll={onScroll} role="listbox" aria-label={label} data-row={IH}
-      style={{flex:1,minWidth:0,height:IH*2,overflowY:'auto',scrollSnapType:'y mandatory',overscrollBehavior:'contain',
-        borderRadius:28,background:'var(--bg)'}}>
+    <div ref={ref} onScroll={onScroll} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onWheel={wheel}
+      role="listbox" aria-label={label} data-row={IH}
+      style={{flex:1,minWidth:0,height:IH*2,overflow:'hidden',touchAction:'none',userSelect:'none',borderRadius:28,background:'var(--bg)',cursor:'grab'}}>
       <div style={{height:IH/2}}/>
       {all.map(([a,v,i])=>{const on=i===cur;return(
-        <div key={a} role="option" aria-selected={on} onClick={()=>go(a,true)}
-          style={{height:IH,scrollSnapAlign:'center',display:'flex',alignItems:'center',justifyContent:'center',cursor:'pointer',
+        <div key={a} role="option" aria-selected={on}
+          style={{height:IH,display:'flex',alignItems:'center',justifyContent:'center',
             fontFamily:'var(--font-ui)',fontVariantNumeric:'tabular-nums',fontSize:52,fontWeight:600,lineHeight:1,letterSpacing:'-.01em',
             color:on?'var(--fg)':'var(--fg2)',opacity:on?1:.55,transition:'color .12s, opacity .12s'}}>{fmt(v)}</div>);})}
       <div style={{height:IH/2}}/>

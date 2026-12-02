@@ -341,6 +341,17 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     if(mm(before)==null||(mm(after)-mm(before)+1440)%1440!==5)throw new Error('scrolling 5 minutes on: '+before+' → '+after);
     await p.evaluate(()=>{const w=document.querySelector('[role=listbox][aria-label=Hour]');w.scrollTop-=2*+w.dataset.row;});await W(900);
     const h2=await row();if((mm(after)-mm(h2)+1440)%1440!==120)throw new Error('scrolling the hour back 2: '+after+' → '+h2);
+    // a real wheel: a slow drag moves it as far as the finger; a hard flick of the same distance keeps it going; each number ticks
+    await p.evaluate(()=>{window.__ticks=0;window.LMNative.tick=()=>{window.__ticks++;};});
+    const mw=await p.$('[role=listbox][aria-label=Minute]'),bx=await mw.boundingBox(),cx=bx.x+bx.width/2,cy=bx.y+bx.height/2;
+    const sel=()=>p.evaluate(()=>+document.querySelector('[role=listbox][aria-label=Minute] [aria-selected=true]').innerText);
+    let m0=await sel();await p.mouse.move(cx,cy+40);await p.mouse.down();
+    for(let i=1;i<=12;i++){await p.mouse.move(cx,cy+40-i*10);await W(60);}await W(200);await p.mouse.up();await W(1500);
+    const slow=((await sel())-m0+60)%60;
+    m0=await sel();await p.mouse.move(cx,cy+40);await p.mouse.down();
+    for(let i=1;i<=4;i++){await p.mouse.move(cx,cy+40-i*30);await W(8);}await p.mouse.up();await W(1800);
+    const fast=((await sel())-m0+60)%60,ticks=await p.evaluate(()=>window.__ticks);
+    if(slow!==2||!(fast>=4)||ticks<slow+4)throw new Error(`wheel: slow drag moved ${slow} (want 2), flick moved ${fast} (want more than 2), ${ticks} ticks`);
     await p.click('[aria-label="Switch to clock dial"]');await W(400);if(!(await p.$('[aria-label="Hour dial"]')))throw new Error('no clock dial');
     await p.click('[aria-label="Switch to scrolling wheel"]');await W(400);if(!(await p.$('[role=listbox][aria-label=Hour]')))throw new Error('back to the wheel');
     await close();});

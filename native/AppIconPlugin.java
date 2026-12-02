@@ -1,6 +1,9 @@
 package com.yashgumaste.fitnesstracker;
 
 import android.content.ComponentName;
+import android.view.HapticFeedbackConstants;
+import android.view.SoundEffectConstants;
+import android.view.View;
 import android.content.pm.PackageManager;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -12,6 +15,17 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 @CapacitorPlugin(name = "AppIcon")
 public class AppIconPlugin extends Plugin {
     static final String[] NAMES = {"cyan","teal","mint","lime","lemon","amber","coral","rose","pink","orchid","violet","sky"};
+
+    /** One "tick" of a scrolling wheel: the clock-tick haptic and the click sound that Android's own time pickers use.
+     *  Both follow the phone's settings (Touch feedback / Touch sounds), so they're off if you turned those off. */
+    @PluginMethod
+    public void tick(PluginCall call) {
+        if (getActivity() != null) getActivity().runOnUiThread(() -> {
+            View v = getBridge().getWebView();
+            if (v != null) { v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK); v.playSoundEffect(SoundEffectConstants.CLICK); }
+        });
+        call.resolve();
+    }
 
     @PluginMethod
     public void set(PluginCall call) {
