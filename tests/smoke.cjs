@@ -51,7 +51,7 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
       if(window.__busyModel&&String(u).includes('/models/'+window.__busyModel+':'))return{ok:false,status:503,
         text:async()=>JSON.stringify({error:{message:'This model is currently experiencing high demand.'}}),json:async()=>({}),clone(){return this;}};
       if(/Split each meal/.test(body))return reply('[]');
-      if(/Rest of today plan/.test(body)){window.__rodCalls=(window.__rodCalls||0)+1;return reply(JSON.stringify({headline:'Protein-first dinner, light and early',
+      if(/Rest of today plan/.test(body)){window.__rodCalls=(window.__rodCalls||0)+1;if(window.__rodDown)return reply('not json');return reply(JSON.stringify({headline:'Protein-first dinner, light and early',
         meals:[{meal:'Dinner',by:'8:30 PM',eat:'2 chapati, 1 katori dal, 1 katori paneer bhurji, salad',kcal:620,protein:34},{meal:'Snack',by:'6:00 PM',eat:'1 katori paneer bhurji with 1 chapati',kcal:250,protein:16}],tip:'Have a glass of buttermilk if hungry later'}));}
       if(/reviewing one whole day/.test(body))return reply(JSON.stringify({rating:'✅ Solid',summary:'A steady day.',food_insight:'Protein was low at lunch.',walk_insight:null,workout_insight:null,body_insight:'Slept well.',top_win:'Good sleep.',focus_next:'Add dal at dinner.',recovery_tip:'Drink water early.',tomorrow:{Breakfast:'Protein first: 2 boiled eggs with 1 chapati.',Lunch:window.__lunchTip||null,Snack:null,Dinner:'Dinner by 8 PM, half the rice.',walk_morning:'Aim for 11:30 min/km at 105 steps a minute.',walk_second:'A 20-minute brisk walk after tea.',keep:[{at:'Lunch',text:'Yesterday’s dal-and-sabji lunch was spot on. Same again?'}],water:'500 ml before 10 AM this time.',move:'Yesterday’s walk was great. Stand up and keep it rolling.'}}));
       // the free AI sometimes answers in words: first reply prose, the retry wraps JSON in a sentence
@@ -515,7 +515,7 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
   await step('Rest of today: what to eat next, from the coach, on Food and In & out, and in the widget',async()=>{
     const t0=await p.evaluate(()=>Date.now());await p.clock.setFixedTime(new Date('2026-11-09T17:00:00+05:30'));
     await tab(1);await W(300);await p.evaluate(()=>{window.dispatchEvent(new Event('lm-resume'));});
-    for(let i=0;i<20&&!(await has('paneer bhurji'));i++)await W(300);
+    for(let i=0;i<30&&!(await has('From the coach'));i++)await W(300);
     await expect('Rest of today');await expect('paneer bhurji');await expect('From the coach');
     // only meals still ahead (no second snack once one is logged), earliest first
     const rm=await p.evaluate(()=>{const F=window.__lmRodMeals,L=[{meal:'Dinner',by:'9:00 PM'},{meal:'Snack',by:'8:00 PM'},{meal:'Breakfast',by:'9:00 AM'},{meal:'Dinner',by:'10 PM'}];
@@ -526,7 +526,13 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     if(await p.evaluate(()=>window.__rodCalls||0)<=n0)throw new Error('refresh did not ask the coach again');
     const snap=await p.evaluate(()=>window.__lmWidgetSnap());
     if(!snap.today.rod||!snap.today.rod.meals.length||!/paneer/.test(snap.today.rod.meals[0][2]))throw new Error('widget snapshot has no rest-of-day meals: '+JSON.stringify(snap.today.rod));
-    // In & out → Day (today) shows it too
+    // something changes and the coach can't be reached: the widget keeps the earlier pick for the meal still ahead
+    const ahead=snap.today.rod.meals.map(m=>m[0]).join();
+    await p.evaluate(()=>{window.__rodDown=1;window.__lmLogSymptom('gas');});await W(2500);
+    const s2=await p.evaluate(()=>window.__lmWidgetSnap().today.rod);
+    await p.evaluate(()=>{window.__rodDown=0;window.__lmLogSymptom('gas',1);});await W(300);
+    if(!s2.meals.length||s2.meals.map(m=>m[0]).join()!==ahead||!/paneer/.test(s2.meals[0][2]))throw new Error('widget lost the coach’s pick when the suggestions went stale: '+JSON.stringify(s2));
+
     await tab(0);await W(300);await p.evaluate(()=>{const b=[...document.querySelectorAll('button')].find(e=>/Burned/.test(e.getAttribute('aria-label')||'')||/In & out/.test(e.getAttribute('aria-label')||''));b&&b.click();});await W(800);
     await p.clock.setFixedTime(new Date('2026-11-09T22:45:00+05:30'));await tab(1);await W(1200);await expect('Kitchen’s closed');
     await p.clock.setFixedTime(t0);await W(300);});

@@ -14,6 +14,9 @@
     },
     {
       "text": "Time wheel: scrolling the hour past 12 now carries on into AM or PM in the direction you’re turning, so going back from 1 PM gives 12 PM then 11 AM (not “can’t be in the future”)."
+    },
+    {
+      "text": "What to eat widget: it no longer goes back to “Open the app for the coach’s suggestions” as soon as something changes. It keeps the coach’s last pick for the meals still ahead until a new one comes. The app also asks the coach as you leave it after logging food (so you don’t have to wait on the screen), and tries again later if the coach couldn’t be reached."
     }
   ],
   "releases": [

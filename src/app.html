@@ -4419,7 +4419,7 @@ Reply ONLY with valid JSON (no markdown):
   // ── Rest of today: what to eat for the meals still ahead so the day lands in its target. The numbers are instant;
   // the coach's suggestions come in the background and are redone whenever a meal is logged (or a meal time passes). ──
   const [rodBusy,setRodBusy]=useState(false);
-  const rodFail=useRef('');
+  const rodFail=useRef(''),rodGo=useRef(false);const [rodTry,setRodTry]=useState(0);
   // the coach's suggestions, kept to the meals still ahead (no second snack once one's logged), in time order
   function rodMeals(list,ahead){
     const ok=new Map(ahead.map(a=>[a.meal,a.at]));
@@ -4444,8 +4444,8 @@ Reply ONLY with valid JSON (no markdown):
   const rodSig=rodN?JSON.stringify([TODAY,(dietGrouped[TODAY]||[]).map(e=>e.mealType+Math.round(entryMacros(e).cal)).join(),rodN.lo,rodN.hi,rodN.ahead.map(a=>a.meal).join(),racePhase(TODAY),(symptomLog[TODAY]||[]).length]):'';
   const rodCur=prefs.rod&&prefs.rod.date===TODAY?prefs.rod:null;
   async function fetchRod(){
-    const n=rodNumbers(),sig=rodSig;if(!n.ahead.length)return;
-    setRodBusy(true);
+    const n=rodNumbers(),sig=rodSig;if(!n.ahead.length||rodGo.current)return;
+    rodGo.current=true;setRodBusy(true);
     try{
       const ents=sortByMealTime(dietGrouped[TODAY]||[]),fmtE=e=>{const x=entryMacros(e);return`${e.mealType} ${fmt12(m2hm((d=>d.getHours()*60+d.getMinutes())(new Date(mealTime(e).ts))))}: ${e.food} (${Math.round(x.cal)} kcal, ${Math.round(x.pro)} g protein)`;};
       const fav=(()=>{const c={};for(let i=1;i<=14;i++)(dietGrouped[calAddDays(TODAY,-i)]||[]).forEach(e=>{const k=String(e.food).toLowerCase().slice(0,40);c[k]=(c[k]||0)+1;});
@@ -4466,8 +4466,8 @@ Reply with ONLY this JSON:
       const meals=rodMeals((Array.isArray(j.meals)?j.meals:[]).filter(x=>x&&x.eat),n.ahead).slice(0,4).map(x=>({meal:String(x.meal||'Meal'),by:String(x.by||''),eat:String(x.eat),kcal:Math.round(+x.kcal||0),protein:Math.round(+x.protein||0)}));
       if(!meals.length)throw new Error('no meals');
       setPrefs(p=>({...p,rod:{date:TODAY,sig,at:Date.now(),headline:String(j.headline||'').slice(0,90),meals,tip:j.tip?String(j.tip).slice(0,100):null}}));
-    }catch(e){rodFail.current=sig;}
-    setRodBusy(false);
+    }catch(e){rodFail.current=sig+'@'+Date.now();}
+    rodGo.current=false;setRodBusy(false);setRodTry(x=>x+1);   // something logged meanwhile? the effect asks again
   }
   function renderRestOfDay(){
     const n=rodN;if(!n)return null;
@@ -4515,7 +4515,7 @@ Reply with ONLY this JSON:
         rod:rodN?{left:rodN.left,loLeft:rodN.loLeft,over:rodN.over,pro:rodN.proLeft,done:!rodN.ahead.length,closed:rodN.nowM>=22*60+30,
           next:rodN.ahead.map(a=>[a.meal,fmt12(m2hm(a.at))]),
           head:rodCur&&rodCur.sig===rodSig?rodCur.headline||'':'',tip:rodCur&&rodCur.sig===rodSig?rodCur.tip||'':'',
-          meals:rodCur&&rodCur.sig===rodSig?rodCur.meals.map(x=>[x.meal,x.by,x.eat,x.kcal,x.protein]):[]}:null}};
+          meals:rodCur&&rodCur.meals?rodMeals(rodCur.meals,rodN.ahead).map(x=>[x.meal,x.by,x.eat,x.kcal,x.protein]):[]}:null}};
   }
   const wgRef=useRef({t:0,last:''});
   window.__lmWidgetSnap=()=>widgetSnap();
@@ -5192,8 +5192,12 @@ Reply with ONLY this JSON:
   // redo the suggestions whenever what you've eaten (or the meals still ahead) changes, while it's shown somewhere
   const rodShown=(tab==='diet'&&dietView==='today')||(energyPage&&energyPage.view==='day'&&energyPage.date===TODAY)||(prefs.widgets&&prefs.widgets.eat);
   useEffect(()=>{if(!storageReady||!rodN||!rodN.ahead.length||rodBusy||!rodShown)return;
-    if(rodCur&&rodCur.sig===rodSig)return;if(rodFail.current===rodSig)return;
-    const t=setTimeout(fetchRod,2500);return()=>clearTimeout(t);},[rodSig,rodShown,storageReady]);
+    if(rodCur&&rodCur.sig===rodSig)return;const [fs,fa]=String(rodFail.current).split('@');if(fs===rodSig&&Date.now()-(+fa||0)<10*60e3)return;
+    const t=setTimeout(fetchRod,1200);return()=>clearTimeout(t);},[rodSig,rodShown,storageReady,rodTry]);
+  // leaving the app right after logging: ask the coach now, so the widget has fresh suggestions; coming back retries
+  const rodNow=useRef(null);rodNow.current=()=>{if(storageReady&&rodN&&rodN.ahead.length&&rodShown&&!rodBusy&&!(rodCur&&rodCur.sig===rodSig))fetchRod();};
+  useEffect(()=>{const f=()=>{if(document.hidden)rodNow.current&&rodNow.current();else{rodFail.current='';setRodTry(x=>x+1);}};
+    document.addEventListener('visibilitychange',f);return()=>document.removeEventListener('visibilitychange',f);},[]);
   const setEnergyPage=vtSet('energyPage',setEnergyPage_,(a,b)=>!a&&b?'open':a&&!b?'back':null);
   function renderEnergyPage(){
     const ep=energyPage,v=ep.view,set=f=>setEnergyPage(p=>({...p,...f})),lo=GOALS.calories.min,hi=GOALS.calories.max;
