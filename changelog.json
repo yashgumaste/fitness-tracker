@@ -1,5 +1,9 @@
 {
-  "unreleased": [],
+  "unreleased": [
+    {
+      "text": "Double-tap proof: if you tap twice quickly in the same spot, the second tap is ignored when the first one opened or closed something, so it can’t close the sheet that just opened, press its button, confirm a delete (“Tap again…”) or open what’s underneath. Buttons you tap repeatedly on purpose, like + and −, still count every tap. The dimmed space around a sheet that just opened also won’t close it for a moment."
+    }
+  ],
   "releases": [
     {
       "version": "1.80",

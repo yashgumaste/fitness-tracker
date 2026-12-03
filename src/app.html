@@ -8041,6 +8041,42 @@ function trainNow(plan,sec,now){
   return{i,b,next,left,cue,msg};
 }
 
+/* ── Rapid-tap guard: a second tap that lands where the first one was, just after it, is ignored when the first tap
+   changed what's under the finger — a sheet or dialog opened or closed, a page changed, a toast appeared, or the
+   button itself changed ("Delete" → "Tap again to delete"). So a double tap can't open something and then
+   dismiss it, press its OK or confirm a delete by accident. Steppers (+ / −) keep working, since tapping them doesn't
+   change what's there. Also: the space around a sheet that has just opened doesn't close it for a moment. ── */
+(function(){
+  if(typeof window==='undefined'||window.__lmTapGuard)return;window.__lmTapGuard=true;
+  const WIN=500,DIST=48,OPEN_GRACE=650;
+  // what's on screen: open sheets and dialogs, the race screen, the page title and the tab (not toasts or pills, so
+  // tapping + several times to add drinks still works even though each tap shows a toast)
+  const sig=()=>{const parts=[];
+    document.querySelectorAll('.x-sheet,[role=dialog],[data-race-screen]').forEach(e=>parts.push((e.getAttribute('aria-label')||e.className||'').slice(0,40)));
+    const h=document.querySelector('.x-head h1');const tr=document.querySelector('[data-tabroot]');
+    return parts.join(',')+'|'+(h?h.textContent:'')+'|'+(tr?tr.style.display:'')+'|'+((document.querySelector('nav.dock-pill [aria-current=page]')||{}).textContent||'');};
+  let last=null,sheetAt=0,hadSheet=false;
+  // when each new piece of screen appeared (a dialog, a page, a toast's button…)
+  try{new MutationObserver(ms=>{const now=Date.now();
+      for(const m of ms)for(const n of m.addedNodes)if(n.nodeType===1)n.__lmAt=now;
+      const has=!!document.querySelector('.x-sheet');if(has&&!hadSheet)sheetAt=now;hadSheet=has;})
+    .observe(document.documentElement,{childList:true,subtree:true});}catch(_){}
+  const bornAt=el=>{for(let e=el;e&&e!==document.body;e=e.parentElement)if(e.__lmAt)return e.__lmAt;return 0;};
+  const target=e=>(e.target&&e.target.closest&&e.target.closest('button,a,[role=button],[role=tab],[role=option],.x-item,.x-chip,.x-card,.x-sheetpage'))||e.target;
+  const block=e=>{e.preventDefault();e.stopPropagation();e.stopImmediatePropagation&&e.stopImmediatePropagation();window.__lmTapBlocked=(window.__lmTapBlocked||0)+1;};
+  window.addEventListener('click',e=>{
+    if(!e.isTrusted){last=null;return;}   // a click made by the app itself (not a finger) ends any double tap
+    const t=Date.now(),el=target(e),txt=el&&el.textContent?el.textContent.slice(0,80):'',s=sig();
+    // tapping the dimmed space around a sheet that only just opened: the second half of a double tap, not "close"
+    if(el&&el.classList&&el.classList.contains('x-sheetpage')&&e.target===el&&t-sheetAt<OPEN_GRACE){block(e);return;}
+    if(last&&t-last.t<WIN&&Math.hypot(e.clientX-last.x,e.clientY-last.y)<DIST&&(
+        s!==last.s ||                               // the first tap opened or closed a sheet, dialog or page
+        bornAt(el)>last.t ||                        // what's under the finger appeared after the first tap
+        (el===last.el&&txt!==last.txt))){           // the same button changed ("Delete" → "Tap again to delete")
+      block(e);last.t=t;return;}
+    last={t,x:e.clientX,y:e.clientY,el,txt,s};
+  },true);
+})();
 if(typeof window!=='undefined'){window.__lmTrainPlan=c=>trainPlan(c);window.__lmTrainNow=(p,s,n)=>trainNow(p,s,n);window.__lmLiveAbove=(b,n,a)=>liveAbove(b,n,a);window.__lmRacePlan=(r,o)=>racePlan(r,o);window.__lmRaceView=(p,s,m,n)=>raceView(p,s,m,n);}   // for the tests
 function recNow(pts,spm){
   let cad=spm!=null?Math.round(spm):null,kmh=null;

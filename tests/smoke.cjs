@@ -376,6 +376,24 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     await p.evaluate(()=>window.__lmLogOpen('update'));await W(600);
     if(!(await p.$('[aria-label="Back to settings"]')))throw new Error('should open a settings page');await expect('Version');
     await p.click('[aria-label="Back to settings"]');await W(300);await tab(0);});
+  await step('Rapid double taps: a second tap cannot dismiss, confirm or open what the first tap brought up',async()=>{
+    const dbl=async sel=>{const b=await (await p.$(sel)).boundingBox(),x=b.x+b.width/2,y=b.y+b.height/2;await p.mouse.click(x,y);await W(120);await p.mouse.click(x,y);await W(500);};
+    await tab(0);await W(300);
+    // + then a second tap at the same spot: the Log menu stays open (the second tap doesn't land on whatever is there now)
+    await dbl('.dock-add');if(!(await p.$('.x-sheet')))throw new Error('double tap on + should leave the Log menu open');await close();await W(300);
+    // a confirm button that appears where Delete was can't be pressed by the same double tap
+    await p.evaluate(()=>{const b=[...document.querySelectorAll('.x-stat')].find(e=>/Weight/.test(e.textContent));b.click();});await W(500);
+    await dbl('.x-sheet-foot .x-btn.outline');
+    if(!(await has('Confirm delete'))||!(await p.$('.x-sheet')))throw new Error('double tap on Delete should only arm it, not delete');
+    await close();await W(300);
+    // steppers still take quick taps: two quick taps on + are two
+    await p.evaluate(()=>window.__lmLogOpen('sleep'));await W(700);
+    const wk=()=>p.evaluate(()=>+[...document.querySelectorAll('.x-sheet b, .x-sheet .x-num')].find(e=>/^\d+$/.test(e.textContent.trim())&&e.closest('div')&&/Woke up in the night/.test(e.closest('.x-card,.x-item,div').parentElement.textContent))?.textContent||NaN);
+    await W(400);const k0=(await wk())||0;const plus=await p.evaluateHandle(()=>{const row=[...document.querySelectorAll('.x-sheet *')].find(e=>/^Woke up in the night/.test(e.textContent)&&e.querySelectorAll('button').length>=2);return [...row.querySelectorAll('button')].pop();});
+    const pb=await plus.boundingBox();await p.mouse.click(pb.x+pb.width/2,pb.y+pb.height/2);await W(120);await p.mouse.click(pb.x+pb.width/2,pb.y+pb.height/2);await W(400);
+    const k1=await wk();if(!(k1===k0+2))throw new Error(`two quick taps on + should add 2: ${k0} → ${k1}`);
+    await close();
+  });
   await step('Log food with AI',async()=>{await tab(0);await p.evaluate(()=>document.querySelector('.dock-add').click());await W();
     // logged straight away; the macros follow when the AI answers
     await p.evaluate(()=>{window.__slowAI=true;});
