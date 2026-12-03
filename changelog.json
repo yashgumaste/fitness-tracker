@@ -5,6 +5,15 @@
     },
     {
       "text": "The “Keep your widgets up to date” question (Health Connect steps in the background) now also comes for the In & out and What to eat widgets, not only the Steps and Burned ones."
+    },
+    {
+      "text": "Live widgets: your home-screen widgets now stay up to date by themselves, about every minute, using the same Health Connect steps as the app. A quiet notification shows today’s steps and your calorie gap (on Android 16 it can sit in the status bar). It’s on by default; if the notification bothers you, turn it off in Settings → Health Connect → Live widgets."
+    },
+    {
+      "text": "Fixed: Settings → Reminders opened to a black, frozen screen when the race reminder was on. And if a page ever does fail to open, you now get a “That page couldn’t open” screen with Back to Home and Restart, instead of a blank one."
+    },
+    {
+      "text": "Time wheel: scrolling the hour past 12 now carries on into AM or PM in the direction you’re turning, so going back from 1 PM gives 12 PM then 11 AM (not “can’t be in the future”)."
     }
   ],
   "releases": [

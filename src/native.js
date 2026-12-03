@@ -413,7 +413,8 @@
     available:()=>!!WG,
     update:data=>WG?WG.update({data}).catch(e=>console.warn('widgets',e)):Promise.resolve(),
     status:()=>WG?WG.status():Promise.resolve({count:{}}),
-    requestBackground:()=>WG.requestBackground()
+    requestBackground:()=>WG.requestBackground(),
+    live:on=>WG&&WG.live?WG.live(on==null?{}:{on}).catch(()=>({on:false})):Promise.resolve({on:false})
   };
 
   window.LMNative={hc,widgets,provider,setProvider:p=>{try{localStorage.setItem('lm-ai-provider',p);}catch(_){}},hasFreeKey,

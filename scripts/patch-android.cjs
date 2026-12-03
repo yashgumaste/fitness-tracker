@@ -8,7 +8,7 @@ const run=parseInt(process.env.RUN||'1',10);
 const mf=path.join(app,'src/main/AndroidManifest.xml');
 let m=fs.readFileSync(mf,'utf8');
 for(const perm of ['android.permission.POST_NOTIFICATIONS','android.permission.VIBRATE','android.permission.RECEIVE_BOOT_COMPLETED','android.permission.WAKE_LOCK','android.permission.REQUEST_INSTALL_PACKAGES','android.permission.ACTIVITY_RECOGNITION','com.google.android.gms.permission.ACTIVITY_RECOGNITION',
-  'android.permission.ACCESS_FINE_LOCATION','android.permission.ACCESS_COARSE_LOCATION','android.permission.FOREGROUND_SERVICE','android.permission.FOREGROUND_SERVICE_LOCATION']){
+  'android.permission.ACCESS_FINE_LOCATION','android.permission.ACCESS_COARSE_LOCATION','android.permission.FOREGROUND_SERVICE','android.permission.FOREGROUND_SERVICE_LOCATION','android.permission.FOREGROUND_SERVICE_HEALTH','android.permission.POST_PROMOTED_NOTIFICATIONS']){
   if(!m.includes(perm))m=m.replace('</manifest>',`    <uses-permission android:name="${perm}" />\n</manifest>`);
 }
 // Exact alarms, so reminders come on time (without them Android may hold an alarm back by an hour to save battery):
@@ -102,6 +102,7 @@ fs.copyFileSync(path.join(__dirname,'..','native','WalkTrackerPlugin.kt'),path.j
 fs.copyFileSync(path.join(__dirname,'..','native','DriveBackupPlugin.kt'),path.join(javaDir,'DriveBackupPlugin.kt'));
 fs.copyFileSync(path.join(__dirname,'..','native','LogReminderPlugin.kt'),path.join(javaDir,'LogReminderPlugin.kt'));
 fs.copyFileSync(path.join(__dirname,'..','native','UpdateCheck.kt'),path.join(javaDir,'UpdateCheck.kt'));
+fs.copyFileSync(path.join(__dirname,'..','native','LiveWidgets.kt'),path.join(javaDir,'LiveWidgets.kt'));
 fs.copyFileSync(path.join(__dirname,'..','native','WidgetPlugin.kt'),path.join(javaDir,'WidgetPlugin.kt'));
 const ma=path.join(javaDir,'MainActivity.java');
 let j=fs.readFileSync(ma,'utf8');
@@ -189,6 +190,19 @@ if(!m.includes('WaterAlarmReceiver')){
 m=fs.readFileSync(mf,'utf8');
 if(!m.includes('MoveVehicleReceiver')){
   m=m.replace('</application>',`        <receiver android:name=".MoveVehicleReceiver" android:exported="false" />
+    </application>`);
+  fs.writeFileSync(mf,m);
+}
+// Live widgets: the always-there steps notification's service (health type: it reads steps), and restarting it after a reboot
+m=fs.readFileSync(mf,'utf8');
+if(!m.includes('LiveService')){
+  m=m.replace('</application>',`        <service android:name=".LiveService" android:exported="false" android:foregroundServiceType="health" />
+        <receiver android:name=".LiveBootReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
     </application>`);
   fs.writeFileSync(mf,m);
 }

@@ -78,8 +78,18 @@ class WidgetPlugin : Plugin() {
         if (data == null) { call.reject("no data"); return }
         Widgets.save(context, data.toString())
         Widgets.refreshAll(context)
+        try { if (Live.on(context)) (context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager).let { nm ->
+            if (nm.activeNotifications.any { it.id == Live.NOTE_ID }) nm.notify(Live.NOTE_ID, Live.note(context)) } } catch (e: Exception) { }
         if (Widgets.count(context).values.sum() > 0) Widgets.schedule(context)
         call.resolve()
+    }
+
+    /** Live widgets (the always-there notification that keeps widgets up to the minute): on / off */
+    @PluginMethod
+    fun live(call: PluginCall) {
+        val on = call.getBoolean("on")
+        if (on != null) Live.set(context, on) else Live.start(context)
+        val r = JSObject(); r.put("on", Live.on(context)); call.resolve(r)
     }
 
     /** Which widgets are on the home screen, and whether steps can be read in the background. */

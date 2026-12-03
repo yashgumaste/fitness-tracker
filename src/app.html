@@ -4531,6 +4531,9 @@ Reply with ONLY this JSON:
   useEffect(()=>{const W=window.LMNative&&window.LMNative.widgets;if(!storageReady||!W||!W.available())return;
     W.status().then(st=>{const c=(st&&st.count)||{},on=(c.eat||0)+(c.today||0)>0;
       if(on!==!!(prefs.widgets&&prefs.widgets.eat))setPrefs(p=>({...p,widgets:{...(p.widgets||{}),eat:on}}));}).catch(()=>{});},[storageReady,TODAY]);
+  // Live widgets (on unless turned off): the quiet steps notification that keeps widgets up to the minute
+  useEffect(()=>{const W=window.LMNative&&window.LMNative.widgets;if(!storageReady||!W||!W.available()||!W.live)return;
+    W.live(prefs.liveWidgets!==false);},[storageReady,prefs.liveWidgets]);
   const [bgAsk,setBgAsk]=useState(false);
   async function widgetBgCheck(fromWidget){
     const W=window.LMNative&&window.LMNative.widgets;if(!W||!W.available())return;
@@ -6046,6 +6049,7 @@ Reply with ONLY this JSON:
 
   // timing chips under a reminder's switch
   function remTiming(k,setL){
+    if(!REM_OPTS[k])return null;          // some reminders (the race's) have fixed times: no "how early" choice
     const [opts,what]=REM_OPTS[k],cur=remOff(k);
     return(<div key={k+'-t'} className="x-item" style={{minHeight:0,padding:'0 14px 14px 62px',display:'block'}}>
       <span className="x-sub" style={{fontSize:12.5,display:'block',marginBottom:6}}>Remind me {what}</span>
@@ -7390,6 +7394,11 @@ Reply with ONLY this JSON:
         <span style={{fontSize:22,width:30,textAlign:'center'}}>📲</span>
         <span style={{flex:1,minWidth:0}}><span className="t" style={{display:'block'}}>Widgets: steps while the app is closed</span><span className="s">Lets the steps, burned and In & out widgets stay up to date</span></span>
         <Ico d={ICON.right} size={22}/></button>}
+      {native&&window.LMNative.widgets&&window.LMNative.widgets.available()&&<div className="x-item" data-live="" style={{cursor:'default'}}>
+        <span style={{fontSize:22,width:30,textAlign:'center'}}>⏱️</span>
+        <span style={{flex:1,minWidth:0}}><span className="t" style={{display:'block'}}>Live widgets</span>
+          <span className="s">A quiet notification with today’s steps and kcal deficit keeps the widgets up to the minute (instead of every 15 minutes). Turn off if the notification bothers you.</span></span>
+        <Seg items={[['off','Off'],['on','On']]} value={prefs.liveWidgets===false?'off':'on'} onChange={v=>setPrefs(p=>({...p,liveWidgets:v==='on'}))} style={{width:120}}/></div>}
       <div className="x-sub">Google Health shows your meals with the calories, protein, carbs and fat worked out here. Turning something off stops new syncing; what’s already shared stays in Health Connect.</div>
     </div>);
   }
@@ -8535,16 +8544,20 @@ function Wheel({items,value,onPick,label,loop,fmt=String,sync}){
       el.scrollTop=top-d;onScroll();anim.current=requestAnimationFrame(f);};
     anim.current=requestAnimationFrame(f);};
   const go=(i,smooth)=>{const el=ref.current;if(!el)return;if(smooth)glide(i*IH);else{stop();el.scrollTop=i*IH;}};
-  useEffect(()=>{go(mid+idx,false);setCur(idx);lastI.current=mid+idx;return stop;},[]);
-  useEffect(()=>{const el=ref.current;if(!el||drag.current)return;const at=Math.round(el.scrollTop/IH);if(mod(at)===idx)return;
-    let to=at-mod(at)+idx;if(loop&&Math.abs(to+n-at)<Math.abs(to-at))to+=n;if(loop&&Math.abs(to-n-at)<Math.abs(to-at))to-=n;go(to,true);},[value,sync]);
+  // the row the current value was set at: a pick also says how many rows it moved (−1 = one back), so the hour wheel
+  // can carry on through AM/PM when it turns past 12
+  const commitAt=useRef(null);
+  useEffect(()=>{go(mid+idx,false);setCur(idx);lastI.current=mid+idx;commitAt.current=mid+idx;return stop;},[]);
+  useEffect(()=>{const el=ref.current;if(!el||drag.current)return;const at=Math.round(el.scrollTop/IH);if(mod(at)===idx){commitAt.current=at;return;}
+    let to=at-mod(at)+idx;if(loop&&Math.abs(to+n-at)<Math.abs(to-at))to+=n;if(loop&&Math.abs(to-n-at)<Math.abs(to-at))to-=n;commitAt.current=to;go(to,true);},[value,sync]);
   const tickT=useRef(0);
   const onScroll=()=>{const el=ref.current;if(!el)return;const at=Math.round(el.scrollTop/IH);setCur(mod(at));
     if(lastI.current!=null&&at!==lastI.current){const t=performance.now();if(t-tickT.current>35){tickT.current=t;window.LMNative?.tick?.();}}
     lastI.current=at;clearTimeout(tm.current);
     tm.current=setTimeout(()=>{if(drag.current||anim.current)return;const at=Math.round(el.scrollTop/IH),i=mod(at);
-      if(loop&&(at<2*n||at>=(R-2)*n)){el.scrollTop=(mid+i)*IH;lastI.current=mid+i;}     // keep a full turn either way
-      if(items[i]!==value)onPick(items[i]);},120);};
+      const moved=commitAt.current==null?0:at-commitAt.current;commitAt.current=at;
+      if(loop&&(at<2*n||at>=(R-2)*n)){el.scrollTop=(mid+i)*IH;lastI.current=mid+i;commitAt.current=mid+i;}     // keep a full turn either way
+      if(items[i]!==value)onPick(items[i],moved);},120);};
   // touch: follow the finger, then coast with the flick's speed and settle on the nearest number
   const down=e=>{if(e.pointerType==='mouse'&&e.button!==0)return;stop();const el=ref.current;
     drag.current={y:e.clientY,top:el.scrollTop,moved:false,pts:[[performance.now(),e.clientY]]};try{el.setPointerCapture(e.pointerId);}catch(_){}};
@@ -8614,7 +8627,8 @@ function TimePicker({value,onChange,quick=[],max}){
     return(
       <div style={{display:'flex',flexDirection:'column',gap:14,padding:12,borderRadius:32,background:'var(--s2)',marginTop:8}}>
         <div style={{display:'flex',alignItems:'center',gap:4}} aria-label="Time wheel">
-          <Wheel label="Hour" items={[12,1,2,3,4,5,6,7,8,9,10,11]} value={h12} sync={snap} loop fmt={two} onPick={v=>pick(v,t.m,pm)}/>
+          <Wheel label="Hour" items={[12,1,2,3,4,5,6,7,8,9,10,11]} value={h12} sync={snap} loop fmt={two}
+            onPick={(v,moved)=>{if(moved){const h=(((t.h+moved)%24)+24)%24;const n={h,m:t.m};setT(n);commit(n);}else pick(v,t.m,pm);}}/>
           <b style={{fontSize:44,fontWeight:700,color:'var(--fg)',lineHeight:1}} aria-hidden="true">:</b>
           <Wheel label="Minute" items={Array.from({length:60},(_,i)=>i)} value={t.m} sync={snap} loop fmt={two} onPick={v=>pick(h12,v,pm)}/>
           <div style={{display:'flex',flexDirection:'column',alignItems:'center',gap:6,marginLeft:6}}>
@@ -8687,7 +8701,23 @@ const Ico=({d,size=24,style})=><svg viewBox="0 0 24 24" width={size} height={siz
 
 
 
-ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+// If anything on a page ever fails to draw, show a way out instead of a black screen (and say what broke)
+class Guard extends React.Component{
+  constructor(p){super(p);this.state={err:null};}
+  static getDerivedStateFromError(err){return{err};}
+  componentDidCatch(err,info){try{localStorage.setItem('lm-last-crash',JSON.stringify({at:Date.now(),msg:String(err&&err.message||err),where:String(info&&info.componentStack||'').split('\n').slice(0,6).join(' ')}));}catch(_){}}
+  render(){if(!this.state.err)return this.props.children;
+    const msg=String(this.state.err&&this.state.err.message||this.state.err);
+    return(<div role="alert" style={{minHeight:'100dvh',background:'var(--bg,#000)',color:'var(--fg,#fff)',display:'flex',flexDirection:'column',gap:16,justifyContent:'center',padding:'24px',fontFamily:'var(--font-ui,sans-serif)'}}>
+      <div style={{fontSize:44}}>🙈</div>
+      <h1 style={{margin:0,fontSize:28}}>That page couldn’t open</h1>
+      <p style={{margin:0,opacity:.8,lineHeight:1.5}}>Your data is safe. Go back to Home and carry on, and send Yash a screenshot of this so it gets fixed.</p>
+      <code style={{fontSize:12,opacity:.6,wordBreak:'break-word'}}>{msg.slice(0,200)}</code>
+      <button className="x-btn" style={{height:56}} onClick={()=>this.setState({err:null})}>Back to Home</button>
+      <button className="x-btn tonal" style={{height:56}} onClick={()=>location.reload()}>Restart the app</button>
+    </div>);}
+}
+ReactDOM.createRoot(document.getElementById('root')).render(<Guard><App/></Guard>);
 // Dismiss splash once React has painted
 requestAnimationFrame(()=>requestAnimationFrame(()=>{
   const s=document.getElementById('splash');

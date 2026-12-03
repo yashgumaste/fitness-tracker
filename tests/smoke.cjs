@@ -341,6 +341,11 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     if(mm(before)==null||(mm(after)-mm(before)+1440)%1440!==5)throw new Error('scrolling 5 minutes on: '+before+' → '+after);
     await p.evaluate(()=>{const w=document.querySelector('[role=listbox][aria-label=Hour]');w.scrollTop-=2*+w.dataset.row;});await W(900);
     const h2=await row();if((mm(after)-mm(h2)+1440)%1440!==120)throw new Error('scrolling the hour back 2: '+after+' → '+h2);
+    // turning the hour wheel past 12 carries on into AM/PM the way you're turning (11 PM + 1 → 12 AM; back again → 11 PM)
+    const fwd=async k=>{await p.evaluate(k=>{const w=document.querySelector('[role=listbox][aria-label=Hour]');w.scrollTop+=k*+w.dataset.row;},k);await W(900);return row();};
+    const h0=await row(),toMid=((24-Math.floor(mm(h0)/60))%24)||24,hA=await fwd(toMid);
+    if(!/12:\d\d ?AM/.test(hA))throw new Error(`turning ${toMid} hours on from ${h0} should reach 12 AM: ${hA}`);
+    const hB=await fwd(-1);if(!/11:\d\d ?PM/.test(hB))throw new Error('turning back 1 from 12 AM should be 11 PM: '+hB);
     // a real wheel: a slow drag moves it as far as the finger; a hard flick of the same distance keeps it going; each number ticks
     await p.evaluate(()=>{window.__ticks=0;window.LMNative.tick=()=>{window.__ticks++;};});
     const mw=await p.$('[role=listbox][aria-label=Minute]'),bx=await mw.boundingBox(),cx=bx.x+bx.width/2,cy=bx.y+bx.height/2;
@@ -394,6 +399,17 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     const k1=await wk();if(!(k1===k0+2))throw new Error(`two quick taps on + should add 2: ${k0} → ${k1}`);
     await close();
   });
+  await step('Live widgets: on by default, a Settings toggle turns it off',async()=>{
+    const keep=await p.evaluate(()=>{const N=window.LMNative;window.__keepW=N.widgets;window.__keepNat=N.isNative;N.isNative=true;
+      N.widgets={available:()=>true,update:async()=>{},status:async()=>({count:{},hc:true,steps:true,background:true}),requestBackground:async()=>({}),live:async on=>{window.__live=on;return{on};}};return true;});
+    await tab(4);await p.click('[aria-label="Back to settings"]').catch(()=>{});await W(300);await click('.x-item','Health Connect');await W(600);
+    if(!(await p.$('[data-live]')))throw new Error('no Live widgets toggle');
+    await p.evaluate(()=>[...document.querySelectorAll('[data-live] .x-seg button')].find(b=>b.textContent==='Off').click());await W(500);
+    if(await p.evaluate(()=>window.__live)!==false)throw new Error('turning Live widgets off should stop it: '+await p.evaluate(()=>window.__live));
+    await p.evaluate(()=>[...document.querySelectorAll('[data-live] .x-seg button')].find(b=>b.textContent==='On').click());await W(500);
+    if(await p.evaluate(()=>window.__live)!==true)throw new Error('turning it back on should start it');
+    await p.click('[aria-label="Back to settings"]').catch(()=>{});await W(300);
+    await p.evaluate(()=>{const N=window.LMNative;N.widgets=window.__keepW;N.isNative=window.__keepNat;});await tab(0);});
   await step('Log food with AI',async()=>{await tab(0);await p.evaluate(()=>document.querySelector('.dock-add').click());await W();
     // logged straight away; the macros follow when the AI answers
     await p.evaluate(()=>{window.__slowAI=true;});
@@ -658,6 +674,10 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     if(!(await has('cues given'))){await p.evaluate(()=>window.scrollTo(0,0));}
     await expect('cues given');await expect('Thane Lakes Half Marathon');   // named after the race, not "Afternoon walk"
     await p.click('[aria-label="Back"]').catch(()=>{});await W(500);
+    // with a race coming, Settings → Reminders opens (the race's reminders have no timing choice; this once crashed to a black screen)
+    await tab(4);await p.click('[aria-label="Back to settings"]').catch(()=>{});await W(300);await click('.x-item','Reminders');await W(800);
+    await expect('Logging');await expect('Race');if(await has('That page couldn’t open'))throw new Error('Reminders crashed with a race set');
+    await p.click('[aria-label="Back to settings"]').catch(()=>{});await W(300);
     // remove it again so the rest of the checks see a normal day
     await tab(4);await p.click('[aria-label="Back to settings"]').catch(()=>{});await W();await click('.x-item','Profile');await W(300);
     await click('[data-race] button','Remove');await W(300);await expect('Add a race');
