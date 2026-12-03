@@ -167,6 +167,35 @@ class HealthConnectPlugin : Plugin() {
         }
     }
 
+    /** One day's steps minute by minute (Health Connect merges the sources), as [[minute of day, steps], …] for the
+     *  minutes with any. Read in 6-hour pieces, and only up to now for today. */
+    @PluginMethod
+    fun readStepMinutes(call: PluginCall) {
+        val z = ZoneId.systemDefault()
+        val d = try { call.getString("date")?.let { LocalDate.parse(it) } } catch (e: Exception) { null } ?: LocalDate.now(z)
+        scope.launch {
+            try {
+                val from = d.atStartOfDay(z).toInstant(); val end = d.plusDays(1).atStartOfDay(z).toInstant()
+                val stop = minOf(end, Instant.now().plusSeconds(60)); val slots = LongArray(1440)
+                var a = from
+                while (a.isBefore(stop)) {
+                    val b = minOf(a.plus(Duration.ofHours(6)), end)
+                    val res = client().aggregateGroupByDuration(AggregateGroupByDurationRequest(
+                        metrics = setOf(StepsRecord.COUNT_TOTAL),
+                        timeRangeFilter = TimeRangeFilter.between(a, b),
+                        timeRangeSlicer = Duration.ofMinutes(1)))
+                    for (g in res) {
+                        val i = Duration.between(from, g.startTime).toMinutes().toInt()
+                        if (i in 0 until 1440) slots[i] += g.result[StepsRecord.COUNT_TOTAL] ?: 0L
+                    }
+                    a = b
+                }
+                val m = JSArray(); for (i in 0 until 1440) if (slots[i] > 0) m.put(JSArray().put(i).put(slots[i]))
+                val r = JSObject(); r.put("date", d.toString()); r.put("m", m); call.resolve(r)
+            } catch (e: Exception) { call.reject(e.message ?: "Could not read steps") }
+        }
+    }
+
     private fun meta(o: JSONObject) = Metadata.manualEntry(
         device = phone, clientRecordId = o.getString("id"), clientRecordVersion = o.getLong("version"))
 

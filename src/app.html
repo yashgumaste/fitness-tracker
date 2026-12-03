@@ -722,6 +722,7 @@ input.m3-input{border-radius:999px;}
 @media (prefers-reduced-motion:reduce){.lm-rise{animation:none}::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}}
 /* press feedback: corners morph (and a shade), the M3 Expressive way */
 button.x-card{transition:border-radius .3s var(--spring)!important}
+.lm-hscroll{scrollbar-width:none;-webkit-overflow-scrolling:touch}.lm-hscroll::-webkit-scrollbar{display:none}
 button.x-card:active{border-radius:20px!important}
 .top-pill{transition:border-radius .3s var(--spring)}
 .top-pill:has(.pill-main:active){border-radius:16px}
@@ -1071,6 +1072,18 @@ function detectWalks(b){
   }
   return out;
 }
+// Steps minute by minute (Health Connect), kept sparse in the day's entry: m=[[minute of day, steps], …]
+function minArr(ent){if(!ent||!Array.isArray(ent.m))return null;const a=new Array(1440).fill(0);for(const [i,v] of ent.m)if(i>=0&&i<1440)a[i]=+v||0;return a;}
+// Short runs in everyday steps: minutes at running cadence (135+ steps a minute; brisk walking stays under ~130),
+// joined across one slower minute; `skip` leaves out minutes inside a walk (walks count their own jogs)
+const RUN_SPM=135;
+function runsFromMinutes(mm,skip){
+  const out=[],ok=i=>!skip||!skip(i);
+  for(let i=0;i<1440;){
+    if(mm[i]<RUN_SPM||!ok(i)){i++;continue;}
+    let j=i;while(j+1<1440&&ok(j+1)&&(mm[j+1]>=RUN_SPM||(j+2<1440&&ok(j+2)&&mm[j+2]>=RUN_SPM&&mm[j+1]>=90)))j++;
+    const seg=mm.slice(i,j+1);out.push({start:i,min:j-i+1,steps:seg.reduce((a,x)=>a+x,0),cad:Math.max(...seg)});i=j+1;}
+  return out;}
 // ── Walks you record with Start/Finish (GPS) ──
 const TRACKS_KEY='lm-tracks-v1';   // {id:{id,start,end,movingMs,steps,kind,pts:[[sec from start, lat, lon, alt|null]]}}
 const R_EARTH=6371008.8;
@@ -2281,7 +2294,7 @@ function App(){
   const [sleepLog,setSleepLog]=useState({}); // see SLEEP_KEY
   const [waterLog,setWaterLog]=useState({}); // see WATER_KEY
   const [tracks,setTracks]=useState({});      // walks recorded with Start/Finish (GPS)
-  window.__lmTest={addTrack:t=>setTracks(p=>({...p,[t.id]:t})),dropTrack:id=>setTracks(p=>{const n={...p};delete n[id];return n;}),moveDay:d=>moveDay(d),setRace:r=>setPrefs(p=>({...p,race:r}))};   // for the tests
+  window.__lmTest={addTrack:t=>setTracks(p=>({...p,[t.id]:t})),dropTrack:id=>setTracks(p=>{const n={...p};delete n[id];return n;}),moveDay:d=>moveDay(d),setRace:r=>setPrefs(p=>({...p,race:r})),minutes:r=>mergeMinutes(r)};   // for the tests
   const [stepsLog,setStepsLog]=useState({});  // {date:{b:[144 ten-minute step counts],at}} from Health Connect
   const [walkLog,setWalkLog]=useState({});   // {date:{morning:{from,to,steps,km},night:{…},dayTotal}}
   function deleteWalk(date,slot){ // slot=null → whole-day phone steps
@@ -3355,7 +3368,7 @@ Reply ONLY with valid JSON (no markdown):
     const kmStep=bodySaved&&+bodyMeasure.heightCm?bodyMeasure.heightCm*0.415/100000:KM_PER_STEP;
     const sb=stepsLog[date]?.b,wl=walkLog[date];
     const trs=Object.values(tracks).filter(t=>t&&localDate(new Date(t.start))===date);
-    const ck=JSON.stringify([kg,kmStep,stepsLog[date]?.at,wl,trs.map(t=>t.id+':'+t.pts.length+':'+(t.name||''))]);const c=moveCache.current[date];if(c&&c.k===ck)return c.v;
+    const ck=JSON.stringify([kg,kmStep,stepsLog[date]?.at,stepsLog[date]?.mat,wl,trs.map(t=>t.id+':'+t.pts.length+':'+(t.name||''))]);const c=moveCache.current[date];if(c&&c.k===ck)return c.v;
     const gps=trs.map(t0=>{const cl=cleanTrack(t0.pts),t=cl.cut?{...t0,pts:cl.pts}:t0;
       const st=trackStats(t.pts,t.altSrc),hike=t.kind==='hike';let km=((t.distGps?Math.max(0,t.distGps-cl.cut):st.dist||0)+(t.distSteps||0))/1000;
       // GPS that barely moved while you clearly walked (indoors, or a weak signal) gives a step of a few cm, which
@@ -3399,15 +3412,21 @@ Reply ONLY with valid JSON (no markdown):
     const hours=hcH||anyW?Array.from({length:24},(_,h)=>Math.round(Math.max(hcH?hcH[h]:0,wH[h]))):null;
     const steps=Math.max(t.best,sliceSum,hours?hours.reduce((a,x)=>a+x,0):0,gps.reduce((a,g)=>a+g.steps,0));
     const walkSteps=walks.reduce((a,w)=>a+w.steps,0),other=Math.max(0,steps-walkSteps);
-    const walkKcal=walks.reduce((a,w)=>a+w.kcal,0),otherKcal=Math.round(other*kg*KCAL_PER_STEP_KG);
+    const walkKcal=walks.reduce((a,w)=>a+w.kcal,0);
+    // short runs outside walks (to the bus, up the stairs): from minute-by-minute steps; they burn more than steps
+    const mm=minArr(stepsLog[date]);
+    const runs=mm?runsFromMinutes(mm,i=>walks.some(w=>i>=Math.floor(w.start)&&i<Math.ceil(w.end||w.start+(w.min||10)))):[];
+    const runKcal=Math.round(runs.reduce((a,r)=>a+Math.max(0,(WALK_MET.run-1)*kg*r.min/60-r.steps*kg*KCAL_PER_STEP_KG),0));
+    const otherKcal=Math.round(other*kg*KCAL_PER_STEP_KG)+runKcal;
     const km=Math.max(steps*kmStep,walks.reduce((a,w)=>a+w.km,0));
-    const v={walks,steps,walkSteps,other,km,walkMin:walks.reduce((a,w)=>a+(w.min||0),0),walkKcal,otherKcal,kcal:walkKcal+otherKcal,
+    const v={walks,steps,walkSteps,other,km,walkMin:walks.reduce((a,w)=>a+(w.min||0),0),walkKcal,otherKcal,kcal:walkKcal+otherKcal,runs,runKcal,
       hours,src:sb?'hc':steps?'manual':null,at:stepsLog[date]?.at||null,kg};
     moveCache.current[date]={k:ck,v};return v;
   }
   // One line per walk for the coach
   const moveSummary=date=>{const mv=moveDay(date);if(!mv.steps&&!mv.walks.length)return '';
     return [...mv.walks.map(w=>`${w.name}${w.end?` ${fmtSpan(w.start,w.end)}`:''}${w.min?` (${w.min} min)`:''}, ${fmtN(w.steps)} steps, ${w.km.toFixed(1)} km${w.cadence?`, ${w.cadence} steps/min`:''}, ~${w.kcal} kcal`),
+      ...(mv.runs.length?[`Short runs outside walks: ${mv.runs.map(r=>`${fmtClock(r.start)} (${r.min} min, up to ${r.cad} steps/min)`).join(', ')}`]:[]),
       `Whole day: ${fmtN(mv.steps)} / ${fmtN(WALK_GOAL.day)} steps, ${mv.km.toFixed(1)} km, ~${mv.kcal} kcal burned by moving (walks ${mv.walkKcal}, everyday steps ${mv.otherKcal})`].join('; ');};
   // ── Steps page (Day / Week / Month / Year) ──
   const [stepsPage,setStepsPage_]=useState(null);   // {view:'day'|'week'|'month'|'year', date, sel}
@@ -3645,17 +3664,37 @@ Reply ONLY with valid JSON (no markdown):
     return()=>{window.__lmWalkOpen=null;};},[]);
   const mergeBuckets=days=>{if(!days||!days.length)return;
     setStepsLog(p=>{const n={...p},cut=calAddDays(TODAY,-40);
-      for(const x of days)if(x&&x.date&&Array.isArray(x.b))n[x.date]={b:x.b.map(v=>+v||0),at:Date.now()};
+      for(const x of days)if(x&&x.date&&Array.isArray(x.b)){const old=p[x.date]||{};const b=x.b.map(v=>+v||0);
+        // minute-by-minute steps read since may already have more for a slice: keep the higher count
+        const mm=minArr(old);if(mm)for(let i=0;i<144;i++){let s=0;for(let k=i*10;k<i*10+10;k++)s+=mm[k];if(s>b[i])b[i]=s;}
+        n[x.date]={...old,b,at:Date.now()};}
       Object.keys(n).forEach(k=>{if(k<cut)delete n[k];});return n;});};
-  // Viewing a day: fetch its hour-by-hour steps if we don't have them (or today's are over 5 minutes old)
+  // minute-by-minute steps for one day (kept for two weeks); the day's 10-minute slices take the higher count
+  const mergeMinutes=r=>{if(!r||!r.date||!Array.isArray(r.m))return;
+    setStepsLog(p=>{const old=p[r.date]||{},m=r.m.map(([i,v])=>[+i,+v||0]),mm=minArr({m});
+      const b=Array.isArray(old.b)?old.b.slice():Array(144).fill(0);for(let i=0;i<144;i++){let s=0;for(let k=i*10;k<i*10+10;k++)s+=mm[k];if(s>b[i])b[i]=s;}
+      const n={...p,[r.date]:{...old,b,m,at:Date.now(),mat:Date.now()}},cut=calAddDays(TODAY,-14);
+      Object.keys(n).forEach(k=>{if(k<cut&&n[k].m){const {m:_,mat:__,...rest}=n[k];n[k]=rest;}});return n;});};
+  const stepsHC=()=>{const H=window.LMNative?.hc;return H&&window.LMNative.isNative&&hcState?.read?.includes('Steps')?H:null;};
+  // Viewing a day or an hour: fetch its steps (by the minute too) if we don't have them, or today's are a minute old
   useEffect(()=>{
-    if(!stepsPage||stepsPage.view!=='day')return;const H=window.LMNative?.hc;
-    if(!H||!window.LMNative.isNative||!hcState?.read?.includes('Steps')||!H.readStepBuckets)return;
+    if(!stepsPage||!['day','hour'].includes(stepsPage.view))return;const H=stepsHC();if(!H)return;
     const d=stepsPage.date,have=stepsLog[d];if(d>TODAY||d<calAddDays(TODAY,-29))return;
-    if(have&&(d!==TODAY||Date.now()-have.at<5*60000))return;
-    H.readStepBuckets(d,1).then(r=>mergeBuckets(r.days)).catch(()=>{});
+    if(H.readStepBuckets&&!(have&&have.b&&(d!==TODAY||Date.now()-have.at<60000)))H.readStepBuckets(d,1).then(r=>mergeBuckets(r.days)).catch(()=>{});
+    if(H.readStepMinutes&&d>=calAddDays(TODAY,-13)&&!(have&&have.m&&(d!==TODAY||Date.now()-(have.mat||0)<60000)))H.readStepMinutes(d).then(mergeMinutes).catch(()=>{});
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[stepsPage&&stepsPage.view,stepsPage&&stepsPage.date,hcState]);
+  // Live steps: while the app is on screen, today's steps (by the slice and by the minute) are read again every
+  // minute, so every chart, ring and widget moves as you walk. The clock tick moves "this hour / this minute" along.
+  const [nowTick,setNowTick]=useState(0);
+  useEffect(()=>{if(!storageReady)return;
+    const run=()=>{if(document.hidden)return;setNowTick(x=>x+1);const H=stepsHC();if(!H)return;
+      if(H.readStepBuckets)H.readStepBuckets(TODAY,1).then(r=>mergeBuckets(r.days)).catch(()=>{});
+      if(H.readStepMinutes)H.readStepMinutes(TODAY).then(mergeMinutes).catch(()=>{});};
+    const t=setInterval(run,60000);const v=()=>{if(!document.hidden)run();};document.addEventListener('visibilitychange',v);
+    return()=>{clearInterval(t);document.removeEventListener('visibilitychange',v);};
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[storageReady,hcState,TODAY]);
   const walkCovers=day=>{const mv=moveDay(day);return mv.walkMin>=10||mv.walks.some(w=>w.steps>=1500);};
   const viaWalk=(day,ex)=>isWalkCardio(ex)&&walkCovers(day)&&!fitLogs[day]?.[ex.id]?.done;
   const exDoneOn=(day,ex)=>!!fitLogs[day]?.[ex.id]?.done||(isWalkCardio(ex)&&walkCovers(day));
@@ -5328,10 +5367,13 @@ Reply with ONLY this JSON:
 
   function renderStepsPage(){
     const sp=stepsPage,v=sp.view,set=f=>setStepsPage(p=>({...p,...f}));
-    const goal=WALK_GOAL.day,k=kfmt;
+    const goal=WALK_GOAL.day,k=kfmt;void nowTick;
     const hcOn=!!hcState?.read?.includes('Steps'),native=!!window.LMNative?.isNative;
-    const navRow=(title,sub,prev,next,canNext,back)=>(pageDock({acts:[{id:'prev',icon:ICON.left,label:'Earlier',act:prev},
-        {id:'now',icon:ICON.today,label:v==='day'?'Today':`This ${v}`,act:()=>set({date:TODAY,sel:null}),off:!canNext},
+    const nd=new Date(),nowMin=nd.getHours()*60+nd.getMinutes();
+    const hl=m=>{const h=Math.floor(m/60)%24;return h===0?'12 AM':h===12?'12 PM':h<12?h+' AM':(h-12)+' PM';};
+    const dShort=d=>new Date(d+'T00:00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short'});
+    const navRow=(title,sub,prev,next,canNext,back,nowAct,nowLabel)=>(pageDock({acts:[{id:'prev',icon:ICON.left,label:'Earlier',act:prev},
+        {id:'now',icon:ICON.today,label:nowLabel||(v==='day'?'Today':`This ${v}`),act:nowAct||(()=>set({date:TODAY,from:null,per:null,sel:null})),off:!canNext},
         {id:'next',icon:ICON.right,label:'Later',act:next,off:!canNext}],fab:walkFab()}),<>
       <div style={{display:'flex',alignItems:'center',gap:10}}>
         <button className="x-ibtn" aria-label="Earlier" onClick={prev}><Ico d={ICON.left} size={24}/></button>
@@ -5339,15 +5381,70 @@ Reply with ONLY this JSON:
         <button className="x-ibtn" aria-label="Later" onClick={next} disabled={!canNext} style={{opacity:canNext?1:.35}}><Ico d={ICON.right} size={24}/></button>
       </div>
       {back}</>);
+    const legend=list=><div style={{display:'flex',gap:14,flexWrap:'wrap',fontSize:12,fontWeight:700,color:'var(--fg2)'}}>
+      {list.map(([c,l])=><span key={l} style={{display:'flex',alignItems:'center',gap:6}}><i style={{width:10,height:10,borderRadius:5,background:c,display:'inline-block'}}/>{l}</span>)}</div>;
+    const noHC=what=>native&&!hcOn?`Connect Health Connect to see your steps ${what}.`:!native?`Steps ${what} come from Health Connect in the Android app.`:null;
     let body;
-    if(v==='day'){
-      const date=sp.date,isT=date===TODAY,mv=moveDay(date);
-      const nowH=isT?new Date().getHours():-1,sel=sp.sel;
-      const selTxt=sel!=null&&mv.hours?`${fmtClock(sel*60).replace(':00','')} – ${fmtClock(sel*60+60).replace(':00','')} · ${fmtN(mv.hours[sel])} steps`:null;
-      const ago=mv.at?Math.max(0,Math.round((Date.now()-mv.at)/60000)):null;
+    if(v==='hour'){
+      // ── one hour, a bar a minute; slide for the minutes before and after ──
+      const date=sp.date,isT=date===TODAY,mv=moveDay(date),mm=minArr(stepsLog[date]);
+      const lastM=date>TODAY?-1:isT?nowMin:1439;
+      const busiest=()=>{const hs=mv.hours;if(!hs)return isT?Math.floor(nowMin/60)*60:0;let b=0;hs.forEach((x,h)=>{if(x>hs[b])b=h;});return b*60;};
+      const w0=Math.max(0,Math.min(1380,sp.min!=null?sp.min:isT?Math.floor(nowMin/60)*60:busiest()));
+      const wk=mv.walks.map(w=>[Math.floor(w.start),Math.ceil(w.end||w.start+(w.min||10))]),inWalk=i=>wk.some(([a,b])=>i>=a&&i<b);
+      const selM=sp.selM!=null&&sp.selM>=0?sp.selM:null;
+      const items=Array.from({length:1440},(_,i)=>{const val=mm?mm[i]:0,on=selM===i;
+        const fill=on?'var(--fg)':val>=RUN_SPM?'var(--amber)':inWalk(i)?'var(--mint)':isT&&i===nowMin?'var(--pri)':'var(--pri-c)';
+        return{key:i,v:val,future:i>lastM,on,fill,ink:on?'var(--bg)':fill==='var(--pri-c)'?'var(--on-pri-c)':'#000',
+          label:i%10===0?(i%60===0?hl(i):':'+String(i%60).padStart(2,'0')):null,strong:i%60===0};});
+      const win=mm?mm.slice(w0,w0+60):[],sum=win.reduce((a,x)=>a+x,0),moving=win.filter(x=>x>=30).length;
+      const pk=win.length?win.indexOf(Math.max(...win)):-1,ran=mv.runs.filter(r=>r.start<w0+60&&r.start+r.min>w0);
+      const prev=()=>w0>=60?set({min:w0-60,selM:null}):set({date:calAddDays(date,-1),min:1380,selM:null});
+      const next=()=>w0+60<=1380?set({min:w0+60,selM:null}):set({date:calAddDays(date,1),min:0,selM:null});
+      const canNext=date<TODAY||(isT&&w0+60<=nowMin);
       body=<>
-        {navRow(isT?'Today':dateLong(date),null,()=>set({date:calAddDays(date,-1),sel:null}),()=>set({date:calAddDays(date,1),sel:null}),date<TODAY,
-          !isT&&<button className="x-btn sm outline" onClick={()=>set({date:TODAY,sel:null})} style={{alignSelf:'center'}}>Back to today</button>)}
+        {navRow(isT?'Today':dateLong(date),null,prev,next,canNext,null,()=>set({date:TODAY,min:Math.floor(nowMin/60)*60,selM:null}),'This hour')}
+        <div className="x-card" data-minutes="" style={{display:'flex',flexDirection:'column',gap:8}}>
+          <div style={{display:'flex',alignItems:'baseline',gap:8,flexWrap:'wrap'}}>
+            <b data-window="" style={{fontSize:21,flex:1,fontWeight:850}}>{fmtClock(w0)} – {fmtClock(w0+60)}</b>
+            {mm&&<span style={{fontWeight:780}}>{fmtN(sum)} steps</span>}</div>
+          <div className="x-sub" data-minute="" style={{fontSize:12.5,minHeight:17}}>{selM!=null&&mm?`${fmtClock(selM)} – ${fmtClock(selM+1)} · ${fmtN(mm[selM])} steps${mm[selM]>=RUN_SPM?' · running pace 🏃':''}`:'Each bar is a minute · slide for the minutes before and after'}</div>
+          {mm?<ScrollBars label="Steps by the minute" items={items} per={60} start={w0} max={Math.max(160,...mm)} line={{v:RUN_SPM,c:'var(--amber)',t:'Run'}} values={false}
+              onView={i=>set({min:i,selM:selM!=null&&selM>=i&&selM<i+60?selM:-1})} onPick={it=>set({selM:it.key===selM?-1:it.key})}/>
+            :<div className="x-sub" style={{padding:'18px 4px',lineHeight:1.5}}>{noHC('minute by minute')||(date<calAddDays(TODAY,-13)?'Minute-by-minute steps are kept for the last 2 weeks.':'Getting your steps minute by minute…')}</div>}
+          {mm&&legend([['var(--mint)','Walks'],['var(--pri-c)','Everyday'],['var(--amber)','Running pace'],...(isT?[['var(--pri)','This minute']]:[])])}
+        </div>
+        {mm&&<div className="x-grid3" style={{gap:8}}>
+          <div className="x-stat"><small>Steps</small><b style={{color:'var(--pri)'}}>{fmtN(sum)}</b><i>this hour</i></div>
+          <div className="x-stat"><small>On the move</small><b style={{color:'var(--mint)'}}>{moving}</b><i>minutes</i></div>
+          <div className="x-stat"><small>Busiest</small><b style={{color:'var(--amber)'}}>{pk>=0&&win[pk]?win[pk]:'—'}</b><i>{pk>=0&&win[pk]?`a min · ${fmtClock(w0+pk)}`:'steps a min'}</i></div>
+        </div>}
+        {ran.map(r=><div key={r.start} className="x-card" style={{display:'flex',gap:12,alignItems:'center'}}>
+          <Shape kind="cookie9" size={44} fill="var(--amber-c)" color="var(--on-amber-c)" font={20}>🏃</Shape>
+          <span style={{flex:1,minWidth:0}}><b style={{display:'block'}}>Ran at {fmtClock(r.start)}</b>
+            <span className="x-sub" style={{fontSize:13}}>{r.min} min · {fmtN(r.steps)} steps · up to {r.cad} steps a minute</span></span></div>)}
+        {mv.src==='hc'&&isT&&<div className="x-sub" style={{textAlign:'center',fontSize:12}}>From Health Connect · updates every minute while the app is open</div>}
+      </>;
+    }else if(v==='day'){
+      const date=sp.date,isT=date===TODAY,mv=moveDay(date);
+      const nowH=nd.getHours();
+      // every hour of the last 30 days in one strip: slide to the hours before and after; tap one for its minutes
+      const D0=date<calAddDays(TODAY,-29)?date:calAddDays(TODAY,-29),days=[];for(let d=D0;d<=TODAY;d=calAddDays(d,1))days.push(d);
+      const items=[];let any=false;
+      days.forEach(d=>{const m=moveDay(d),hs=m.hours,cur=d===TODAY?nowH:24;if(hs)any=true;
+        const wset=new Set();m.walks.filter(w=>w.src==='hc'||w.src==='gps').forEach(w=>{const e=w.end||w.start+(w.min||10);for(let h=Math.floor(w.start/60);h<=Math.floor((e-1)/60);h++)wset.add(h);});
+        for(let h=0;h<24;h++){const val=hs?hs[h]:0;const fill=wset.has(h)?'var(--mint)':d===TODAY&&h===cur?'var(--pri)':'var(--pri-c)';
+          items.push({key:d+'|'+h,d,h,v:val,future:d===TODAY&&h>cur,fill,ink:fill==='var(--pri-c)'?'var(--on-pri-c)':'#000',
+            label:h===0?new Date(d+'T00:00:00').toLocaleDateString('en-IN',{weekday:'short',day:'numeric'}):h%6===0?hl(h*60):null,strong:h===0});}});
+      const from=sp.from&&items.some(x=>x.key===sp.from)?sp.from:date+'|0',st=Math.max(0,items.findIndex(x=>x.key===from));
+      const near=items.slice(Math.max(0,st-24),st+48),mx=Math.max(600,...near.map(x=>x.v||0));
+      const wa=items[st],wb=items[Math.min(items.length-1,st+23)];
+      const winTxt=wa&&wa.h!==0?`${wa.d===TODAY?'Today':dShort(wa.d)} ${hl(wa.h*60)} – ${wb.d===TODAY?'today':dShort(wb.d)} ${hl(wb.h*60+60)}`:null;
+      const ago=mv.at?Math.max(0,Math.round((Date.now()-mv.at)/60000)):null;
+      const go=d=>set({date:d,from:d+'|0',sel:null});
+      body=<>
+        {navRow(isT?'Today':dateLong(date),winTxt,()=>go(calAddDays(date,-1)),()=>go(calAddDays(date,1)),date<TODAY,
+          !isT&&<button className="x-btn sm outline" onClick={()=>go(TODAY)} style={{alignSelf:'center'}}>Back to today</button>,()=>go(TODAY))}
         {isT&&(rec?null:renderStartBox())}
         <div className="x-card mint sa" style={{display:'flex',flexDirection:'column',gap:12}}>
           <div style={{display:'flex',alignItems:'baseline',gap:8,flexWrap:'wrap'}}>
@@ -5363,25 +5460,25 @@ Reply with ONLY this JSON:
         </div>
         <div className="x-card" style={{display:'flex',flexDirection:'column',gap:10}}>
           <div style={{display:'flex',alignItems:'baseline',gap:8}}><h2 className="x-h2" style={{flex:1,margin:0}}>By the hour</h2>
-            <span className="x-sub" style={{fontSize:12.5}}>{selTxt||(mv.hours?'Tap a bar':'')}</span></div>
-          {mv.hours?<HourChart key={date} hours={mv.hours} walks={mv.walks.filter(w=>w.src==='hc'||w.src==='gps')} now={nowH} sel={sel} onSel={h=>set({sel:h})}/>
-            :<div className="x-sub" style={{padding:'18px 4px',lineHeight:1.5}}>{native&&!hcOn?'Connect Health Connect to see your steps hour by hour, and walks will show up by themselves.':
-              date<calAddDays(TODAY,-29)?'Hour-by-hour steps are kept for the last 30 days.':'No hour-by-hour steps for this day.'}</div>}
-          {mv.hours&&<div style={{display:'flex',gap:14,flexWrap:'wrap',fontSize:12,fontWeight:700,color:'var(--fg2)'}}>
-            {[['var(--mint)','Walks'],['var(--pri-c)','Everyday movement'],...(isT?[['var(--pri)','This hour']]:[])].map(([c,l])=>
-              <span key={l} style={{display:'flex',alignItems:'center',gap:6}}><i style={{width:10,height:10,borderRadius:5,background:c,display:'inline-block'}}/>{l}</span>)}</div>}
+            <span className="x-sub" style={{fontSize:12.5}}>{any?'Tap an hour for its minutes':''}</span></div>
+          {any?<ScrollBars label="Steps by hour" items={items} per={24} start={st} max={mx}
+              onView={i=>{const c=items[Math.min(items.length-1,i+12)];set({from:items[i].key,date:c.d,sel:null});}}
+              onPick={it=>set({view:'hour',date:it.d,min:it.h*60,selM:null})}/>
+            :<div className="x-sub" style={{padding:'18px 4px',lineHeight:1.5}}>{noHC('hour by hour')||(date<calAddDays(TODAY,-29)?'Hour-by-hour steps are kept for the last 30 days.':'No hour-by-hour steps for this day.')}</div>}
+          {any&&legend([['var(--mint)','Walks'],['var(--pri-c)','Everyday movement'],...(isT?[['var(--pri)','This hour']]:[])])}
         </div>
         {native&&!hcOn&&!mv.hours&&pagePill({id:'hc-hours',tone:'setup',icon:'❤️',text:'Get steps by the hour',tap:()=>goSettings('health')})}
         <div className="x-sec"><h2 className="x-h2">Walks</h2><span className="x-sub">{mv.walks.length?`${mv.walks.length} · ${mv.walkMin} min`:''}</span></div>
         {mv.walks.length?<div style={{display:'flex',flexDirection:'column',gap:10}}>{mv.walks.map(w=>renderWalkRow(date,w))}</div>
           :<div className="x-card" style={{color:'var(--fg2)'}}>{mv.src==='hc'?`No walks found ${isT?'yet today':'this day'}. A walk shows up here once you’ve walked steadily for about 10 minutes.`:'No walks yet.'}</div>}
-        {mv.steps>0&&<div className="x-card" style={{display:'flex',gap:12,alignItems:'center'}}>
+        {mv.steps>0&&<div className="x-card" data-everyday="" style={{display:'flex',gap:12,alignItems:'center'}}>
           <Shape kind="cookie12" size={44} fill="var(--pri-c)" color="var(--on-pri-c)" font={20}>🏠</Shape>
           <span style={{flex:1,minWidth:0}}><b style={{display:'block'}}>Everyday movement</b>
-            <span className="x-sub" style={{fontSize:13}}>{fmtN(mv.other)} steps outside walks</span></span>
+            <span className="x-sub" style={{fontSize:13}}>{fmtN(mv.other)} steps outside walks</span>
+            {mv.runs.length>0&&<span style={{display:'block',fontSize:13,fontWeight:750,color:'var(--amber)',marginTop:2}}>🏃 Ran {mv.runs.map(r=>`${r.min} min at ${fmtClock(r.start)}`).join(', ')}</span>}</span>
           <span style={{textAlign:'right'}}><b className="x-num" style={{fontSize:20}}>{mv.otherKcal}</b><span style={{display:'block',fontSize:11,fontWeight:750,color:'var(--fg2)'}}>kcal</span></span></div>}
         {mv.kcal>0&&<div className="x-sub" style={{fontSize:12.5,lineHeight:1.5,padding:'0 4px'}}>
-          About {fmtN(mv.kcal)} kcal burned by moving — walks {fmtN(mv.walkKcal)} + everyday steps {fmtN(mv.otherKcal)}, worked out for {Math.round(mv.kg)} kg. It counts only what moving adds on top of resting.</div>}
+          About {fmtN(mv.kcal)} kcal burned by moving — walks {fmtN(mv.walkKcal)} + everyday steps {fmtN(mv.otherKcal)}{mv.runKcal?` (short runs ${fmtN(mv.runKcal)} of it)`:''}, worked out for {Math.round(mv.kg)} kg. It counts only what moving adds on top of resting.</div>}
         <div style={{display:'flex',gap:8,flexWrap:'wrap',justifyContent:'center'}}>
           <button className="x-btn sm outline" onClick={()=>openWalk(date)}>＋ Add a walk yourself</button>
           {!mv.hours&&<button className="x-btn sm ghost" onClick={()=>openSteps(date)}>Edit the day’s total</button>}
@@ -5389,41 +5486,62 @@ Reply with ONLY this JSON:
         {mv.src==='hc'&&<div className="x-sub" style={{textAlign:'center',fontSize:12}}>From Health Connect{ago!=null?` · updated ${ago<1?'just now':ago<60?ago+' min ago':Math.round(ago/60)+' h ago'}`:''}</div>}
       </>;
     }else{
-      const a=sp.date;let days=[],items=[],title,prev,next,canNext;
-      if(v==='week'){const ws=calStartOfWeek(a);days=Array.from({length:7},(_,i)=>calAddDays(ws,i));
-        title=`${new Date(days[0]+'T00:00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short'})} – ${new Date(days[6]+'T00:00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short'})}`;
-        prev=()=>set({date:calAddDays(ws,-7)});next=()=>set({date:calAddDays(ws,7)});canNext=days[6]<TODAY;
-        items=days.map(d=>({key:d,v:d<=TODAY?moveDay(d).steps:0,label:new Date(d+'T00:00:00').toLocaleDateString('en-IN',{weekday:'narrow'}),show:true,today:d===TODAY,future:d>TODAY}));}
-      else if(v==='month'){const ms=calStartOfMonth(a),n=calDaysInMonth(a);days=Array.from({length:n},(_,i)=>calAddDays(ms,i));
-        title=new Date(ms+'T00:00:00').toLocaleDateString('en-IN',{month:'long',year:'numeric'});
-        const dt=new Date(ms+'T00:00:00');const mo=(o)=>{const x=new Date(dt.getFullYear(),dt.getMonth()+o,1);return localDate(x);};
-        prev=()=>set({date:mo(-1)});next=()=>set({date:mo(1)});canNext=days[n-1]<TODAY;
-        items=days.map((d,i)=>({key:d,v:d<=TODAY?moveDay(d).steps:0,label:String(i+1),show:[0,7,14,21,28].includes(i),today:d===TODAY,future:d>TODAY}));}
-      else{const y=+a.slice(0,4);title=String(y);prev=()=>set({date:`${y-1}-01-01`});next=()=>set({date:`${y+1}-01-01`});canNext=`${y}-12-31`<TODAY;
-        for(let d=`${y}-01-01`;d.startsWith(String(y));d=calAddDays(d,1))days.push(d);
-        items=Array.from({length:12},(_,m)=>{const md=days.filter(d=>+d.slice(5,7)===m+1&&d<=TODAY);const st=md.map(d=>moveDay(d).steps).filter(x=>x>0);
-          const key=`${y}-${String(m+1).padStart(2,'0')}-01`;
-          return{key,v:st.length?st.reduce((p,q)=>p+q,0)/st.length:0,label:new Date(key+'T00:00:00').toLocaleDateString('en-IN',{month:'narrow'}),show:true,
-            today:TODAY.slice(0,7)===key.slice(0,7),future:key>TODAY};});}
-      const past=days.filter(d=>d<=TODAY),mvs=past.map(moveDay),withSteps=mvs.filter(m=>m.steps>0);
+      // ── Week / Month: a strip of days; Year: a strip of months. Slide through them; the arrows jump a whole period ──
+      const a=sp.date,TD=new Date(TODAY+'T00:00:00');let items=[],per,from,title,prev,next,canNext,winDays,pickIt,nowAct;
+      if(v==='week'||v==='month'){
+        from=sp.from||(v==='week'?calStartOfWeek(a):calStartOfMonth(a));
+        per=sp.per||(v==='week'?7:calDaysInMonth(from));
+        const S0=v==='week'?calStartOfWeek(calAddDays(TODAY,-364)):localDate(new Date(TD.getFullYear()-1,TD.getMonth(),1));
+        const end=v==='week'?calAddDays(calStartOfWeek(TODAY),6):calAddDays(calStartOfMonth(TODAY),calDaysInMonth(TODAY)-1);
+        for(let d=from<S0?from:S0;d<=end;d=calAddDays(d,1)){const dt=new Date(d+'T00:00:00'),dn=dt.getDate(),val=d<=TODAY?moveDay(d).steps:0;
+          items.push({key:d,v:val,future:d>TODAY,center:true,fill:val>=goal?'var(--mint)':d===TODAY?'var(--pri)':'var(--pri-c)',ink:val>=goal||d===TODAY?'#000':'var(--on-pri-c)',
+            label:v==='week'?`${dt.toLocaleDateString('en-IN',{weekday:'narrow'})} ${dn}`:dn===1?dt.toLocaleDateString('en-IN',{month:'short'}):[8,15,22,29].includes(dn)?String(dn):null,strong:dn===1||d===TODAY});}
+        const st=Math.max(0,items.findIndex(x=>x.key===from));winDays=items.slice(st,st+per).map(x=>x.key);
+        const aligned=v==='week'?from===calStartOfWeek(from):from===calStartOfMonth(from)&&per===calDaysInMonth(from);
+        title=v==='month'&&aligned?new Date(from+'T00:00:00').toLocaleDateString('en-IN',{month:'long',year:'numeric'}):`${dShort(winDays[0])} – ${dShort(winDays[winDays.length-1])}`;
+        const mo=o=>{const x=new Date(from+'T00:00:00');return localDate(new Date(x.getFullYear(),x.getMonth()+o+(aligned||x.getDate()===1?0:1),1));};
+        const jump=f=>set({from:f,per:v==='week'?7:calDaysInMonth(f),date:f});
+        prev=()=>jump(v==='week'?calAddDays(calStartOfWeek(from),-7):mo(-1));next=()=>jump(v==='week'?calAddDays(calStartOfWeek(from),7):mo(1));
+        canNext=winDays[winDays.length-1]<TODAY;nowAct=()=>jump(v==='week'?calStartOfWeek(TODAY):calStartOfMonth(TODAY));
+        pickIt=it=>it.key<=TODAY&&set({view:'day',date:it.key,from:null,per:null,sel:null});
+      }else{
+        const Y=TD.getFullYear();from=sp.from||`${a.slice(0,4)}-01-01`;per=12;
+        const y0=Math.min(Y-2,+from.slice(0,4));
+        for(let y=y0;y<=Y;y++)for(let m=0;m<12;m++){const key=`${y}-${String(m+1).padStart(2,'0')}-01`,n=calDaysInMonth(key);
+          const st=[];for(let i=0;i<n;i++){const d=calAddDays(key,i);if(d>TODAY)break;const s=moveDay(d).steps;if(s>0)st.push(s);}
+          const val=st.length?st.reduce((p,q)=>p+q,0)/st.length:0,cur=TODAY.slice(0,7)===key.slice(0,7);
+          items.push({key,v:val,future:key>TODAY,center:true,fill:val>=goal?'var(--mint)':cur?'var(--pri)':'var(--pri-c)',ink:val>=goal||cur?'#000':'var(--on-pri-c)',
+            label:m===0?`J ’${String(y).slice(2)}`:new Date(key+'T00:00:00').toLocaleDateString('en-IN',{month:'narrow'}),strong:m===0||cur});}
+        const st=Math.max(0,items.findIndex(x=>x.key===from)),ms=items.slice(st,st+12).map(x=>x.key);
+        winDays=[];ms.forEach(mk=>{const n=calDaysInMonth(mk);for(let i=0;i<n;i++)winDays.push(calAddDays(mk,i));});
+        const ml=k2=>new Date(k2+'T00:00:00').toLocaleDateString('en-IN',{month:'short',year:'numeric'});
+        title=from.slice(5,7)==='01'?from.slice(0,4):`${ml(ms[0])} – ${ml(ms[ms.length-1])}`;
+        const yr=+from.slice(0,4)+(from.slice(5,7)==='01'?0:1),jump=y=>set({from:`${y}-01-01`,date:`${y}-01-01`});
+        prev=()=>jump(yr-1);next=()=>jump(yr+1);canNext=ms[ms.length-1].slice(0,7)<TODAY.slice(0,7);nowAct=()=>jump(Y);
+        pickIt=it=>!it.future&&set({view:'month',date:it.key,from:it.key,per:null});
+      }
+      const st=Math.max(0,items.findIndex(x=>x.key===from));
+      const mx=Math.max(goal*1.2,...items.slice(Math.max(0,st-per),st+2*per).map(x=>x.v||0));
+      const past=winDays.filter(d=>d<=TODAY),mvs=past.map(moveDay),withSteps=mvs.filter(m=>m.steps>0);
       const total=withSteps.reduce((p,m)=>p+m.steps,0),avg=withSteps.length?total/withSteps.length:0,hit=withSteps.filter(m=>m.steps>=goal).length;
       const km=mvs.reduce((p,m)=>p+m.km,0),kcal=mvs.reduce((p,m)=>p+m.kcal,0),walksN=mvs.reduce((p,m)=>p+m.walks.length,0);
       const best=withSteps.length?past[mvs.indexOf(withSteps.reduce((p,m)=>m.steps>p.steps?m:p))]:null;
       body=<>
-        {navRow(title,null,prev,next,canNext)}
+        {navRow(title,null,prev,next,canNext,null,nowAct)}
         <div className="x-card mint sa" style={{display:'flex',flexDirection:'column',gap:6}}>
-          <div className="x-eyebrow" style={{color:'var(--on-mint-c)'}}>{v==='year'?'Average a day':'Average a day'}</div>
+          <div className="x-eyebrow" style={{color:'var(--on-mint-c)'}}>Average a day</div>
           <div style={{display:'flex',alignItems:'baseline',gap:8}}><span className="x-num" style={{fontSize:48,color:'var(--fg)',lineHeight:1}}>{fmtN(avg)}</span>
             <span style={{fontWeight:750}}>steps</span></div>
           <div style={{fontWeight:700,fontSize:13.5}}>{withSteps.length?`${hit} of ${withSteps.length} day${withSteps.length===1?'':'s'} at your ${k(goal)} goal`:'No steps yet'}</div>
         </div>
-        <div className="x-card"><PeriodBars key={v+title} items={items} goal={goal} onPick={it=>v==='year'?set({view:'month',date:it.key}):it.key<=TODAY&&set({view:'day',date:it.key,sel:null})}/>
-          <div className="x-sub" style={{fontSize:12,textAlign:'center',marginTop:6}}>{v==='year'?'Average steps a day, by month · tap a month':'Tap a day to see it hour by hour'}</div></div>
+        <div className="x-card"><ScrollBars label={v==='year'?'Steps a day, by month':'Steps per day'} items={items} per={per} start={st} max={mx} goal={goal} values={v!=='month'||per<=31}
+            onView={i=>set({from:items[i].key,per})} onPick={pickIt}/>
+          <div className="x-sub" style={{fontSize:12,textAlign:'center',marginTop:6}}>{v==='year'?'Average steps a day, by month · slide for other months · tap one to open it':'Slide for the days before and after · tap a day to see it hour by hour'}</div></div>
         <div className="x-grid2">
           <div className="x-stat"><small>Total</small><b style={{color:'var(--pri)'}}>{k(total)}</b><i>steps</i></div>
           <div className="x-stat"><small>Distance</small><b style={{color:'var(--mint)'}}>{km.toFixed(km>=100?0:1)} km</b><i>{walksN} walk{walksN===1?'':'s'}</i></div>
           <div className="x-stat"><small>Burned</small><b style={{color:'var(--amber)'}}>{kcal?'~'+k(kcal):'—'}</b><i>kcal by moving</i></div>
-          <div className="x-stat" onClick={()=>best&&set({view:'day',date:best,sel:null})} style={{cursor:best?'pointer':'default'}}><small>Best day</small>
+          <div className="x-stat" onClick={()=>best&&set({view:'day',date:best,from:null,sel:null})} style={{cursor:best?'pointer':'default'}}><small>Best day</small>
             <b style={{color:'var(--violet)'}}>{best?k(moveDay(best).steps):'—'}</b><i>{best?dayLabel(best):''}</i></div>
         </div>
       </>;
@@ -5435,7 +5553,7 @@ Reply with ONLY this JSON:
         <h1 style={{fontSize:28}}>Steps</h1>
       </div>
       <div className="x-wrap" style={{paddingTop:0}}>
-        <Seg items={[['day','Day'],['week','Week'],['month','Month'],['year','Year']]} value={v} onChange={x=>set({view:x,sel:null})}/>
+        <Seg items={[['hour','Hour'],['day','Day'],['week','Week'],['month','Month'],['year','Year']]} value={v} onChange={x=>set({view:x,sel:null,from:null,per:null,min:null,selM:null})}/>
         {body}
       </div>
     </div>);
@@ -8196,35 +8314,8 @@ function RouteThumb({pts}){
   return(<svg viewBox="0 0 56 56" width="100%" height="100%" style={{display:'block',background:'var(--mint-c)'}} aria-hidden="true">
     <path d={d} fill="none" stroke="var(--mint)" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round"/></svg>);
 }
-// A bar's number: across the top when the bar is wide enough, otherwise turned on its side
-// (inside the bar when it fits, just above it when the bar is short)
+// short step counts for bar labels: 950, 1.2k, 12k
 const kfmt=v=>v>=1e6?(v/1e6).toFixed(1).replace(/\.0$/,'')+'M':v>=1000?(v/1000).toFixed(v>=10000?0:1).replace(/\.0$/,'')+'k':String(Math.round(v));
-function BarValue({x,bw,y0,hh,v,inFill}){
-  if(!v)return null;const t=kfmt(v);
-  if(bw>=30){const fs=11.5;return <text x={x+bw/2} y={y0-5} textAnchor="middle" fontSize={fs} fontWeight="800" style={{fill:'var(--fg)',pointerEvents:'none'}}>{t}</text>;}
-  const fs=Math.min(10,Math.max(8,bw*.9)),len=t.length*fs*.62+6,cx=x+bw/2,inside=hh>=len+4,y=inside?y0+hh-4:y0-3;
-  return <text transform={`rotate(-90 ${cx} ${y})`} x={cx} y={y} textAnchor="start" dominantBaseline="central" fontSize={fs} fontWeight="800"
-    style={{fill:inside?inFill:'var(--fg)',pointerEvents:'none'}}>{t}</text>;
-}
-// Steps per hour: pill bars with each hour's count, walks in mint, this hour in the accent; tap a bar to pick it
-function HourChart({hours,walks,now,sel,onSel}){
-  const W=336,H=172,top=30,bot=H-24,gap=3,bw=(W-gap*23)/24;
-  const mx=Math.max(600,...hours);
-  const inWalk=new Set();(walks||[]).forEach(w=>{const e=w.end||w.start+(w.min||10);for(let h=Math.floor(w.start/60);h<=Math.floor((e-1)/60);h++)inWalk.add(h);});
-  const xOf=h=>h*(bw+gap),hOf=v=>v?Math.max(bw,(bot-top)*v/mx):4;
-  return(<svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="Steps by hour" style={{display:'block',overflow:'visible'}}>
-    {[.5,1].map(f=><line key={f} x1="0" x2={W} y1={bot-(bot-top)*f} y2={bot-(bot-top)*f} stroke="var(--line)" strokeWidth="1" strokeDasharray="2 6"/>)}
-    {hours.map((v,h)=>{const hh=hOf(v);const fill=h===sel?'var(--fg)':inWalk.has(h)?'var(--mint)':h===now?'var(--pri)':'var(--pri-c)';
-      return(<g key={h} onClick={()=>onSel&&onSel(h===sel?null:h)} style={{cursor:'pointer'}}>
-        <rect x={xOf(h)-gap/2} y={0} width={bw+gap} height={H} fill="transparent"/>
-        <rect x={xOf(h)} y={bot-hh} width={bw} height={hh} rx={bw/2} className="lm-grow" style={{fill,animationDelay:`${h*16}ms`}}/>
-        <BarValue x={xOf(h)} bw={bw} y0={bot-hh} hh={hh} v={v} inFill={h===sel?'var(--bg)':fill==='var(--pri-c)'?'var(--on-pri-c)':'#000'}/>
-      </g>);})}
-    {[0,6,12,18].map(h=><text key={h} x={xOf(h)} y={H-6} fontSize="11" fontWeight="700" style={{fill:'var(--fg2)'}}>{h===0?'12 AM':h===12?'12 PM':h<12?h+' AM':(h-12)+' PM'}</text>)}
-    <text x={W} y={H-6} textAnchor="end" fontSize="11" fontWeight="700" style={{fill:'var(--fg2)'}}>12 AM</text>
-  </svg>);
-}
-// Steps per day (or per month): pill bars with a dotted goal line; days at goal in mint
 // In vs out: for each day (or week, or month) a pair of bars side by side on one scale: food eaten (Fuel colour,
 // red when it was less than the body burns at rest) and calories burned (amber, the lower part faded = burned at
 // rest, the top = burned by moving). The eating target is a band, the resting burn a dashed line, and a dot under
@@ -8249,23 +8340,49 @@ function EnergyBars({items,lo,hi,sel,onPick,rest}){
       <text x={W} y={y(rest)-4} textAnchor="end" fontSize="10.5" fontWeight="800" style={{fill:'var(--violet)'}}>Resting {Math.round(rest)}</text></>}
   </svg>);
 }
-function PeriodBars({items,goal,onPick}){
-  const W=336,PW=W-46,H=176,top=26,bot=H-24,n=items.length,gap=n>14?2:n>8?4:8,bw=(PW-gap*(n-1))/n;
-  const mx=Math.max(goal*1.2,...items.map(i=>i.v||0));const gy=bot-(bot-top)*goal/mx;
-  return(<svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="Steps per day" style={{display:'block',overflow:'visible'}}>
-    <line x1="0" x2={PW} y1={gy} y2={gy} stroke="var(--mint)" strokeWidth="2.5" strokeDasharray="0.1 7" strokeLinecap="round"/>
-
-    {items.map((it,i)=>{const x=i*(bw+gap),v=it.v||0,hh=v?Math.max(Math.min(bw,8),(bot-top)*v/mx):4;
-      const fill=v>=goal?'var(--mint)':it.today?'var(--pri)':'var(--pri-c)';
-      return(<g key={it.key} onClick={()=>it.pickable!==false&&onPick&&onPick(it)} style={{cursor:'pointer',opacity:it.future?.35:1}}>
-        <rect x={x-gap/2} y={0} width={bw+gap} height={H} fill="transparent"/>
-        <rect x={x} y={bot-hh} width={bw} height={hh} rx={Math.min(bw/2,12)} className="lm-grow" style={{fill,animationDelay:`${i*(n>14?8:25)}ms`}}/>
-        <BarValue x={x} bw={bw} y0={bot-hh} hh={hh} v={Math.round(v)} inFill={fill==='var(--pri-c)'?'var(--on-pri-c)':'#000'}/>
-        {it.show&&<text x={x+bw/2} y={H-6} textAnchor="middle" fontSize="11" fontWeight={it.today?850:700} style={{fill:it.today?'var(--pri)':'var(--fg2)'}}>{it.label}</text>}
-      </g>);})}
-    <g style={{pointerEvents:'none'}}><rect x={PW+6} y={gy-10} width={40} height={20} rx={10} style={{fill:'var(--bg)',stroke:'var(--mint)',strokeWidth:1.5}}/>
-      <text x={PW+26} y={gy+4} textAnchor="middle" fontSize="10.5" fontWeight="800" style={{fill:'var(--mint)'}}>{goal>=1000?(goal/1000)+'k':goal}</text></g>
-  </svg>);
+// A bar chart you slide left and right. `items` is the whole series ({key,v,label,strong,future,fill,ink,on}); `per`
+// of them fill the width. It snaps to whole bars, keeps bar `start` first on screen (the arrows move it) and, once you
+// let go, says which bar is first (onView). Only bars near the screen are drawn, so a day of minutes stays light.
+function ScrollBars({items,per,start,onView,onPick,max,goal,line,label,H=184,values=true}){
+  const ref=useRef(null),[w,setW]=useState(0),[pos,setPos]=useState(0),st=useRef({start:null,t:0,raf:0,placed:false});
+  const n=items.length,cw=(w||336)/per,top=28,bot=H-24,gap=Math.max(1,Math.min(4,cw*.18));
+  const yOf=v=>bot-(bot-top)*Math.min(1,v/max);
+  React.useLayoutEffect(()=>{const el=ref.current;if(!el)return;const f=()=>setW(el.clientWidth||336);f();
+    if(!window.ResizeObserver)return;const ro=new ResizeObserver(f);ro.observe(el);return()=>ro.disconnect();},[]);
+  React.useLayoutEffect(()=>{const el=ref.current;if(!el||!w)return;const s=Math.max(0,Math.min(n-per,start)),want=s*cw;
+    if(Math.abs(el.scrollLeft-want)>1){const smooth=st.current.placed&&Math.abs(el.scrollLeft-want)<cw*per*3;
+      if(smooth&&el.scrollTo)el.scrollTo({left:want,behavior:'smooth'});else el.scrollLeft=want;}
+    st.current.start=s;st.current.placed=true;setPos(want);},[start,w,per,n]);
+  const onScroll=()=>{const el=ref.current;if(!el)return;cancelAnimationFrame(st.current.raf);st.current.raf=requestAnimationFrame(()=>setPos(el.scrollLeft));
+    clearTimeout(st.current.t);st.current.t=setTimeout(()=>{const i=Math.max(0,Math.min(n-per,Math.round(el.scrollLeft/cw)));
+      if(i!==st.current.start){st.current.start=i;onView&&onView(i);}},180);};
+  useEffect(()=>()=>{clearTimeout(st.current.t);cancelAnimationFrame(st.current.raf);},[]);
+  const snaps=useMemo(()=>Array.from({length:n},(_,i)=><span key={i} style={{flex:'none',width:cw,height:1,scrollSnapAlign:'start'}}/>),[n,cw]);
+  const a=Math.max(0,Math.floor(pos/cw)-per),b=Math.min(n,Math.ceil(pos/cw)+2*per+1),fs=Math.min(10,Math.max(8,cw*.9));
+  const ref2=(v,c,t)=>v>0&&v<max&&<div style={{position:'absolute',left:0,right:0,top:yOf(v),borderTop:`1.5px dashed ${c}`,pointerEvents:'none'}}>
+    {t&&<span style={{position:'absolute',right:2,top:-16,fontSize:10.5,fontWeight:800,color:c,background:'var(--s2)',borderRadius:8,padding:'0 5px'}}>{t}</span>}</div>;
+  return(<div style={{position:'relative'}} role="img" aria-label={label}>
+    <div ref={ref} onScroll={onScroll} className="lm-hscroll" data-scrollbars="" style={{overflowX:'auto',overflowY:'hidden',scrollSnapType:'x mandatory',overscrollBehaviorX:'contain'}}>
+      <div style={{position:'relative',width:n*cw,height:H,display:'flex',alignItems:'flex-start'}}>
+        {snaps}
+        {[.5,1].map(f=><div key={f} style={{position:'absolute',left:0,width:n*cw,top:bot-(bot-top)*f,borderTop:'1px dashed var(--line)',pointerEvents:'none'}}/>)}
+        {items.slice(a,b).map((it,k)=>{const i=a+k,v=it.v||0,hh=it.future?0:v>0?Math.max(Math.min(cw-gap,8),bot-yOf(v)):4,bw=Math.max(1.5,cw-gap);
+          const txt=values&&cw>=11&&v>0&&!it.future?kfmt(v):null,inside=txt&&hh>=txt.length*fs*.62+10;
+          return(<div key={it.key} data-i={i} data-k={it.key} onClick={()=>onPick&&!it.future&&onPick(it,i)}
+            style={{position:'absolute',left:i*cw,top:0,width:cw,height:H,cursor:it.future?'default':'pointer'}}>
+            {it.on&&<div style={{position:'absolute',left:1,right:1,top:top-18,height:bot-top+24,borderRadius:10,background:'var(--s3)'}}/>}
+            {!it.future&&<div style={{position:'absolute',left:gap/2,width:bw,bottom:H-bot,height:hh,borderRadius:Math.min(bw/2,10),background:it.fill||'var(--pri-c)',opacity:v>0?1:.45}}/>}
+            {txt&&<span style={{position:'absolute',left:0,width:cw,bottom:inside?H-bot+4:H-bot+hh+3,display:'flex',justifyContent:'center',pointerEvents:'none'}}>
+              <span style={{writingMode:'vertical-rl',transform:'rotate(180deg)',fontSize:fs,fontWeight:800,lineHeight:1,color:inside?(it.ink||'#000'):'var(--fg)'}}>{txt}</span></span>}
+            {it.label&&<span style={{position:'absolute',left:it.center?cw/2:gap/2,transform:it.center?'translateX(-50%)':null,bottom:4,fontSize:11,fontWeight:it.strong?850:700,whiteSpace:'nowrap',color:it.strong?'var(--fg)':'var(--fg2)',pointerEvents:'none'}}>{it.label}</span>}
+          </div>);})}
+      </div>
+    </div>
+    <div style={{position:'absolute',left:0,right:0,top:0,height:H,pointerEvents:'none'}}>
+      {goal>0&&ref2(goal,'var(--mint)',goal>=1000?(goal/1000)+'k':String(goal))}
+      {line&&ref2(line.v,line.c,line.t)}
+    </div>
+  </div>);
 }
 // Wavy bar for amounts (steps, calories, sleep…): a still wave, stretched to the width.
 function WavyBar({value=0,max=1,color='var(--pri)',track='rgba(255,255,255,.12)',h=14,over=false,moving=false}){

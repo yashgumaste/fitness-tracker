@@ -403,6 +403,7 @@
     async authorize(read,write){if(!HCP)return{read:[],write:[]};return HCP.authorize({read,write});},
     async readSteps(days){if(!HCP)return{days:[]};return HCP.readSteps({days});},
     async readStepBuckets(end,days){if(!HCP)return{days:[]};return HCP.readStepBuckets({end,days,minutes:10});},
+    async readStepMinutes(date){if(!HCP||!HCP.readStepMinutes)return null;return HCP.readStepMinutes({date});},
     async upsert(records){if(!HCP||!records.length)return{written:0};return HCP.upsert({records});},
     async remove(type,ids){if(!HCP||!ids.length)return;return HCP.remove({type,ids});}
   };

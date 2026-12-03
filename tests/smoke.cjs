@@ -111,12 +111,28 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     await expect('By the hour');await expect('Brisk morning walk');await expect('Evening stroll');await expect('Everyday movement');await expect('kcal burned by moving');
     for(const v of ['Week','Month','Year']){await click('.x-seg button',v);await expect('Average a day');}
     // every bar carries its count; tapping a month in Year opens that month, a day in Month opens that day
-    await click('.x-seg button','Year');const nums=await p.$$eval('svg[aria-label="Steps per day"] text',t=>t.map(x=>x.textContent).filter(x=>/^\d+(\.\d)?k?$/.test(x)).length);
+    await click('.x-seg button','Year');await W(400);const nums=await p.$$eval('[data-scrollbars] [data-k] span span',t=>t.map(x=>x.textContent).filter(x=>/^\d+(\.\d)?k?$/.test(x)).length);
     if(nums<1)throw new Error('no counts on the year bars');
-    await p.evaluate(()=>{const g=[...document.querySelectorAll('svg[aria-label="Steps per day"] > g')][10];g.dispatchEvent(new MouseEvent('click',{bubbles:true}));});await W(500);
+    await p.click('[data-k="2026-11-01"]');await W(500);
     if(!(await has('November 2026')))throw new Error('tapping a month did not open it');
-    await p.evaluate(()=>{const g=[...document.querySelectorAll('svg[aria-label="Steps per day"] > g')][8];g.dispatchEvent(new MouseEvent('click',{bubbles:true}));});await W(500);
+    await p.click('[data-k="2026-11-09"]');await W(500);
     await expect('By the hour');
+    // slide the days: the title follows what's on screen
+    await click('.x-seg button','Week');await W(500);const t0=await p.evaluate(()=>document.querySelector('.x-wrap').innerText);
+    await p.evaluate(()=>{const e=document.querySelector('[data-scrollbars]');e.scrollLeft-=e.clientWidth/7*3;});await W(900);
+    if(!(await has('6 Nov – 12 Nov')))throw new Error('sliding the week did not move it: '+t0.slice(0,80));
+    // minute by minute: yesterday had a dash for the bus at 6:02 PM
+    await p.evaluate(()=>window.__lmTest.minutes({date:'2026-11-08',m:[[1078,40],[1079,70],[1080,96],[1081,104],[1082,158],[1083,149],[1084,92],[1085,60],[1086,12],[1100,30]]}));await W(300);
+    await click('.x-seg button','Day');await p.click('[aria-label="Earlier"]');await W();await expect('Back to today');
+    await expect('Ran 2 min at 6:02 PM');
+    await p.click('[data-k="2026-11-08|18"]');await W(600);
+    if(await p.$eval('[data-window]',e=>e.innerText)!=='6:00 PM – 7:00 PM')throw new Error('tapping 6 PM did not open its minutes');
+    await expect('Ran at 6:02 PM');await p.click('[data-k="1082"]');await W(300);await expect('6:02 PM – 6:03 PM · 158 steps');
+    await p.evaluate(()=>{const e=document.querySelector('[data-scrollbars]');e.scrollLeft+=e.clientWidth/60*20;});await W(900);
+    if(await p.$eval('[data-window]',e=>e.innerText)!=='6:20 PM – 7:20 PM')throw new Error('sliding the minutes did not move the hour: '+await p.$eval('[data-window]',e=>e.innerText));
+    await click('.x-seg button','Day');await W(300);await click('.x-btn','Back to today');await W(300);
+    await click('.x-seg button','Hour');await W(400);
+    if(await p.$eval('[data-window]',e=>e.innerText)!=='8:00 PM – 9:00 PM')throw new Error('the Hour tab should open on this hour');
     await click('.x-seg button','Day');await p.click('[aria-label="Earlier"]');await W();await expect('Back to today');
     await p.click('[aria-label="Back"]');await W();await expect('Timeline');});
   await step('Walk found from steps opens its page',async()=>{await tab(0);await p.click('[aria-label="Steps and walks"]');await W(400);
