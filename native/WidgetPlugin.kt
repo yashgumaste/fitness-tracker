@@ -39,6 +39,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.DayOfWeek
@@ -80,6 +85,7 @@ class WidgetPlugin : Plugin() {
         Widgets.refreshAll(context)
         if (Widgets.count(context).values.sum() > 0) Widgets.schedule(context)
         call.resolve()
+        scope.launch { try { Widgets.markCounter(context, data) } catch (e: Exception) { } }
     }
 
     /** Which widgets are on the home screen, and whether steps can be read in the background. */
@@ -141,6 +147,7 @@ class EatWidget : LmWidget("eat")
 class WidgetWorker(c: Context, p: WorkerParameters) : CoroutineWorker(c, p) {
     override suspend fun doWork(): Result {
         try { Widgets.readSteps(applicationContext) } catch (e: Exception) { }
+        try { Widgets.countOn(applicationContext) } catch (e: Exception) { }
         Widgets.refreshAll(applicationContext)
         return Result.success()
     }
@@ -170,6 +177,56 @@ object Widgets {
         val req = PeriodicWorkRequestBuilder<WidgetWorker>(15, TimeUnit.MINUTES).build()
         WorkManager.getInstance(c).enqueueUniquePeriodicWork(WORK, if (now) ExistingPeriodicWorkPolicy.UPDATE else ExistingPeriodicWorkPolicy.KEEP, req)
     }
+
+    // ── Steps without opening the app: the phone's own step counter (it counts since the phone started). When the app
+    //    sends its numbers we note the counter; every 15 minutes the widgets add the steps taken since. Health Connect
+    //    (if allowed in the background) is used too, but it often gets steps late. A new day starts from the counter
+    //    at the first check after midnight. ──
+    private suspend fun readCounter(c: Context): Long? {
+        if (Build.VERSION.SDK_INT >= 29 && androidx.core.content.ContextCompat.checkSelfPermission(c, android.Manifest.permission.ACTIVITY_RECOGNITION)
+            != android.content.pm.PackageManager.PERMISSION_GRANTED) return null
+        val sm = c.getSystemService(Context.SENSOR_SERVICE) as SensorManager
+        val sensor = sm.getDefaultSensor(Sensor.TYPE_STEP_COUNTER) ?: return null
+        var best: Long? = null
+        val l = object : SensorEventListener {
+            override fun onSensorChanged(e: SensorEvent) { val v = e.values[0].toLong(); if (best == null || v > best!!) best = v }
+            override fun onAccuracyChanged(s: Sensor?, a: Int) {}
+        }
+        sm.registerListener(l, sensor, SensorManager.SENSOR_DELAY_NORMAL)
+        try { sm.flush(l) } catch (e: Exception) { }                 // hand over steps the phone is holding back
+        val t0 = System.currentTimeMillis()
+        while (System.currentTimeMillis() - t0 < 5000 && (best == null || System.currentTimeMillis() - t0 < 1500)) delay(150)
+        sm.unregisterListener(l)
+        return best
+    }
+    suspend fun markCounter(c: Context, data: JSONObject) {
+        val t = data.optJSONObject("today") ?: return
+        val cnt = readCounter(c) ?: return
+        c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("base", JSONObject().put("date", t.optString("date"))
+            .put("steps", t.optInt("steps")).put("counter", cnt).put("at", System.currentTimeMillis()).toString()).apply()
+    }
+    suspend fun countOn(c: Context) {
+        val cnt = readCounter(c) ?: return
+        val p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val today = LocalDate.now(ZoneId.systemDefault()).toString(); val hour = LocalDateTime.now(ZoneId.systemDefault()).hour
+        fun base(steps: Int) = JSONObject().put("date", today).put("steps", steps).put("counter", cnt).put("at", System.currentTimeMillis())
+        val old = counted(c)?.takeIf { it.optString("date") == today }
+        var b = try { p.getString("base", null)?.let { JSONObject(it) } } catch (e: Exception) { null }
+        var keepHours = false
+        if (b == null || b.optString("date") != today) { b = base(0); p.edit().putString("base", b.toString()).apply() }   // a new day: count from here
+        else if (cnt < b.optLong("counter")) {          // the phone restarted (its counter went back to 0): carry on from what was counted
+            val carried = if (old != null && old.optLong("counter0") == b.optLong("counter")) old.optInt("extra") else 0
+            b = base(b.optInt("steps") + carried); keepHours = true; p.edit().putString("base", b.toString()).apply() }
+        val sameBase = old != null && old.optLong("counter0") == b.optLong("counter")
+        val prevH = if (sameBase || keepHours) old?.optJSONArray("hours") else null
+        val prevExtra = if (sameBase) old!!.optLong("extra") else 0L
+        val extra = (cnt - b.optLong("counter")).coerceAtLeast(0)
+        val hours = JSONArray()
+        for (i in 0 until 24) hours.put((prevH?.optLong(i) ?: 0L) + if (i == hour) (extra - prevExtra).coerceAtLeast(0) else 0L)
+        p.edit().putString("counted", JSONObject().put("date", today).put("steps", b.optInt("steps") + extra).put("extra", extra)
+            .put("counter0", b.optLong("counter")).put("hours", hours).put("at", System.currentTimeMillis()).toString()).apply()
+    }
+    private fun counted(c: Context): JSONObject? = try { c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("counted", null)?.let { JSONObject(it) } } catch (e: Exception) { null }
 
     /** Today's steps, hour by hour, straight from Health Connect. */
     suspend fun readSteps(c: Context) {
@@ -257,7 +314,11 @@ object Widgets {
         val lv = live(c)?.takeIf { it.optString("date") == ts && it.optLong("at") > (if (t != null) s.optLong("at") else 0L) }
         val src = lv ?: t
         val hours = IntArray(24) { src?.optJSONArray("hours")?.optInt(it) ?: 0 }
-        val steps = max(src?.optInt("steps") ?: 0, hours.sum())
+        // steps taken since the app last sent its numbers, from the phone's counter: added to the hours they were taken in
+        // (not on top of Health Connect's own hourly numbers, which already have them)
+        val ct = if (lv != null) null else counted(c)?.takeIf { it.optString("date") == ts && it.optLong("at") > (if (t != null) s.optLong("at") else 0L) }
+        if (ct != null) ct.optJSONArray("hours")?.let { a -> for (i in 0 until 24) hours[i] += a.optInt(i) }
+        val steps = max(max(src?.optInt("steps") ?: 0, hours.sum()), ct?.optInt("steps") ?: 0)
         val walkSteps = t?.optInt("walkSteps") ?: 0
         val frac = (now.hour * 60 + now.minute) / 1440.0
         val restDay = s.optInt("restDay", 1600)
