@@ -1,37 +1,42 @@
 {
-  "unreleased": [
-    {
-      "text": "Double-tap proof: if you tap twice quickly in the same spot, the second tap is ignored when the first one opened or closed something, so it can’t close the sheet that just opened, press its button, confirm a delete (“Tap again…”) or open what’s underneath. Buttons you tap repeatedly on purpose, like + and −, still count every tap. The dimmed space around a sheet that just opened also won’t close it for a moment."
-    },
-    {
-      "text": "The “Keep your widgets up to date” question (Health Connect steps in the background) now also comes for the In & out and What to eat widgets, not only the Steps and Burned ones."
-    },
-    {
-      "text": "Live widgets: your home-screen widgets now stay up to date by themselves, about every minute, using the same Health Connect steps as the app. A quiet notification shows today’s steps and your calorie gap (on Android 16 it can sit in the status bar). It’s on by default; if the notification bothers you, turn it off in Settings → Health Connect → Live widgets."
-    },
-    {
-      "text": "Fixed: Settings → Reminders opened to a black, frozen screen when the race reminder was on. And if a page ever does fail to open, you now get a “That page couldn’t open” screen with Back to Home and Restart, instead of a blank one."
-    },
-    {
-      "text": "Time wheel: scrolling the hour past 12 now carries on into AM or PM in the direction you’re turning, so going back from 1 PM gives 12 PM then 11 AM (not “can’t be in the future”)."
-    },
-    {
-      "text": "What to eat widget: it no longer goes back to “Open the app for the coach’s suggestions” as soon as something changes. It keeps the coach’s last pick for the meals still ahead until a new one comes. The app also asks the coach as you leave it after logging food (so you don’t have to wait on the screen), and tries again later if the coach couldn’t be reached."
-    },
-    {
-      "text": "Steps → Hour: a new tab with one hour minute by minute, a bar for each minute. It opens on the current hour (minutes still to come are blank). Tap a minute to see its steps, and slide left or right to move a minute at a time. Tapping an hour on the Day chart opens its minutes."
-    },
-    {
-      "text": "Every Steps chart now slides: Day moves an hour at a time through the last 30 days, Week and Month a day at a time, Year a month at a time. The arrows still jump a whole day, week, month or year."
-    },
-    {
-      "text": "Live steps: while the app is open, today’s steps are read again every minute, so the charts, the Move ring and the widgets update as you walk."
-    },
-    {
-      "text": "Short runs are spotted in your everyday steps too, not only in walks you record: a minute at running pace (135+ steps a minute), like a dash for the bus, shows as “🏃 Ran 2 min at 6:02 PM” under Everyday movement, in amber on the minute chart, and counts the extra calories."
-    }
-  ],
+  "unreleased": [],
   "releases": [
+    {
+      "version": "1.85",
+      "date": "2026-12-04",
+      "items": [
+        {
+          "text": "Double-tap proof: if you tap twice quickly in the same spot, the second tap is ignored when the first one opened or closed something, so it can’t close the sheet that just opened, press its button, confirm a delete (“Tap again…”) or open what’s underneath. Buttons you tap repeatedly on purpose, like + and −, still count every tap. The dimmed space around a sheet that just opened also won’t close it for a moment."
+        },
+        {
+          "text": "The “Keep your widgets up to date” question (Health Connect steps in the background) now also comes for the In & out and What to eat widgets, not only the Steps and Burned ones."
+        },
+        {
+          "text": "Live widgets: your home-screen widgets now stay up to date by themselves, about every minute, using the same Health Connect steps as the app. A quiet notification shows today’s steps and your calorie gap (on Android 16 it can sit in the status bar). It’s on by default; if the notification bothers you, turn it off in Settings → Health Connect → Live widgets."
+        },
+        {
+          "text": "Fixed: Settings → Reminders opened to a black, frozen screen when the race reminder was on. And if a page ever does fail to open, you now get a “That page couldn’t open” screen with Back to Home and Restart, instead of a blank one."
+        },
+        {
+          "text": "Time wheel: scrolling the hour past 12 now carries on into AM or PM in the direction you’re turning, so going back from 1 PM gives 12 PM then 11 AM (not “can’t be in the future”)."
+        },
+        {
+          "text": "What to eat widget: it no longer goes back to “Open the app for the coach’s suggestions” as soon as something changes. It keeps the coach’s last pick for the meals still ahead until a new one comes. The app also asks the coach as you leave it after logging food (so you don’t have to wait on the screen), and tries again later if the coach couldn’t be reached."
+        },
+        {
+          "text": "Steps → Hour: a new tab with one hour minute by minute, a bar for each minute. It opens on the current hour (minutes still to come are blank). Tap a minute to see its steps, and slide left or right to move a minute at a time. Tapping an hour on the Day chart opens its minutes."
+        },
+        {
+          "text": "Every Steps chart now slides: Day moves an hour at a time through the last 30 days, Week and Month a day at a time, Year a month at a time. The arrows still jump a whole day, week, month or year."
+        },
+        {
+          "text": "Live steps: while the app is open, today’s steps are read again every minute, so the charts, the Move ring and the widgets update as you walk."
+        },
+        {
+          "text": "Short runs are spotted in your everyday steps too, not only in walks you record: a minute at running pace (135+ steps a minute), like a dash for the bus, shows as “🏃 Ran 2 min at 6:02 PM” under Everyday movement, in amber on the minute chart, and counts the extra calories."
+        }
+      ]
+    },
     {
       "version": "1.80",
       "date": "2026-12-03",
