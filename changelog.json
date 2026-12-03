@@ -2,6 +2,9 @@
   "unreleased": [
     {
       "text": "Double-tap proof: if you tap twice quickly in the same spot, the second tap is ignored when the first one opened or closed something, so it can’t close the sheet that just opened, press its button, confirm a delete (“Tap again…”) or open what’s underneath. Buttons you tap repeatedly on purpose, like + and −, still count every tap. The dimmed space around a sheet that just opened also won’t close it for a moment."
+    },
+    {
+      "text": "The “Keep your widgets up to date” question (Health Connect steps in the background) now also comes for the In & out and What to eat widgets, not only the Steps and Burned ones."
     }
   ],
   "releases": [

@@ -4405,9 +4405,9 @@ Reply ONLY with valid JSON (no markdown):
     // home-screen widgets: open their page
     if(k==='w-steps'){openStepsPage(TODAY);widgetBgCheck(1);return;}
     if(k==='w-burn'){setEnergyPage({view:'day',date:TODAY,sel:null});widgetBgCheck(1);return;}
-    if(k==='w-io'){setEnergyPage({view:'week',date:TODAY,sel:null});return;}
-    if(k==='w-today'){setEnergyPage({view:'day',date:TODAY,sel:null});return;}
-    if(k==='w-eat'){setTab('diet');setDietView('today');return;}
+    if(k==='w-io'){setEnergyPage({view:'week',date:TODAY,sel:null});widgetBgCheck(1);return;}
+    if(k==='w-today'){setEnergyPage({view:'day',date:TODAY,sel:null});widgetBgCheck(1);return;}
+    if(k==='w-eat'){setTab('diet');setDietView('today');widgetBgCheck(1);return;}
     if(k==='w-food'){setTab('diet');setDietView('today');return;}
     if(k==='sleep'){const U=usualTimes(),w=isWeekend(TODAY)?U.sleep.we:U.sleep.wd;const sl=sleepLog[TODAY]||{};
       openSheet('sleep',{date:TODAY},{bed:sl.bed||'23:00',wake:sl.wake||m2hm(w),q:sl.q||0,wakes:sl.wakes||0,open:null});}
@@ -4535,7 +4535,7 @@ Reply with ONLY this JSON:
   async function widgetBgCheck(fromWidget){
     const W=window.LMNative&&window.LMNative.widgets;if(!W||!W.available())return;
     try{const st=await W.status(),c=st.count||{};
-      if(!(c.steps>0||c.burn>0)||!st.hc||st.background)return;
+      if(!(c.steps>0||c.burn>0||c.today>0||c.eat>0||c.io>0)||!st.hc||st.background)return;   // every widget that shows steps or burned
       if(Date.now()-((prefs.widgets||{}).askedAt||0)<(fromWidget?86400000:7*86400000))return;
       setBgAsk(true);}catch(_){}
   }
@@ -7388,7 +7388,7 @@ Reply with ONLY this JSON:
       {native&&window.LMNative.widgets&&window.LMNative.widgets.available()&&<button className="x-item" onClick={async()=>{
           try{const st=await window.LMNative.widgets.status();if(st.background)showToast('Already allowed: widgets keep your steps up to date','var(--ok)');else setBgAsk(true);}catch(_){setBgAsk(true);}}}>
         <span style={{fontSize:22,width:30,textAlign:'center'}}>📲</span>
-        <span style={{flex:1,minWidth:0}}><span className="t" style={{display:'block'}}>Widgets: steps while the app is closed</span><span className="s">Lets the steps and calories burned widgets stay up to date</span></span>
+        <span style={{flex:1,minWidth:0}}><span className="t" style={{display:'block'}}>Widgets: steps while the app is closed</span><span className="s">Lets the steps, burned and In & out widgets stay up to date</span></span>
         <Ico d={ICON.right} size={22}/></button>}
       <div className="x-sub">Google Health shows your meals with the calories, protein, carbs and fat worked out here. Turning something off stops new syncing; what’s already shared stays in Health Connect.</div>
     </div>);
