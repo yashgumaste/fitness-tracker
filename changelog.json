@@ -2,9 +2,6 @@
   "unreleased": [
     {
       "text": "Double-tap proof: if you tap twice quickly in the same spot, the second tap is ignored when the first one opened or closed something, so it can’t close the sheet that just opened, press its button, confirm a delete (“Tap again…”) or open what’s underneath. Buttons you tap repeatedly on purpose, like + and −, still count every tap. The dimmed space around a sheet that just opened also won’t close it for a moment."
-    },
-    {
-      "text": "Widgets keep counting your steps without opening the app: every 15 minutes they add the steps your phone has counted since the app last updated them (and after midnight they start a fresh day). Before, they waited for you to open the app unless Health Connect could be read in the background."
     }
   ],
   "releases": [
