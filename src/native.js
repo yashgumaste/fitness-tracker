@@ -359,13 +359,19 @@
   // which app installed / last updated this one, and when
   async function installSource(){if(!AppUpdate||!AppUpdate.source)return null;try{return await AppUpdate.source();}catch(_){return null;}}
 
-  /* What's new for a version: from the changelog on GitHub, else the release notes' bullet lines */
+  /* What's new for a version: from the changelog on GitHub (icon, title, line, text, picture), else from the release
+     notes: their collapsible sections (<details><summary><b>Title</b> · line</summary> text </details>) or bullet lines */
   const RAW='https://raw.githubusercontent.com/'+REPO+'/main/';
   async function notesFor(version,body){
     try{const r=await fetch(RAW+'changelog.json',{cache:'no-store'});if(r.ok){const c=await r.json();
       const rel=(c.releases||[]).find(x=>x.version===version);
-      if(rel)return rel.items.map(i=>({text:i.text,img:i.img?RAW+i.img:null}));}}catch(_){}
-    return String(body||'').split('\n').filter(l=>/^\s*- /.test(l)).map(l=>({text:l.replace(/^\s*- /,'').trim()}));
+      if(rel)return rel.items.map(i=>({...i,img:i.img?RAW+i.img:null}));}}catch(_){}
+    const b=String(body||''),out=[];
+    b.replace(/<summary><b>([\s\S]*?)<\/b>(?:\s*·\s*([\s\S]*?))?<\/summary>([\s\S]*?)<\/details>/g,(_,title,sub,text)=>{
+      const un=t=>String(t||'').replace(/&lt;/g,'<').replace(/&amp;/g,'&').trim();
+      out.push({title:un(title),sub:un(sub),text:text.replace(/<img[^>]*>/g,'').trim()});return '';});
+    if(out.length)return out;
+    return b.split('\n').filter(l=>/^\s*- /.test(l)).map(l=>({text:l.replace(/^\s*- /,'').trim()}));
   }
 
   /* ── Back button: close a sheet / go home / leave ── */

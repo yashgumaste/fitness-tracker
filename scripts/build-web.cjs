@@ -21,7 +21,11 @@ html=html.slice(0,i)+'<script>'+out.code+'</script>'+html.slice(j+9);
 // What's new: the changelog travels inside the app, so the history works offline
 const cl=fs.readFileSync(path.join(root,'changelog.json'),'utf8');JSON.parse(cl);
 {const L=require('./app-icons.cjs').LOGO;html=html.replace('__LOGO_BODY__',L.body).replace('__LOGO_LEAF__',L.leaf);}
-html=html.replace('</head>',()=>`<script>window.LM_CHANGELOG=${cl.replace(/</g,'\\u003c')};</script>\n</head>`);
+// What's new icons (Material Symbols, scripts/symbols.cjs); a missing one falls back to a sparkle in the app
+const sym=fs.readFileSync(path.join(root,'src','symbols.json'),'utf8');JSON.parse(sym);
+// (stops a local build, so the change is fixed before it's committed; CI only warns, a missing icon never blocks a release)
+try{require('child_process').execFileSync(process.execPath,[path.join(__dirname,'symbols.cjs'),'check'],{stdio:'inherit'});}catch(_){if(!process.env.CI)process.exit(1);}
+html=html.replace('</head>',()=>`<script>window.LM_CHANGELOG=${cl.replace(/</g,'\\u003c')};window.LM_SYMBOLS=${sym.replace(/</g,'\\u003c')};</script>\n</head>`);
 fs.writeFileSync(path.join(www,'index.html'),html);
 fs.writeFileSync(path.join(www,'native.js'),fs.readFileSync(path.join(root,'src/native.js'),'utf8').replace(/__APP_VERSION__/g,version).replace('__ICON_COLORS__',JSON.stringify(require('./app-icons.cjs').ACCENTS)).replace('__LOGO__',JSON.stringify(require('./app-icons.cjs').LOGO)).replace('__GEMINI_FREE_KEY__',process.env.GEMINI_FREE_KEY||'__GEMINI_FREE_KEY__').replace(/__STORE__/g,process.env.STORE==='play'?'play':'github').replace('__CHEER_FN__',()=>require('./cheer-sound.cjs').cheerSound.toString()));
 

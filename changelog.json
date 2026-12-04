@@ -1,43 +1,99 @@
 {
   "unreleased": [
     {
-      "text": "Step goal reached? A trophy pops up with confetti, a cheer and a happy buzz, and you get a notification even with the app closed (when Live widgets is on). Beat your best of the last 14, 30, 60, 90, 180 or 365 days and it says so too: “Most steps in 30 days”, like Samsung Health. Turn it off, or keep just the buzz, in Settings → Reminders → Celebrations."
+      "icon": "trophy",
+      "title": "Step goal celebrations",
+      "sub": "A trophy, a cheer, and your best in days",
+      "text": "Step goal reached? A trophy pops up with confetti, a cheer and a happy buzz, and you get a notification even with the app closed (when Live widgets is on). Beat your best of the last 14, 30, 60, 90, 180 or 365 days and it says so too: “Most steps in 30 days”, like Samsung Health. Turn it off, or keep just the buzz, in Settings → Reminders → Celebrations.",
+      "where": "home"
     },
     {
-      "text": "New: Settings → Health & doctor. Pick any health conditions (high BP, diabetes, fatty liver, a heart condition, thyroid and more) and add the foods your doctor or dietician suggested. The coach, the meal suggestions, walk training and water all follow them, with your doctor’s advice first."
+      "icon": "stethoscope",
+      "title": "Health & doctor",
+      "sub": "Your conditions and your doctor’s food advice",
+      "text": "New: Settings → Health & doctor. Pick any health conditions (high BP, diabetes, fatty liver, a heart condition, thyroid and more) and add the foods your doctor or dietician suggested. The coach, the meal suggestions, walk training and water all follow them, with your doctor’s advice first.",
+      "where": "settings:doctor"
     },
     {
-      "text": "Log BP and blood sugar, each with its own button in the + menu and its own section in Settings → Health & doctor: your targets and reminders to check (daily, twice a day or weekly). Each reading shows whether it’s in range, with clear advice for a dangerous one, and appears on your day and in Progress."
+      "icon": "monitor_heart",
+      "title": "BP and sugar",
+      "sub": "Log readings, with targets and reminders",
+      "text": "Log BP and blood sugar, each with its own button in the + menu and its own section in Settings → Health & doctor: your targets and reminders to check (daily, twice a day or weekly). Each reading shows whether it’s in range, with clear advice for a dangerous one, and appears on your day and in Progress.",
+      "where": "settings:doctor"
     },
     {
-      "text": "Add a photo or PDF of a prescription or medical report: the AI reads the medicines, the advice and the foods to eat or avoid, and can add them to your health profile. On the free AI it asks first, because Google may use what’s sent there."
+      "icon": "prescriptions",
+      "title": "Read a prescription",
+      "sub": "The AI picks out medicines and advice",
+      "text": "Add a photo or PDF of a prescription or medical report: the AI reads the medicines, the advice and the foods to eat or avoid, and can add them to your health profile. On the free AI it asks first, because Google may use what’s sent there.",
+      "where": "settings:doctor"
     },
     {
-      "text": "With a condition set, meals that work against it are flagged (sugary for diabetes, salty for BP, oily for fatty liver or cholesterol), with a short note on the meal, and the coach suggests better swaps for the next meal and the next day."
+      "icon": "restaurant",
+      "title": "Meals checked for you",
+      "sub": "Sugary, salty or oily, flagged for your health",
+      "text": "With a condition set, meals that work against it are flagged (sugary for diabetes, salty for BP, oily for fatty liver or cholesterol), with a short note on the meal, and the coach suggests better swaps for the next meal and the next day.",
+      "where": "diet"
     },
     {
-      "text": "Share the app with a friend from Settings → Share the app. About now shows who made the app and what powers it, and “Made with ♥ in India” is on the loading screen."
+      "icon": "share",
+      "title": "Share the app",
+      "sub": "Plus who made it, and Made in India",
+      "text": "Share the app with a friend from Settings → Share the app. About now shows who made the app and what powers it, and “Made with ♥ in India” is on the loading screen.",
+      "where": "settings"
     },
     {
-      "text": "Switching to the free AI keeps your Claude key saved, and the AI page now says so."
+      "icon": "key",
+      "title": "Your Claude key stays",
+      "sub": "Switching to the free AI keeps it",
+      "text": "Switching to the free AI keeps your Claude key saved, and the AI page now says so.",
+      "where": "settings:ai"
     },
     {
+      "icon": "notifications",
+      "title": "Live steps opens Home",
+      "sub": "Tap the notification, land on Home",
       "text": "Tapping the live steps notification now opens the app on the Home page, closing whatever page was open."
     },
     {
-      "text": "The setup and Settings → AI now show, side by side, what needs the AI (reading meals, the coach, prescriptions) and what works without it (steps, walks, water, sleep, BP and sugar, and more)."
+      "icon": "wand_stars",
+      "title": "With or without AI",
+      "sub": "What needs the AI, and what doesn’t",
+      "text": "The setup and Settings → AI now show, side by side, what needs the AI (reading meals, the coach, prescriptions) and what works without it (steps, walks, water, sleep, BP and sugar, and more).",
+      "where": "settings:ai"
     },
     {
-      "text": "Your say on health data: the coach, meal suggestions and prescription reading now ask before sending your health data (steps, sleep, readings, conditions) to the AI. Allow it in the setup or the first time you ask the coach, and change it any time in Settings → AI. Reading a meal’s calories works either way."
+      "icon": "health_and_safety",
+      "title": "Your say on health data",
+      "sub": "The AI gets it only if you allow",
+      "text": "Your say on health data: the coach, meal suggestions and prescription reading now ask before sending your health data (steps, sleep, readings, conditions) to the AI. Allow it in the setup or the first time you ask the coach, and change it any time in Settings → AI. Reading a meal’s calories works either way.",
+      "where": "settings:ai"
     },
     {
-      "text": "New: Settings → Data & backup → Delete all my data, which removes everything the app keeps on your phone."
+      "icon": "delete_forever",
+      "title": "Delete all my data",
+      "sub": "Wipe everything the app keeps",
+      "text": "New: Settings → Data & backup → Delete all my data, which removes everything the app keeps on your phone.",
+      "where": "settings:data"
     },
     {
+      "icon": "medical_information",
+      "title": "Not a medical device",
+      "sub": "A clear note, and a way to report advice",
       "text": "A clear note that the app isn’t a medical device, in Health & doctor, the BP and sugar screens and About, and under each coach review, with a way to report advice that looks wrong. The privacy policy is updated for BP, sugar, prescriptions and the AI, and linked in the app."
     },
     {
+      "icon": "tune",
+      "title": "Setup asks a bit more",
+      "sub": "Live step count, and your own Gemini key",
       "text": "The setup now asks about the live step count, and lets you paste your own free Gemini key."
+    },
+    {
+      "icon": "celebration",
+      "title": "A new What’s new",
+      "sub": "A card for each change, like this one",
+      "text": "What’s new is now a page of cards: each change has an icon, a title and a short line, and tapping a card opens the whole story (with its picture, if it has one). Show me takes you to the place that changed. After an update, “Mark what’s new for a day” puts a dot on the tabs and a New chip in Settings where things changed, until you visit them. Every earlier version opens the same way from Settings → About & updates, and the update card and the release page show the same titles.",
+      "where": "settings:app"
     }
   ],
   "releases": [
@@ -46,33 +102,63 @@
       "date": "2026-12-04",
       "items": [
         {
+          "icon": "touch_app",
+          "title": "Double-tap proof",
+          "sub": "A quick second tap no longer misfires",
           "text": "Double-tap proof: if you tap twice quickly in the same spot, the second tap is ignored when the first one opened or closed something, so it can’t close the sheet that just opened, press its button, confirm a delete (“Tap again…”) or open what’s underneath. Buttons you tap repeatedly on purpose, like + and −, still count every tap. The dimmed space around a sheet that just opened also won’t close it for a moment."
         },
         {
+          "icon": "widgets",
+          "title": "Widget permission ask",
+          "sub": "Now for In & out and What to eat too",
           "text": "The “Keep your widgets up to date” question (Health Connect steps in the background) now also comes for the In & out and What to eat widgets, not only the Steps and Burned ones."
         },
         {
+          "icon": "widgets",
+          "title": "Live widgets",
+          "sub": "Widgets update every minute by themselves",
           "text": "Live widgets: your home-screen widgets now stay up to date by themselves, about every minute, using the same Health Connect steps as the app. A quiet notification shows today’s steps and your calorie gap (on Android 16 it can sit in the status bar). It’s on by default; if the notification bothers you, turn it off in Settings → Health Connect → Live widgets."
         },
         {
+          "icon": "bug_report",
+          "title": "Reminders page fixed",
+          "sub": "No more black screen with the race reminder",
           "text": "Fixed: Settings → Reminders opened to a black, frozen screen when the race reminder was on. And if a page ever does fail to open, you now get a “That page couldn’t open” screen with Back to Home and Restart, instead of a blank one."
         },
         {
+          "icon": "schedule",
+          "title": "Smarter time wheel",
+          "sub": "Turning past 12 flips AM and PM",
           "text": "Time wheel: scrolling the hour past 12 now carries on into AM or PM in the direction you’re turning, so going back from 1 PM gives 12 PM then 11 AM (not “can’t be in the future”)."
         },
         {
+          "icon": "menu_book",
+          "title": "What to eat widget",
+          "sub": "Keeps the coach’s pick until a new one",
           "text": "What to eat widget: it no longer goes back to “Open the app for the coach’s suggestions” as soon as something changes. It keeps the coach’s last pick for the meals still ahead until a new one comes. The app also asks the coach as you leave it after logging food (so you don’t have to wait on the screen), and tries again later if the coach couldn’t be reached."
         },
         {
+          "icon": "bar_chart",
+          "title": "Steps → Hour",
+          "sub": "One hour, minute by minute",
           "text": "Steps → Hour: a new tab with one hour minute by minute, a bar for each minute. It opens on the current hour (minutes still to come are blank). Tap a minute to see its steps, and slide left or right to move a minute at a time. Tapping an hour on the Day chart opens its minutes."
         },
         {
+          "icon": "swipe",
+          "title": "Sliding step charts",
+          "sub": "Slide through hours, days and months",
           "text": "Every Steps chart now slides: Day moves an hour at a time through the last 30 days, Week and Month a day at a time, Year a month at a time. The arrows still jump a whole day, week, month or year."
         },
         {
+          "icon": "directions_walk",
+          "title": "Live steps",
+          "sub": "Charts update every minute as you walk",
           "text": "Live steps: while the app is open, today’s steps are read again every minute, so the charts, the Move ring and the widgets update as you walk."
         },
         {
+          "icon": "sprint",
+          "title": "Short runs spotted",
+          "sub": "A dash for the bus shows as a run",
           "text": "Short runs are spotted in your everyday steps too, not only in walks you record: a minute at running pace (135+ steps a minute), like a dash for the bus, shows as “🏃 Ran 2 min at 6:02 PM” under Everyday movement, in amber on the minute chart, and counts the extra calories."
         }
       ]
@@ -82,9 +168,15 @@
       "date": "2026-12-03",
       "items": [
         {
+          "icon": "mobile_vibrate",
+          "title": "Spinning time wheels",
+          "sub": "Flick to spin, with a clock-tick buzz",
           "text": "Time picker wheels move like a real wheel: flick harder and they spin further, then slow down and settle on a number. Each number that passes gives the phone’s clock-tick buzz and click, like Android’s own time pickers (they follow your phone’s touch-feedback and touch-sound settings)."
         },
         {
+          "icon": "water_drop",
+          "title": "Drinks grouped",
+          "sub": "Drinks close together share one row",
           "text": "Timeline: drinks within 45 minutes share one row; the row now says when, e.g. “3 drinks, 9:13–9:36 PM”."
         }
       ]
@@ -94,21 +186,39 @@
       "date": "2026-12-02",
       "items": [
         {
+          "icon": "bug_report",
+          "title": "Stray “0” fixed",
+          "sub": "Gone from the Sleep, walk and weight sheets",
           "text": "Fixed a stray “0” next to Save on the Sleep sheet (and the same slip on the walk and weight sheets) when nothing was saved yet for that day."
         },
         {
+          "icon": "contrast",
+          "title": "Light and dark widgets",
+          "sub": "Light widgets in light mode",
           "text": "Home-screen widgets follow your phone’s light or dark mode by themselves: light background with dark text in light mode, as before in dark mode."
         },
         {
+          "icon": "mobile_vibrate",
+          "title": "Buzzes with the screen off",
+          "sub": "Race and training cues always reach you",
           "text": "Race mode and walk training: buzzes now come with the screen off too (they’re sent as alarm vibrations, which phones don’t skip), and cues are checked every second instead of every 5 seconds, so changes are buzzed on time."
         },
         {
+          "icon": "directions_run",
+          "title": "Race mode follows you",
+          "sub": "Run or walk early and the plan moves on",
           "text": "Race mode follows what you do: run for 20 seconds during a walk break and the next run starts now (“You’re running…”); walk for 25 seconds during a run and the walk break starts now. The plan moves on with you, and the screen and cues follow."
         },
         {
+          "icon": "sports_score",
+          "title": "Race recordings named",
+          "sub": "Saved under your race’s name",
           "text": "A race-mode recording is saved under the race’s name with a 🏁 (a rehearsal as “Rehearsal · race name”), not “Afternoon stroll”, and only the part you recorded in race mode. The list of cues after it is tidier: one line per moment, times as 1:51."
         },
         {
+          "icon": "system_update_alt",
+          "title": "Update notifications",
+          "sub": "Know when a new version is ready",
           "text": "A notification tells you when a new version is ready, even with the app closed (checked every few hours, once per version). Tap it to go straight to About & updates and install."
         }
       ]
@@ -118,24 +228,45 @@
       "date": "2026-12-01",
       "items": [
         {
+          "icon": "restaurant",
+          "title": "Rest of today, tidier",
+          "sub": "Only the meals you haven’t had yet",
           "text": "Rest of today: only suggests meals you haven’t had yet (no second snack once one is logged), lists them in time order, and shows the same “kcal to go” range as the Fuel card."
         },
         {
+          "icon": "personal_injury",
+          "title": "Log an injury",
+          "sub": "Where it hurts, and walks go easier",
           "text": "New in How do you feel: Injury / hurt. Say where (knee, ankle, back…), which side, how it happened (fell, twisted…) and whether you can walk on it. If you’re limping or can’t walk, walk training goes easy (no jogs or pace targets) and the coach plans gentle walks only."
         },
         {
+          "icon": "directions_bus",
+          "title": "No nags on the bus",
+          "sub": "Move reminders wait till you get off",
           "text": "Move reminders no longer nag you while you’re on a bus, in a car or on a train; the sitting time starts again when you get off. A walk you’ve just finished now always counts as getting up, even on phones that report steps late."
         },
         {
+          "icon": "sports_score",
+          "title": "Race mode",
+          "sub": "One big word: run, walk, drink",
           "text": "Race mode 🏁: Steps → Race → Start race mode. One big word for what to do now (RUN, WALK, DRINK, EASE UP), a ring with the time left in this step, and km to go. The whole screen turns green for running, blue for walking and amber when something needs you. Voice and buzz cues do the rest: 3 quick buzzes 10 seconds before each change, “Kilometre 18, … 3.1 kilometres to go” every km, a drink every 25 minutes, a nudge to walk a minute if you’re slowing, and “Well done” at the full distance. Pause and finish need a 1-second hold."
         },
         {
+          "icon": "play_circle",
+          "title": "Rehearse your race",
+          "sub": "Preview and practise before race day",
           "text": "Try race mode before race day: your race in Profile now has Preview (the whole race in a few minutes, standing still, with the real voice and buzz) and Rehearse (a 2 km walk with 1-minute steps, so every cue comes quickly). After a rehearsal, the walk shows when each cue came."
         },
         {
+          "icon": "play_arrow",
+          "title": "One Start button",
+          "sub": "Walk, hike or race from one switch",
           "text": "Steps page: one Start button with a Walk · Hike · Race switch, instead of separate buttons. It remembers your last choice."
         },
         {
+          "icon": "do_not_disturb_on",
+          "title": "Quiet while racing",
+          "sub": "Only the race’s own cues",
           "text": "Race mode: no water or meal reminders (and no pills on screen) while you race, only the race’s own cues. Paused shows grey, and the finish screen keeps just “Hold to finish”."
         }
       ]
@@ -145,9 +276,15 @@
       "date": "2026-11-30",
       "items": [
         {
+          "icon": "schedule",
+          "title": "No logging the future",
+          "sub": "Times can’t go past now",
           "text": "You can no longer log something for today at a time that hasn’t come yet. If you scroll the time picker past now (food, water, walks, naps), it slides back to now and says why. Shortcuts like “Usual dinner” stay hidden until that time has passed."
         },
         {
+          "icon": "wb_sunny",
+          "title": "Part of the day",
+          "sub": "Say “afternoon” instead of a time",
           "text": "How do you feel: tap a part of the day under “When do you feel it?” (e.g. Afternoon) and that becomes when it started. The exact-time picker hides, and the timeline shows “Afternoon” instead of a clock time. Tap a Started chip to set it another way."
         }
       ]
@@ -157,18 +294,33 @@
       "date": "2026-11-29",
       "items": [
         {
+          "icon": "speed",
+          "title": "Training targets light up",
+          "sub": "Numbers turn amber when you hit the aim",
           "text": "Walk training: speed, pace, cadence and stride turn amber once they reach the aim of the block you’re in (for example 122+ steps/min or 5.7+ km/h). Numbers the block doesn’t aim for stay green."
         },
         {
+          "icon": "sensors",
+          "title": "Steps a minute keep up",
+          "sub": "Read straight from the motion sensor",
           "text": "Steps a minute while walking now keep up with you: the app reads the rhythm of your steps from the motion sensor straight away, instead of waiting for the step sensor, which some phones deliver late."
         },
         {
+          "icon": "notifications_off",
+          "title": "Fewer nags",
+          "sub": "No more “Keep it going” reminders",
           "text": "No more “Keep it going” / “Your streak is calling” reminders and pills. They only repeated yesterday’s walk and could arrive mid-walk. The coach’s review still shows what to keep up."
         },
         {
+          "icon": "progress_activity",
+          "title": "Loading line keeps moving",
+          "sub": "No freeze after a phone restart",
           "text": "The wavy line on the opening screen keeps moving while the app loads, even after a phone restart when loading takes longer. Before, it could stop still."
         },
         {
+          "icon": "schedule",
+          "title": "New time pickers",
+          "sub": "Material 3 Expressive, a third smaller",
           "text": "Every time picker now matches the Material 3 Expressive design: scroll the hour and minute boxes (only the number above and below peeks in), with AM and PM beside them. It takes about a third less room than the clock face. Prefer the clock? Tap the clock button under AM/PM; the app remembers your choice."
         }
       ]
@@ -178,24 +330,45 @@
       "date": "2026-11-28",
       "items": [
         {
+          "icon": "straighten",
+          "title": "“Longer steps” cue",
+          "sub": "When your rhythm’s fine but speed isn’t",
           "text": "Walk training: when your steps a minute are on target but your speed isn’t, it now says “Good rhythm: now longer steps” instead of “A bit faster”, because quick short steps were the problem, not slow ones."
         },
         {
+          "icon": "water_drop",
+          "title": "Log water like food",
+          "sub": "Pick a drink, check the time, Log",
           "text": "Logging water now works like adding food: pick the drink (or set your own amount), check the time, then one “Log” button that says exactly what it’ll add (e.g. “Log 250 ml · 8:00 PM”). Tapping a drink no longer logs it straight away, so changing the time afterwards counts."
         },
         {
+          "icon": "local_fire_department",
+          "title": "Burned opens In & out",
+          "sub": "For that day, with Rest of today",
           "text": "Tapping the Burned card on Home now opens In & out for that day (with Rest of today), instead of the week."
         },
         {
+          "icon": "bedtime",
+          "title": "Naps count as sleep",
+          "sub": "Night plus naps, judged together",
           "text": "Naps now count towards the day’s sleep. The Sleep sheet shows the night plus naps (“+ 1 hr nap = 6 hrs 40 mins in all”) and judges the 7–9 hrs against that; the Home sleep tile shows the total (night + nap), and the sleep chart and tonight’s bedtime advice use it too."
         },
         {
+          "icon": "bedtime",
+          "title": "Sleep debt knows naps",
+          "sub": "A good nap means no early bedtime",
           "text": "The bedtime “sleep debt” reminder counts your naps too: a nap that makes up a short night means no extra 30 minutes tonight, and when a short nap isn’t enough it says so (“Last night plus today’s nap only add up to…”)."
         },
         {
+          "icon": "light_mode",
+          "title": "Light mode cues",
+          "sub": "Easier to read on green and amber",
           "text": "Light mode: the walk-training cue (“On target”, “Pick up the pace”), the jogging pill and the recording mark in the day’s timeline now use light text on their deep green or amber, instead of dark text that was hard to read."
         },
         {
+          "icon": "record_voice_over",
+          "title": "Pick a voice",
+          "sub": "Offline English voices for your cues",
           "text": "Pick the voice for walk-training cues: Settings → Walk training → Voice → Accent lists the English voices on your phone that work offline, grouped by country, so the cues keep talking on hikes with no signal. Every ▶ says the same line, so you can compare accents, then tap Use."
         }
       ]
@@ -205,33 +378,63 @@
       "date": "2026-11-27",
       "items": [
         {
+          "icon": "footprint",
+          "title": "Steps never stuck",
+          "sub": "Counted from motion if the sensor stalls",
           "text": "Steps no longer stay stuck at “—” during a walk. If the phone’s step sensor goes quiet, the app restarts it and meanwhile counts your steps from the phone’s motion (shown with ≈ and “Steps from motion”), so steps, cadence and stride keep working; once the sensor is back, nothing is counted twice. If step counting isn’t allowed, an “Allow step counting” button on the walk screen asks for it. Cadence no longer shows 0 when there’s no step count at all."
         },
         {
+          "icon": "trending_up",
+          "title": "Walk training",
+          "sub": "Each walk becomes a plan, with cues",
           "text": "New: Walk training (Settings → Walk training). Turn it on and each recorded walk becomes a plan of blocks (warm-up, brisk walking, jogs or pushes, cool-down) with a card on the walk screen and buzzes you can feel in your pocket: pick up the pace, longer steps, start jogging, walk now, ease off. It learns from your walks when you’re usually indoors or outdoors and your usual pace for mornings, after lunch, evenings and after dinner, weekdays and weekends. Jogs only outdoors and not within 90 minutes of a meal (then it’s pace walking), and if GPS can’t find you in the first 3 minutes it switches to an indoor plan. With no race coming it aims a little above your usual and adds jogs as you manage them; with a race coming it practises race pace (and run-walk, if that’s your plan), lighter in the taper and easy around race day."
         },
         {
+          "icon": "bedtime",
+          "title": "Log naps",
+          "sub": "From 20 minutes to an hour and a half",
           "text": "Log naps: tap + → Nap (or “+ Nap” in the Sleep sheet). Pick how long (20 mins to 1 hr 30 mins) or set when you fell asleep and woke up. Naps show on the Home sleep tile and in the day’s timeline, the coach sees them, and they’re saved to Health Connect with your sleep."
         },
         {
+          "icon": "monitor_weight",
+          "title": "BMI first",
+          "sub": "The BMI card opens on your BMI",
           "text": "Tapping the BMI card now opens the measurements sheet with your BMI at the top (updating as you edit weight or height) instead of body fat."
         },
         {
+          "icon": "calendar_month",
+          "title": "Race date and time",
+          "sub": "The app’s own calendar and clock",
           "text": "The race’s date and start time now use the app’s own calendar and clock (the same ones as food logging), with the date written the Indian way (Sun, 6 Dec 2026) and quick picks. The reminder time windows and the “Add a walk” times use the app’s clock too, instead of the phone’s old-style picker."
         },
         {
+          "icon": "restaurant",
+          "title": "Rest of today",
+          "sub": "What and how much to eat next",
           "text": "New “Rest of today” card on Food → Today and on In & out → Today: how much more to eat to land in your calorie target and protein to go, then the coach’s pick for each meal still ahead (what and how much, by when, kcal and protein), worked out from what you’ve eaten, what you’ve burned, foods you often eat, how you’re feeling and your race. It updates by itself every time you log a meal; ↻ asks again."
         },
         {
+          "icon": "widgets",
+          "title": "Two new widgets",
+          "sub": "In & out today, and What to eat",
           "text": "Two new home-screen widgets. “In & out today”: eaten (by meal) against burned (resting, walks, everyday, workout, digesting), your deficit so far and how much more to eat; bigger sizes add the coach’s meals for the rest of the day. Tap it for In & out → Today. “What to eat”: the coach’s next meals with a thin in & out strip for today; tap it for Food → Today. Both resize from a small square to a large panel."
         },
         {
+          "icon": "psychology",
+          "title": "Training follows the coach",
+          "sub": "Tomorrow’s walks come with numbers",
           "text": "Walk training now follows the coach. When the coach plans tomorrow’s walks (morning, after lunch, night), it also sets numbers: minutes, speed, steps a minute, step length and jogs (how many, for how long or how many metres). On that walk the app turns them into blocks and cues you: “Start jogging for 2 minutes”, “Jog 400 metres”, “Walk now”, “Pick up the pace: 112 steps a minute”, “Longer steps”. Jogs still become brisk walking if you ate in the last 90 minutes or you’re indoors."
         },
         {
+          "icon": "volume_up",
+          "title": "Training speaks",
+          "sub": "Cues out loud, even with the screen off",
           "text": "Walk training can now speak (Settings → Walk training → Voice): each block and cue is said out loud, lowering your music for a moment, even with the screen off, plus your time every kilometre and the last kilometre’s time. The race-day voice coach, trying out on your daily walks first."
         },
         {
+          "icon": "bug_report",
+          "title": "Island stays on top",
+          "sub": "No page covers it while opening",
           "text": "Fixed: when a tab opened by growing out of the island, the page could cover the island for a moment so it looked like it went behind the cards. The island now stays on top."
         }
       ]
@@ -241,21 +444,39 @@
       "date": "2026-11-26",
       "items": [
         {
+          "icon": "speed",
+          "title": "Cadence fixed",
+          "sub": "No more stuck at 0 on some phones",
           "text": "Cadence no longer gets stuck at 0 while you walk. Some phones (Samsung among them) hold back or stop sending the step-by-step signal while still counting steps, so the app now times steps by when they actually happened, falls back to the step count when that signal goes quiet, and won't show 0 while GPS has you walking."
         },
         {
+          "icon": "monitor_weight",
+          "title": "BMI",
+          "sub": "Where you sit, and your healthy range",
           "text": "BMI is here. Progress → Body has a BMI card with where you sit on the scale (healthy is 18.5–24.9) and the healthy weight range for your height. The Weight tile on Home shows that day’s BMI, Settings → Body lists it, and the coach knows it too."
         },
         {
+          "icon": "show_chart",
+          "title": "Smoother walk charts",
+          "sub": "No more sudden dips and spikes",
           "text": "The Cadence and Stride charts after a walk no longer show sudden dips and spikes. Some phones hand over the step count in batches a minute or more late, so a minute looked like very few, very long steps; those steps are now spread back over the time you actually took them, and impossible strides (over 2.2 m) are left out."
         },
         {
+          "icon": "animation",
+          "title": "Pages grow from your tap",
+          "sub": "The bouncy way, for cards and tabs",
           "text": "Tapping the Fuel or Train card, or a tab on the bottom island, now opens the page by growing it out of what you tapped, the same bouncy way the Move and Burned cards already did, instead of a circle spreading across the screen. The circle is gone everywhere: pages that don’t come from a card now spring open from where you tapped, and Back springs them shut, quicker than before."
         },
         {
+          "icon": "alarm",
+          "title": "Tips on time",
+          "sub": "A tip comes before the time it names",
           "text": "Coach’s tips now come on time. A tip that names a time (“Eat by 8:30 PM”) arrives ahead of that time, not just before your usual meal; if Android holds a reminder back to save battery and it would arrive after the time it’s about, it isn’t shown; and reminders now use exact alarms, so they aren’t held back in the first place."
         },
         {
+          "icon": "sports_score",
+          "title": "Add your race",
+          "sub": "Look it up on the web in one tap",
           "text": "Add your upcoming race in Settings → Profile. Type its name and tap Look it up: the date, distances, start time, cutoff and route are found on the web (check them, or fill them in yourself), with the route drawn on a map. From then on the app plans around it: the coach’s tips follow the taper, carb-up days, the day before, race day and recovery; on those days your calorie target drops the deficit and carbs go up; heavy leg workouts and sprints ease off in race week; and you get race reminders (carb-up mornings, a kit check and early night the evening before, breakfast and warm-up on race morning, a recovery nudge after), while brisk-walk nudges pause. Home counts down the last 30 days."
         }
       ]
@@ -265,24 +486,45 @@
       "date": "2026-11-25",
       "items": [
         {
+          "icon": "directions_run",
+          "title": "Jogging pill",
+          "sub": "Easy to read, springs open and shut",
           "text": "The jogging pill is easy to read now (dark text on amber), and it grows open on a spring when you start jogging and shrinks away smoothly when you stop, instead of popping in and out."
         },
         {
+          "icon": "animation",
+          "title": "Motion from your tap",
+          "sub": "New screens spread from the button",
           "text": "Motion starts where you tap: switching tabs or opening a page from the island at the bottom spreads the new screen up from that button, a page opened from a pill at the top comes down from it, and Back gathers it back into the spot it came from. Everything moves slow-fast-slow with a little spring at the end. Chips and island buttons change shape when pressed, every tap gives a light buzz, and scrolling has a subtle cloth-like feel: the side away from your thumb trails a touch behind and settles when you stop."
         },
         {
+          "icon": "waves",
+          "title": "Cloth scrolling",
+          "sub": "Pages trail and swing like cloth",
           "text": "Scrolling feels like weighted cloth: as you scroll, the side away from your thumb trails behind (up to 3°), and when you stop it swings back a little past flat and settles. Tuned on the Cloth Scroll Lab test page."
         },
         {
+          "icon": "settings",
+          "title": "Settings tidied",
+          "sub": "One Reminders page, and Look & feel",
           "text": "Settings: all reminders are now on one Reminders page, in sections: Logging, Coach, Movement and Water. “Theme & colour” is now “Look & feel”, with a new Motion section where you can turn cloth-like scrolling off or tune its strength, sensitivity, springiness and wobble (default: your tuning of 2.7°, 3.3, 0.25, no wobble)."
         },
         {
+          "icon": "location_off",
+          "title": "Weak GPS handled",
+          "sub": "No more “standing around” indoors",
           "text": "Fixed: when GPS barely moved during a walk (indoors or a weak signal), the walk got a tiny distance, and the coach then said you were “shuffling or standing around”. Now, if the GPS distance would mean steps of just a few centimetres, the distance, pace and stride come from your steps × step length instead (marked ≈ with a note on the walk), and the coach is told the GPS failed, so it trusts your steps and cadence. This also fixes walks you’ve already recorded."
         },
         {
+          "icon": "bar_chart",
+          "title": "Walks in hourly steps",
+          "sub": "Recorded walks count in their hour",
           "text": "Steps by the hour now include the walks you record. Health Connect often gets a walk’s steps late (or not at all), so a recorded walk could show as 0 steps in its hour; now each hour shows whichever is higher, Health Connect’s count or the walk’s own steps in that hour, and recorded walks are highlighted in mint like the others."
         },
         {
+          "icon": "download",
+          "title": "Wavy download bar",
+          "sub": "Keeps rolling while an update downloads",
           "text": "While an update downloads, the progress bar now waves the whole time, like Android’s own Material 3 Expressive bars: the wave keeps rolling even when the download pauses, the bar glides to each new percentage, the wave flattens out near the start and the finish, and there’s a dot marking the end. If the size isn’t known yet, a wavy stretch keeps sweeping across the bar until it is."
         }
       ]
@@ -292,40 +534,76 @@
       "date": "2026-11-24",
       "items": [
         {
+          "icon": "timer",
+          "title": "3 · 2 · 1 · Go!",
+          "sub": "A race-style countdown to start",
           "text": "Recording a walk or hike now starts with a race-style countdown: 3 · 2 · 1 · Go! with beeps (ting, tingg, tiiing, tuuut) and a buzz on each. Tapped Start by mistake? Press Cancel before Go and nothing is recorded."
         },
         {
+          "icon": "directions_run",
+          "title": "Jogging pill",
+          "sub": "How long and how far you’ve jogged",
           "text": "While you jog, a big amber pill on the recording screen shows how long you’ve jogged and how far (“🏃 Jogged 1:15 · 210 m”). And any live number (pace, speed, cadence, stride) that stays clearly above your average for this walk for 3 seconds turns amber too, so you can see at a glance when you’re pushing.",
           "img": "docs/whatsnew/jogging.png"
         },
         {
+          "icon": "vertical_align_top",
+          "title": "Log it at the top",
+          "sub": "Never hidden behind the keyboard",
           "text": "Log food: the Log it button is now at the top, next to ✕, and the top of every sheet stays on screen as you scroll, so the button is never hidden behind the keyboard or the time picker."
         },
         {
+          "icon": "snooze",
+          "title": "No stale reminders",
+          "sub": "Old snoozed ones are dropped",
           "text": "Fixed: after the app updated overnight, an old reminder you’d tapped “Later” on (like Sunday’s breakfast) could pop up the next morning. Old snoozed reminders are now dropped, and a snoozed one is also dropped as soon as you log that thing."
         },
         {
+          "icon": "notifications",
+          "title": "One reminder at a time",
+          "sub": "Just the tip, not two notes",
           "text": "One reminder per moment: when the coach has a tip for a meal (or a walk reminder) at the same time as a “Keep it going” habit, you now get just the tip instead of two notifications about the same meal."
         },
         {
+          "icon": "sick",
+          "title": "Food when you’re unwell",
+          "sub": "Warm, soothing picks for a cold",
           "text": "When you’ve logged a cold, sore throat, cough or fever (today or yesterday), the coach now sticks to warm, soothing food: soups, dal, khichdi, hot sabji, warm eggs or paneer, haldi doodh, ginger tea, instead of dahi, chaas or anything cold, and still finds you warm protein. Tomorrow’s meal tips follow the same rule."
         },
         {
+          "icon": "timer",
+          "title": "Walk time in words",
+          "sub": "“9 mins 15 secs”, not 9:15",
           "text": "How long a walk took now reads in words, like “9 mins 15 secs” or “1 hr 4 mins 9 secs”, so it can’t be mistaken for a clock time like 9:15. This covers the walk page (moving and total time, with big numbers and small units), the recording pill and finish screen, jogs, and what the coach is told. Pace stays as min/km."
         },
         {
+          "icon": "timer",
+          "title": "All times in words",
+          "sub": "The clock, jogging and sleep",
           "text": "Every length of time is now in words: the live recording clock (“25 mins 03.45 secs”), the jogging pill (“Jogged 1 min 15 secs · 210 m”) and sleep (“7 hrs 30 mins”, “30 mins short of 7 hrs”), as well as walks."
         },
         {
+          "icon": "location_searching",
+          "title": "No waiting for GPS",
+          "sub": "Distance from your steps till it’s found",
           "text": "Recording no longer waits on GPS: until it finds you (indoors it may not at all), distance, speed, pace and stride are worked out from your steps and step length, marked ≈ and “from steps”. When GPS finds you it takes over, and the distance you walked before that still counts, in the saved walk too. While it’s looking, you see how many satellites it has, e.g. “Finding GPS… 3/11 satellites”."
         },
         {
+          "icon": "my_location",
+          "title": "Faster location",
+          "sub": "Google’s location service, like Maps",
           "text": "Walks find your location much faster: recording now uses Google’s location service, the same one Google Maps uses, which combines GPS with Wi-Fi, mobile towers and the phone’s motion sensors instead of waiting on the GPS chip alone. Rough Wi-Fi positions indoors aren’t drawn on the route, so indoor walking is counted from your steps."
         },
         {
+          "icon": "map",
+          "title": "Walk maps you can move",
+          "sub": "Drag, pinch and zoom",
           "text": "Walk maps: drag to move, pinch (or double-tap) to zoom; 2 seconds after you let go the map glides back to the whole route. Points that GPS throws across the road near tall buildings (a sudden spike out and back) are now dropped from the route and from the distance, on your past walks too."
         },
         {
+          "icon": "bolt",
+          "title": "Instant food logging",
+          "sub": "Macros fill in a moment later",
           "text": "Logging food no longer waits for the AI: tap Log it and the meal is in straight away, marked “Working out macros…”, and its calories, protein, carbs and fat fill in a few seconds later while you carry on. If the AI can’t answer, the meal stays logged and shows “Macros failed · tap to retry”; if the app closes first, it finishes the next time you open it. Same for adding food to a past day."
         }
       ]
@@ -335,26 +613,47 @@
       "date": "2026-11-23",
       "items": [
         {
+          "icon": "add_circle",
+          "title": "The island adapts",
+          "sub": "The + does each page’s main thing",
           "text": "The island at the bottom now changes with the screen. On a tab, the + does that page's main thing: Log food on Food, Start a walk on Fitness (or Back to the recording while one is running), Log weight on Progress; Home still opens the Log menu, and holding the + anywhere opens it too. Settings has no +. On a full-screen page the tabs make way for that page's own buttons, within thumb reach: In & out and Steps get Back, Earlier, Now and Later; a walk gets the previous and next walk (and Edit); the coach gets the day before and after, and the + becomes Get a fresh review, showing the loading shape while the coach thinks. The island morphs between the two on a spring.",
           "img": "docs/whatsnew/island.png"
         },
         {
+          "icon": "tab",
+          "title": "Tabs always switch",
+          "sub": "No more switching the hidden tab",
           "text": "Fixed: tapping a tab while In & out (or Steps, a walk or the coach) was open switched the tab hidden behind it. A tab tap now always takes you to that tab, and tapping the tab you're on takes you to its top."
         },
         {
+          "icon": "widgets",
+          "title": "Home-screen widgets",
+          "sub": "Steps, burned, eaten and In & out",
           "text": "Home-screen widgets: Steps, Calories burned, Calories eaten and In & out. Long-press your home screen → Widgets → Fitness Tracker. Each one changes what it shows as you resize it: Steps grows from a count in a scalloped shape to a wavy progress ring, your day hour by hour, today's walks and the week; Calories burned adds resting and moving, burn through the day and where it came from; Calories eaten goes from the Fuel ring to protein, carbs and fat and today's meals; In & out shows this week's eaten-versus-burned bars, the daily averages and the verdict, like the In & out page (from 2×2 up, so nothing gets left out). Small sizes shorten numbers to thousands, like 6.2k. Tapping a widget opens its page.",
           "img": "docs/whatsnew/widgets.png"
         },
         {
+          "icon": "widgets",
+          "title": "Widgets stay current",
+          "sub": "One more Health Connect permission",
           "text": "So the steps and calories burned widgets stay current while the app is closed, the app explains and then asks Health Connect for one more permission: reading your steps in the background (every 15 minutes, steps only, nothing leaves your phone). You can allow it later from Settings → Health Connect → Widgets."
         },
         {
+          "icon": "bug_report",
+          "title": "No flashing square",
+          "sub": "Pill cards unfold smoothly",
           "text": "Fixed: opening or closing a pill's card (like the coach's tips) flashed a big square for a moment. The card now unfolds down from the pills and folds back up into them."
         },
         {
+          "icon": "psychology",
+          "title": "Plan pill goes away",
+          "sub": "Once the coach starts reviewing",
           "text": "Fixed: the “Get tomorrow’s plan” pill stayed up after you tapped it. It now goes away as soon as the coach starts reviewing your day, and doesn’t come back once the review is in."
         },
         {
+          "icon": "wand_stars",
+          "title": "Busy free AI handled",
+          "sub": "Waits, retries, then a lighter model",
           "text": "When Google’s free AI is overloaded (“high demand”), the app now waits a moment and tries again, then uses the lighter free model, before giving up, so the coach’s review usually comes through anyway. If it still can’t, it says so in plain words. The same wait-and-retry applies to Claude when it’s busy."
         }
       ]
@@ -364,31 +663,55 @@
       "date": "2026-11-22",
       "items": [
         {
+          "icon": "local_fire_department",
+          "title": "Resting burn explained",
+          "sub": "Your weight, height, age and sex",
           "text": "In & out → Day now shows exactly how resting calories were worked out: your daily resting burn, and the weight (and which weigh-in it came from), height, age and sex it used. If any of these are guesses because they aren't set, it says so with a button to add them. Resting now uses the age from your profile."
         },
         {
+          "icon": "schedule",
+          "title": "Tips an hour ahead",
+          "sub": "Time to plan lunch or a walk",
           "text": "The coach's meal tips, walk nudges and habit cheers now come 1 hour before your usual time (instead of 15 minutes), so there's time to plan lunch or get ready to walk. Never before you usually wake up. Choose 30 min, 1 h, 1 h 30 or 2 h in Settings → Logging reminders."
         },
         {
+          "icon": "directions_walk",
+          "title": "Walk after lunch",
+          "sub": "Timed from when you ate",
           "text": "The second brisk walk is now “Walk after lunch”: the app learns how long after lunch you usually set off and times the nudge from lunch (from today's lunch if it's logged, so a late lunch moves it too). If you usually walk later in the day instead, it follows that. The coach also knows your usual walk times when it plans."
         },
         {
+          "icon": "tune",
+          "title": "Timing for each reminder",
+          "sub": "Every reminder has its own timing",
           "text": "Settings → Logging reminders: every reminder now has its own timing under its switch. Sleep check-in 15 min–1 h 30 after you wake; each meal 30 min–1 h 30 after its usual time; bedtime 15–60 min before lights-out; the coach's meal tips 30 min–2 h before; brisk walks 15 min–1 h 30 before. The page is split into “Logging reminders” (after the usual time) and “Coach's reminders” (before it).",
           "img": "docs/whatsnew/reminder-timing.png"
         },
         {
+          "icon": "restaurant",
+          "title": "Eaten card",
+          "sub": "The day’s food as calories",
           "text": "In & out → Day now has an Eaten card next to Burned, showing the day's food as calories: how much came at each meal, how much came from protein, carbs and fat, and the foods that brought the most calories.",
           "img": "docs/whatsnew/eaten-card.png"
         },
         {
+          "icon": "balance",
+          "title": "A healthy gap?",
+          "sub": "Whether your deficit is healthy",
           "text": "In & out now shows whether the gap is healthy, not just which side is bigger. Each burned bar is split into what you burn at rest (faded) and by moving. A dashed line marks your resting burn, and an eaten bar turns red when you ate less than it. A dot under each day shows green for a healthy deficit (about 250–750 kcal), amber for a big one, red for over 1,000, blue for about even and pink for a surplus (judged against your goal of losing, keeping or gaining). The summary says your pace in kg a week and what it means.",
           "img": "docs/whatsnew/in-out-healthy.png"
         },
         {
+          "icon": "psychology",
+          "title": "The coach, full screen",
+          "sub": "Opens big from anywhere",
           "text": "The coach now opens full screen from anywhere: the Ask the coach cards on Home, Food, Food history and Fitness, the “Get tomorrow's plan” pill and its notification. The page grows out of what you tapped and shrinks back into it when you go back. While the coach thinks you see a morphing Material 3 Expressive loading shape and what it's working on, and the review's sections rise in one after another. The cards on each page now show a peek of the last review.",
           "img": "docs/whatsnew/coach-loading.png"
         },
         {
+          "icon": "animation",
+          "title": "Expressive motion",
+          "sub": "Pages grow out of what you tapped",
           "text": "Motion across the app, Material 3 Expressive style: pages like Steps, a walk, In & out and the recording screen grow out of what you tapped and shrink back into it on Back (keeping your scroll position); switching tabs or Today/History fades through; sheets rise from the bottom and sink away; a pill grows into its card. Cards, rows and pills change shape when pressed, and the “working…” spinners are now the same morphing shape. Turn on Android's “Remove animations” to switch it all off."
         }
       ]
@@ -398,28 +721,49 @@
       "date": "2026-11-21",
       "items": [
         {
+          "icon": "terminal",
+          "title": "Shell updates explained",
+          "sub": "Shizuku or ADB, in plain words",
           "text": "About & updates: when the app was updated through Android's shell, it now says what that means (an app using Shizuku, or a computer over ADB) instead of just “Shell”."
         },
         {
+          "icon": "radio_button_checked",
+          "title": "Recording pill",
+          "sub": "A red pill on every page while recording",
           "text": "A walk or hike being recorded now shows as a bright red pill pinned at the top of every page (with a blinking dot, distance and time), so it never scrolls away. Tap it to go back to the recording. “Version x is out” is a pinned pill on Home too, with ✕ to hide it.",
           "img": "docs/whatsnew/rec-pill.png"
         },
         {
+          "icon": "notifications",
+          "title": "Pills for what needs you",
+          "sub": "Each in its own colour and icon",
           "text": "Pills at the top for everything that needs you, each in its own colour and icon: 🍽️ log a meal (amber), 😴 log your sleep (violet), 🌙 bedtime (indigo), 🧠 the coach's tips and “get tomorrow's plan” (blue), 🚶 walk time (green), ⭐ keep a good habit going (pink). They appear once a reminder is due, even if you opened the app without tapping the notification or it was dismissed, and go away once it's done. Tap to act or open the full message; ✕ or Later hides one for 30 minutes.",
           "img": "docs/whatsnew/pills.png"
         },
         {
+          "icon": "checklist",
+          "title": "Setup prompts as pills",
+          "sub": "Grey, on the page they belong to",
           "text": "Setup prompts are pills too (set your goals, add measurements, a goal weight, steps by the hour, show a route in Google Health): grey, on the page they belong to. ✕ hides one for a week."
         },
         {
+          "icon": "local_fire_department",
+          "title": "Burned card",
+          "sub": "Calories burned so far, and from what",
           "text": "New Burned card on Home, under Fuel: how many calories you've burned so far and where they came from (resting, walks, everyday steps, workout, and digesting food), with a coloured bar like Fuel's macros. Its tag shows how far you are into a deficit or surplus.",
           "img": "docs/whatsnew/burned-card.png"
         },
         {
+          "icon": "compare_arrows",
+          "title": "In & out",
+          "sub": "What you ate and burned, side by side",
           "text": "Tap Burned for the new In & out page: what you ate and what you burned, side by side for every day of a week or month, and for the average day of each week of a quarter or each month of a year, against your eating target. It adds up the deficit or surplus and roughly what that means in kg.",
           "img": "docs/whatsnew/in-and-out.png"
         },
         {
+          "icon": "history",
+          "title": "Food history by meal",
+          "sub": "Breakfast, lunch, snack and dinner",
           "text": "Food → History: each day's food is now split into Breakfast, Lunch, Snack and Dinner like Today, with each meal's calories and protein and a + to add to that meal on that day.",
           "img": "docs/whatsnew/history-meals.png"
         }
@@ -430,19 +774,34 @@
       "date": "2026-11-20",
       "items": [
         {
+          "icon": "mobile_arrow_down",
+          "title": "Last updated by",
+          "sub": "When, and which app updated it",
           "text": "Settings → About & updates now shows when the app was last updated and which app on your phone did it (for example an app store, or Android's installer if you opened an APK)."
         },
         {
+          "icon": "label",
+          "title": "Labelled numbers",
+          "sub": "An icon for every recording number",
           "text": "Recording a walk or hike: every number has an icon next to its name (⏱️ Time, 👟 Steps, ⚡ Pace, 🎵 Cadence, 📏 Stride…), the same icons as the after-walk page. The name above and the line below each number now use the same text style, and every row is evenly spaced.",
           "img": "docs/whatsnew/rec-icons.png"
         },
         {
+          "icon": "event",
+          "title": "The coach plans tomorrow",
+          "sub": "Reminders set from the review",
           "text": "The coach now plans tomorrow. When you ask for the day's review, it also sets reminders for the next day, each 15 minutes before your usual time: what to eat before breakfast, lunch, snack and dinner, your morning brisk walk (and a second walk when it asks for one), and a cheer to repeat something you did well. Its tips also show up in the water and move reminders. The review card lists what it set."
         },
         {
+          "icon": "wb_sunny",
+          "title": "Morning walk nudge",
+          "sub": "15 minutes before your usual time",
           "text": "Morning walk reminder: if you usually walk in the morning, a nudge comes 15 minutes before your usual time (skipped once you've walked). Tapping 🚶 Start walk begins recording."
         },
         {
+          "icon": "rate_review",
+          "title": "Review reminder",
+          "sub": "After dinner, get the coach’s review",
           "text": "After dinner is logged and the day hasn't been reviewed yet, a reminder asks you to get the coach's review, so tomorrow's reminders can be set from it. Coach reviews are now also kept when the app is closed. Both switches are in Settings → Logging reminders, under “From the coach”."
         }
       ]
@@ -452,31 +811,55 @@
       "date": "2026-11-19",
       "items": [
         {
+          "icon": "directions_run",
+          "title": "Jogging in 3 seconds",
+          "sub": "Shows and hides much faster",
           "text": "Recording a walk or hike: “🏃 Jogging” now shows about 3 seconds after you start jogging (it used to take 15-20 seconds) and goes off about 3 seconds after you slow back to walking. The live steps-a-minute and “now” pace also react much faster, and Jogging no longer flickers on and off."
         },
         {
+          "icon": "speed",
+          "title": "Now and average",
+          "sub": "Pace, speed and cadence right now",
           "text": "Recording a walk or hike: Pace, Speed and Cadence now show what you're doing right now in big, with your average for the walk underneath. When you're paused or standing still, the big number is your average and says so."
         },
         {
+          "icon": "grid_view",
+          "title": "More big numbers",
+          "sub": "Arrange your recording screen",
           "text": "Recording a walk or hike: show as many big numbers as you like, not just 2. Big ones sit two to a row (an odd one out gets a whole row), and any number of small ones go below the map. Choose them under ⚙️ Layout.",
           "img": "docs/whatsnew/rec-more-big.png"
         },
         {
+          "icon": "show_chart",
+          "title": "How it went over time",
+          "sub": "Pace, speed, cadence and stride charts",
           "text": "After a walk or hike: new “How it went over time” charts for pace, speed, cadence and stride, minute by minute, each with its average. Tap a point for its value. This works for walks you've already recorded too.",
           "img": "docs/whatsnew/walk-over-time.png"
         },
         {
+          "icon": "straighten",
+          "title": "Stride now and average",
+          "sub": "Like pace, speed and cadence",
           "text": "Recording a walk or hike: Stride now also shows your current stride in big, with the walk's average underneath, like Pace, Speed and Cadence."
         },
         {
+          "icon": "edit",
+          "title": "Edit a drink",
+          "sub": "Change the amount or the time",
           "text": "Water: each drink in the list now has an ✎ edit button. Change how much you drank and what time, then Save. Health Connect gets the corrected entry too.",
           "img": "docs/whatsnew/water-edit.png"
         },
         {
+          "icon": "calendar_month",
+          "title": "New date picker",
+          "sub": "Quick picks and a month grid",
           "text": "New date picker in the app's own style, instead of Android's old grey calendar: the day in big type, quick picks like Yesterday and 2 days ago, and a month grid where days ahead are greyed out. Used for logging food on a past day and for the exact start of a symptom (with the clock-style time picker).",
           "img": "docs/whatsnew/date-picker.png"
         },
         {
+          "icon": "rocket_launch",
+          "title": "Smooth opening",
+          "sub": "The logo no longer jumps",
           "text": "Opening the app: the logo on the loading screen now has the same size and spot as Android's opening logo, so it no longer jumps up and shrinks as the app loads. This takes effect from the second time you open the app after updating, once the app has measured where it sits on your screen."
         }
       ]
@@ -486,12 +869,21 @@
       "date": "2026-11-18",
       "items": [
         {
+          "icon": "landscape",
+          "title": "Height chart fixed",
+          "sub": "No big jump at the start",
           "text": "Walk and hike charts: the height line no longer starts with a big jump. GPS height is often far off for the first few seconds, so those heights are now left out, and single wrong readings are smoothed away, so climb and descent come out closer to the real thing. This fixes walks you've already recorded too."
         },
         {
+          "icon": "speed",
+          "title": "Honest top speed",
+          "sub": "Only speeds kept for 10 seconds",
           "text": "Top speed on walks and hikes now counts only a speed you kept up for at least 10 seconds, so a GPS jump no longer shows a 22 km/h top speed on a walk."
         },
         {
+          "icon": "psychology",
+          "title": "One coach everywhere",
+          "sub": "The same full review of the day",
           "text": "One coach everywhere: Ask the coach on Home, Food, Food history and Fitness now gives the same full review of the day, with sections for food, walks, workout, and sleep, water & feeling, plus a top win, what to do next and recovery. It keeps the gut and illness checks, and a review you already asked for opens straight away (↻ gets a fresh one).",
           "img": "docs/whatsnew/coach-full.png"
         }
@@ -502,23 +894,41 @@
       "date": "2026-11-17",
       "items": [
         {
+          "icon": "dashboard_customize",
+          "title": "Your recording screen",
+          "sub": "Pick the big and small numbers",
           "text": "The walk and hike recording screen is yours to arrange: tap ⚙️ Layout and pick up to 2 big numbers and 6 small ones (time, steps, distance, pace, speed, cadence, stride, calories, and climb and height on hikes). Walks and hikes keep their own layout.",
           "img": "docs/whatsnew/walk-recording-2.png"
         },
         {
+          "icon": "timer",
+          "title": "Stopwatch clock",
+          "sub": "Hundredths, start time and the time now",
           "text": "While recording: the time runs like a stopwatch with hundredths and shows when you started; a pill shows the time now; cadence, speed and pace show what you're doing right now as well as the average; Pause and Finish float where the menu island usually is."
         },
         {
+          "icon": "speed",
+          "title": "Pace like 13:36",
+          "sub": "min/km everywhere",
           "text": "Pace now reads like 13:36 min/km everywhere."
         },
         {
+          "icon": "directions_run",
+          "title": "Jogs spotted",
+          "sub": "From your speed and steps",
           "text": "Short jogs inside a walk are spotted from your speed and steps (140+ steps a minute, or 7.5+ km/h). A 🏃 Jogging pill shows while you jog, and the walk's page lists each jog, shows it in amber on the map and counts it in calories.",
           "img": "docs/whatsnew/walk-jogs.png"
         },
         {
+          "icon": "analytics",
+          "title": "Deeper walk analysis",
+          "sub": "Pace, cadence and stride vs last week",
           "text": "The coach's walk analysis goes deeper: pace (min/km and km/h), cadence and stride against your last 7 days, what they say about your steps, any short jogs, and concrete targets for pace, cadence and stride."
         },
         {
+          "icon": "water_drop",
+          "title": "Gulp and glass buttons",
+          "sub": "Always +1 gulp and +1 glass",
           "text": "With sips, gulps & glasses on, the quick water buttons are always +1 gulp and +1 glass (on Home, in the amount picker and on the reminder), since hardly anyone drinks a whole bottle in one go. Bottles are still in Add water."
         }
       ]
@@ -528,25 +938,46 @@
       "date": "2026-11-16",
       "items": [
         {
+          "icon": "chair",
+          "title": "Smarter move reminders",
+          "sub": "When you’ve really been sitting",
           "text": "Smarter move reminders: they now come when you've most likely been sitting with your phone (using it, or with it in your pocket), not when it was just lying on a table while you were up and about. Walking a few steps, even carrying the phone to another room, starts the sitting time again. If you were on your phone the whole time, the reminder says so."
         },
         {
+          "icon": "sentiment_very_satisfied",
+          "title": "Funny reminders",
+          "sub": "A fact from your day, with a joke",
           "text": "Water and move reminders got a sense of humour: each one picks a fact from today or yesterday and has fun with it, like “Chicken biryani brought the salt 🧂 Water is the cleanup crew”, “That 980-kcal lunch wants a walk 🍛→🚶” or “Doomscroll detected 📱 Swap 5 minutes of scrolling for 5 minutes of strolling.”"
         },
         {
+          "icon": "water_drop",
+          "title": "Sips, gulps & glasses",
+          "sub": "Log water the way you drink it",
           "text": "Log water the way you drink it: in Settings → Water reminders, choose Sips, gulps & glasses. The buttons then say +1 gulp, +1 glass, 1 bottle, and the reminder's buttons say 1 glass and 1 bottle. Your gulp size comes from your weight (and gender if set). Everything is still saved in ml.",
           "img": "docs/whatsnew/water-gulps.png"
         },
         {
+          "icon": "water_drop",
+          "title": "Water learns your habits",
+          "sub": "Your usual amounts come first",
           "text": "Water buttons learn your habits: the amounts you log most (recent days count more) come first on the Home water card, in the amount picker, at the top of Add water, and on the reminder's buttons. Start logging gulps and +1 gulp moves to the front within a few days."
         },
         {
+          "icon": "bedtime",
+          "title": "Bedtime reminders",
+          "sub": "30 minutes before lights-out",
           "text": "Bedtime reminders: 30 minutes before lights-out, with the reason and a bit of fun, like “Sleep debt collector calling 💸 Last night was only 5 h 10 min. To be up at 6:10 AM like last Monday with 8 h 15 min of sleep, lights out by 9:55 PM.” Tomorrow's wake-up time comes from the same weekday last week, else this morning, else your usual time. The sleep you need comes from your age (8 h up to 25, 7 h 30 after), plus 30 min after a short night and 15 min after a hike or a hard day. Turn it on or off in Settings → Logging reminders."
         },
         {
+          "icon": "restaurant",
+          "title": "Food history: just food",
+          "sub": "The rest stays on Home",
           "text": "Food → History is back to food only: each day's meals and how you felt. Walks, hikes, water, sleep, workouts and weight stay on the Home timeline."
         },
         {
+          "icon": "bug_report",
+          "title": "Weekly review fixed",
+          "sub": "No more “reply was cut off”",
           "text": "Fixed the weekly review failing with “reply was cut off”, with Claude and with the free AI: when an answer runs out of room, the app now asks again straight away with twice the room, and the review starts with more space."
         }
       ]
@@ -556,33 +987,60 @@
       "date": "2026-11-15",
       "items": [
         {
+          "icon": "system_update_alt",
+          "title": "Install at the top",
+          "sub": "Download & install above the notes",
           "text": "When an update is ready, the Download & install button is now at the top, above the list of what's new. The newest version's pictures stay in What's new (Settings → About & updates) after you install it."
         },
         {
+          "icon": "view_timeline",
+          "title": "Full day timeline",
+          "sub": "Meals, walks, water and more, in order",
           "text": "Food → History now shows each day's full timeline in time order: meals together with walks and hikes, workouts, water, sleep, weight and how you felt, plus that day's steps and calories burned. Days with activity but no food show up too.",
           "img": "docs/whatsnew/history-timeline.png"
         },
         {
+          "icon": "radio_button_checked",
+          "title": "Live walk on the timeline",
+          "sub": "Tap it to go back to the recording",
           "text": "A walk or hike you're recording shows on today's timeline as it happens. Tap it to go back to the live screen. Hikes have a 🥾 boot on the timeline."
         },
         {
+          "icon": "vertical_align_top",
+          "title": "Newest first",
+          "sub": "Timelines show the latest at the top",
           "text": "Timelines on Home and in Food → History show the newest entry at the top."
         },
         {
+          "icon": "contrast",
+          "title": "Light and dark icon",
+          "sub": "White in light mode, black in dark",
           "text": "The app icon follows your phone's light or dark mode: a white background with a deeper colour in light mode, black with the bright colour in dark mode.",
           "img": "docs/whatsnew/icon-light-dark.png"
         },
         {
+          "icon": "hiking",
+          "title": "Walk and hike buttons",
+          "sub": "Start a walk, or start a hike",
           "text": "The Steps page buttons now read Start a walk and Start a hike, and the Fitness page has ▶ Walk and ▶ Hike instead of a plain Start."
         },
         {
+          "icon": "rocket_launch",
+          "title": "One opening screen",
+          "sub": "Carries on from Android’s own splash",
           "text": "One opening screen instead of two: the app's loading screen now continues Android's own splash with the same apple in the same place and colour (your accent colour if App icon in accent colour is on), white in light mode and black in dark mode. A wavy progress line shows if loading takes a moment."
         },
         {
+          "icon": "flag",
+          "title": "Goals as plain numbers",
+          "sub": "Edit, then save or cancel",
           "text": "Settings → Goals shows your goals as plain numbers. Tap Edit goals to change them, then Save (or Cancel). Nothing changes until you save, and the suggested goals fill in the fields for you to check first.",
           "img": "docs/whatsnew/goals-edit.png"
         },
         {
+          "icon": "error",
+          "title": "Clear errors",
+          "sub": "Says why the AI couldn’t answer",
           "text": "When the weekly review or the coach can't answer, it now says why (for example, the free AI has used up its allowance for now, or there's no internet) instead of always blaming the connection. The weekly review also retries once by itself if the AI sends back a blank or broken reply."
         }
       ]
@@ -592,45 +1050,81 @@
       "date": "2026-11-15",
       "items": [
         {
+          "icon": "directions_walk",
+          "title": "Record a walk",
+          "sub": "Route, distance, pace and steps",
           "text": "Record a walk: tap Start a walk (Steps page, Fitness or +). The app records your route with GPS, plus distance, time, pace and steps, even with the screen off. A notification shows the progress. Pause, resume, then Finish to save or discard.",
           "img": "docs/whatsnew/walk-recording.png"
         },
         {
+          "icon": "map",
+          "title": "A page for each walk",
+          "sub": "Map, pace, cadence, calories and more",
           "text": "Each recorded walk has its own page: the route on a map, moving and total time, average pace and speed, steps, cadence, stride, calories, climb, top speed, pace for each km and an elevation chart.",
           "img": "docs/whatsnew/walk-details.png"
         },
         {
+          "icon": "footprint",
+          "title": "Walks from your steps",
+          "sub": "Found walks get their own page",
           "text": "Walks found from your phone's steps open their own page too, with time, steps, cadence and calories. Distance, pace and stride are estimated, and there's no map."
         },
         {
+          "icon": "favorite",
+          "title": "Walks to Health Connect",
+          "sub": "With route, steps and distance",
           "text": "Recorded walks go to Health Connect with their route, steps and distance, so they show in Google Health. Tap Allow once on a walk's page to share routes."
         },
         {
+          "icon": "cloud_upload",
+          "title": "Google Drive backup",
+          "sub": "Backs up by itself, like WhatsApp",
           "text": "Google Drive backup, like WhatsApp: in Settings → Data & backup, sign in with Google once. The app then backs up by itself (daily, weekly or monthly, on Wi-Fi or also mobile data) to a hidden folder in your own Drive, keeping the last 30. Back up now any time, or restore any backup on a new phone.",
           "img": "docs/whatsnew/drive-backup.png"
         },
         {
+          "icon": "psychology",
+          "title": "The coach sees everything",
+          "sub": "Every meal, walk and log",
           "text": "The coach now looks at everything you log, everywhere it appears (Home, food history, workout review and weekly analysis): every meal with its macros, water, sleep, weight, how you felt, walks (recorded, found from your steps or added by hand), all your steps and workouts. It weighs what you ate against what you burned. The coach card also shows on days with no meals logged."
         },
         {
+          "icon": "wb_sunny",
+          "title": "Good-morning check-in",
+          "sub": "A friendly ask about your sleep",
           "text": "Logging reminders: a friendly good-morning check-in asks how you slept (\"Lazy Sunday morning, Yash?\", \"New week!\", or about yesterday: a late dinner, a long walk, a workout). A little after your usual breakfast, lunch, snack and dinner times you get a nudge if you haven't logged yet, with protein and calories left for today. Tap to log straight away, or Later to be asked again in 30 minutes. Your usual times are learned from when you log. Turn each one on or off in Settings → Logging reminders.",
           "img": "docs/whatsnew/log-reminders.png"
         },
         {
+          "icon": "water_drop",
+          "title": "Water glass fixed",
+          "sub": "Fills right to the bottom",
           "text": "Fixed the water glass: when it was more than about 60% full, the water floated with a gap at the bottom. It now fills right down to the bottom, in the small glass and the big one."
         },
         {
+          "icon": "hiking",
+          "title": "Record a hike",
+          "sub": "Climb, height and more",
           "text": "Record a hike: tap 🥾 Hike on the Steps page (or Start a hike in +). While you hike you see distance, time, pace, steps, climb so far, your height above sea level, speed and a live height chart. It works with no mobile signal; only the map background needs internet.",
           "img": "docs/whatsnew/hike-recording.png"
         },
         {
+          "icon": "landscape",
+          "title": "A page for each hike",
+          "sub": "Elevation, climb and speed",
           "text": "Each hike has its own page: the route, an elevation profile, a speed chart, elevation gain and loss, highest and lowest point, climbing speed (metres up an hour), the steepest slope, moving time and rest time, pace and climb for each km, steps, stride and calories that count the climb. Hikes go to Health Connect as hiking.",
           "img": "docs/whatsnew/hike-details.png"
         },
         {
+          "icon": "altitude",
+          "title": "Steadier climb",
+          "sub": "Measured with air pressure",
           "text": "Climb is measured with your phone's air-pressure sensor when it has one, which is much steadier than GPS height. On Android 14 and newer, heights are above sea level."
         },
         {
+          "icon": "nutrition",
+          "title": "A new logo",
+          "sub": "An apple with a lightning bolt",
           "text": "A new logo: an apple with a lightning bolt, for food as energy. It's one simple shape, so it's easy to spot in the notification bar. The home-screen icon is cyan; to make it match your accent colour, turn on App icon in accent colour in Settings → Theme & colour.",
           "img": "docs/whatsnew/new-logo.png"
         }
@@ -641,26 +1135,47 @@
       "date": "2026-11-14",
       "items": [
         {
+          "icon": "water_drop",
+          "title": "Glass hand-off",
+          "sub": "The small glass waits for the big one",
           "text": "While the big glass fills after logging from a reminder, the small glass on the Water card stays hidden until the big one lands in its place."
         },
         {
+          "icon": "notifications_active",
+          "title": "Log water from reminders",
+          "sub": "Without opening the app",
           "text": "Water reminder buttons (250 ml / 500 ml) now log the drink without opening the app, and the notification changes to show it was logged and your total for today."
         },
         {
+          "icon": "water_drop",
+          "title": "How much did you drink?",
+          "sub": "Tap the reminder to choose",
           "text": "Tapping the water reminder itself opens the app and asks how much you drank: a glass, a bottle or another amount. Then the big glass fills with that amount.",
           "img": "docs/whatsnew/water-pick.png"
         },
         {
+          "icon": "image",
+          "title": "Reminder pictures",
+          "sub": "The app icon, and a picture inside",
           "text": "Water and move reminders show the app's icon, with a water or walking picture inside the notification, so they're easy to spot."
         },
         {
+          "icon": "palette",
+          "title": "Icon in your colour",
+          "sub": "36 colours, closest to your accent",
           "text": "The app icon now matches your own custom accent colour too. There are 36 icon colours (your 12 presets plus a full colour wheel), and the app picks the closest the way your eye sees colour."
         },
         {
+          "icon": "pie_chart",
+          "title": "Where calories came from",
+          "sub": "Labels for protein, carbs and fat",
           "text": "Food history: the coloured bar under each day now has a title (Where the calories came from) and labels: protein, carbs and fat with their share and grams. Meal tags spell out protein, carbs and fat instead of P, C and F.",
           "img": "docs/whatsnew/calorie-split.png"
         },
         {
+          "icon": "bar_chart",
+          "title": "Counts on every bar",
+          "sub": "Tap to open a month or a day",
           "text": "Step charts show the count on every bar. Tap a month in Year to open that month, and a day in Week or Month to see it hour by hour. Progress trend charts write the values on short ranges, and you can tap any point to see its value and date.",
           "img": "docs/whatsnew/steps-counts.png"
         }
@@ -671,36 +1186,63 @@
       "date": "2026-11-13",
       "items": [
         {
+          "icon": "system_update_alt",
+          "title": "Install inside the app",
+          "sub": "With a progress bar",
           "text": "Updates download and install inside the app, with a progress bar. No browser tab needed.",
           "img": "docs/whatsnew/update-download.png"
         },
         {
+          "icon": "release_alert",
+          "title": "What’s new",
+          "sub": "With pictures, in About & updates",
           "text": "See what's new in each version, with pictures, in Settings → About & updates.",
           "img": "docs/whatsnew/whats-new.png"
         },
         {
+          "icon": "celebration",
+          "title": "What changed",
+          "sub": "Shown the first time you open",
           "text": "After an update, the app shows what changed the first time you open it."
         },
         {
+          "icon": "history",
+          "title": "Previous versions",
+          "sub": "One below another",
           "text": "Previous versions are listed one below another with their changes."
         },
         {
+          "icon": "chair",
+          "title": "Move reminders",
+          "sub": "A nudge when you’ve sat too long",
           "text": "Move reminders: if you've barely moved for a while (you choose 30 min to 2 h, and the hours), you get a nudge to take a short walk. Turn it on in Settings → Move reminders.",
           "img": "docs/whatsnew/move-reminders.png"
         },
         {
+          "icon": "water_drop",
+          "title": "Water drop",
+          "sub": "A drop falls into the glass",
           "text": "Water: a drop falls into the glass when you tap +250 or +500. When you log from a reminder notification, a big glass fills in the middle of the screen and then shrinks into the small one.",
           "img": "docs/whatsnew/water-drop.gif"
         },
         {
+          "icon": "bar_chart",
+          "title": "Steps by the hour",
+          "sub": "With your walks found and named",
           "text": "Steps by the hour: tap the Move card on Home to see today's steps as a chart, with your walks found and named for you (for example Morning walk, Brisk evening walk, Night stroll). No need to log walks yourself.",
           "img": "docs/whatsnew/steps-day.png"
         },
         {
+          "icon": "calendar_view_week",
+          "title": "Steps views",
+          "sub": "Day, week, month and year",
           "text": "The Steps page has Day, Week, Month and Year views, with a goal line, your best day and totals.",
           "img": "docs/whatsnew/steps-week.png"
         },
         {
+          "icon": "local_fire_department",
+          "title": "All steps burn calories",
+          "sub": "Not just logged walks",
           "text": "Calories burned now count all your steps, not just logged walks and workouts. Each walk shows its own calories."
         }
       ]
@@ -710,6 +1252,9 @@
       "date": "2026-11-12",
       "items": [
         {
+          "icon": "download",
+          "title": "Downloads fixed",
+          "sub": "No more stuck at 100%",
           "text": "Update downloads use Android's downloader, so they no longer get stuck at 100%."
         }
       ]
@@ -719,9 +1264,15 @@
       "date": "2026-11-12",
       "items": [
         {
+          "icon": "bug_report",
+          "title": "Macros fixed",
+          "sub": "Even when the AI answers in words",
           "text": "Fixed meal macros failing when the AI replied in words instead of numbers (for example, meals with cabbage)."
         },
         {
+          "icon": "wand_stars",
+          "title": "Gemini or Claude",
+          "sub": "Works with both",
           "text": "Works with both the free Gemini AI and Claude."
         }
       ]
@@ -731,15 +1282,27 @@
       "date": "2026-11-12",
       "items": [
         {
+          "icon": "public",
+          "title": "Now public",
+          "sub": "Download it from GitHub Releases",
           "text": "The project is now public. Anyone can download the app from GitHub Releases."
         },
         {
+          "icon": "system_update_alt",
+          "title": "Update checks",
+          "sub": "A banner when a new version is out",
           "text": "The app checks for updates when you open it, and Home shows a banner when a new version is out."
         },
         {
+          "icon": "refresh",
+          "title": "Check for updates",
+          "sub": "A button in About & updates",
           "text": "Settings → About & updates has a Check for updates button."
         },
         {
+          "icon": "format_list_bulleted",
+          "title": "Tidy coach tips",
+          "sub": "Bullet points as a proper list",
           "text": "The coach's bullet-point tips show as a proper list."
         }
       ]
@@ -749,27 +1312,51 @@
       "date": "2026-11-12",
       "items": [
         {
+          "icon": "waving_hand",
+          "title": "First-time setup",
+          "sub": "Name, body, goal, targets, AI, phone",
           "text": "A first-time setup that collects your name, body, goal, daily targets, AI choice and phone connections. Every page can be skipped."
         },
         {
+          "icon": "settings",
+          "title": "Settings grouped",
+          "sub": "By category",
           "text": "Settings grouped by category: Profile, Body, Goals, AI, Water reminders, Health Connect, Theme & colour, Data & backup."
         },
         {
+          "icon": "wand_stars",
+          "title": "Free AI",
+          "sub": "Gemini works out of the box",
           "text": "A free AI (Gemini) works out of the box. Claude with your own key is still an option."
         },
         {
+          "icon": "favorite",
+          "title": "Health Connect",
+          "sub": "Steps in, your logs out",
           "text": "Health Connect reads your phone's steps, and shares meals, water, walks, workouts, weight and sleep with Google Health."
         },
         {
+          "icon": "palette",
+          "title": "Icon in your accent",
+          "sub": "The app icon follows your colour",
           "text": "The app icon follows your accent colour."
         },
         {
+          "icon": "arrow_back",
+          "title": "Back twice to exit",
+          "sub": "Press back again to leave",
           "text": "Press back again to exit."
         },
         {
+          "icon": "lightbulb",
+          "title": "Helpful prompts",
+          "sub": "When a feature needs more details",
           "text": "Prompts appear when a feature needs details you haven't given yet."
         },
         {
+          "icon": "calculate",
+          "title": "Body fat fixed",
+          "sub": "It read about 6 points too high",
           "text": "Fixed the body-fat formula, which read about 6 points too high."
         }
       ]
@@ -779,9 +1366,15 @@
       "date": "2026-11-11",
       "items": [
         {
+          "icon": "mobile",
+          "title": "The Android app",
+          "sub": "Island, back button, water reminders",
           "text": "The first Android app: the floating island stays put, the back button works, and water reminders arrive with the app closed."
         },
         {
+          "icon": "lock",
+          "title": "Your data, on your phone",
+          "sub": "Kept by Android’s own backup",
           "text": "Your data is stored on the phone and kept by Android's own backup."
         }
       ]

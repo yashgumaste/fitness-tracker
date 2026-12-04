@@ -584,6 +584,44 @@ button:active:not(:disabled){
   width:24px;
 }
 
+/* ── What's new (Essentials style): an icon tile, a bold title and a short line; tap a card to read it all ── */
+.wn-list{display:flex;flex-direction:column;gap:10px;}
+.wn-card{background:var(--s2);border-radius:30px;overflow:hidden;color:var(--fg);}
+.wn-card.on-pri{background:rgba(0,0,0,.12);color:inherit;}
+.wn-top{display:flex;align-items:center;gap:16px;width:100%;padding:16px 16px 16px 16px;border:none;background:transparent;color:inherit;
+  text-align:left;font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;}
+.wn-tile{width:58px;height:58px;border-radius:19px;background:var(--pri-c);color:var(--pri);display:grid;place-items:center;flex:none;}
+.wn-card.on-pri .wn-tile{background:rgba(0,0,0,.14);color:inherit;}
+.wn-tt{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;}
+.wn-tt b{font-family:var(--font-ui);font-stretch:118%;font-weight:820;font-size:20px;line-height:1.15;}
+.wn-tt>span{font-size:14.5px;line-height:1.35;color:var(--fg2);}
+.wn-tt>span.wn-plain{color:inherit;font-size:15px;}
+.wn-card.on-pri .wn-tt>span{color:inherit;opacity:.82;}
+.wn-chev{transition:transform .35s cubic-bezier(.34,1.45,.64,1);opacity:.85;}
+.wn-card.open .wn-chev{transform:rotate(180deg);}
+.wn-more{display:grid;grid-template-rows:0fr;transition:grid-template-rows .38s cubic-bezier(.2,0,0,1);}
+.wn-card.open .wn-more{grid-template-rows:1fr;}
+.wn-more>div{overflow:hidden;min-height:0;}
+.wn-body{padding:0 20px 20px 18px;display:flex;flex-direction:column;gap:14px;font-size:15.5px;line-height:1.5;}
+.wn-body img{width:min(100%,260px);align-self:center;border-radius:24px;border:1px solid var(--line);background:var(--s3);}
+.wn-page{min-height:100dvh;display:flex;flex-direction:column;background:var(--bg);color:var(--fg);}
+.wn-scroll{flex:1;padding:calc(env(safe-area-inset-top,0px) + 44px) 14px 18px;}
+.wn-h{margin:0 0 6px;text-align:center;font-family:var(--font-ui);font-stretch:125%;font-weight:850;font-size:clamp(30px,8.6vw,40px);
+  line-height:1.05;letter-spacing:-.015em;color:var(--fg);}
+.wn-foot{position:sticky;bottom:0;padding:12px 12px calc(env(safe-area-inset-bottom,0px) + 14px);display:flex;flex-direction:column;gap:12px;
+  background:linear-gradient(to bottom,transparent,var(--bg) 18px);}
+.wn-mark{display:flex;align-items:center;gap:14px;width:100%;min-height:64px;padding:10px 16px 10px 20px;border:none;border-radius:32px;
+  background:var(--pri-c);color:var(--on-pri-c);font:inherit;font-size:15.5px;font-weight:600;text-align:left;cursor:pointer;}
+.wn-mark>span:nth-child(2){flex:1;}
+.wn-back{width:66px;height:66px;flex:none;border-radius:24px;border:1.5px solid var(--fg3);background:transparent;color:var(--fg);
+  display:grid;place-items:center;cursor:pointer;}
+.wn-go{flex:1;height:66px;border:none;border-radius:33px;background:var(--pri);color:var(--on-pri);display:flex;align-items:center;
+  justify-content:space-between;padding:0 24px 0 28px;font-family:var(--font-ui);font-stretch:115%;font-weight:800;font-size:20px;cursor:pointer;}
+.dock-tab{position:relative;}
+.wn-ver{display:flex;align-items:center;gap:14px;width:100%;padding:12px 2px;border:none;background:transparent;color:var(--fg);text-align:left;font:inherit;cursor:pointer;}
+.dock-new{position:absolute;top:8px;right:9px;width:10px;height:10px;border-radius:50%;background:var(--dock-ic);box-shadow:0 0 0 2px var(--pri);}
+.dock-tab.on .dock-new{background:var(--pri);box-shadow:0 0 0 2px var(--s0);}
+
 /* ── Cards (M3 large-component radius: 28px) ── */
 .m3-card{background:var(--md-sys-color-surface-container-low);border-radius:28px;overflow:hidden;margin-bottom:10px;}
 .m3-card-outlined{background:var(--md-sys-color-surface-container-low);border-radius:28px;border:1px solid var(--md-sys-color-outline-variant);overflow:hidden;margin-bottom:10px;}
@@ -2255,6 +2293,10 @@ function App(){
   const [arm,setArm]=useState(false);      // delete armed
   const [homeDay,setHomeDay]=useState(null);
   const [setupOpen,setSetupOpen]=useState(false);
+  const [wnPage,setWnPage]=useState(null);   // the full What's new page: {v: version, fresh: shown after an update}
+  // What's new marks for a day: {v, at, seen:[places visited]} (this phone only)
+  const [wnMark,setWnMark]=useState(()=>{try{return JSON.parse(localStorage.getItem('lm-wn-mark')||'null');}catch(_){return null;}});
+  useEffect(()=>{try{if(wnMark)localStorage.setItem('lm-wn-mark',JSON.stringify(wnMark));}catch(_){}},[wnMark]);
   const [update,setUpdate]=useState(null);   // {latest,url} when a newer release is out
   const [updChecking,setUpdChecking]=useState(false);
   const [instSrc,setInstSrc]=useState(null);   // which app installed / last updated this one
@@ -4130,7 +4172,7 @@ Reply with ONLY this JSON:
         :<nav className="dock-pill" aria-label="Sections">
           {tabs.map(([t,d,l])=>(
             <button key={t} className={`dock-tab${active===t?' on':''}`} aria-label={l} aria-current={active===t?'page':undefined}
-              onClick={()=>switchTab(t,t==='fitness'&&tab!=='fitness'?()=>setSelectedDate(TODAY):null)}><Ico d={d} size={26}/></button>))}
+              onClick={()=>switchTab(t,t==='fitness'&&tab!=='fitness'?()=>setSelectedDate(TODAY):null)}><Ico d={d} size={26}/>{isNewAt(t)&&<i className="dock-new" data-new-dot=""/>}</button>))}
         </nav>}
         {fab&&<span className="fab-wrap">
           {fabTip&&fabTip.id===fab.id&&<span key={fabTip.n} className="fab-tip" aria-hidden="true">{fab.label}{canHold?<small> · hold for more</small>:null}</span>}
@@ -4238,6 +4280,7 @@ Reply with ONLY this JSON:
   const backRef=useRef(null);
   backRef.current=()=>{if(bigWater&&bigWater.phase==='pick'){setBigWater(null);return true;}
     if(sheet){closeSheet();return true;}
+    if(wnPage){setWnPage(null);return true;}
     if(rec&&rec.confirm){setRec(r=>({...r,confirm:false}));return true;}
     if(recOpen){setRecOpen(false);return true;}
     if(actPage){setActPage(null);return true;}
@@ -6714,6 +6757,7 @@ Reply with ONLY this JSON:
               <button key={id} className="x-item" onClick={()=>{setSettingsPage(id);window.scrollTo(0,0);}} style={{minHeight:72}}>
                 <Shape kind={['cookie9','cookie12','flower','sunny','cookie6'][i%5]} size={46} fill={`var(--${c}-c)`} color={`var(--on-${c}-c)`} font={22}>{em}</Shape>
                 <span style={{flex:1,minWidth:0}}><span className="t" style={{display:'block',fontSize:16}}>{t}</span><span className="s" style={{display:'block',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>{sub}</span></span>
+                {isNewAt('settings:'+id)&&<span className="x-chip pri" data-new-chip="" style={{flex:'none'}}>New</span>}
                 <Ico d={ICON.right} size={22} style={{color:'var(--fg3)'}}/>
               </button>))}
           </div>
@@ -6911,7 +6955,7 @@ Reply with ONLY this JSON:
               <button className="x-btn" style={{background:'var(--pri)',color:'var(--on-pri)'}} onClick={()=>window.LMNative.installUpdate()}>Install now</button></>}
             {!dl&&<div style={{fontSize:13,opacity:.8}}>The first time, Android may ask you to allow Fitness Tracker to install apps.</div>}
             <div className="x-eyebrow" style={{color:'inherit',opacity:.75,marginTop:4}}>What’s new in {update.latest}</div>
-            {whatsNew(update.items)}
+            <WnList items={update.items} imgUrl={imgUrl} tone="pri"/>
           </div>}
           <div className="x-card" style={{display:'flex',flexDirection:'column',gap:10}}>
             <div style={{display:'flex',alignItems:'center',gap:14}}>
@@ -6958,17 +7002,18 @@ Reply with ONLY this JSON:
                   <div key={a} style={{display:'flex',gap:10}}><span style={{width:22,textAlign:'center'}}>{e}</span><span><b>{a}</b><span className="x-sub" style={{display:'block',fontSize:13}}>{b}</span></span></div>)}
               </div></div>
           </div>
-          {curRel&&<div className="x-card" style={{display:'flex',flexDirection:'column',gap:12}}>
-            <div><div className="x-eyebrow">What’s new in this version</div><h2 style={{margin:'4px 0 0'}}>{curRel.version} <span className="x-sub" style={{fontSize:14,fontWeight:500}}>· {fmtRelDate(curRel.date)}</span></h2></div>
-            {whatsNew(curRel.items)}
+          {curRel&&<div style={{display:'flex',flexDirection:'column',gap:12}} data-about-whatsnew="">
+            <div style={{padding:'8px 6px 0'}}><div className="x-eyebrow">What’s new in this version</div><h2 style={{margin:'4px 0 0'}}>{curRel.version} <span className="x-sub" style={{fontSize:14,fontWeight:500}}>· {fmtRelDate(curRel.date)}</span></h2></div>
+            <WnList items={curRel.items} imgUrl={imgUrl} onGo={goWhere}/>
           </div>}
-          {prevRels.length>0&&<div className="x-card" style={{display:'flex',flexDirection:'column',gap:16}}>
-            <div className="x-eyebrow">Previous versions</div>
-            {prevRels.map((r,i)=><div key={r.version} style={{display:'flex',flexDirection:'column',gap:8,paddingTop:i?14:0,borderTop:i?'1px solid var(--line)':'none'}}>
-              <div style={{display:'flex',alignItems:'baseline',gap:8}}><b style={{fontSize:18}}>{r.version}</b><span className="x-sub">{fmtRelDate(r.date)}</span></div>
-              {whatsNew(r.items,r.version===latestRel)}
-            </div>)}
-            <button className="x-btn ghost" onClick={()=>window.LMNative.openUrl(window.LMNative.releasesUrl)}>All releases on GitHub</button>
+          {prevRels.length>0&&<div className="x-card" style={{display:'flex',flexDirection:'column',gap:2}} data-about-versions="">
+            <div className="x-eyebrow" style={{marginBottom:6}}>Previous versions</div>
+            {prevRels.map((r,i)=><button key={r.version} className="wn-ver" style={i?{borderTop:'1px solid var(--line)'}:null} onClick={()=>openWn(r.version,false)}>
+              <span className="wn-tile" style={{width:48,height:48,borderRadius:16}}><Sym n={(r.items||[])[0]?.icon||'history'} size={26}/></span>
+              <span style={{flex:1,minWidth:0}}><b style={{fontSize:17}}>{r.version}</b> <span className="x-sub">· {fmtRelDate(r.date)} · {(r.items||[]).length} change{(r.items||[]).length===1?'':'s'}</span>
+                <span className="x-sub" style={{display:'block',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>{(r.items||[]).map(x=>x.title||x.text).join(' · ')}</span></span>
+              <Ico d={ICON.right} size={22} style={{color:'var(--fg3)'}}/></button>)}
+            <button className="x-btn ghost" style={{marginTop:6}} onClick={()=>window.LMNative.openUrl(window.LMNative.releasesUrl)}>All releases on GitHub</button>
           </div>}
       <button className="x-btn outline" onClick={()=>startSetup('welcome')}>🔁 Run the setup again</button>
     </div>;
@@ -7634,12 +7679,6 @@ Reply with ONLY this JSON:
       lead=<Shape kind="flower" size={52} fill="var(--pri-c)" font={22}>🎨</Shape>;
       body=<ColorPicker initial={prefs.accent||'#00FFFF'} onCancel={close} onApply={hex=>{setPrefs(p=>({...p,accent:hex}));showToast('Colour applied','var(--ok)');close();}}/>;
     }
-    else if(s.type==='whatsnew'&&curRel){
-      title='What’s new in '+curRel.version;sub='You’re up to date · '+fmtRelDate(curRel.date);
-      lead=<Shape kind="cookie12" size={52} fill="var(--pri-c)" color="var(--pri)" font={24}>🎉</Shape>;
-      body=whatsNew(curRel.items);
-      foot=<button className="x-btn" onClick={close}>Got it</button>;
-    }
     else if(s.type==='import'){
       title='Import a backup';sub='Only new entries are added — nothing is overwritten';
       lead=<Shape kind="cookie12" size={52} fill="var(--pri-c)" color="var(--pri)" font={24}>⬆</Shape>;
@@ -8215,23 +8254,52 @@ Only facts you actually found; use null when unsure; never guess times, cutoffs 
   const appVer=window.LMNative?.version||'';
   const curRel=(CL.releases||[]).find(r=>r.version===appVer);
   const prevRels=(CL.releases||[]).filter(r=>r.version!==appVer);
-  const latestRel=(CL.releases||[])[0]?.version; // the newest release keeps its pictures; older ones are text only
   const imgUrl=i=>i.img?(/^https?:/.test(i.img)?i.img:(window.LMNative?.rawBase||'')+i.img):null;
   const fmtRelDate=d=>{try{return new Date(d+'T12:00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'});}catch(_){return d;}};
-  const whatsNew=(items,pics=true)=><div style={{display:'flex',flexDirection:'column',gap:12}}>
-    {(items||[]).map((it,i)=><div key={i} style={{display:'flex',flexDirection:'column',gap:8}}>
-      <div style={{display:'flex',gap:10,alignItems:'flex-start'}}><span style={{color:'var(--pri)',fontWeight:900,lineHeight:1.45}}>•</span><span style={{lineHeight:1.45}}>{it.text}</span></div>
-      {pics&&imgUrl(it)&&<img src={imgUrl(it)} alt="" loading="lazy" onError={e=>{e.currentTarget.style.display='none';}}
-        style={{width:'min(100%,260px)',alignSelf:'center',borderRadius:24,border:'1px solid var(--line)',background:'var(--s2)'}}/>}
-    </div>)}
-    {!(items||[]).length&&<div className="x-sub">Small fixes and improvements.</div>}
-  </div>;
+  // What's new marks: for a day after an update's What's new was shown, the places its changes point to ("where":
+  // a tab, or settings:<page>) get a dot on the island or a New chip in Settings, until you visit them
+  const wnPlaces=prefs.wnMark!==false&&wnMark&&wnMark.v===appVer&&curRel&&Date.now()-wnMark.at<864e5
+    ?[...new Set((curRel.items||[]).map(i=>i.where).filter(Boolean))].filter(w=>!(wnMark.seen||[]).includes(w)):[];
+  const isNewAt=pl=>!wnPage&&wnPlaces.some(w=>w===pl||w.startsWith(pl+':'));
+  useEffect(()=>{if(wnPage||!wnPlaces.length)return;
+    const here=[tab,tab==='settings'&&settingsPage?'settings:'+settingsPage:null].filter(Boolean);
+    if(here.some(h=>wnPlaces.includes(h)))setWnMark(m=>({...m,seen:[...new Set([...(m.seen||[]),...here])]}));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[tab,settingsPage,wnPage,wnPlaces.join()]);
+  const goWhere=w=>{setWnPage(null);const [t,pg]=String(w).split(':');
+    if(t==='settings'){setTab('settings');setSettingsPage(pg||null);window.scrollTo(0,0);}else switchTab(t);};
+  const openWn=(v,fresh,again)=>{setWnPage({v,fresh:!!fresh});window.scrollTo(0,0);
+    if(fresh)setWnMark(m=>m&&m.v===v&&!again?m:{v,at:Date.now(),seen:[]});};
+  window.__lmWhatsNew=openWn;   // for the tests
+  // The What's new page, like Essentials: the version big at the top, a card per change, and at the bottom the
+  // mark-for-a-day switch (after an update), All versions and Let me in already
+  function renderWhatsNewPage(){
+    const rel=(CL.releases||[]).find(r=>r.version===wnPage.v);if(!rel)return null;
+    const fresh=wnPage.fresh,markOn=prefs.wnMark!==false;
+    return(<div className="wn-page" data-wn-page="">
+      <div className="wn-scroll">
+        <h1 className="wn-h">Fitness Tracker v{rel.version}</h1>
+        <div className="x-sub" style={{textAlign:'center',marginBottom:26}}>{fresh?'What’s new · ':''}{fmtRelDate(rel.date)}</div>
+        <WnList items={rel.items} imgUrl={imgUrl} onGo={goWhere}/>
+      </div>
+      <div className="wn-foot">
+        {fresh&&rel.items.some(i=>i.where)&&<button className="wn-mark" role="switch" aria-checked={markOn} data-wn-mark=""
+          onClick={()=>setPrefs(p=>({...p,wnMark:p.wnMark===false}))}>
+          <Sym n="celebration" size={28} style={{color:'var(--pri)'}}/><span>Mark what’s new for a day</span>
+          <span className={`m3-switch${markOn?' on':''}`}><span className="m3-switch-thumb"/></span></button>}
+        <div style={{display:'flex',gap:10}}>
+          <button className="wn-back" aria-label="All versions" onClick={()=>{setWnPage(null);goSettings('app');}}><Sym n="history" size={30}/></button>
+          <button className="wn-go" onClick={()=>{setWnPage(null);window.scrollTo(0,0);}}><span>{fresh?'Let me in already':'Done'}</span><Sym n="mobile_check" size={30}/></button>
+        </div>
+      </div>
+    </div>);
+  }
   // First open after an update: show what changed, once
   const seenRef=useRef(false);
   useEffect(()=>{
     if(!storageReady||seenRef.current||!/^\d/.test(appVer))return;seenRef.current=true;
     let seen=null;try{seen=localStorage.getItem('lm-seen-version');localStorage.setItem('lm-seen-version',appVer);}catch(_){}
-    if(seen!==appVer&&(seen||prefs.setupDone)&&curRel&&!setupOpen)setTimeout(()=>openSheet('whatsnew'),600);
+    if(seen!==appVer&&(seen||prefs.setupDone)&&curRel&&!setupOpen)setTimeout(()=>openWn(appVer,true),600);
   },[storageReady]);
   useEffect(()=>{if(storageReady&&!prefs.setupDone&&!setupOpen)startSetup('welcome');
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -8248,7 +8316,7 @@ Only facts you actually found; use null when unsure; never guess times, cutoffs 
   const pagePills=[];
   pagePill=p=>{pagePills.push(p);return null;};
   let pageDockSpec=null;pageDock=d=>{pageDockSpec={...pageDockSpec,...d};return null;};
-  const overlayEl=!sheet&&!setupOpen&&(recOpen||actPage||stepsPage||energyPage||coachPage)?(recOpen?renderRecPage():coachPage?renderCoachPage():actPage?renderActPage():stepsPage?renderStepsPage():renderEnergyPage()):null;
+  const overlayEl=!sheet&&!setupOpen&&!wnPage&&(recOpen||actPage||stepsPage||energyPage||coachPage)?(recOpen?renderRecPage():coachPage?renderCoachPage():actPage?renderActPage():stepsPage?renderStepsPage():renderEnergyPage()):null;
   const nOverlayPills=pagePills.length;
   const pageEl=overlayEl?null:<>
     {tab==='home'&&renderHomeX()}
@@ -8261,10 +8329,10 @@ Only facts you actually found; use null when unsure; never guess times, cutoffs 
   </>;
   if(overlayEl)pagePills.length=nOverlayPills;   // a full-screen page is up: only its own prompts
   const raceScreen=!!racePrev||!!(recOpen&&rec&&rec.train&&rec.train.race&&rec.state!=='idle');
-  const pillsNow=sheet||setupOpen||raceScreen?[]:allPills(pagePills);   // nothing floats over the race screen
+  const pillsNow=sheet||setupOpen||wnPage||raceScreen?[]:allPills(pagePills);   // nothing floats over the race screen
   const dockSpec=overlayEl?{acts:[{id:'back',icon:ICON.back,label:'Back',act:closeOverlay},...((pageDockSpec&&pageDockSpec.acts)||[]).filter(Boolean)],fab:(pageDockSpec&&pageDockSpec.fab)||null}
     :{fab:tabFab()};
-  const dockOn=!kbOpen&&!sheet&&!setupOpen&&!recOpen;
+  const dockOn=!kbOpen&&!sheet&&!setupOpen&&!recOpen&&!wnPage;
   clothRef.current={...CLOTH_DEF,...(prefs.cloth||{})};
   fabNow.current=dockOn&&dockSpec.fab?dockSpec.fab.id:null;
   return(
@@ -8272,12 +8340,13 @@ Only facts you actually found; use null when unsure; never guess times, cutoffs 
       {cheerShow&&<Celebrate c={cheerShow} onClose={()=>setCheerShow(null)}/>}
       {toast&&<div className="x-snack" role="status" style={sheet?{top:'calc(12px + env(safe-area-inset-top,0px))',bottom:'auto'}:null}><i style={{background:toast.color}}/>{toast.msg}</div>}
       {setupOpen&&!sheet&&renderSetup()}
+      {wnPage&&!setupOpen&&!sheet&&renderWhatsNewPage()}
       {renderBigWater()}
       {racePrev&&renderRaceScreen(racePrev.plan,racePrev.sec||0,racePrev.m||0,null,{preview:true,onPause:()=>setRacePrev(null)})}
       {overlayEl&&<div className="page-pad" data-cloth={recOpen?undefined:''} style={{flex:1,display:'flex',flexDirection:'column',viewTransitionName:'lm-hero'}}>
         {pillsNow.length>0&&<div style={{height:46,flexShrink:0}} aria-hidden="true"/>}
         {overlayEl}</div>}
-      <div data-tabroot="" style={{display:sheet||setupOpen||overlayEl?'none':'flex',flexDirection:'column',flex:1}}>
+      <div data-tabroot="" style={{display:sheet||setupOpen||wnPage||overlayEl?'none':'flex',flexDirection:'column',flex:1}}>
       {tab==='diet'&&<div>{head('Food',dateLong(TODAY))}<div style={{padding:'0 16px 12px'}}><Seg items={[['today','Today'],['history','History']]} value={pillPreview?.dietView||dietView} onChange={setDietView}/></div></div>}
       {tab==='fitness'&&<div>{head('Fitness',fitView==='day'?'Plan · walks · workout':'Your history')}<div style={{padding:'0 16px 12px'}}><Seg items={[['day','Today'],['calendar','History']]} value={pillPreview?.fitView||fitView} onChange={setFitView}/></div></div>}
       {tab==='progress'&&head('Progress','Body, trends and weekly review')}
@@ -8844,6 +8913,33 @@ function RouteThumb({pts}){
     <path d={d} fill="none" stroke="var(--mint)" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round"/></svg>);
 }
 // "Made with ♥ in India", as madewithloveinindia.org asks: their wording, the heart in #f43f5e, a link to their site
+// Material Symbols icons (scripts/symbols.cjs → window.LM_SYMBOLS); an unknown name shows a sparkle
+function Sym({n,size=24,style,className}){
+  const S=window.LM_SYMBOLS||{},d=S[n]||S.wand_stars;if(!d)return null;
+  return <svg className={className} viewBox="0 -960 960 960" width={size} height={size} fill="currentColor" aria-hidden="true" style={{flex:'none',display:'block',...style}}><path d={d}/></svg>;
+}
+// What's new, like Essentials: each change is a card with an icon tile, a title and a short line; tap it for the
+// whole story (and its picture). Older items without a title show their text as is.
+function WnCard({it,img,onGo,tone}){
+  const [open,setOpen]=useState(false),titled=!!it.title;
+  return(<div className={'wn-card'+(open?' open':'')+(tone==='pri'?' on-pri':'')} data-wn-card="">
+    <button className="wn-top" aria-expanded={titled?open:undefined} onClick={()=>{if(titled)setOpen(o=>!o);}} style={titled?null:{cursor:'default'}}>
+      <span className="wn-tile"><Sym n={it.icon||'wand_stars'} size={30}/></span>
+      <span className="wn-tt">{titled?<><b>{it.title}</b>{it.sub&&<span>{it.sub}</span>}</>:<span className="wn-plain">{it.text}</span>}</span>
+      {titled&&<Sym n="keyboard_arrow_down" size={30} className="wn-chev"/>}
+    </button>
+    {titled&&<div className="wn-more"><div><div className="wn-body">
+      <div>{it.text}</div>
+      {open&&img&&<img src={img} alt="" loading="lazy" onError={e=>{e.currentTarget.style.display='none';}}/>}
+      {onGo&&it.where&&<button className="x-btn tonal sm" style={{alignSelf:'flex-start',display:'flex',alignItems:'center',gap:6}} onClick={()=>onGo(it.where)}>
+        Show me <Sym n="arrow_forward" size={18}/></button>}
+    </div></div></div>}
+  </div>);
+}
+function WnList({items,imgUrl,onGo,tone}){
+  if(!(items||[]).length)return <div className="x-sub">Small fixes and improvements.</div>;
+  return <div className="wn-list">{items.map((it,i)=><WnCard key={i} it={it} img={imgUrl?imgUrl(it):null} onGo={onGo} tone={tone}/>)}</div>;
+}
 function MadeInIndia({size=15,link=true,style}){
   const t=<>Made with <span aria-label="Love" style={{color:'#f43f5e'}}>&hearts;</span> in India</>;
   return link?<a href="https://madewithloveinindia.org" target="_blank" rel="noopener" data-mwl=""

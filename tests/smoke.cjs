@@ -796,6 +796,56 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     await tab(4);await p.click('[aria-label="Back to settings"]').catch(()=>{});await W(300);await click('.x-item','Data & backup');await W(300);
     await click('[data-erase] .x-btn','Delete all my data');await W(200);await expect('Yes, delete everything');await click('[data-erase] .x-btn','Cancel');
     await p.click('[aria-label="Back to settings"]');await W(300);await tab(0);});
+  await step('What’s new: a card per change, opened for the whole story, Show me, marks for a day, every version',async()=>{
+    await tab(0);await W(300);
+    await p.evaluate(()=>{const C=window.LM_CHANGELOG;C.releases=C.releases.filter(r=>r.version!=='1.99');
+      C.releases.unshift({version:'1.99',date:'2026-11-09',items:[
+        {icon:'stethoscope',title:'Health & doctor',sub:'Your conditions and your doctor’s food advice',text:'Pick any health conditions and the foods your doctor suggested.',where:'settings:doctor'},
+        {icon:'not_an_icon',title:'Brighter charts',sub:'Easier to read',text:'Charts are brighter.'},
+        {text:'An old-style change with no title.'}]});
+      window.__lmWhatsNew('1.99',true);});await W(600);
+    await expect('Fitness Tracker v1.99');await expect('Mark what’s new for a day');await expect('Let me in already');
+    if(await p.evaluate(()=>document.querySelectorAll('[data-wn-card]').length)!==3)throw new Error('expected 3 cards');
+    if(await p.evaluate(()=>!!document.querySelector('.dock')))throw new Error('the island shows over the What’s new page');
+    // an unknown icon still draws (a sparkle); the untitled item shows its text
+    if(await p.evaluate(()=>[...document.querySelectorAll('.wn-tile svg path')].some(x=>!x.getAttribute('d'))))throw new Error('an icon has no drawing');
+    await expect('An old-style change with no title');
+    // closed cards hide the story; tapping opens it
+    const vis=()=>p.evaluate(()=>{const b=document.querySelector('.wn-more');return b.getBoundingClientRect().height>8;});
+    if(await vis())throw new Error('the card starts open');
+    await p.evaluate(()=>document.querySelector('.wn-top').click());await W(600);
+    if(!(await vis()))throw new Error('tapping the card did not open it');
+    if(await p.evaluate(()=>document.querySelector('.wn-top').getAttribute('aria-expanded'))!=='true')throw new Error('aria-expanded not set');
+    // Show me goes to the place
+    await click('.wn-body .x-btn','Show me');await W(600);
+    if(await has('Let me in already'))throw new Error('Show me left the page open');
+    await expect('Conditions');
+    // the place was visited, so its mark is gone; the page again: Let me in already goes back
+    await p.click('[aria-label="Back to settings"]');await W(400);
+    if(await p.evaluate(()=>!!document.querySelector('[data-new-chip]')))throw new Error('Health & doctor still marked New after a visit');
+    await p.evaluate(()=>window.__lmWhatsNew('1.99',true,true));await W(500);
+    await click('.wn-go','Let me in already');await W(500);
+    if(await has('Let me in already'))throw new Error('Let me in already did not close the page');
+    // marked for a day: a dot on Settings, a New chip on Health & doctor
+    await tab(0);await W(300);
+    if(!(await p.evaluate(()=>!!document.querySelectorAll('.dock-tab')[4].querySelector('[data-new-dot]'))))throw new Error('no dot on Settings');
+    await tab(4);await W(400);if(!(await p.evaluate(()=>[...document.querySelectorAll('[data-new-chip]')].some(e=>/Health & doctor/.test(e.closest('.x-item').textContent)))))throw new Error('no New chip on Health & doctor');
+    // switched off: no marks
+    await p.evaluate(()=>window.__lmWhatsNew('1.99',true));await W(500);
+    await p.evaluate(()=>document.querySelector('[data-wn-mark]').click());await W(300);
+    if(await p.evaluate(()=>document.querySelector('[data-wn-mark]').getAttribute('aria-checked'))!=='false')throw new Error('the switch did not turn off');
+    await click('.wn-go','Let me in already');await W(400);
+    if(await p.evaluate(()=>!!document.querySelector('[data-new-dot],[data-new-chip]')))throw new Error('marks still show with the switch off');
+    await p.evaluate(()=>window.__lmWhatsNew('1.99',true));await W(400);await p.evaluate(()=>document.querySelector('[data-wn-mark]').click());await click('.wn-go','Let me in already');
+    // About: this version's cards, and every earlier version opens the same page (Done, no switch)
+    await tab(4);await click('.x-item','About & updates');await W(500);
+    await expect('What’s new in this version');if(!(await p.evaluate(()=>document.querySelectorAll('[data-about-whatsnew] [data-wn-card]').length===3)))throw new Error('About has no cards');
+    await p.evaluate(()=>[...document.querySelectorAll('.wn-ver')].find(e=>/1\.12/.test(e.textContent)).click());await W(600);
+    await expect('Fitness Tracker v1.12');await expect('Gemini or Claude');await expect('Done');if(await has('Mark what’s new for a day'))throw new Error('an old version offers the switch');
+    // Back closes the page
+    await p.evaluate(()=>window.__lmBack());await W(500);if(await has('Fitness Tracker v1.12'))throw new Error('Back did not close the page');
+    await p.click('[aria-label="Back to settings"]').catch(()=>{});await W(300);
+    await p.evaluate(()=>{const C=window.LM_CHANGELOG;C.releases=C.releases.filter(r=>r.version!=='1.99');});});
   await step('Saved to storage',async()=>{await W(1200);const ok=await p.evaluate(()=>Object.keys(localStorage).some(k=>k.startsWith('fs:')));if(!ok)throw new Error('nothing was saved');});
 
   await b.close();
