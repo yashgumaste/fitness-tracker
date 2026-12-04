@@ -101,13 +101,23 @@ const javaDir=path.join(app,'src/main/java/com/yashgumaste/fitnesstracker');
 fs.writeFileSync(path.join(javaDir,'AppIconPlugin.java'),fs.readFileSync(path.join(__dirname,'..','native','AppIconPlugin.java'),'utf8')
   .replace(/static final String\[\] NAMES = \{[^}]*\};/,`static final String[] NAMES = {${icons.ACCENTS.map(([n])=>JSON.stringify(n)).join(',')}};`));
 fs.copyFileSync(path.join(__dirname,'..','native','HealthConnectPlugin.kt'),path.join(javaDir,'HealthConnectPlugin.kt'));
-fs.copyFileSync(path.join(__dirname,'..','native','AppUpdatePlugin.java'),path.join(javaDir,'AppUpdatePlugin.java'));
+// The Google Play build carries no updater code at all (Play forbids apps updating themselves, and scans for it):
+// no download-and-install plugin, and an empty update check
+if(!PLAY)fs.copyFileSync(path.join(__dirname,'..','native','AppUpdatePlugin.java'),path.join(javaDir,'AppUpdatePlugin.java'));
+else try{fs.unlinkSync(path.join(javaDir,'AppUpdatePlugin.java'));}catch(_){}
 fs.copyFileSync(path.join(__dirname,'..','native','MoveReminderPlugin.kt'),path.join(javaDir,'MoveReminderPlugin.kt'));
 fs.copyFileSync(path.join(__dirname,'..','native','WaterReminderPlugin.kt'),path.join(javaDir,'WaterReminderPlugin.kt'));
 fs.copyFileSync(path.join(__dirname,'..','native','WalkTrackerPlugin.kt'),path.join(javaDir,'WalkTrackerPlugin.kt'));
 fs.copyFileSync(path.join(__dirname,'..','native','DriveBackupPlugin.kt'),path.join(javaDir,'DriveBackupPlugin.kt'));
 fs.copyFileSync(path.join(__dirname,'..','native','LogReminderPlugin.kt'),path.join(javaDir,'LogReminderPlugin.kt'));
-fs.copyFileSync(path.join(__dirname,'..','native','UpdateCheck.kt'),path.join(javaDir,'UpdateCheck.kt'));
+if(!PLAY)fs.copyFileSync(path.join(__dirname,'..','native','UpdateCheck.kt'),path.join(javaDir,'UpdateCheck.kt'));
+else fs.writeFileSync(path.join(javaDir,'UpdateCheck.kt'),`package com.yashgumaste.fitnesstracker
+
+import android.content.Context
+
+/** Google Play build: Play updates the app, so there's nothing to check (written by scripts/patch-android.cjs) */
+object UpdateCheck { fun schedule(c: Context) {} }
+`);
 // which store this build is for (the update check stays off in the Play build)
 fs.writeFileSync(path.join(javaDir,'StoreKind.kt'),`package com.yashgumaste.fitnesstracker\n\n/** Written by scripts/patch-android.cjs: true in the Google Play build */\nobject StoreKind { const val PLAY = ${PLAY} }\n`);
 fs.copyFileSync(path.join(__dirname,'..','native','LiveWidgets.kt'),path.join(javaDir,'LiveWidgets.kt'));
@@ -121,8 +131,7 @@ if(!j.includes('AppIconPlugin')){
     public void onCreate(android.os.Bundle savedInstanceState) {
         registerPlugin(AppIconPlugin.class);
         registerPlugin(HealthConnectPlugin.class);
-        registerPlugin(AppUpdatePlugin.class);
-        registerPlugin(MoveReminderPlugin.class);
+${PLAY?'':'        registerPlugin(AppUpdatePlugin.class);\n'}        registerPlugin(MoveReminderPlugin.class);
         registerPlugin(WaterReminderPlugin.class);
         registerPlugin(WalkTrackerPlugin.class);
         registerPlugin(DriveBackupPlugin.class);

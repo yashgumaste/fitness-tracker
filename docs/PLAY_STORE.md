@@ -7,7 +7,8 @@ The app side is done; what's left is in Play Console. Answers to paste are below
 - **Target Android 16 (API 36)**, as Play requires for new apps since 31 Aug 2026 (Capacitor 8's default).
 - **A Play version of the build**: Actions → *Build for Google Play* → Run workflow. It makes a signed App Bundle
   (`play-bundle` artifact, `.aab`) that:
-  - has no self-updater and no permission to install apps (Play forbids apps updating themselves from elsewhere);
+  - has no updater at all: no update check, no download-and-install code and no permission to install apps (Play
+    forbids apps updating themselves from elsewhere, and scans bundles for it);
   - has no `USE_EXACT_ALARM` (Play allows it only for alarm-clock and calendar apps); reminders use
     `SCHEDULE_EXACT_ALARM` when allowed, and otherwise come within a few minutes;
   - has **no built-in AI key**: people add their own free Gemini key (or Claude) in the setup or Settings → AI.
