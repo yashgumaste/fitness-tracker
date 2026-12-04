@@ -31,7 +31,7 @@ The app side is done; what's left is in Play Console. Answers to paste are below
 | Sun 11:00 | Create the developer account ($25), verify phone and email, start ID verification | 30 min |
 | | **ID verification** (Google checks your ID). Often hours, sometimes a few days: nothing can be published until it's done | wait |
 | Sun ~11:30 | Create the app, store listing, App content forms (answers below) | 2 to 3 h |
-| Sun ~14:30 | Run *Build for Google Play*, upload the `.aab` to **Closed testing**, add testers | 30 min |
+| Sun ~14:30 | **App signing: use our own key** (below), run *Build for Google Play*, upload the `.aab` to **Closed testing**, add testers | 45 min |
 | Sun–Mon | Google reviews the closed test (often a day or two) | wait |
 | +14 days | **At least 12 testers opted in for 14 days in a row** (rule for new personal accounts) | 14 days |
 | ~20 Dec | Apply for production (questions below) | 20 min |
@@ -46,7 +46,21 @@ The long poles are ID verification and the 14-day test. Starting the account ear
 - [ ] A **support email** for the listing (it's shown publicly).
 - [ ] Government ID for verification; a card for the $25.
 - [ ] Phone screenshots (at least 2; ideally 4 to 8) and a 1024×500 feature graphic. I can make these.
+- [ ] Testers who use the GitHub version now: when Play is ready they install from Play over it (same key, data kept).
 - [ ] Decide: **AI at launch = people's own key only** (simplest; Pro with Firebase comes later), or wait for Pro.
+
+## App signing: use our own key (decide before the first upload; it can't be undone)
+Play re-signs every app. By default it makes a new key, and then the Play app and the GitHub app are **different apps
+to Android**: someone with the GitHub version must uninstall it (losing their data, unless they back up first) to
+install from Play, and the other way round. Instead, give Play **our existing release key** (the one in the repository
+secrets), so both are the same app and testers can move from GitHub to Play keeping their data:
+- When creating the first release: *App integrity → App signing → Choose signing key → Use a different key →
+  Export and upload a key from Java keystore*. Play shows an encryption key and the PEPK tool.
+- The keystore is only in the repository secrets: paste Play's encryption key to Claude, and a one-off workflow makes the
+  encrypted file (`pepk` output) to upload. Then upload the `.aab` as usual.
+- Same key also helps with Android's developer verification (sideloaded apps must come from verified developers:
+  Indonesia, Singapore, Thailand from Sept 2026, everywhere in 2027): the GitHub build is then plainly the same
+  registered app.
 
 ## Play Console answers
 
