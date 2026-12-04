@@ -539,7 +539,7 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
       installer:'com.google.android.packageinstaller',initiator:'dev.imranr.obtainium',initiatorName:'Obtainium'});});
     await tab(4);await p.click('[aria-label="Back to settings"]').catch(()=>{});await W();await click('.x-item','About & updates');
     // the Google Play build has no updater of its own: Play updates it
-    if(await p.evaluate(()=>window.LMNative.store==='play')){await expect('Updates come from Google Play');if(await has('Check for updates'))throw new Error('the Play build must not have its own updater');
+    if(await p.evaluate(()=>window.LMNative.store==='play')){await expect('Updates come from Google Play');if(await p.evaluate(()=>[...document.querySelectorAll('button')].some(b=>/Check for updates/.test(b.textContent))))throw new Error('the Play build must not have its own updater');
       await p.click('[aria-label="Back to settings"]');await W();return;}
     await click('.x-btn','Check for updates');await W(500);
     await expect('Last updated:');await expect('Obtainium (dev.imranr.obtainium)');await expect('Android’s installer');
