@@ -216,7 +216,7 @@ textarea.x-field{resize:none;line-height:1.45;}
   --pink:#FF6FD1; --pink-c:#4A0E3C; --on-pink-c:#FFD5F2;
   --amber:#FFC247; --amber-c:#463000; --on-amber-c:#FFE5B0;
   --violet:#B9A2FF; --violet-c:#2C1D63; --on-violet-c:#E5DBFF;
-  --mint:#5CF2A6; --mint-c:#00391F; --on-mint-c:#B8FFD9;
+  --mint:#5CF2A6; --mint-c:#00391F; --on-mint-c:#B8FFD9; --on-bright:#000;
   --err:#FF6B6B; --err-c:#561313; --on-err-c:#FFD6D6;
   --spring:cubic-bezier(.34,1.56,.64,1);
   --dock-h:72px;
@@ -269,7 +269,7 @@ textarea.x-field{resize:none;line-height:1.45;}
   --pink:#B3207D; --pink-c:#FFD8EE; --on-pink-c:#3D0029;
   --amber:#8A5A00; --amber-c:#FFDFA6; --on-amber-c:#2B1A00;
   --violet:#5B3FD0; --violet-c:#E6DEFF; --on-violet-c:#1C0062;
-  --mint:#00764A; --mint-c:#B2F5CF; --on-mint-c:#002112;
+  --mint:#00764A; --mint-c:#B2F5CF; --on-mint-c:#002112; --on-bright:#fff;
   --err:#BA1A1A; --err-c:#FFDAD6; --on-err-c:#410002; --on-err:#fff;
   --sky:#1F63B0; --sky-c:#D3E4FF; --on-sky-c:#001C3A; --night:#4B45C2; --night-c:#E3E0FF; --on-night-c:#120E5E; --dock-ic:#fff;
 }
@@ -290,9 +290,18 @@ body{
 /* ═══ Material 3 Expressive type system ═══
    Roboto Flex = UI and numbers (tabular figures, no jitter) · Roboto Serif = long-form reading
    15 baseline + 15 emphasized tokens (emphasized: heavier weight, slightly tighter tracking) */
-:root{--font-ui:'Roboto Flex','Roboto','Segoe UI',system-ui,sans-serif;
-  --font-reading:'Roboto Serif',Georgia,'Times New Roman',serif;
-  --font-num:'Roboto Flex','Roboto',system-ui,sans-serif;}
+:root{--font-ui:var(--femo),'Roboto Flex','Roboto','Segoe UI',system-ui,sans-serif;
+  --font-reading:var(--femo),'Roboto Serif',Georgia,'Times New Roman',serif;
+  --font-num:var(--femo),'Roboto Flex','Roboto',system-ui,sans-serif;}
+/* Icons (Material Symbols Rounded, scripts/icons.py): emoji in the text draw as Material icons in the text colour
+   (the --femo font maps them); <Sym> draws one by name. Dark mode uses grade -25 (less glare), as Material advises. */
+:root{--femo:'LM Emo D';--fsym:'LM Sym D';}
+:root[data-theme="light"]{--femo:'LM Emo L';--fsym:'LM Sym L';}
+.sym{font-family:var(--fsym);font-weight:400;font-style:normal;line-height:1.2;display:inline-block;flex:none;text-align:center;
+  white-space:nowrap;direction:ltr;user-select:none;-webkit-font-smoothing:antialiased;letter-spacing:0;text-transform:none;
+  font-variation-settings:'FILL' 0,'opsz' var(--sym-opsz,24);transition:font-variation-settings .3s cubic-bezier(.2,0,0,1);}
+.sym.fill{font-variation-settings:'FILL' 1,'opsz' var(--sym-opsz,24);}
+.sym::before{content:attr(data-i);}
 .t-display-large{font-family:var(--font-ui);font-size:57px;line-height:64px;letter-spacing:-0.25px;font-weight:400;}
 .t-display-medium{font-family:var(--font-ui);font-size:45px;line-height:52px;letter-spacing:0px;font-weight:400;}
 .t-display-small{font-family:var(--font-ui);font-size:36px;line-height:44px;letter-spacing:0px;font-weight:400;}
@@ -676,7 +685,7 @@ input.m3-input{border-radius:999px;}
 }
 
 /* ── Section label ── */
-.sec-label{font-size:12px;line-height:16px;font-weight:700;color:var(--md-sys-color-on-surface-variant);letter-spacing:0.08em;text-transform:uppercase;margin-bottom:8px;font-family:'Roboto',sans-serif;}
+.sec-label{font-size:12px;line-height:16px;font-weight:700;color:var(--md-sys-color-on-surface-variant);letter-spacing:0.08em;text-transform:uppercase;margin-bottom:8px;font-family:var(--femo),'Roboto',sans-serif;}
 
 /* ── List item ── */
 .list-item{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--md-sys-color-outline-variant);}
@@ -1031,7 +1040,7 @@ function WaterGlass({pct=0,size=60,color='var(--sky)',glass='var(--on-sky-c)',dr
   </svg>);
 }
 const SLEEP_KEY='lm-sleep-v1';   // {wakeDate:{bed:'HH:MM',wake:'HH:MM',q:1-5,wakes:n}} — keyed by the morning you woke up
-const SLEEP_Q=[[1,'😫','Awful'],[2,'😕','Poor'],[3,'😐','Okay'],[4,'🙂','Good'],[5,'😴','Great']];
+const SLEEP_Q=[[1,'😫','Awful'],[2,'😕','Poor'],[3,'😐','Okay'],[4,'🙂','Good'],[5,'😄','Great']];
 const sleepMin=s=>s&&s.bed&&s.wake?walkMinutes(s.bed,s.wake):0;
 // naps that day: sleepLog[date].naps = [{from:'HH:MM',to:'HH:MM'}] (the day's entry also holds the night before it)
 const napsOf=s=>s&&Array.isArray(s.naps)?s.naps.filter(n=>n&&n.from&&n.to):[];
@@ -2147,7 +2156,7 @@ ${HEALTH_BRIEF.text?`HEALTH: this person has ${HEALTH_BRIEF.text}. Put one short
 `:''}FLAGS: "sugary" = sweets, sugar, jaggery, sweet drinks, juice or a big serving of refined carbs (maida, white bread, a big plate of white rice); "fried" = deep-fried or very oily; "salty" = pickle, papad, namkeen, chips, instant noodles or other very salty or processed food.
 
 Reply ONLY with JSON:
-{"emoji":"<1 emoji>","sugary":<bool>,"fried":<bool>,"salty":<bool>,"health_note":"<as above, or \"\">","carbHeavy":<true if carb-dominant>,"gasRisk":<true ONLY if a food from the gas-risk list above is genuinely present in real quantity, false otherwise>,"proteinScore":"high"|"medium"|"low","note":"<12 words max>","items":[{"name":"<food>","calories":<n>,"protein":<n>,"carbs":<n>,"fat":<n>,"gasRisk":<true ONLY for this specific item if it is itself a gas-causing food — cabbage/cauliflower/broccoli/rajma/chickpeas/sabudana/large dal; false for chapati/roti/rice/eggs/paneer/dahi/chaas/chicken/regular vegetables>}]}`;
+{"emoji":"<the 1 emoji that fits the meal best, from: 🍛 rice or curry · 🍲 dal, soup · 🥘 sabzi · 🫓 roti, paratha · 🍞 bread, toast · 🥞 dosa, chilla · 🍳 eggs cooked · 🥚 boiled eggs · 🥗 salad, veg · 🍎 fruit · 🥜 nuts · 🍜 noodles · 🍝 pasta · 🍔 burger, sandwich · 🍕 pizza · 🍗 chicken, meat · 🐟 fish · 🍟 fried snacks · 🍪 biscuits · 🍰 sweets · 🍦 ice cream · ☕ tea, coffee · 🥛 milk, lassi · 🧃 juice>","sugary":<bool>,"fried":<bool>,"salty":<bool>,"health_note":"<as above, or \"\">","carbHeavy":<true if carb-dominant>,"gasRisk":<true ONLY if a food from the gas-risk list above is genuinely present in real quantity, false otherwise>,"proteinScore":"high"|"medium"|"low","note":"<12 words max>","items":[{"name":"<food>","calories":<n>,"protein":<n>,"carbs":<n>,"fat":<n>,"gasRisk":<true ONLY for this specific item if it is itself a gas-causing food — cabbage/cauliflower/broccoli/rajma/chickpeas/sabudana/large dal; false for chapati/roti/rice/eggs/paneer/dahi/chaas/chicken/regular vegetables>}]}`;
 }
 
 /* ═══════════════════════════════════════════════════════════
@@ -4172,7 +4181,7 @@ Reply with ONLY this JSON:
         :<nav className="dock-pill" aria-label="Sections">
           {tabs.map(([t,d,l])=>(
             <button key={t} className={`dock-tab${active===t?' on':''}`} aria-label={l} aria-current={active===t?'page':undefined}
-              onClick={()=>switchTab(t,t==='fitness'&&tab!=='fitness'?()=>setSelectedDate(TODAY):null)}><Ico d={d} size={26}/>{isNewAt(t)&&<i className="dock-new" data-new-dot=""/>}</button>))}
+              onClick={()=>switchTab(t,t==='fitness'&&tab!=='fitness'?()=>setSelectedDate(TODAY):null)}><Ico d={d} size={26} fill={active===t}/>{isNewAt(t)&&<i className="dock-new" data-new-dot=""/>}</button>))}
         </nav>}
         {fab&&<span className="fab-wrap">
           {fabTip&&fabTip.id===fab.id&&<span key={fabTip.n} className="fab-tip" aria-hidden="true">{fab.label}{canHold?<small> · hold for more</small>:null}</span>}
@@ -5498,7 +5507,7 @@ Reply with ONLY this JSON:
     return(<button key={w.id} className="x-card" onClick={()=>openAct(date,w.id)}
         style={{display:'flex',gap:12,alignItems:'center',textAlign:'left',color:'var(--on-mint-c)',background:'var(--mint-c)',borderRadius:'18px 34px 18px 34px',padding:'12px 14px'}}>
       {w.src==='gps'?<span style={{width:56,height:56,flex:'none',borderRadius:18,overflow:'hidden',border:'2px solid var(--mint)'}}><RouteThumb pts={w.track.pts}/></span>
-        :<Shape kind={w.kind==='run'?'cookie6':'sunny'} size={48} fill="var(--mint)" color="#000" font={22}>{w.kind==='run'?'🏃':w.emoji}</Shape>}
+        :<Shape kind={w.kind==='run'?'cookie6':'sunny'} size={48} fill="var(--mint)" color="var(--on-bright)" font={22}>{w.kind==='run'?'🏃':w.emoji}</Shape>}
       <span style={{flex:1,minWidth:0}}>
         <b style={{display:'block',fontSize:16,color:'var(--fg)',lineHeight:1.25}}>{w.name}</b>
         <span style={{display:'block',fontSize:13,fontWeight:700}}>{w.end?fmtSpan(w.start,w.end):'Time not set'}{w.min?` · ${w.min} min`:''}</span>
@@ -5888,7 +5897,7 @@ Reply with ONLY this JSON:
             </button>
             <button className="x-card" onClick={()=>goWorkout(day)} style={{background:cont,color:onc,borderRadius:'18px 40px 18px 40px',display:'flex',flexDirection:'column',gap:8,padding:'16px'}}>
               <span className="x-eyebrow" style={{color:onc}}>Train</span>
-              <Shape kind="cookie6" size={58} fill={ac} color="#000" font={28}>{info?.icon||'🌿'}</Shape>
+              <Shape kind="cookie6" size={58} fill={ac} color="var(--on-bright)" font={28}>{info?.icon||'🌿'}</Shape>
               <span style={{fontWeight:820,fontSize:16,lineHeight:1.2,color:'var(--fg)'}}>{info?.label||'Rest day'}</span>
               {exs.length?<>
                 <span style={{fontSize:13,fontWeight:700}}>{fl._dayComplete?'Complete ✓':`${exDone} of ${exs.length} done`}</span>
@@ -6075,12 +6084,12 @@ Reply with ONLY this JSON:
 
         <div className="x-card sa" style={{background:cont,color:onc,padding:'18px'}}>
           <div style={{display:'flex',gap:14,alignItems:'center'}}>
-            <Shape kind="cookie6" size={68} fill={ac} color="#000" font={32}>{info?.icon||'🌿'}</Shape>
+            <Shape kind="cookie6" size={68} fill={ac} color="var(--on-bright)" font={32}>{info?.icon||'🌿'}</Shape>
             <div style={{flex:1,minWidth:0}}>
               <div className="x-eyebrow" style={{color:onc}}>{done?'Completed':adapted?'Adapted to your food':'Planned'}</div>
               <div className="x-num" style={{fontSize:26,color:'var(--fg)',lineHeight:1.1,marginTop:4}}>{info?.label||'Rest day'}</div>
             </div>
-            {done&&<Shape kind="cookie9" size={40} fill="var(--mint)" color="#000" font={20}>✓</Shape>}
+            {done&&<Shape kind="cookie9" size={40} fill="var(--mint)" color="var(--on-bright)" font={20}>✓</Shape>}
           </div>
           {exs.length>0&&<div style={{marginTop:14}}>
             <div style={{display:'flex',justifyContent:'space-between',fontWeight:750,fontSize:13,marginBottom:6}}><span>{exDone} of {exs.length} exercises</span><span>≈{exKcal} kcal</span></div>
@@ -6113,7 +6122,7 @@ Reply with ONLY this JSON:
               return(
               <div key={ex.id} className={`x-ex${d?' done':''}`}>
                 <button className="x-check" aria-label={vw?'Done by your walk':d?'Mark not done':'Mark done'} onClick={()=>{if(vw){showToast('Counted from your logged walk','var(--ok)');return;}toggleEx(ex.id);}}>
-                  <Shape kind={d?'cookie9':'cookie12'} size={42} fill={d?'var(--mint)':'transparent'} color="#000" font={20}>
+                  <Shape kind={d?'cookie9':'cookie12'} size={42} fill={d?'var(--mint)':'transparent'} color="var(--on-bright)" font={20}>
                     {d?'✓':<span style={{width:30,height:30,borderRadius:15,boxShadow:'inset 0 0 0 2.5px var(--outline-var)',display:'block'}}/>}</Shape>
                 </button>
                 <button onClick={()=>openSheet('exercise',{date,exId:ex.id})} style={{flex:1,minWidth:0,border:'none',background:'transparent',textAlign:'left',color:'var(--fg)',padding:0}}>
@@ -6192,7 +6201,7 @@ Reply with ONLY this JSON:
         {cv==='day'&&(()=>{const d=calAnchor;const info=getDayInfo(d);const [ac,cont,onc]=tone(info?.type);const w=walkLog[d]||{};const note=fitLogs[d]?._note;
           return(<>
             <div className="x-card sa" style={{background:cont,color:onc,display:'flex',gap:14,alignItems:'center'}}>
-              <Shape kind="cookie6" size={60} fill={ac} color="#000" font={28}>{info?.icon||'🌿'}</Shape>
+              <Shape kind="cookie6" size={60} fill={ac} color="var(--on-bright)" font={28}>{info?.icon||'🌿'}</Shape>
               <div style={{flex:1}}><div className="x-num" style={{fontSize:22,color:'var(--fg)'}}>{info?.label||'Rest day'}</div>
                 <div style={{fontWeight:700,marginTop:4}}>{doneOf(d)?'✓ Completed':info?.type==='rest'?'Rest & recover':d===TODAY?'Not done yet':d>TODAY?'Upcoming':'Missed'}</div></div>
             </div>
@@ -6232,7 +6241,7 @@ Reply with ONLY this JSON:
               {Array.from({length:(new Date(days[0]+'T00:00:00').getDay()+6)%7},(_,i)=><div key={'p'+i}/>)}
               {days.map(d=>{const info=getDayInfo(d);const [ac]=tone(info?.type);const dn=doneOf(d);const st=stepsOf(d);const dt=new Date(d+'T00:00:00');
                 return(<button key={d} onClick={()=>goDay(d)} aria-label={dateNice(d)} style={{opacity:d>TODAY?.35:1,color:dn?'#000':d===TODAY?'var(--pri)':'var(--fg2)'}}>
-                  {dn?<Shape kind="cookie9" size={38} fill={ac} color="#000" font={14} style={{position:'absolute'}}><b>{dt.getDate()}</b></Shape>
+                  {dn?<Shape kind="cookie9" size={38} fill={ac} color="var(--on-bright)" font={14} style={{position:'absolute'}}><b>{dt.getDate()}</b></Shape>
                     :<span style={{width:36,height:36,borderRadius:18,display:'grid',placeItems:'center',boxShadow:st>=WALK_GOAL.day?'inset 0 0 0 2.5px var(--mint)':d===TODAY?'inset 0 0 0 2px var(--pri)':'none'}}>{dt.getDate()}</span>}
                 </button>);})}
             </div>
@@ -6296,7 +6305,7 @@ Reply with ONLY this JSON:
         ):(
           <div style={{display:'flex',flexDirection:'column',gap:8}}>
             <div className="x-card pri sa" style={{display:'flex',gap:14,alignItems:'center'}}>
-              <Shape kind="cookie12" size={88} fill={a.score>=8?'var(--mint)':a.score>=6?'var(--amber)':'var(--err)'} color="#000">
+              <Shape kind="cookie12" size={88} fill={a.score>=8?'var(--mint)':a.score>=6?'var(--amber)':'var(--err)'} color="var(--on-bright)">
                 <span className="x-num" style={{fontSize:34}}>{a.score}</span></Shape>
               <div style={{flex:1}}><div className="x-eyebrow" style={{color:'var(--on-pri-c)'}}>Score out of 10</div><div style={{fontWeight:780,fontSize:16,color:'var(--fg)',lineHeight:1.35,marginTop:4}}>{a.headline}</div></div>
             </div>
@@ -7149,7 +7158,7 @@ Reply with ONLY this JSON:
       const target=s.date||d.date;const busy=isLogging||addDayLoading;const isT=target===TODAY;
       title=s.date?(isT?'Log food':'Add food'):'Log a past day';
       sub=target?dateLong(target):null;
-      lead=<Shape kind="cookie9" size={52} fill="var(--pri-c)" color="var(--pri)" font={24}>{MEAL_ICONS[mealType]}</Shape>;
+      lead=<Shape kind="cookie9" size={52} fill="var(--pri-c)" color="var(--pri)" font={24}>{MEAL_ICONS[mealType]||'🍽'}</Shape>;
       const auto=isT?hmOf(Date.now()):MEAL_HOUR[mealType];
       const tv=d.time||auto;
       const submit=async()=>{if(!d.text?.trim()||busy||!target)return;
@@ -7803,7 +7812,7 @@ Reply with ONLY this JSON:
       <input className="x-field" autoFocus placeholder="Your name" value={d.name} onChange={e=>set({name:e.target.value.slice(0,30)})} style={{fontSize:22,fontWeight:800}}/>
       {lab('You are')}
       <div style={{display:'flex',flexDirection:'column',gap:8}}>
-        {choice('gender','male','🙋‍♂️','A man',null,'sky')}{choice('gender','female','🙋‍♀️','A woman',null,'pink')}{choice('gender','other','🙂','Rather not say','We’ll use averages','violet')}
+        {choice('gender','male','👨','A man',null,'sky')}{choice('gender','female','👩','A woman',null,'pink')}{choice('gender','other','🙂','Rather not say','We’ll use averages','violet')}
       </div>
       {lab('Age')}
       {stepper('age',1,12,99,v=>v?v+' years':'—',29)}
@@ -8520,18 +8529,20 @@ function Celebrate({c,onClose}){
     <div className="lm-cheer-card">
       <div style={{position:'relative',width:156,height:156,margin:'-4px auto 10px'}}>
         <div className="lm-cheer-spin" style={{position:'absolute',inset:0}}><Shape kind="sunny" size={156} fill="var(--amber-c)"/></div>
-        <span className="lm-cheer-pop" style={{position:'absolute',inset:0,display:'grid',placeItems:'center',fontSize:82,lineHeight:1}}>{c.goalNew?'🏆':'🏅'}</span></div>
+        <span className="lm-cheer-pop" style={{position:'absolute',inset:0,display:'grid',placeItems:'center',lineHeight:1,color:'var(--on-amber-c)'}}><Sym n={c.goalNew?'trophy':'military_tech'} size={96} fill/></span></div>
       <div className="x-eyebrow" style={{color:'var(--amber)'}}>{c.goalNew?'Step goal reached':'New record'}</div>
       <div style={{display:'flex',alignItems:'baseline',justifyContent:'center',gap:8,margin:'4px 0 6px'}}>
         <span className="x-num" style={{fontSize:54,lineHeight:1,color:'var(--fg)'}}>{fmtN(c.steps)}</span><span style={{fontWeight:800,fontSize:18}}>steps</span></div>
       {c.goalNew&&<div style={{fontWeight:750,fontSize:15.5,lineHeight:1.4}}>Your {fmtN(c.goal)} goal is done{c.streak>1?` · ${c.streak} days in a row 🔥`:'. Well walked!'}</div>}
       {c.rec&&<div style={{display:'inline-flex',gap:8,alignItems:'center',marginTop:10,padding:'8px 14px',borderRadius:20,background:'var(--amber-c)',color:'var(--on-amber-c)',fontWeight:800,fontSize:14}}>
         🏅 {recName(c.rec[0])} <span style={{fontWeight:650,opacity:.85}}>· past {fmtN(c.rec[1])}</span></div>}
-      <button className="x-btn" style={{width:'100%',marginTop:18,background:'var(--amber)',color:'#000'}} onClick={onClose}>Yay! 🎉</button>
+      <button className="x-btn" style={{width:'100%',marginTop:18,background:'var(--amber)',color:'var(--on-bright)'}} onClick={onClose}>Yay! 🎉</button>
     </div>
   </div>);
 }
 function Shape({kind='cookie9',size=44,fill='var(--s3)',color,children,style,font}){
+  // an icon on a tonal container (var(--pink-c)…) takes its "on" colour (var(--on-pink-c)), in light and dark mode
+  if(!color){const m=/^var\(--([a-z]+)-c\)$/.exec(fill||'');if(m)color=`var(--on-${m[1]}-c)`;}
   return(
     <span style={{position:'relative',width:size,height:size,display:'inline-grid',placeItems:'center',flex:'none',color,fontSize:font||size*0.46,...style}}>
       <svg viewBox="0 0 100 100" width={size} height={size} style={{position:'absolute',inset:0}} aria-hidden="true"><path d={shapePath(kind)} style={{fill}}/></svg>
@@ -8913,10 +8924,13 @@ function RouteThumb({pts}){
     <path d={d} fill="none" stroke="var(--mint)" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round"/></svg>);
 }
 // "Made with ♥ in India", as madewithloveinindia.org asks: their wording, the heart in #f43f5e, a link to their site
-// Material Symbols icons (scripts/symbols.cjs → window.LM_SYMBOLS); an unknown name shows a sparkle
-function Sym({n,size=24,style,className}){
-  const S=window.LM_SYMBOLS||{},d=S[n]||S.wand_stars;if(!d)return null;
-  return <svg className={className} viewBox="0 -960 960 960" width={size} height={size} fill="currentColor" aria-hidden="true" style={{flex:'none',display:'block',...style}}><path d={d}/></svg>;
+// Material Symbols icons by name (scripts/icons.py → icons.woff2, window.LM_ICONS); an unknown name shows a sparkle.
+// fill: the filled style, for selected things (it animates). The font draws icons 1.2x its size; opsz follows the real size.
+// The glyph comes from CSS (::before), so an icon adds no text: icon buttons keep empty text, like drawn icons.
+function Sym({n,size=24,style,className,fill}){
+  const I=window.LM_ICONS||{},cp=I[n]||I.wand_stars;if(!cp)return null;
+  return <span className={'sym'+(fill?' fill':'')+(className?' '+className:'')} aria-hidden="true"
+    data-i={String.fromCodePoint(cp)} style={{fontSize:size/1.2,width:size,height:size,'--sym-opsz':Math.max(20,Math.min(48,size)),...style}}/>;
 }
 // What's new, like Essentials: each change is a card with an icon tile, a title and a short line; tap it for the
 // whole story (and its picture). Older items without a title show their text as is.
@@ -9446,24 +9460,10 @@ function TimePicker({value,onChange,quick=[],max}){
     </div>);
 }
 
-const ICON={
-  home:'M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z',
-  food:'M11 9H9V2H7v7H5V2H3v7c0 2.12 1.66 3.84 3.75 3.97V22h2.5v-9.03C11.34 12.84 13 11.12 13 9V2h-2v7zm5-3v8h2.5v8H21V2c-2.76 0-5 2.24-5 4z',
-  fit:'M20.57 14.86L22 13.43 20.57 12 17 15.57 8.43 7 12 3.43 10.57 2 9.14 3.43 7.71 2 5.57 4.14 4.14 2.71 2.71 4.14l1.43 1.43L2 7.71l1.43 1.43L2 10.57 3.43 12 7 8.43 15.57 17 12 20.57 13.43 22l1.43-1.43L16.29 22l2.14-2.14 1.43 1.43 1.43-1.43-1.43-1.43L22 16.29z',
-  chart:'M5 9.2h3V19H5zM10.6 5h2.8v14h-2.8zm5.6 8H19v6h-2.8z',
-  gear:'M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z',
-  add:'M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z',
-  left:'M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z',
-  right:'M8.59 16.59L10 18l6-6-6-6-1.41 1.41L13.17 12z',
-  back:'M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z',
-  play:'M8 5.14v13.72a1 1 0 0 0 1.52.85l10.6-6.86a1 1 0 0 0 0-1.7L9.52 4.29A1 1 0 0 0 8 5.14z',
-  refresh:'M17.65 6.35A7.96 7.96 0 0 0 12 4a8 8 0 1 0 7.73 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z',
-  today:'M19 3h-1V1h-2v2H8V1H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm0 16H5V8h14v11zM7 10h5v5H7z',
-  scale:'M6 3h12a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3zm0 2a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1zm6 2a5 5 0 0 1 5 5h-3.1l-1.1-3.6h-1.6L10.1 12H7a5 5 0 0 1 5-5z',
-  edit:'M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z',
-  rec:'M12 6.5a5.5 5.5 0 1 1 0 11 5.5 5.5 0 0 1 0-11z',
-};
-const Ico=({d,size=24,style})=><svg viewBox="0 0 24 24" width={size} height={size} style={style} aria-hidden="true"><path d={d} fill="currentColor"/></svg>;
+// The app's own icons, by Material Symbols name (scripts/icons.py builds them into icons.woff2)
+const ICON={home:'home',food:'restaurant',fit:'exercise',chart:'bar_chart',gear:'settings',add:'add',left:'arrow_back',right:'chevron_right',
+  back:'arrow_back',play:'play_arrow',refresh:'refresh',today:'today',scale:'monitor_weight',edit:'edit',rec:'fiber_manual_record'};
+const Ico=({d,size=24,style,fill})=><Sym n={d} size={size} style={style} fill={fill}/>;
 
 
 
@@ -9487,6 +9487,16 @@ class Guard extends React.Component{
       <button className="x-btn tonal" style={{height:56}} onClick={()=>location.reload()}>Restart the app</button>
     </div>);}
 }
+// Emoji written with the "show in colour" marker (U+FE0F) always draw as colour emoji; without it, the ones in
+// src/icons.json draw as the app's Material icons. So the marker is dropped from all text on screen (the app's own,
+// the AI's and saved data); the text otherwise stays as it is.
+(function(){const VS='\uFE0F',re=/\uFE0F/g;
+  const fix=n=>{if(n.nodeType===3){if(n.nodeValue.indexOf(VS)>=0)n.nodeValue=n.nodeValue.replace(re,'');return;}
+    if(n.nodeType!==1)return;const w=document.createTreeWalker(n,NodeFilter.SHOW_TEXT);let t;
+    while((t=w.nextNode()))if(t.nodeValue.indexOf(VS)>=0)t.nodeValue=t.nodeValue.replace(re,'');};
+  new MutationObserver(ms=>{for(const m of ms){if(m.type==='characterData')fix(m.target);else m.addedNodes.forEach(fix);}})
+    .observe(document.documentElement,{subtree:true,childList:true,characterData:true});
+  fix(document.body);})();
 ReactDOM.createRoot(document.getElementById('root')).render(<Guard><App/></Guard>);
 // Dismiss splash once React has painted
 requestAnimationFrame(()=>requestAnimationFrame(()=>{

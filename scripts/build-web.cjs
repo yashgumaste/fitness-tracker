@@ -21,11 +21,24 @@ html=html.slice(0,i)+'<script>'+out.code+'</script>'+html.slice(j+9);
 // What's new: the changelog travels inside the app, so the history works offline
 const cl=fs.readFileSync(path.join(root,'changelog.json'),'utf8');JSON.parse(cl);
 {const L=require('./app-icons.cjs').LOGO;html=html.replace('__LOGO_BODY__',L.body).replace('__LOGO_LEAF__',L.leaf);}
-// What's new icons (Material Symbols, scripts/symbols.cjs); a missing one falls back to a sparkle in the app
-const sym=fs.readFileSync(path.join(root,'src','symbols.json'),'utf8');JSON.parse(sym);
-// (stops a local build, so the change is fixed before it's committed; CI only warns, a missing icon never blocks a release)
-try{require('child_process').execFileSync(process.execPath,[path.join(__dirname,'symbols.cjs'),'check'],{stdio:'inherit'});}catch(_){if(!process.env.CI)process.exit(1);}
-html=html.replace('</head>',()=>`<script>window.LM_CHANGELOG=${cl.replace(/</g,'\\u003c')};window.LM_SYMBOLS=${sym.replace(/</g,'\\u003c')};</script>\n</head>`);
+// Icons: Material Symbols Rounded, cut down by scripts/icons.py into src/icons.woff2 (light) and icons-dark.woff2.
+// The emoji in src/icons.json draw as their icons wherever they're in the text ('LM Emo', limited to those characters);
+// <Sym n="…"> draws one by name ('LM Sym', window.LM_ICONS = {name: codepoint}).
+const iconMap=JSON.parse(fs.readFileSync(path.join(root,'src','icons.map.json'),'utf8'));
+{ // every icon the app needs must be in the fonts: a local build stops (so it's fixed before committing); CI only warns
+  const cfg=JSON.parse(fs.readFileSync(path.join(root,'src','icons.json'),'utf8')),app=fs.readFileSync(path.join(root,'src','app.html'),'utf8');
+  const c=JSON.parse(cl),need=new Set([...(cfg.names||[]),...Object.values(cfg.emoji),...[...app.matchAll(/<Sym\s+n="([a-z0-9_]+)"/g)].map(m=>m[1]),
+    ...[...(app.match(/const ICON=\{([^}]*)\}/)||['',''])[1].matchAll(/:'([a-z0-9_]+)'/g)].map(m=>m[1]),
+    ...[...(c.unreleased||[]),...(c.releases||[]).flatMap(r=>r.items||[])].map(i=>i&&i.icon).filter(Boolean)]);
+  const miss=[...need].filter(n=>!iconMap.names[n]),missE=Object.keys(cfg.emoji).filter(e=>!iconMap.emoji.includes(e));
+  if(miss.length||missE.length){console.error('icons: not in the icon fonts yet: '+[...miss,...missE].join(' ')+'\nRun: python3 scripts/icons.py   (names that don\'t exist are listed by it)');if(!process.env.CI)process.exit(1);}
+}
+for(const f of ['icons.woff2','icons-dark.woff2'])fs.copyFileSync(path.join(root,'src',f),path.join(www,f));
+const urange=['U+FE0F','U+200D',...iconMap.emoji.map(e=>'U+'+e.codePointAt(0).toString(16).toUpperCase())].join(',');
+const iconCss=[['L','icons.woff2'],['D','icons-dark.woff2']].map(([t,f])=>
+  `@font-face{font-family:'LM Sym ${t}';src:url(${f}) format('woff2');font-display:block;}`+
+  `@font-face{font-family:'LM Emo ${t}';src:url(${f}) format('woff2');font-display:block;unicode-range:${urange};}`).join('');
+html=html.replace('</head>',()=>`<style>${iconCss}</style><script>window.LM_CHANGELOG=${cl.replace(/</g,'\\u003c')};window.LM_ICONS=${JSON.stringify(iconMap.names)};</script>\n</head>`);
 fs.writeFileSync(path.join(www,'index.html'),html);
 fs.writeFileSync(path.join(www,'native.js'),fs.readFileSync(path.join(root,'src/native.js'),'utf8').replace(/__APP_VERSION__/g,version).replace('__ICON_COLORS__',JSON.stringify(require('./app-icons.cjs').ACCENTS)).replace('__LOGO__',JSON.stringify(require('./app-icons.cjs').LOGO)).replace('__GEMINI_FREE_KEY__',process.env.GEMINI_FREE_KEY||'__GEMINI_FREE_KEY__').replace(/__STORE__/g,process.env.STORE==='play'?'play':'github').replace('__CHEER_FN__',()=>require('./cheer-sound.cjs').cheerSound.toString()));
 

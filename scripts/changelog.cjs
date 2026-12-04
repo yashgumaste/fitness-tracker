@@ -2,7 +2,7 @@
 //   "unreleased": changes since the last release (add an entry with every change)
 //   "releases":   newest first, each {version, date, items:[…]}
 // Each item: {icon, title, sub, text, img?, where?} (see CLAUDE.md): icon is a Material Symbols name
-// (scripts/symbols.cjs), title 2–5 words, sub one short line, text the whole change; img a phone screenshot;
+// (scripts/icons.py), title 2–5 words, sub one short line, text the whole change; img a phone screenshot;
 // where the place it changed (a tab, or settings:<page>) for "Show me" and the marks for a day.
 //
 //   node scripts/changelog.cjs stamp 1.14

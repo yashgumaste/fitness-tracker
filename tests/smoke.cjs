@@ -67,8 +67,9 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
   await p.waitForTimeout(1500);
 
   const W=ms=>p.waitForTimeout(ms||300);
-  const has=t=>p.evaluate(t=>document.body.innerText.toLowerCase().includes(t.toLowerCase()),t);
-  const click=async(sel,txt)=>{const ok=await p.evaluate(([s,t])=>{const e=[...document.querySelectorAll(s)].find(e=>e.textContent.includes(t));if(e){e.click();return true;}return false;},[sel,txt]);
+  // emoji show without their colour marker (U+FE0F) on screen, so compare without it
+  const has=t=>p.evaluate(t=>document.body.innerText.toLowerCase().includes(t.replace(/\uFE0F/g,'').toLowerCase()),t);
+  const click=async(sel,txt)=>{const ok=await p.evaluate(([s,t])=>{t=t.replace(/\uFE0F/g,'');const e=[...document.querySelectorAll(s)].find(e=>e.textContent.includes(t));if(e){e.click();return true;}return false;},[sel,txt]);
     if(!ok)throw new Error(`could not find "${txt}" (${sel})`);await W();};
   const tab=async i=>{await p.evaluate(i=>document.querySelectorAll('.dock-tab')[i].click(),i);await W(400);};
   const close=async()=>{await p.evaluate(()=>document.querySelector('.x-sheet [aria-label=Close]')?.click());await W();};

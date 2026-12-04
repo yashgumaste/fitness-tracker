@@ -94,6 +94,13 @@
       "sub": "A card for each change, like this one",
       "text": "What’s new is now a page of cards: each change has an icon, a title and a short line, and tapping a card opens the whole story (with its picture, if it has one). Show me takes you to the place that changed. After an update, “Mark what’s new for a day” puts a dot on the tabs and a New chip in Settings where things changed, until you visit them. Every earlier version opens the same way from Settings → About & updates, and the update card and the release page show the same titles.",
       "where": "settings:app"
+    },
+    {
+      "icon": "palette",
+      "title": "Material icons everywhere",
+      "sub": "One icon style, made for light and dark",
+      "text": "Every emoji the app used as an icon is now a Material icon, the same set Android uses, in the rounded style of Material 3 Expressive: in Settings, the + menu, buttons, pills, health conditions, symptoms, exercises, drinks and meals. They take your theme’s colours, so they look right in light and dark mode, with a slightly lighter line in dark mode to cut glare. The selected tab on the island shows a filled icon. The coach now picks each meal’s icon from foods that have one.",
+      "where": "home"
     }
   ],
   "releases": [
