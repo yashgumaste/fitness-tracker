@@ -4626,10 +4626,12 @@ Reply with ONLY this JSON:
   // opened by tapping a reminder: go straight to the right log screen
   const logOpenRef=useRef(null);
   logOpenRef.current=k=>{setTab('home');window.scrollTo(0,0);
-    if(k==='bedtime'||k==='home')return;
+    if(k==='bedtime')return;
+    // the live steps notification (and anything else that says "home"): the Home page itself, whatever was open
+    if(k==='home'){if(sheet)closeSheet();setStepsPage(null);setActPage(null);setEnergyPage(null);setCoachPage(null);setSettingsPage(null);return;}
     if(k==='update'){setTab('settings');setSettingsPage('app');return;}   // "Update ready" notification
-    if(k==='cheer'){setTab('home');openStepsPage(TODAY);setCheerTick(x=>x+1);return;}
-    if(k==='bp'||k==='sugar'){setTab('home');openVital(k,TODAY);return;}   // step goal / record notification   // "Update ready" notification
+    if(k==='cheer'){setTab('home');openStepsPage(TODAY);setCheerTick(x=>x+1);return;}   // step goal / record notification
+    if(k==='bp'||k==='sugar'){setTab('home');openVital(k,TODAY);return;}   // "Time to check your BP / sugar"
     if(k==='coach'){openCoach(TODAY,!(prefs.coach||{})[TODAY]);return;}
     if(k==='walk'){startRecording('walk');return;}
     // home-screen widgets: open their page

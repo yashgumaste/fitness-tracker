@@ -20,6 +20,9 @@
     },
     {
       "text": "Switching to the free AI keeps your Claude key saved, and the AI page now says so."
+    },
+    {
+      "text": "Tapping the live steps notification now opens the app on the Home page, closing whatever page was open."
     }
   ],
   "releases": [

@@ -424,6 +424,13 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     await click('.x-seg button','Claude');await W(300);await expect('Claude key added');
     await click('.x-seg button','Free (Gemini)');await W(200);
     await p.click('[aria-label="Back to settings"]');await W(300);await tab(0);});
+  await step('Live steps notification tapped: opens the Home page, whatever was open',async()=>{
+    await tab(0);await p.click('[aria-label="Steps and walks"]');await W(400);await expect('By the hour');
+    await p.evaluate(()=>window.__lmLogOpen('home'));await W(600);
+    if(await p.$('[data-scrollbars]'))throw new Error('the Steps page should close');await expect('Today');
+    await tab(4);await click('.x-item','Goals');await W(300);await p.evaluate(()=>window.__lmLogOpen('home'));await W(600);
+    if(await p.$('[aria-label="Back to settings"]'))throw new Error('a settings page should close too');
+    if(await p.evaluate(()=>document.querySelectorAll('.dock-tab')[0].getAttribute('aria-current'))!=='page')throw new Error('not on the Home tab');});
   await step('Rapid double taps: a second tap cannot dismiss, confirm or open what the first tap brought up',async()=>{
     const dbl=async sel=>{const b=await (await p.$(sel)).boundingBox(),x=b.x+b.width/2,y=b.y+b.height/2;await p.mouse.click(x,y);await W(120);await p.mouse.click(x,y);await W(500);};
     await tab(0);await W(300);

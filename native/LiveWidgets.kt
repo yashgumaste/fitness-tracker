@@ -64,7 +64,7 @@ object Live {
             chip = if (m.steps >= 1000) String.format(Locale.US, "%.1fk", m.steps / 1000.0) else m.steps.toString()
         }
         val open = c.packageManager.getLaunchIntentForPackage(c.packageName)?.apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP; putExtra(Logs.EXTRA_KIND, "w-today") }
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP; putExtra(Logs.EXTRA_KIND, "home") }
         val pi = if (open != null) PendingIntent.getActivity(c, NOTE_ID, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE) else null
         // Android 16 "Live Update": ask for the promoted (status bar chip) look; older phones ignore these
         val extras = Bundle().apply { putBoolean("android.requestPromotedOngoing", true); if (chip.isNotEmpty()) putString("android.shortCriticalText", "$chip steps") }
