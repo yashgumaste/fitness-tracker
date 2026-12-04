@@ -84,7 +84,7 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     await click('.x-card','Lose fat');await click('.x-btn','Next');
     await expect('Any health conditions?');await click('.x-btn','Next');
     await expect('daily targets');await click('.x-card','Suggested for you');await click('.x-btn','Next');
-    await expect('Pick your AI');await click('.x-btn','Next');
+    await expect('Pick your AI');await expect('Works without AI');await click('.x-btn','Next');
     if(await has('Hook up your phone'))await click('.x-btn','Next');
     await expect('all set, Tester');await click('.x-btn','Start tracking');await W(500);
     await expect('Tester');});
@@ -419,6 +419,7 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     await p.click('[aria-label="Back to settings"]');await W(300);
     // switching to the free AI keeps the Claude key (it's stored on its own) and says so
     await click('.x-item','AI');await W(300);await click('.x-seg button','Free (Gemini)');await W(300);
+    await expect('Works without AI');await expect('Meal calories & macros');
     if(!(await p.$('[data-claude-kept]')))throw new Error('the Gemini page should say the Claude key is still saved');
     if(await p.evaluate(()=>localStorage.getItem('kv:anthropic_key'))!=='sk-ant-test')throw new Error('switching to Gemini wiped the Claude key');
     await click('.x-seg button','Claude');await W(300);await expect('Claude key added');

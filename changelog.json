@@ -23,6 +23,9 @@
     },
     {
       "text": "Tapping the live steps notification now opens the app on the Home page, closing whatever page was open."
+    },
+    {
+      "text": "The setup and Settings → AI now show, side by side, what needs the AI (reading meals, the coach, prescriptions) and what works without it (steps, walks, water, sleep, BP and sugar, and more)."
     }
   ],
   "releases": [

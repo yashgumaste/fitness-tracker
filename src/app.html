@@ -6343,7 +6343,8 @@ Reply with ONLY this JSON:
           <button className="x-btn ghost" onClick={()=>window.LMNative.openUrl('https://aistudio.google.com/apikey')}>Get a Gemini key ↗</button>
         </div>
         {usageBox}
-      </div></>);
+      </div>
+      <div className="x-eyebrow" style={{margin:'18px 4px 8px'}}>What the AI does</div><AiSplit/></>);
     return(<>
       <div className="x-card" style={{display:'flex',flexDirection:'column',gap:12}}>
         {providerSeg}
@@ -6370,6 +6371,7 @@ Reply with ONLY this JSON:
           </div>))}
         {usageBox}
       </div>
+      <div className="x-eyebrow" style={{margin:'18px 4px 8px'}}>What the AI does</div><AiSplit/>
     </>);
   }
   function renderDoctorSettings(){
@@ -7781,6 +7783,7 @@ Reply with ONLY this JSON:
       {d.provider==='claude'&&<>{lab('Claude API key')}
         <input className="x-field" type="password" autoComplete="off" spellCheck={false} placeholder="sk-ant-…" value={d.claudeKey} onChange={e=>set({claudeKey:e.target.value.trim()})} style={{fontFamily:'ui-monospace,monospace'}}/>
         <div className="x-sub" style={{marginTop:6}}>From platform.claude.com → API Keys. You can add it later in Settings → AI.</div></>}
+      {lab('What the AI does')}<AiSplit/>
     </>;
     if(page==='phone')body=<>
       <div className="x-card" style={{display:'flex',flexDirection:'column',gap:10}}>
@@ -8777,6 +8780,19 @@ function MadeInIndia({size=15,link=true,style}){
       onClick={e=>{if(window.LMNative?.openUrl){e.preventDefault();window.LMNative.openUrl('https://madewithloveinindia.org');}}}
       style={{color:'inherit',textDecoration:'none',fontWeight:800,fontSize:size,...style}}>{t}</a>
     :<span data-mwl="" style={{fontWeight:800,fontSize:size,...style}}>{t}</span>;
+}
+// What needs the AI and what works without it: shown in the setup and in Settings → AI.
+// KEEP THIS UP TO DATE: every new feature goes in one of the two lists (see CLAUDE.md).
+const AI_FEATURES={
+  ai:[['🍽️','Meal calories & macros from what you type'],['🧠','Ask the coach: day review & tomorrow’s plan'],['🥗','What to eat next'],['📈','Weekly coaching'],
+    ['📄','Reading prescriptions & reports'],['🩺','Health notes on meals'],['🏁','Finding a race by its name']],
+  free:[['👟','Steps, charts & widgets'],['🚶','Walks, hikes & race mode'],['🏋️','Walk training cues & workouts'],['💧','Water, sleep, weight & feelings'],
+    ['🩸','BP, sugar & health conditions'],['🔥','Calories burned, In & out, trends'],['🏆','Celebrations, reminders & backup']]};
+function AiSplit(){
+  const col=(title,tone,list)=><div style={{flex:'1 1 150px',minWidth:0,display:'flex',flexDirection:'column',gap:6,padding:'12px 14px',borderRadius:22,background:`var(--${tone}-c)`,color:`var(--on-${tone}-c)`}}>
+    <b style={{fontSize:14.5,color:'var(--fg)'}}>{title}</b>
+    {list.map(([e,t])=><div key={t} style={{display:'flex',gap:8,fontSize:13,lineHeight:1.35,fontWeight:650}}><span style={{width:18,textAlign:'center',flex:'none'}}>{e}</span><span>{t}</span></div>)}</div>;
+  return(<div data-ai-split="" style={{display:'flex',gap:8,flexWrap:'wrap'}}>{col('✨ Needs AI','violet',AI_FEATURES.ai)}{col('✓ Works without AI','mint',AI_FEATURES.free)}</div>);
 }
 // short step counts for bar labels: 950, 1.2k, 12k
 const kfmt=v=>v>=1e6?(v/1e6).toFixed(1).replace(/\.0$/,'')+'M':v>=1000?(v/1000).toFixed(v>=10000?0:1).replace(/\.0$/,'')+'k':String(Math.round(v));
