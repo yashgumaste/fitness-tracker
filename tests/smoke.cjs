@@ -537,7 +537,11 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
   await step('Colour picker',async()=>{await tab(4);await click('.x-item','Look & feel');await expect('Cloth-like scrolling');await expect('Springiness');await click('.x-btn','Make your own colour');for(const m of ['RGB','HSV','Hex'])await click('.x-seg button',m);await close();});
   await step('Update check',async()=>{await p.evaluate(()=>{window.LMNative.installSource=async()=>({installedAt:Date.parse('2026-11-01T10:00:00+05:30'),updatedAt:Date.parse('2026-11-09T01:58:00+05:30'),
       installer:'com.google.android.packageinstaller',initiator:'dev.imranr.obtainium',initiatorName:'Obtainium'});});
-    await tab(4);await p.click('[aria-label="Back to settings"]').catch(()=>{});await W();await click('.x-item','About & updates');await click('.x-btn','Check for updates');await W(500);
+    await tab(4);await p.click('[aria-label="Back to settings"]').catch(()=>{});await W();await click('.x-item','About & updates');
+    // the Google Play build has no updater of its own: Play updates it
+    if(await p.evaluate(()=>window.LMNative.store==='play')){await expect('Updates come from Google Play');if(await has('Check for updates'))throw new Error('the Play build must not have its own updater');
+      await p.click('[aria-label="Back to settings"]');await W();return;}
+    await click('.x-btn','Check for updates');await W(500);
     await expect('Last updated:');await expect('Obtainium (dev.imranr.obtainium)');await expect('Android’s installer');
     await expect('Version 99.1');await expect('Faster logging');await expect('Download & install');await expect('Previous versions');await expect('1.12');
     // the download bar's wave keeps flowing while it downloads
