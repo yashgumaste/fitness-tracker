@@ -49,6 +49,9 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
       if(/api\.github\.com/.test(String(u)))return{ok:true,status:200,json:async()=>({tag_name:'v99.1',html_url:'https://github.com/x/releases/v99.1',body:'**What\'s new**\n- Faster logging\n- Brighter charts',assets:[{name:'FitnessTracker-99.1.apk',browser_download_url:'https://github.com/x/FitnessTracker-99.1.apk'}]})};
       const body=o&&o.body?String(o.body):'';gem=/generativelanguage/.test(String(u));window.__aiCalls.push(String(u));(window.__aiBodies=window.__aiBodies||[]).push(body);
       // Google's "high demand" answer, for one model
+      // a model whose daily allowance is used up
+      if(window.__usedUpModel&&String(u).includes('/models/'+window.__usedUpModel+':'))return{ok:false,status:429,
+        text:async()=>JSON.stringify({error:{message:'You exceeded your current quota.'}}),json:async()=>({}),clone(){return this;}};
       if(window.__busyModel&&String(u).includes('/models/'+window.__busyModel+':'))return{ok:false,status:503,
         text:async()=>JSON.stringify({error:{message:'This model is currently experiencing high demand.'}}),json:async()=>({}),clone(){return this;}};
       if(/Split each meal/.test(body))return reply('[]');
@@ -533,6 +536,13 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     const c=await p.evaluate(()=>window.__aiCalls);await p.evaluate(()=>{window.__busyModel=null;});
     if(c.filter(u=>/gemini-flash-latest/.test(u)).length<3||!c.some(u=>/flash-lite/.test(u)))throw new Error('calls: '+c.join(' | '));
     if(await p.evaluate(()=>/Couldn’t get the coach/.test(document.body.innerText)))throw new Error('the review should have come through');
+    await p.click('.dock-pill.bar [aria-label=Back]');await W();});
+  await step('Free AI used up for the day: the coach switches to the lighter model',async()=>{
+    await p.evaluate(()=>{window.__usedUpModel='gemini-flash-latest';window.__aiCalls=[];window.__lmLogOpen('coach');});await W(800);
+    await p.click('[aria-label="Get a fresh review"]');await p.waitForTimeout(3000);
+    const c=await p.evaluate(()=>window.__aiCalls);await p.evaluate(()=>{window.__usedUpModel=null;});
+    if(c.filter(u=>/gemini-flash-latest/.test(u)).length!==1||!c.some(u=>/flash-lite/.test(u)))throw new Error('calls: '+c.join(' | '));
+    if(await p.evaluate(()=>/Couldn’t get the coach|used up its allowance/.test(document.body.innerText)))throw new Error('the review should have come through');
     await p.click('.dock-pill.bar [aria-label=Back]');await W();});
   await step('Free AI used by default',async()=>{const c=await p.evaluate(()=>window.__aiCalls);if(!c.some(u=>/generativelanguage/.test(u)))throw new Error('AI did not go to Gemini: '+c.join(','));});
   await step('Colour picker',async()=>{await tab(4);await click('.x-item','Look & feel');await expect('Cloth-like scrolling');await expect('Springiness');await click('.x-btn','Make your own colour');for(const m of ['RGB','HSV','Hex'])await click('.x-seg button',m);await close();});

@@ -94,8 +94,10 @@
     let r;
     const once=async()=>{let x;try{x=await send({thinkingLevel:'low'});}catch(e){throw new Error('No internet connection — try again');}
       if(x.status===400)x=await sendLeast();return x;};
+    // busy: wait and try again, then the other model; used up for the day (429): straight to the other model, which
+    // has its own allowance (the free coach model allows only about 20 a day for everyone together)
     outer:for(const m of order){model=m;
-      for(const pause of [0,1500,4000]){if(pause)await wait(pause);r=await once();if(!busy(r.status))break outer;}}
+      for(const pause of [0,1500,4000]){if(pause)await wait(pause);r=await once();if(r.status===429)continue outer;if(!busy(r.status))break outer;}}
     if(!r.ok){
       if(busy(r.status))throw new Error('Google’s free AI is very busy right now — try again in a few minutes, or switch to Claude in Settings → AI');
       const t=await r.text();let msg=t.slice(0,160);try{msg=JSON.parse(t).error.message;}catch(_){}

@@ -101,6 +101,12 @@
       "sub": "One icon style, made for light and dark",
       "text": "Every emoji the app used as an icon is now a Material icon, the same set Android uses, in the rounded style of Material 3 Expressive: in Settings, the + menu, buttons, pills, health conditions, symptoms, exercises, drinks and meals. They take your theme’s colours, so they look right in light and dark mode, with a slightly lighter line in dark mode to cut glare. The selected tab on the island shows a filled icon. The coach now picks each meal’s icon from foods that have one.",
       "where": "home"
+    },
+    {
+      "icon": "psychology",
+      "title": "The coach always answers",
+      "sub": "Even when the free AI’s daily limit is used up",
+      "text": "The free AI’s coach model allows only a small number of reviews a day, shared by everyone, so by evening the coach often said “used up its allowance”. Now it switches to the lighter free model instead, so you still get your review."
     }
   ],
   "releases": [
