@@ -229,6 +229,8 @@ object Logs {
                 when (open) {
                     "walk" -> addAction(0, "🚶 Start walk", openApp(c, "walk"))
                     "coach" -> addAction(0, "🧠 Get my plan", openApp(c, "coach"))
+                    "bp" -> addAction(0, "🩺 Log BP", openApp(c, "bp"))
+                    "sugar" -> addAction(0, "🩸 Log sugar", openApp(c, "sugar"))
                     else -> addAction(0, "👍 Got it", action(c, o, "skip"))
                 }
             }

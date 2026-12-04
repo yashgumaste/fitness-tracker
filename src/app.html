@@ -722,6 +722,19 @@ input.m3-input{border-radius:999px;}
 @media (prefers-reduced-motion:reduce){.lm-rise{animation:none}::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}}
 /* press feedback: corners morph (and a shade), the M3 Expressive way */
 button.x-card{transition:border-radius .3s var(--spring)!important}
+/* celebration: confetti bursts out and falls, the trophy pops in on a slowly turning sunny shape */
+.lm-cheer{position:fixed;inset:0;z-index:9000;display:grid;place-items:center;background:rgba(0,0,0,.74);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);animation:lm-cheer-fade .25s ease both}
+@keyframes lm-cheer-fade{from{opacity:0}to{opacity:1}}
+.lm-cheer-burst{position:absolute;left:50%;top:38%;width:0;height:0;pointer-events:none;z-index:2}
+.lm-cheer-burst i{position:absolute;left:0;top:0;opacity:0;animation:lm-conf 2.1s cubic-bezier(.2,.65,.35,1) both}
+@keyframes lm-conf{0%{transform:translate(0,0) rotate(0) scale(.4);opacity:0}6%{opacity:1}42%{transform:translate(var(--dx),var(--dy)) rotate(calc(var(--rot)*.45)) scale(1);opacity:1}100%{transform:translate(calc(var(--dx)*1.18),calc(var(--dy) + var(--fall))) rotate(var(--rot)) scale(.85);opacity:0}}
+.lm-cheer-card{position:relative;width:calc(100% - 40px);max-width:360px;background:var(--s1);border-radius:40px;padding:26px 22px 22px;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,.45);animation:lm-cheer-in .65s cubic-bezier(.34,1.56,.64,1) both}
+@keyframes lm-cheer-in{0%{transform:scale(.55) translateY(50px);opacity:0}100%{transform:none;opacity:1}}
+.lm-cheer-spin{animation:lm-cheer-turn 16s linear infinite}
+@keyframes lm-cheer-turn{to{transform:rotate(360deg)}}
+.lm-cheer-pop{animation:lm-cheer-pop .95s cubic-bezier(.34,1.9,.5,1) .12s both}
+@keyframes lm-cheer-pop{0%{transform:scale(.15) rotate(-30deg)}100%{transform:none}}
+@media (prefers-reduced-motion:reduce){.lm-cheer-burst{display:none}.lm-cheer-spin,.lm-cheer-pop,.lm-cheer-card{animation:none!important}}
 .lm-hscroll{scrollbar-width:none;-webkit-overflow-scrolling:touch}.lm-hscroll::-webkit-scrollbar{display:none}
 button.x-card:active{border-radius:20px!important}
 .top-pill{transition:border-radius .3s var(--spring)}
@@ -850,6 +863,7 @@ button.x-item:active{border-radius:14px}
      Colours come from the last run (localStorage 'lm-boot'), since the app's settings aren't loaded yet. -->
 <div id="splash" style="position:fixed;inset:0;z-index:9999;transition:opacity .3s ease">
   <svg id="splash-logo" viewBox="0 0 24 24" aria-label="Fitness Tracker"><path fill-rule="evenodd" d="__LOGO_BODY__"/><path d="__LOGO_LEAF__"/></svg>
+  <div id="splash-mwl">Made with <span aria-label="Love">&hearts;</span> in India</div>
   <div id="splash-wave" aria-hidden="true"><div class="seg"><svg viewBox="0 0 96 12" width="96" height="12"><path d="M2 6q3-5 6 0t6 0t6 0t6 0t6 0t6 0t6 0t6 0t6 0t6 0t6 0t6 0t6 0t6 0t6 0t6 0"/></svg></div></div>
   <style>
     #splash{background:#000;--logo:#00FFFF}
@@ -862,6 +876,11 @@ button.x-item:active{border-radius:14px}
     #splash-wave .seg{position:absolute;left:0;top:0;width:56px;height:12px;overflow:hidden;border-radius:6px;will-change:transform;animation:splashRun 1.6s cubic-bezier(.45,.05,.35,1) infinite}
     #splash-wave svg{display:block;will-change:transform;animation:splashFlow .6s linear infinite}
     #splash-wave path{fill:none;stroke:var(--logo);stroke-width:4;stroke-linecap:round}
+    /* "Made with ♥ in India" (madewithloveinindia.org's wording and heart colour), low on the screen */
+    #splash-mwl{position:absolute;left:0;right:0;bottom:calc(56px + env(safe-area-inset-bottom));text-align:center;font:700 15px/1.2 system-ui,'Roboto Flex',sans-serif;letter-spacing:.2px;color:#fff;opacity:0;animation:splashMwl .35s ease .12s forwards}
+    #splash-mwl span{color:#f43f5e}
+    @media (prefers-color-scheme:light){#splash-mwl{color:#111}}
+    @keyframes splashMwl{to{opacity:.82}}
     @keyframes splashIn{to{opacity:1}}
     @keyframes splashRun{from{transform:translateX(-56px)}to{transform:translateX(128px)}}
     @keyframes splashFlow{from{transform:translateX(-12px)}to{transform:translateX(0)}}
@@ -933,6 +952,8 @@ const WALK_KEY='lm-walk-v1';
 // Walk-type cardio in the plan (treadmill / incline / easy walks). A logged paced walk counts for these; sprints don't.
 const isWalkCardio=ex=>ex&&ex.unit==='min'&&/walk|treadmill/i.test(ex.name)&&!/sprint/i.test(ex.name);
 const WATER_KEY='lm-water-v1';  // {date:[{ts,ml}]}
+const VITALS_KEY='lm-vitals-v1'; // {date:[{id,t,k:'bp',sys,dia,pulse,note}|{id,t,k:'sugar',mg,when,note}]}
+const RX_KEY='lm-rx-v1';         // [{id,at,name,mime,thumb (small JPEG data URL),sum (what the AI read),use}]
 const WATER_GOAL={ml:3000};
 const DRINKS=[['☕','Cup',150],['🥛','Glass',250],['🍶','Bottle',500],['🧴','Big bottle',750],['💧','1 litre',1000]];
 const fmtL=ml=>ml>=1000?(ml/1000).toFixed(ml%1000?2:0).replace(/0$/,'').replace(/\.$/,'')+' L':ml+' ml';
@@ -1072,6 +1093,64 @@ function detectWalks(b){
   }
   return out;
 }
+// Step records, like Samsung Health's "Most steps in 30 days": for each stretch you have enough history for, the best
+// day in it (before today); -1 = your best ever (everything tracked, once that's a month or more). Today beats one
+// when its steps are higher (and at least 3,000). Listed smallest first, so the last one beaten is the biggest.
+const REC_DAYS=[14,30,60,90,180,365];
+function stepRecords(stepsOn,today){
+  let first=0,mx=0;const upTo=[];
+  for(let i=1;i<=400;i++){const v=stepsOn(calAddDays(today,-i));if(v>0)first=i;if(v>mx)mx=v;upTo[i]=mx;}
+  const out=REC_DAYS.filter(n=>first>=n).map(n=>[n,upTo[n]]);
+  if(first>=30&&first<400&&(!out.length||first>out[out.length-1][0]))out.push([-1,upTo[first]]);
+  return out;}
+const recBeaten=(steps,recs)=>{let b=null;for(const r of recs)if(steps>r[1]&&steps>=3000)b=r;return b;};
+const recRank=d=>!d?0:d<0?1e5:d;
+const recName=d=>d<0?'Your most steps ever':d>=365?'Most steps in a year':`Most steps in ${d} days`;
+// ── Health: conditions, BP and blood sugar, the doctor's advice ──
+const CONDITIONS=[['bp','🩺','High BP'],['diabetes','🩸','Diabetes'],['prediabetes','🍬','Pre-diabetes'],['cholesterol','🧈','High cholesterol'],
+  ['fattyliver','🫗','Fatty liver'],['heart','🫀','Heart condition / abnormal stress test (TMT)'],['thyroid','🦋','Thyroid'],['pcos','🌸','PCOS / PCOD'],
+  ['kidney','🫘','Kidney condition'],['acidity','🔥','Acidity / GERD'],['joints','🦵','Knee or joint pain'],['asthma','🌬️','Asthma'],['uricacid','💎','High uric acid / gout']];
+const condName=id=>(CONDITIONS.find(c=>c[0]===id)||[0,0,id])[2];
+const SUGAR_WHEN=[['fasting','Fasting'],['before','Before a meal'],['after','2 h after a meal'],['random','Random'],['bedtime','Bedtime']];
+const sugarWhenName=w=>(SUGAR_WHEN.find(x=>x[0]===w)||[0,'Random'])[1];
+// an id that's new even for two things saved in the same millisecond
+let _uid=0;const uid=()=>{_uid=Math.max(_uid+1,Date.now()*100);return _uid;};
+const HEALTH_DEF={conds:[],other:'',jogOk:false,fluidMl:'',foodsMore:'',foodsAvoid:'',foodsBy:'doctor',
+  targets:{bp:{sys:130,dia:80},sugar:{fasting:[80,130],after:180}},
+  track:{bp:{freq:'off',times:['08:00','20:00']},sugar:{freq:'off',times:['07:30','14:30']}}};
+// BP bands (ACC/AHA 2017): normal, elevated, stage 1, stage 2, crisis; low under 90/60
+function bpBand(sys,dia){
+  if(sys>=180||dia>=120)return{k:'crisis',label:'Very high',tone:'err'};
+  if(sys>=140||dia>=90)return{k:'s2',label:'High (stage 2)',tone:'err'};
+  if(sys>=130||dia>=80)return{k:'s1',label:'High (stage 1)',tone:'amber'};
+  if(sys>=120)return{k:'elev',label:'Elevated',tone:'amber'};
+  if(sys<90||dia<60)return{k:'low',label:'Low',tone:'amber'};
+  return{k:'ok',label:'Normal',tone:'mint'};}
+// blood sugar (mg/dL) against your targets: fasting / before a meal, 2 h after a meal; under 70 is low anywhere
+function sugarBand(mg,when,t,diab){
+  t=t||HEALTH_DEF.targets.sugar;
+  if(mg<70)return{k:'low',label:'Low',tone:'err'};
+  if(mg>=300)return{k:'vhigh',label:'Very high',tone:'err'};
+  const pre=when==='fasting'||when==='before',hi=pre?(+t.fasting?.[1]||130):when==='after'?(+t.after||180):(diab?180:140),lo=pre?(+t.fasting?.[0]||80):70;
+  if(mg>hi)return{k:'high',label:'Above target',tone:'amber'};
+  if(mg<lo)return{k:'lowish',label:'Below target',tone:'amber'};
+  return{k:'ok',label:'In range',tone:'mint'};}
+// What the app does about your conditions: which foods to flag, jogs, water. The coach is told all of it too.
+function healthGuide(h){
+  const c=new Set(h.conds||[]),has=(...k)=>k.some(x=>c.has(x));
+  const flags={sugary:has('diabetes','prediabetes','pcos','fattyliver'),fried:has('fattyliver','cholesterol','heart','acidity'),salty:has('bp','heart','kidney')};
+  const gentle=has('heart')&&!h.jogOk,noJog=gentle||(has('joints')&&!h.jogOk);
+  const fluidMl=+h.fluidMl>0?+h.fluidMl:null;
+  const L=ml=>ml>=1000?(ml/1000).toFixed(1).replace(/\.0$/,'')+' L':ml+' ml';
+  const water=fluidMl?`Your doctor’s limit is ${L(fluidMl)} a day: water reminders and the coach stay under it.`
+    :has('kidney','heart')?'With a heart or kidney condition, how much to drink can need a limit. Ask your doctor, and add it here if there is one.'
+    :has('diabetes','prediabetes','uricacid')?'Plenty of plain water (about 3 L) helps with sugar and uric acid; skip juices and sweet drinks.':null;
+  const jog=gentle?'Walks only, at a steady brisk pace: no jogs or pushes until your doctor says jogging is fine.'
+    :has('joints')&&!h.jogOk?'Walks without jogs, easy on the knees. Turn jogs back on when your doctor or physio says it’s fine.'
+    :has('asthma')?'A longer warm-up before jogs, and keep your inhaler handy.'
+    :has('bp','diabetes','prediabetes','cholesterol','fattyliver')?'Brisk walks most days, and a walk after meals: both bring sugar, BP and liver fat down.':null;
+  const food=[flags.sugary&&'sweets, sugary drinks and refined carbs (white rice, maida)',flags.fried&&'fried and oily food',flags.salty&&'salty food (pickle, papad, namkeen, chips)'].filter(Boolean);
+  return{flags,gentle,noJog,fluidMl,water,jog,food,any:c.size>0||!!(h.other||'').trim()};}
 // Steps minute by minute (Health Connect), kept sparse in the day's entry: m=[[minute of day, steps], …]
 function minArr(ent){if(!ent||!Array.isArray(ent.m))return null;const a=new Array(1440).fill(0);for(const [i,v] of ent.m)if(i>=0&&i<1440)a[i]=+v||0;return a;}
 // Short runs in everyday steps: minutes at running cadence (135+ steps a minute; brisk walking stays under ~130),
@@ -1997,6 +2076,7 @@ function calcCal(exId,sets,reps){
 /* ═══════════════════════════════════════════════════════════
    DIET AI PROMPT
 ═══════════════════════════════════════════════════════════ */
+const HEALTH_BRIEF={text:''};   // the person's conditions and the doctor's food advice, for the meal reading below
 function buildMacroPrompt(mealType,food){
   return `You are a precise Indian food nutritionist. Estimate macros accurately.
 
@@ -2024,8 +2104,12 @@ If the meal contains ONLY items NOT on this list (e.g. roti, chapati, phulka, ri
 
 Meal: ${mealType}: "${food}"
 
+${HEALTH_BRIEF.text?`HEALTH: this person has ${HEALTH_BRIEF.text}. Put one short line in "health_note" (max 16 words) on how this meal suits that, e.g. what to go easy on or what was a good choice; "" if nothing to say.
+
+`:''}FLAGS: "sugary" = sweets, sugar, jaggery, sweet drinks, juice or a big serving of refined carbs (maida, white bread, a big plate of white rice); "fried" = deep-fried or very oily; "salty" = pickle, papad, namkeen, chips, instant noodles or other very salty or processed food.
+
 Reply ONLY with JSON:
-{"emoji":"<1 emoji>","carbHeavy":<true if carb-dominant>,"gasRisk":<true ONLY if a food from the gas-risk list above is genuinely present in real quantity, false otherwise>,"proteinScore":"high"|"medium"|"low","note":"<12 words max>","items":[{"name":"<food>","calories":<n>,"protein":<n>,"carbs":<n>,"fat":<n>,"gasRisk":<true ONLY for this specific item if it is itself a gas-causing food — cabbage/cauliflower/broccoli/rajma/chickpeas/sabudana/large dal; false for chapati/roti/rice/eggs/paneer/dahi/chaas/chicken/regular vegetables>}]}`;
+{"emoji":"<1 emoji>","sugary":<bool>,"fried":<bool>,"salty":<bool>,"health_note":"<as above, or \"\">","carbHeavy":<true if carb-dominant>,"gasRisk":<true ONLY if a food from the gas-risk list above is genuinely present in real quantity, false otherwise>,"proteinScore":"high"|"medium"|"low","note":"<12 words max>","items":[{"name":"<food>","calories":<n>,"protein":<n>,"carbs":<n>,"fat":<n>,"gasRisk":<true ONLY for this specific item if it is itself a gas-causing food — cabbage/cauliflower/broccoli/rajma/chickpeas/sabudana/large dal; false for chapati/roti/rice/eggs/paneer/dahi/chaas/chicken/regular vegetables>}]}`;
 }
 
 /* ═══════════════════════════════════════════════════════════
@@ -2293,8 +2377,10 @@ function App(){
   const [symptomLog,setSymptomLog]=useState({});
   const [sleepLog,setSleepLog]=useState({}); // see SLEEP_KEY
   const [waterLog,setWaterLog]=useState({}); // see WATER_KEY
+  const [vitals,setVitals]=useState({});     // see VITALS_KEY
+  const [rxList,setRxList]=useState([]);     // see RX_KEY
   const [tracks,setTracks]=useState({});      // walks recorded with Start/Finish (GPS)
-  window.__lmTest={addTrack:t=>setTracks(p=>({...p,[t.id]:t})),dropTrack:id=>setTracks(p=>{const n={...p};delete n[id];return n;}),moveDay:d=>moveDay(d),setRace:r=>setPrefs(p=>({...p,race:r})),minutes:r=>mergeMinutes(r)};   // for the tests
+  window.__lmTest={addTrack:t=>setTracks(p=>({...p,[t.id]:t})),dropTrack:id=>setTracks(p=>{const n={...p};delete n[id];return n;}),moveDay:d=>moveDay(d),setRace:r=>setPrefs(p=>({...p,race:r})),minutes:r=>mergeMinutes(r),health:f=>setHealth(f)};   // for the tests
   const [stepsLog,setStepsLog]=useState({});  // {date:{b:[144 ten-minute step counts],at}} from Health Connect
   const [walkLog,setWalkLog]=useState({});   // {date:{morning:{from,to,steps,km},night:{…},dayTotal}}
   function deleteWalk(date,slot){ // slot=null → whole-day phone steps
@@ -2382,6 +2468,8 @@ function App(){
         if(rst)setStepsLog(JSON.parse(rst));
         const rtr=localStorage.getItem(TRACKS_KEY);
         if(rtr)setTracks(JSON.parse(rtr));
+        const rvi=localStorage.getItem(VITALS_KEY);if(rvi)setVitals(JSON.parse(rvi));
+        const rrx=localStorage.getItem(RX_KEY);if(rrx)setRxList(JSON.parse(rrx));
         const rp=localStorage.getItem(PREFS_KEY);
         if(rp)setPrefs(p=>({...p,...JSON.parse(rp)}));
       }catch(_){}
@@ -2424,6 +2512,7 @@ function App(){
           if(dwa)setWaterLog(JSON.parse(dwa));
           if(dst)setStepsLog(JSON.parse(dst));
           if(dtr)setTracks(JSON.parse(dtr));
+          {const [vi,rx]=await Promise.all([read(VITALS_KEY),read(RX_KEY)]);if(vi)setVitals(JSON.parse(vi));if(rx)setRxList(JSON.parse(rx));}
           if(dp)setPrefs(p=>({...p,...JSON.parse(dp)}));
           // If any cloud read failed, don't write to the cloud this session — a partial load must never overwrite saved data
           if(readFailed){dbRef.current=null;showToast('⚠ Could not read some saved data — new changes will not overwrite it','var(--warn)');}
@@ -2444,6 +2533,8 @@ function App(){
   useEffect(()=>{if(storageReady)scheduleSave(TRACKS_KEY,tracks);},[tracks,storageReady]);
   useEffect(()=>{if(storageReady)scheduleSave(SLEEP_KEY,sleepLog);},[sleepLog,storageReady]);
   useEffect(()=>{if(storageReady)scheduleSave(WATER_KEY,waterLog);},[waterLog,storageReady]);
+  useEffect(()=>{if(storageReady)scheduleSave(VITALS_KEY,vitals);},[vitals,storageReady]);
+  useEffect(()=>{if(storageReady)scheduleSave(RX_KEY,rxList);},[rxList,storageReady]);
   useEffect(()=>{if(storageReady)scheduleSave(PREFS_KEY,prefs);},[prefs,storageReady]);
   function patchWalk(date,slot,patch){
     setWalkLog(p=>{const day=p[date]||{};
@@ -2478,6 +2569,7 @@ function App(){
   {const G={...DEFAULT_GOALS,...(prefs.goals||{})};
     GOALS.calories.min=+G.calMin;GOALS.calories.max=+G.calMax;GOALS.protein.target=+G.protein;
     WALK_GOAL.day=+G.steps;WALK_GOAL.steps=+G.walkSteps;WALK_GOAL.km=+G.walkKm;WALK_GOAL.min=+G.walkMin;WATER_GOAL.ml=+G.water||3000;
+    {const h=prefs.health||{};if(+h.fluidMl>0)WATER_GOAL.ml=Math.min(WATER_GOAL.ml,+h.fluidMl);}
     KM_PER_STEP=WALK_GOAL.km/WALK_GOAL.steps;
     // the race changes today's targets: no calorie deficit while carb-loading, on race day and the 2 days after;
     // more carbs (a bit less fat) on the carb-load days; fewer steps the day before and while recovering
@@ -2685,6 +2777,7 @@ function App(){
       if(!items.length)throw new Error('no foods found');
       const sum=k=>items.reduce((s,it)=>s+(parseFloat(it[k])||0),0)||null;
       const upd={items,emoji:parsed.emoji||'🍽️',carbHeavy:!!parsed.carbHeavy,gasRisk:!!parsed.gasRisk,proteinScore:parsed.proteinScore||'low',
+        sugary:!!parsed.sugary,fried:!!parsed.fried,salty:!!parsed.salty,health_note:parsed.health_note||'',
         note:parsed.note||'',protein:sum('protein'),calories:sum('calories'),carbs:sum('carbs'),fat:sum('fat'),pending:false,macroErr:false};
       setDietEntries(p=>p.map(en=>en.id===entry.id?{...en,...upd}:en));
       if(upd.carbHeavy)showToast('⚠ Carb-heavy meal','var(--warn)');
@@ -2918,7 +3011,7 @@ function App(){
   // One export containing everything: meals, workouts, weight, feelings, body measurements
   function buildExport(){
     return JSON.stringify({version:3,exportedAt:new Date().toISOString(),
-      dietEntries,fitLogs,weightLog,symptomLog,bodyMeasure,walkLog,sleepLog,waterLog,prefs});
+      dietEntries,fitLogs,weightLog,symptomLog,bodyMeasure,walkLog,sleepLog,waterLog,vitals,rx:rxList,prefs});
   }
   // Copy text: modern clipboard API first, then the older execCommand fallback
   function legacyCopy(t){
@@ -2975,6 +3068,8 @@ function App(){
     if(walks){const nd=Object.keys(walks).filter(k=>!walkLog[k]);if(nd.length)setWalkLog(p=>({...walks,...p}));}
     if(sleeps&&typeof sleeps==='object')setSleepLog(p=>({...sleeps,...p}));
     if(waters&&typeof waters==='object')setWaterLog(p=>({...waters,...p}));
+    if(data&&data.vitals&&typeof data.vitals==='object')setVitals(p=>{const n={...p};for(const [d,a] of Object.entries(data.vitals)){if(!Array.isArray(a))continue;const ids=new Set((n[d]||[]).map(x=>x.id));n[d]=[...(n[d]||[]),...a.filter(x=>x&&!ids.has(x.id))];}return n;});
+    if(data&&Array.isArray(data.rx))setRxList(p=>{const ids=new Set(p.map(x=>x.id));return[...p,...data.rx.filter(x=>x&&!ids.has(x.id))];});
     if(!diet&&!fit&&!weight&&!syms&&!body&&!walks&&!sleeps&&!waters){showToast('⚠ Unrecognised format','var(--danger)');return;}
 
     const parts=[];
@@ -3089,7 +3184,7 @@ function App(){
 
       const prompt=`You are a health coach reviewing one whole day (${date}${isT?`, today; it is now ${fmtTime(Date.now())} and the day is not over`:''}): food, walks, workout, sleep, water and how they felt. Be specific, direct and practical; name actual foods and numbers. Only mention things that were actually logged.
 
-USER CONTEXT:
+${healthCtx()?healthCtx()+'\n\n':''}USER CONTEXT:
 - Goal: ${{lose:'Fat loss',maintain:'Maintain weight, get fitter',gain:'Build muscle'}[profile.goal]||'Fat loss'}${currentBF?`, ${currentBF}% → ${BF_GOAL[0]}-${BF_GOAL[1]}% body fat`:''}${bmiNow?`, BMI ${bmiNow}`:''}${profile.targetKg?`, goal weight ${profile.targetKg} kg`:targetWeightAt18?`, ${targetWeightAt24}-${targetWeightAt18} kg target`:''}${profile.gender?`, ${profile.gender==='female'?'woman':profile.gender==='male'?'man':'adult'}`:''}${bodySaved?`, age ${bodyMeasure.age}`:''}${latestWeight?`, weight ${latestWeight.w} kg`:''}
 - Daily targets: ${GOALS.calories.min}-${GOALS.calories.max} kcal, ${GOALS.protein.target} g protein, ${fmtN(WALK_GOAL.day)} steps, ${fmtL(WATER_GOAL.ml)} water, sleep 7-9 h
 - Indian diet (rotis, dal, sabji, dahi, paneer, etc.)${raceCtx(date,...(wantPlan?[planDay]:[]))?'\n'+raceCtx(date,...(wantPlan?[planDay]:[])):''}
@@ -3240,7 +3335,7 @@ ${wantPlan?'"keep" has 0-2 items: only habits that really were good that day. If
       const startW=wh.length>0?wh[0].w:null,curW=wh.length>0?wh[wh.length-1].w:null;
 
       const prompt=`You are a blunt, expert personal trainer and nutritionist. Give honest, accurate coaching based only on the data provided.
-
+${healthCtx()?'\n'+healthCtx()+'\n':''}
 USER PROFILE:
 - Goal: ${{lose:'Fat loss',maintain:'Maintain weight, get fitter',gain:'Build muscle'}[profile.goal]||'Fat loss'}${currentBF?` from ${currentBF}% → ${BF_GOAL[0]}-${BF_GOAL[1]}% body fat`:''}${bmiNow?`, BMI ${bmiNow}`:''}
 - Target weight: ${profile.targetKg?profile.targetKg+' kg':targetWeightAt18?targetWeightAt18+'–'+targetWeightAt24+' kg':'not set'} | Start: ${startW||'?'} kg | Current: ${curW||'?'} kg
@@ -3359,7 +3454,7 @@ Reply ONLY with valid JSON (no markdown):
   };
   const fmtN=n=>Math.round(n||0).toLocaleString('en-IN');
   const dayLabel=k=>k===TODAY?'Today':k===calAddDays(TODAY,-1)?'Yesterday':new Date(k+'T00:00:00').toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short'});
-  const KIND={meal:['var(--amber-c)','var(--amber)'],walk:['var(--mint-c)','var(--mint)'],rec:['var(--mint)','var(--bg)'],workout:['var(--pri-c)','var(--pri)'],weight:['var(--violet-c)','var(--violet)'],feel:['var(--pink-c)','var(--pink)'],sleep:['var(--night-c)','var(--night)'],nap:['var(--night-c)','var(--night)'],water:['var(--sky-c)','var(--sky)']};
+  const KIND={meal:['var(--amber-c)','var(--amber)'],walk:['var(--mint-c)','var(--mint)'],rec:['var(--mint)','var(--bg)'],workout:['var(--pri-c)','var(--pri)'],weight:['var(--violet-c)','var(--violet)'],feel:['var(--pink-c)','var(--pink)'],sleep:['var(--night-c)','var(--night)'],nap:['var(--night-c)','var(--night)'],water:['var(--sky-c)','var(--sky)'],vital:['var(--pink-c)','var(--pink)']};
 
   // Everything about a day's movement: walks found in the phone's steps + walks you added, all steps, distance and calories
   const moveCache=useRef({});
@@ -3468,7 +3563,7 @@ Reply ONLY with valid JSON (no markdown):
     const wt=(planFor(TODAY)||{}).walk_targets||null,ck={morning:'morning',lunch:'afternoon',evening:'afternoon',dinner:'night'}[slot];
     const coach=wt&&(wt[ck]||(slot==='evening'?wt.night:null))||null;
     const hurt=walkHurt(symptomLog,TODAY);
-    return{today:TODAY,coach,slot,we,indoor:indoorNow!=null?indoorNow:(row.n>=2&&row.indoor>=0.5),ateMin:ate,phase:racePhase(TODAY),race:RACE,base,prog:trainProg(),learned:row.n||0,hurt};
+    return{health:HG.noJog?{gentle:HG.gentle,why:HG.jog}:null,today:TODAY,coach,slot,we,indoor:indoorNow!=null?indoorNow:(row.n>=2&&row.indoor>=0.5),ateMin:ate,phase:racePhase(TODAY),race:RACE,base,prog:trainProg(),learned:row.n||0,hurt};
   }
   // the training card on the walk screen: this block, time left, what's next, and the cue for right now
   function renderTrainCard(r,now,running,sec){
@@ -3798,6 +3893,79 @@ Reply ONLY with valid JSON (no markdown):
     const tot=waterMl(day)+ml;if(!quiet)showToast(`💧 +${fmtL(ml)} · ${fmtL(tot)} of ${fmtL(WATER_GOAL.ml)}`,'var(--sky)');}
   function addWaterAt(ts,ml){const day=localDate(new Date(ts));setWaterLog(p=>{const ex=p[day]||[];if(ex.some(x=>x.ts===ts))return p;return {...p,[day]:[...ex,{ts,ml}]};});}
   // Everything logged on a day, in time order (meal times from logging; batch-logged meals use typical times)
+  // ── Health: conditions, the doctor's advice and prescriptions, BP and sugar readings ──
+  const health={...HEALTH_DEF,...(prefs.health||{}),targets:{...HEALTH_DEF.targets,...((prefs.health||{}).targets||{})},track:{...HEALTH_DEF.track,...((prefs.health||{}).track||{})}};
+  const setHealth=f=>setPrefs(p=>({...p,health:{...(p.health||{}),...(typeof f==='function'?f({...HEALTH_DEF,...(p.health||{})}):f)}}));
+  const HG=healthGuide(health);
+  const rxUsed=rxList.filter(r=>r.use!==false&&r.sum);
+  HEALTH_BRIEF.text=[health.conds.length&&health.conds.map(condName).join(', '),(health.other||'').trim(),
+    health.foodsAvoid.trim()&&`advice to avoid or limit: ${health.foodsAvoid.trim()}`,health.foodsMore.trim()&&`advice to have more: ${health.foodsMore.trim()}`].filter(Boolean).join('; ');
+  const vitalsOn=d=>(vitals[d]||[]).slice().sort((a,b)=>a.t-b.t);
+  const vitalsSince=days=>{const out=[];for(let i=days-1;i>=0;i--)out.push(...vitalsOn(calAddDays(TODAY,-i)));return out;};
+  const bpText=v=>`${v.sys}/${v.dia}`;
+  const healthCtx=()=>{
+    const L=[];
+    if(health.conds.length||health.other.trim())L.push(`- Conditions: ${[...health.conds.map(condName),health.other.trim()].filter(Boolean).join(', ')}`);
+    const by=health.foodsBy==='dietician'?'Their dietician':'Their doctor';
+    if(health.foodsMore.trim())L.push(`- ${by} says to have more of: ${health.foodsMore.trim()}`);
+    if(health.foodsAvoid.trim())L.push(`- ${by} says to avoid or limit: ${health.foodsAvoid.trim()}`);
+    if(HG.fluidMl)L.push(`- Fluid limit from the doctor: ${fmtL(HG.fluidMl)} a day in all. Never suggest drinking more.`);
+    if(HG.gentle)L.push('- Not cleared by the doctor for jogging: walks at a steady pace only, no jogs, sprints or hard pushes.');
+    else if(HG.noJog)L.push('- Knee or joint pain: low-impact only, no jogs or jumping.');
+    rxUsed.slice(0,3).forEach(r=>{const x=r.sum||{};const meds=(x.medicines||[]).map(m=>[m.name,m.dose,m.when].filter(Boolean).join(' ')).filter(Boolean);
+      const adv=Object.entries(x.advice||{}).filter(([,v])=>v&&String(v).trim()).map(([k,v])=>`${k}: ${v}`);
+      L.push(`- From a ${x.kind==='report'?'medical report':'prescription'}${x.date?` dated ${x.date}`:''}${x.doctor?` (${x.doctor})`:''}: ${[meds.length&&`medicines ${meds.join('; ')}`,(x.tests||[]).length&&`tests ${(x.tests||[]).map(t=>`${t.name} ${t.value||''}${t.unit?' '+t.unit:''}${t.flag?` (${t.flag})`:''}`).join('; ')}`,adv.length&&`advice ${adv.join('; ')}`,(x.foods_more||[]).length&&`foods to have ${x.foods_more.join(', ')}`,(x.foods_avoid||[]).length&&`foods to avoid ${x.foods_avoid.join(', ')}`].filter(Boolean).join('. ')}`);});
+    const wk=vitalsSince(7),bp=wk.filter(v=>v.k==='bp'),sg=wk.filter(v=>v.k==='sugar'),T=health.targets;
+    const avg=a=>Math.round(a.reduce((x,y)=>x+y,0)/a.length);
+    if(bp.length){const l=bp[bp.length-1];L.push(`- BP, last 7 days: ${bp.length} reading${bp.length>1?'s':''}, average ${avg(bp.map(v=>v.sys))}/${avg(bp.map(v=>v.dia))}, latest ${bpText(l)} (${bpBand(l.sys,l.dia).label}) on ${dateNice(localDate(new Date(l.t)))} ${fmtTime(l.t)}; target under ${T.bp.sys}/${T.bp.dia}`);}
+    if(sg.length){const g=w=>sg.filter(v=>w.includes(v.when));const f=g(['fasting','before']),a=g(['after']),o=g(['random','bedtime']);
+      L.push(`- Blood sugar, last 7 days (mg/dL): ${[f.length&&`fasting/before meals avg ${avg(f.map(v=>v.mg))} (${f.length})`,a.length&&`2 h after meals avg ${avg(a.map(v=>v.mg))} (${a.length})`,o.length&&`other ${o.map(v=>v.mg).join(', ')}`].filter(Boolean).join(', ')}; latest ${sg[sg.length-1].mg} (${sugarWhenName(sg[sg.length-1].when).toLowerCase()}); targets fasting ${T.sugar.fasting[0]}-${T.sugar.fasting[1]}, after meals under ${T.sugar.after}`);}
+    if(!L.length)return '';
+    return `HEALTH (from the person and their doctor; this comes before everything else, never go against it):
+${L.join('\n')}
+Health rules: follow the doctor's and dietician's advice over general targets; don't diagnose, and never suggest changing, stopping or timing medicines differently from the prescription. Name the foods that work against these conditions when they were eaten (${HG.food.length?HG.food.join('; '):'none flagged'}) and give a better swap. Suggest meals that suit the conditions (e.g. for sugar: protein and vegetables first, millets or whole grains, small portions of rice; for BP: less salt, more vegetables, fruit and dahi; for fatty liver or cholesterol: less fried food and sugar). If a reading is dangerous (BP 180/120 or more; sugar under 70 or 300 or more), say to contact a doctor now.`;};
+
+  // ── Prescriptions and reports: a photo or PDF the AI reads; what it found feeds the coach ──
+  const [rxBusy,setRxBusy]=useState(null),[rxAsk,setRxAsk]=useState(null),[rxOpen,setRxOpen]=useState(null),[rxDel,setRxDel]=useState(null),[docTime,setDocTime]=useState(null);
+  const fileData=f=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result));r.onerror=()=>rej(new Error('Couldn’t open that file'));r.readAsDataURL(f);});
+  const shrinkImg=(url,max,q)=>new Promise(res=>{const im=new Image();im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');
+    c.width=Math.max(1,Math.round(im.width*k));c.height=Math.max(1,Math.round(im.height*k));c.getContext('2d').drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',q));};im.onerror=()=>res(null);im.src=url;});
+  const RX_PROMPT=`Read this medical document: a doctor's prescription, or a medical report (blood test, lipid profile, HbA1c, stress test / TMT, scan). It may be handwritten, printed or both, in English or an Indian language. Read only what is there; never guess a medicine name or a value you can't read: put what is unclear in "unclear".
+Reply with ONLY this JSON:
+{"kind":"prescription"|"report"|"other","doctor":"<doctor's name, or null>","clinic":"<clinic or hospital, or null>","date":"<YYYY-MM-DD, or null>",
+"conditions":["<diagnoses or problems written, in plain words>"],
+"condition_ids":[<only ids from this list that the document shows: ${CONDITIONS.map(c=>`"${c[0]}" = ${c[2]}`).join(', ')}>],
+"medicines":[{"name":"<medicine>","dose":"<e.g. 500 mg, 1 tablet>","when":"<e.g. after breakfast and dinner>","days":"<for how long, or null>","for":"<what it's for in plain words, or null>"}],
+"tests":[{"name":"<test>","value":"<value>","unit":"<unit>","flag":"high"|"low"|"normal"|null}],
+"advice":{"diet":"<diet advice written on it, or null>","exercise":"<exercise advice, or null>","water":"<fluid advice, or null>","other":"<anything else, or null>"},
+"foods_more":["<foods it says to have more of>"],"foods_avoid":["<foods it says to avoid or limit>"],"fluid_limit_ml":<a daily fluid limit in ml if one is written, else null>,
+"follow_up":"<next visit or test, or null>","summary":"<2 short sentences in plain words: what this document says>","unclear":"<what couldn't be read, or null>"}`;
+  async function readRx(file){
+    if(!file)return;setRxAsk(null);
+    const mime=file.type||(/\.pdf$/i.test(file.name||'')?'application/pdf':'image/jpeg');
+    if(!/^image\/|^application\/pdf$/.test(mime)){showToast('Pick a photo or a PDF','var(--warn)');return;}
+    if(file.size>15e6){showToast('That file is too big (over 15 MB)','var(--warn)');return;}
+    setRxBusy({name:file.name||'photo'});
+    try{
+      const url=await fileData(file),pdf=mime==='application/pdf';
+      const big=pdf?url:(await shrinkImg(url,1800,.85))||url,thumb=pdf?null:await shrinkImg(url,720,.6);
+      const m=big.slice(5,big.indexOf(';')),data=big.slice(big.indexOf(',')+1);
+      const sum=JSON.parse(await callAI(RX_PROMPT,2200,'smart',true,{files:[{mime:m,data}]}));
+      const rx={id:uid(),at:Date.now(),name:file.name||'Prescription',mime,thumb,sum,use:true};
+      setRxList(p=>[rx,...p]);setRxOpen(rx.id);showToast('Read it ✓ Check what it found','var(--ok)');
+    }catch(e){showToast(e.message||'Couldn’t read it','var(--warn)');}
+    setRxBusy(null);
+  }
+  // on the shared free key, ask first: Google may use what's sent there
+  const pickRx=file=>{if(!file)return;if((window.LMNative?.provider?.()||'gemini')==='gemini'&&!aiState.gemKey)setRxAsk(file);else readRx(file);};
+  // what a document found, added to the health profile (only what isn't there yet)
+  const applyRx=rx=>{const x=rx.sum||{},ids=(x.condition_ids||[]).filter(id=>CONDITIONS.some(c=>c[0]===id));
+    const add=(cur,list)=>{const have=(cur||'').toLowerCase(),n=(list||[]).filter(f=>f&&!have.includes(String(f).toLowerCase()));return[(cur||'').trim(),n.join(', ')].filter(Boolean).join(', ');};
+    setHealth(h=>({conds:[...new Set([...(h.conds||[]),...ids])],foodsMore:add(h.foodsMore,x.foods_more),foodsAvoid:add(h.foodsAvoid,x.foods_avoid),
+      ...(+x.fluid_limit_ml>0&&!(+h.fluidMl>0)?{fluidMl:String(Math.round(+x.fluid_limit_ml))}:{})}));
+    setRxList(p=>p.map(r=>r.id===rx.id?{...r,applied:true}:r));showToast('Added to your health profile','var(--ok)');};
+
+  window.__lmHealthCtx=()=>healthCtx();   // for the tests
   function buildTimeline(day){
     const items=[];
     const at=(hm)=>new Date(day+'T'+hm+':00').getTime();
@@ -3831,6 +3999,9 @@ Reply ONLY with valid JSON (no markdown):
       items.push({kind:'rec',id:'rec',ts:rec.start,emoji:hk?'🥾':'🚶',title:`${rec.state==='paused'?'Paused':'Recording'} ${hk?'hike':'walk'} · now`,
         meta:[`${(recDist(rec).m/1000).toFixed(2)} km`,fmtDur((rec.movingMs||0)/1000),hk&&rec.gainM>=1?`↑ ${Math.round(rec.gainM)} m`:null,rec.steps?`${fmtN(rec.steps)} steps`:null].filter(Boolean).join(' · ')});}
     if(weightLog[day])items.push({kind:'weight',id:'wt',ts:at('07:30'),approx:true,emoji:'⚖️',title:`${weightLog[day]} kg`,meta:'Body weight'});
+    vitalsOn(day).forEach(v=>{const b=v.k==='bp'?bpBand(v.sys,v.dia):sugarBand(v.mg,v.when,health.targets.sugar,health.conds.includes('diabetes'));
+      items.push({kind:'vital',id:'v'+v.id,ts:v.t,entry:v,emoji:v.k==='bp'?'🩺':'🩸',title:v.k==='bp'?`BP ${bpText(v)} mmHg`:`Sugar ${v.mg} mg/dL`,
+        meta:[v.k==='sugar'?sugarWhenName(v.when):null,b.label,v.pulse?`pulse ${v.pulse}`:null,v.note||null].filter(Boolean).join(' · ')});});
     (symptomLog[day]||[]).forEach(e=>{const sx=SYMPTOMS.find(x=>x.id===e.id);
       const tods=todsOf(e),tod=todStart(e)&&tods.length?todLabel(tods):null;
       items.push({kind:'feel',id:'f'+e.ts,ts:tod?new Date(day+'T'+TOD_AT[tods.slice().sort((a,b)=>TOD_AT[a].localeCompare(TOD_AT[b]))[0]]+':00').getTime():e.since&&localDate(new Date(e.since))===day?e.since:e.ts,when:tod,entry:e,emoji:sx?.emoji||'😶',title:sx?.label||e.id,meta:(t=>!t||t===sx?.label?'Feeling':t)(symptomText(e,day).replace((sx?.label||'')+' ',''))});});
@@ -3878,6 +4049,8 @@ Reply ONLY with valid JSON (no markdown):
         else if(it.icon==='star')out.push({id,tone:'pink',icon:'⭐',text:'Keep it going',detail:d,snooze:true});
         else{const mt=MEAL_TYPES.find(m=>it.tag.endsWith('-'+m));out.push({id,tone:'sky',icon:mt?EM[mt]:'🧠',text:`Coach’s ${mt?mt.toLowerCase()+' ':''}tip`,detail:d,snooze:true});}
       }});
+    if(tab==='home'&&!stepsPage&&!actPage&&!energyPage&&!coachPage&&cheerDay.rec){const r=stepRecs.find(x=>x[0]===cheerDay.rec);
+      out.push({id:'steprec-'+TODAY,tone:'amber',icon:'🏅',text:recName(cheerDay.rec),tap:()=>setCheerShow({steps:todaySteps,goal:WALK_GOAL.day,goalNew:false,rec:r||[cheerDay.rec,0],at:Date.now()})});}
     if(tab==='home'&&!stepsPage&&!actPage&&!energyPage&&!coachPage&&update&&!updSkipped)out.push({id:'upd',tone:'pri',icon:'🎁',text:`Version ${update.latest} is out`,tap:()=>goSettings('app'),
       close:()=>{try{localStorage.setItem('lm-update-skip',update.latest);}catch(_){}setUpdate({...update});}});
     pagePills.forEach(p=>out.push({...p,close:p.close||(()=>hidePill(p.id,7*86400000))}));
@@ -3960,7 +4133,7 @@ Reply ONLY with valid JSON (no markdown):
   ═══════════════════════════════════════════════════════════════ */
   const dateNice=k=>new Date(k+'T00:00:00').toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short'});
   const dateLong=k=>new Date(k+'T00:00:00').toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long'});
-  const SHAPE_OF={meal:'cookie9',walk:'sunny',rec:'sunny',workout:'cookie6',weight:'cookie4',feel:'flower',sleep:'clover',nap:'clover',water:'cookie12'};
+  const SHAPE_OF={meal:'cookie9',walk:'sunny',rec:'sunny',workout:'cookie6',weight:'cookie4',feel:'flower',sleep:'clover',nap:'clover',water:'cookie12',vital:'cookie9'};
   // ── Calories burned in a day ──
   // Resting (Mifflin–St Jeor BMR; today only up to now), walks and everyday steps (moveDay: what moving adds on
   // top of resting), the workout (sets ≈ 1.5 min at ~4 MET, timed cardio ≈ 6 MET, resting not counted twice)
@@ -4304,8 +4477,23 @@ Reply ONLY with valid JSON (no markdown):
   // Today's and tomorrow's reminders, minus anything already logged (meals logged later in the day count too)
   // due=true: instead of what's coming, today's reminders whose time has passed (in the last few hours)
   // and whose thing still isn't done. These show as pills at the top of the app.
+  // BP / sugar reminders: at the times set in Health & doctor; skipped once that reading is in
+  function vitalItems(due){
+    const now=Date.now(),out=[];
+    for(const k of ['bp','sugar']){const tr=health.track[k]||{};if(!tr.freq||tr.freq==='off')continue;
+      const times=(tr.times||[]).slice(0,tr.freq==='twice'?2:1);
+      for(const day of due?[TODAY]:[TODAY,calAddDays(TODAY,1),calAddDays(TODAY,2)]){
+        if(tr.freq==='weekly'&&new Date(day+'T12:00:00').getDay()!==0)continue;   // weekly: Sundays
+        times.forEach((hm,i)=>{const at=new Date(day+'T'+hm+':00').getTime(),until=at+3*3600000;
+          if(vitalsOn(day).some(v=>v.k===k&&v.t>=at-60*60000&&v.t<=until))return;
+          if(due?!(at<=now&&now<until):at<=now+60000)return;
+          const sg=k==='sugar'?(i===0&&tr.freq!=='twice'?'':i===0?'Fasting: before you eat or drink anything but water. ':'2 hours after your meal. '):'';
+          out.push({at,kind:'nudge',tag:`${day}-${k}-${i}`,open:k,icon:'star',day,until,
+            title:k==='bp'?'🩺 Time to check your BP':'🩸 Time to check your sugar',
+            body:k==='bp'?'Sit quietly for 5 minutes, arm resting at heart level, then measure. Tap to log it.':`${sg}Tap to log the reading.`});});}}
+    return out;}
   function planLogItems(due=false){
-    if(!logCfg.on)return [];
+    if(!logCfg.on)return vitalItems(due).sort((a,b)=>a.at-b.at);
     const U=usualTimes(),now=Date.now(),out=[];
     const ok=(at,win=4*3600000)=>due?at<=now&&now-at<win:at>now+60000;
     for(const day of due?[TODAY]:[TODAY,calAddDays(TODAY,1)]){
@@ -4324,6 +4512,7 @@ Reply ONLY with valid JSON (no markdown):
         if(ok(at))out.push({at,kind:mt,day,...logMessage(mt,day,at)});});
       out.push(...planNudges(day,U,ms,we,logged,now,ok,due));
     }
+    out.push(...vitalItems(due));
     return out.sort((a,b)=>a.at-b.at);
   }
   // The coach's plan, as reminders 15 minutes before the usual time of each thing: what to eat before a meal,
@@ -4416,7 +4605,7 @@ Reply ONLY with valid JSON (no markdown):
   const pickBy=(seed,a)=>a[[...String(seed)].reduce((x,c)=>x*31+c.charCodeAt(0)>>>0,7)%a.length];
   const logSig=JSON.stringify([logCfg,TODAY,dietEntries.length,dietEntries.map(e=>e.mealType+e.timestamp).join().length,Object.keys(sleepLog).length,sleepLog[TODAY]?.wake,profile.name,
     fitLogs[TODAY]?._dayComplete,Math.round(moveDay(TODAY).steps/1000),Object.keys(tracks).length,
-    Object.entries(prefs.coach||{}).map(([d,r])=>d+(r&&r._at)).join(),moveDay(TODAY).walks.length,RACE&&[RACE.date,RACE.start,RACE.km]]);
+    Object.entries(prefs.coach||{}).map(([d,r])=>d+(r&&r._at)).join(),moveDay(TODAY).walks.length,RACE&&[RACE.date,RACE.start,RACE.km],health.track,(vitals[TODAY]||[]).length]);
   useEffect(()=>{
     if(!storageReady||!window.LMNative?.planLogs)return;
     let gone=false;
@@ -4439,6 +4628,8 @@ Reply ONLY with valid JSON (no markdown):
   logOpenRef.current=k=>{setTab('home');window.scrollTo(0,0);
     if(k==='bedtime'||k==='home')return;
     if(k==='update'){setTab('settings');setSettingsPage('app');return;}   // "Update ready" notification
+    if(k==='cheer'){setTab('home');openStepsPage(TODAY);setCheerTick(x=>x+1);return;}
+    if(k==='bp'||k==='sugar'){setTab('home');openVital(k,TODAY);return;}   // step goal / record notification   // "Update ready" notification
     if(k==='coach'){openCoach(TODAY,!(prefs.coach||{})[TODAY]);return;}
     if(k==='walk'){startRecording('walk');return;}
     // home-screen widgets: open their page
@@ -4480,7 +4671,7 @@ Reply ONLY with valid JSON (no markdown):
       proLeft:Math.max(0,Math.round(GOALS.protein.target-pro)),ahead,burned:b.total,nowM};
   }
   const rodN=storageReady?rodNumbers():null;
-  const rodSig=rodN?JSON.stringify([TODAY,(dietGrouped[TODAY]||[]).map(e=>e.mealType+Math.round(entryMacros(e).cal)).join(),rodN.lo,rodN.hi,rodN.ahead.map(a=>a.meal).join(),racePhase(TODAY),(symptomLog[TODAY]||[]).length]):'';
+  const rodSig=rodN?JSON.stringify([TODAY,(dietGrouped[TODAY]||[]).map(e=>e.mealType+Math.round(entryMacros(e).cal)).join(),rodN.lo,rodN.hi,rodN.ahead.map(a=>a.meal).join(),racePhase(TODAY),(symptomLog[TODAY]||[]).length,HEALTH_BRIEF.text,HG.fluidMl]):'';
   const rodCur=prefs.rod&&prefs.rod.date===TODAY?prefs.rod:null;
   async function fetchRod(){
     const n=rodNumbers(),sig=rodSig;if(!n.ahead.length||rodGo.current)return;
@@ -4491,7 +4682,7 @@ Reply ONLY with valid JSON (no markdown):
         return Object.entries(c).sort((a,b)=>b[1]-a[1]).slice(0,15).map(([k])=>k).join('; ');})();
       const plan=planFor(TODAY),syms=(symptomLog[TODAY]||[]).map(x=>symptomText(x,TODAY)).join(', ');
       const prompt=`Rest of today plan. You are a practical Indian nutrition coach. It is ${fmt12(m2hm(n.nowM))} on ${dateLong(TODAY)}. Say what to eat for the rest of today so the day ends inside the calorie target with protein covered.
-EATEN SO FAR (${n.eat} kcal, ${n.pro} g protein):
+${healthCtx()?healthCtx()+'\n':''}EATEN SO FAR (${n.eat} kcal, ${n.pro} g protein):
 ${ents.length?ents.map(fmtE).join('\n'):'nothing yet'}
 - Daily target: ${n.lo}–${n.hi} kcal (goal: ${profile.goal||'lose'} fat, keeping muscle), protein ${GOALS.protein.target} g, carbs ~${MACRO_T.carbs} g, fat ~${MACRO_T.fat} g.
 - Left to eat: about ${n.loLeft}–${n.hiLeft} kcal${n.over?` (already ${n.over} kcal over the top of the target)`:''} and ${n.proLeft} g protein.
@@ -4538,6 +4729,26 @@ Reply with ONLY this JSON:
     </div>);
   }
 
+  // ── Cheers: the step goal reached, a record beaten (the native side notifies when the app isn't open) ──
+  const cheerCfg={on:true,sound:true,...(prefs.cheer||{})};
+  const cheerDay=prefs.cheerDay&&prefs.cheerDay.date===TODAY?prefs.cheerDay:{date:TODAY,goal:false,rec:0};
+  const [cheerShow,setCheerShow]=useState(null),[cheerTick,setCheerTick]=useState(0);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const stepRecs=useMemo(()=>storageReady?stepRecords(d=>moveDay(d).steps,TODAY):[],[storageReady,TODAY,walkLog,stepsLog,prefs.goals]);
+  const todaySteps=storageReady?moveDay(TODAY).steps:0;
+  const stepStreak=()=>{let n=0;for(let i=0;i<400;i++){if(moveDay(calAddDays(TODAY,-i)).steps>=WALK_GOAL.day)n++;else break;}return n;};
+  useEffect(()=>{
+    if(!storageReady||!cheerCfg.on||window.__lmNoCheer||rec||document.hidden)return;
+    const goal=WALK_GOAL.day,st=todaySteps,rb=recBeaten(st,stepRecs);
+    const goalNew=goal>0&&st>=goal&&!cheerDay.goal,recNew=rb&&recRank(rb[0])>recRank(cheerDay.rec);
+    if(!goalNew&&!recNew)return;
+    setPrefs(p=>({...p,cheerDay:{date:TODAY,goal:cheerDay.goal||st>=goal,rec:recNew?rb[0]:cheerDay.rec}}));
+    setCheerShow({steps:st,goal,goalNew,rec:recNew?rb:null,streak:goalNew?stepStreak():0,at:Date.now()});
+    window.LMNative?.cheer?.(cheerCfg.sound);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[storageReady,todaySteps,stepRecs,TODAY,cheerCfg.on,rec,cheerTick]);
+  window.__lmCheer=(kind)=>setCheerShow({steps:kind==='rec'?14230:10120,goal:WALK_GOAL.day,goalNew:kind!=='rec',rec:kind!=='goal'?[30,13480]:null,streak:3,at:Date.now()});
+  window.__lmCheerNow=()=>setCheerTick(x=>x+1);
   function widgetSnap(){
     const days={};
     for(let i=0;i<14;i++){const d=calAddDays(TODAY,-i),b=burnDay(d);days[d]={s:moveDay(d).steps,e:Math.round(macrosOf(d).cal),o:b.total,r:Math.round(bmrOf(d))};}
@@ -4549,6 +4760,7 @@ Reply with ONLY this JSON:
       lo:GOALS.calories.min,hi:GOALS.calories.max,kmStep:bodySaved&&+bodyMeasure.heightCm?bodyMeasure.heightCm*0.415/100000:KM_PER_STEP,
       kps:(mv.kg||75)*KCAL_PER_STEP_KG,restDay:Math.round(bmrOf(TODAY)),tPro:GOALS.protein.target,tCarbs:MACRO_T.carbs,tFat:MACRO_T.fat,days,
       today:{date:TODAY,steps:mv.steps,hours:mv.hours||Array(24).fill(0),walkHours,walks:mv.walks.map(w=>[w.name,+(+w.km||0).toFixed(2)]),
+        cheer:{on:cheerCfg.on,rec:stepRecs,told:{goal:!!cheerDay.goal,rec:cheerDay.rec||0}},
         walkSteps:mv.walkSteps,walkKcal:mv.walkKcal,workout:workoutKcal(TODAY),eat:Math.round(m.cal),pro:Math.round(m.pro),carbs:Math.round(m.carbs),fat:Math.round(m.fat),meals,
         // what to eat for the rest of today (the numbers always; the coach's meals when they're up to date)
         rod:rodN?{left:rodN.left,loLeft:rodN.loLeft,over:rodN.over,pro:rodN.proLeft,done:!rodN.ahead.length,closed:rodN.nowM>=22*60+30,
@@ -4624,6 +4836,13 @@ Reply with ONLY this JSON:
     openSheet('nap',{date,idx:n?idx:null},{from:n?n.from:m2hm(to-30),to:n?n.to:m2hm(to),open:null});};
   const openSleep=date=>{const sl=sleepLog[date]||{};openSheet('sleep',{date},{bed:sl.bed||'23:00',wake:sl.wake||'06:30',q:sl.q||0,wakes:sl.wakes||0,open:null});};
   const openFeel=(date,focus)=>openSheet('feel',{date},{open:focus||null});
+  const sugarWhenNow=()=>{const now=Date.now(),ts=(dietGrouped[TODAY]||[]).map(e=>mealTime(e).ts).filter(t=>t<=now);
+    if(!ts.length)return new Date().getHours()<11?'fasting':'random';const ago=(now-Math.max(...ts))/60000;
+    return ago>=90&&ago<=180?'after':new Date().getHours()>=21?'bedtime':ago>180?'before':'random';};
+  const vitalKind=()=>health.conds.some(c=>c==='diabetes'||c==='prediabetes')&&!health.conds.includes('bp')?'sugar':'bp';
+  const openVital=(kind,date,id)=>{const e=id?(vitals[date]||[]).find(x=>x.id===id):null;
+    openSheet('vital',{date:date||TODAY,id:e?e.id:null},{k:e?e.k:(kind||vitalKind()),sys:e&&e.sys?String(e.sys):'',dia:e&&e.dia?String(e.dia):'',pulse:e&&e.pulse?String(e.pulse):'',
+      mg:e&&e.mg?String(e.mg):'',when:e?e.when:sugarWhenNow(),time:e?hmOf(e.t):null,timeOpen:false,note:e?.note||''});};
   const goWorkout=date=>{closeSheet();setTab('fitness');setFitView('day');setSelectedDate(date||TODAY);setNoteText((fitLogs[date||TODAY]?._note)||'');};
   function newActivity(name,sets){
     const id=Date.now();
@@ -4639,6 +4858,7 @@ Reply with ONLY this JSON:
     else if(it.kind==='sleep')openSleep(day);
     else if(it.kind==='nap')openNap(day,it.idx);
     else if(it.kind==='water')openSheet('water',{date:day},{amt:300});
+    else if(it.kind==='vital')openVital(it.entry.k,day,it.entry.id);
     else goWorkout(day);
   }
   const head=(title,eyebrow,right)=>(
@@ -4865,6 +5085,9 @@ Reply with ONLY this JSON:
               :<span className="x-tag" style={{background:e.macroErr?'var(--err-c)':'var(--amber-c)',color:e.macroErr?'var(--on-err-c)':'var(--on-amber-c)'}}>{e.macroErr?'Macros failed · tap to retry':'Macros pending'}</span>}
             {e.carbHeavy&&<span className="x-tag" style={{background:'var(--amber-c)',color:'var(--on-amber-c)'}}>Carb-heavy</span>}
             {e.gasRisk&&<span className="x-tag" style={{background:'var(--err-c)',color:'var(--on-err-c)'}}>💨 Gas risk</span>}
+            {HG.flags.sugary&&e.sugary&&<span className="x-tag" data-flag="sugary" style={{background:'var(--amber-c)',color:'var(--on-amber-c)'}}>🍬 Sugary</span>}
+            {HG.flags.fried&&e.fried&&<span className="x-tag" data-flag="fried" style={{background:'var(--amber-c)',color:'var(--on-amber-c)'}}>🍟 Oily</span>}
+            {HG.flags.salty&&e.salty&&<span className="x-tag" data-flag="salty" style={{background:'var(--amber-c)',color:'var(--on-amber-c)'}}>🧂 Salty</span>}
           </span>
         </span>
       </button>);
@@ -5987,6 +6210,9 @@ Reply with ONLY this JSON:
     const proS=ser(d=>dietGrouped[d]?.length?rnd(macrosOf(d).pro):null);
     const calS=ser(d=>dietGrouped[d]?.length?rnd(macrosOf(d).cal):null);
     const wS=ser(d=>weightLog[d]?parseFloat(weightLog[d]):null);
+    const vAvg=(d,k,f)=>{const a=(vitals[d]||[]).filter(v=>v.k===k&&(!f||f(v)));return a;};
+    const bpS=ser(d=>{const a=vAvg(d,'bp');return a.length?Math.round(a.reduce((x,v)=>x+v.sys,0)/a.length):null;});
+    const sgS=ser(d=>{const a=vAvg(d,'sugar',v=>v.when==='fasting'||v.when==='before');return a.length?Math.round(a.reduce((x,v)=>x+v.mg,0)/a.length):null;});
     const stS=ser(d=>moveDay(d).steps||null);
     const waS=ser(d=>waterMl(d)?+(waterMl(d)/1000).toFixed(2):null);
     const slS=ser(d=>sleepTotal(sleepLog[d])?+(sleepTotal(sleepLog[d])/60).toFixed(2):null);   // naps count
@@ -6071,7 +6297,9 @@ Reply with ONLY this JSON:
         <div className="x-sec"><h2 className="x-h2">Trends</h2></div>
         <Seg items={[['1W','1 week'],['2W','2 weeks'],['4W','4 weeks'],['ALL','All']]} value={chartRange} onChange={setChartRange}/>
         {[['Protein','g',proS,'var(--violet)',GOALS.protein.target,null],['Calories','kcal',calS,'var(--pri)',null,[GOALS.calories.min,GOALS.calories.max]],
-          ['Weight','kg',wS,'var(--pink)',profile.targetKg||null,!profile.targetKg&&targetWeightAt18&&targetWeightAt24?[targetWeightAt18,targetWeightAt24]:null],['Steps','steps',stS,'var(--mint)',WALK_GOAL.day,null],['Sleep','h',slS,'var(--night)',null,[7,9]],['Water','L',waS,'var(--sky)',WATER_GOAL.ml/1000,null]].map(([t,u,s,c,g,b])=>{
+          ['Weight','kg',wS,'var(--pink)',profile.targetKg||null,!profile.targetKg&&targetWeightAt18&&targetWeightAt24?[targetWeightAt18,targetWeightAt24]:null],['Steps','steps',stS,'var(--mint)',WALK_GOAL.day,null],['Sleep','h',slS,'var(--night)',null,[7,9]],['Water','L',waS,'var(--sky)',WATER_GOAL.ml/1000,null],
+          ...(bpS.some(p=>p.y!=null)?[['BP (upper)','mmHg',bpS,'var(--pink)',health.targets.bp.sys,null]]:[]),
+          ...(sgS.some(p=>p.y!=null)?[['Fasting sugar','mg/dL',sgS,'var(--amber)',null,[health.targets.sugar.fasting[0],health.targets.sugar.fasting[1]]]]:[])].map(([t,u,s,c,g,b])=>{
           const vals=s.filter(p=>p.y!=null).map(p=>p.y);const avg=vals.length?vals.reduce((x,y)=>x+y,0)/vals.length:null;
           return(<div key={t} className="x-card" style={{display:'flex',flexDirection:'column',gap:10}}>
             <div style={{display:'flex',alignItems:'baseline',gap:8}}><b style={{flex:1,fontSize:16}}>{t}</b>
@@ -6102,6 +6330,7 @@ Reply with ONLY this JSON:
         {providerSeg}
         <div className="x-sub">{window.LMNative.hasFreeKey()?'Uses the built-in free Gemini key — nothing to set up. ':'This build has no free key — add your own Gemini key below. '}
           Free allowance is shared and resets daily. Google may use what's sent on the free tier to improve its products.</div>
+        {ai.hasKey&&<div data-claude-kept="" style={{fontSize:13.5,fontWeight:700,padding:'8px 12px',borderRadius:14,background:'var(--s2)'}}>✨ Your Claude key is still saved on this phone — switch back to Claude any time.</div>}
         <label className="x-lab">Your own Gemini key (optional)
           <input className="x-field" type="password" autoComplete="off" spellCheck={false} placeholder={ai.gemKey?'•••••••• saved':'AIza…'} value={ai.gemDraft||''}
             onChange={e=>setAiState(a=>({...a,gemDraft:e.target.value.trim()}))} style={{fontFamily:'ui-monospace,monospace',fontSize:14}}/></label>
@@ -6140,6 +6369,103 @@ Reply with ONLY this JSON:
         {usageBox}
       </div>
     </>);
+  }
+  function renderDoctorSettings(){
+    const h=health,T=h.targets,tr=h.track,native=!!window.LMNative?.isNative;
+    const tog=id=>setHealth(x=>({conds:(x.conds||[]).includes(id)?x.conds.filter(c=>c!==id):[...(x.conds||[]),id]}));
+    const lab=(t,st)=><div className="x-eyebrow" style={{margin:'6px 2px 8px',...st}}>{t}</div>;
+    const setT=(k,v)=>setHealth(x=>({targets:{...HEALTH_DEF.targets,...(x.targets||{}),[k]:{...HEALTH_DEF.targets[k],...((x.targets||{})[k]||{}),...v}}}));
+    const setTr=(k,v)=>setHealth(x=>({track:{...HEALTH_DEF.track,...(x.track||{}),[k]:{...HEALTH_DEF.track[k],...((x.track||{})[k]||{}),...v}}}));
+    const numF=(val,on,lbl,w=76)=><input type="text" inputMode="numeric" aria-label={lbl} className="x-field" value={val??''} onChange={e=>on(e.target.value.replace(/[^0-9]/g,'').slice(0,4))}
+      style={{width:w,textAlign:'center',fontWeight:850,fontSize:19,padding:'8px 4px'}}/>;
+    const card=(id,em,title,sub,kids)=><div className="x-card" data-doc={id} style={{display:'flex',flexDirection:'column',gap:10}}>
+      <div style={{display:'flex',gap:12,alignItems:'center'}}><Shape kind="cookie9" size={42} fill="var(--pink-c)" font={20}>{em}</Shape>
+        <span style={{flex:1,minWidth:0}}><b style={{display:'block',fontSize:17}}>{title}</b>{sub&&<span className="x-sub" style={{fontSize:13}}>{sub}</span>}</span></div>{kids}</div>;
+    const rxCard=rx=>{const x=rx.sum||{},open=rxOpen===rx.id,list=(t,a)=>a&&a.length?<div>{lab(t)}<div style={{display:'flex',flexDirection:'column',gap:4,fontSize:14,lineHeight:1.45}}>{a}</div></div>:null;
+      return(<div key={rx.id} data-rx="" style={{display:'flex',flexDirection:'column',gap:10,padding:12,borderRadius:22,background:'var(--s2)'}}>
+        <button onClick={()=>{setRxOpen(open?null:rx.id);setRxDel(null);}} style={{display:'flex',gap:12,alignItems:'center',textAlign:'left',background:'none',border:0,color:'inherit',padding:0,font:'inherit'}}>
+          {rx.thumb?<img src={rx.thumb} alt="" style={{width:56,height:56,borderRadius:16,objectFit:'cover',flex:'none'}}/>:<Shape kind="cookie12" size={56} fill="var(--violet-c)" font={24}>📄</Shape>}
+          <span style={{flex:1,minWidth:0}}><b style={{display:'block'}}>{x.kind==='report'?'Medical report':'Prescription'}{x.doctor?` · ${x.doctor}`:''}</b>
+            <span className="x-sub" style={{fontSize:13}}>{x.date&&/^\d{4}-\d\d-\d\d$/.test(x.date)?dateNice(x.date):new Date(rx.at).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})}
+              {(x.medicines||[]).length?` · ${x.medicines.length} medicine${x.medicines.length>1?'s':''}`:''}{rx.use===false?' · not used':''}</span></span>
+          <b style={{fontSize:18,color:'var(--fg3)',transform:open?'rotate(180deg)':'none',transition:'transform .25s'}}>▾</b></button>
+        {open&&<>
+          {x.summary&&<div style={{fontSize:14.5,lineHeight:1.5}}>{x.summary}</div>}
+          {list('Medicines',(x.medicines||[]).map((m,i)=><div key={i}>💊 <b>{m.name}</b>{[m.dose,m.when,m.days].filter(Boolean).length?' · '+[m.dose,m.when,m.days].filter(Boolean).join(' · '):''}{m.for?<span className="x-sub"> · for {m.for}</span>:null}</div>))}
+          {list('Tests',(x.tests||[]).map((t,i)=><div key={i}>🧪 {t.name}: <b>{t.value}{t.unit?' '+t.unit:''}</b>{t.flag&&t.flag!=='normal'?<span style={{color:'var(--amber)',fontWeight:800}}> · {t.flag}</span>:null}</div>))}
+          {list('Advice',Object.entries(x.advice||{}).filter(([,v])=>v).map(([k,v])=><div key={k}><b style={{textTransform:'capitalize'}}>{k}:</b> {v}</div>))}
+          {list('Foods',[(x.foods_more||[]).length&&<div key="m">✅ More: {x.foods_more.join(', ')}</div>,(x.foods_avoid||[]).length&&<div key="a">🚫 Avoid: {x.foods_avoid.join(', ')}</div>].filter(Boolean))}
+          {x.follow_up&&<div style={{fontSize:14}}>📅 Next: {x.follow_up}</div>}
+          {x.unclear&&<div className="x-sub" style={{fontSize:13}}>Couldn’t read: {x.unclear}</div>}
+          <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
+            {!rx.applied&&((x.condition_ids||[]).length>0||(x.foods_more||[]).length>0||(x.foods_avoid||[]).length>0||+x.fluid_limit_ml>0)&&<button className="x-btn sm" onClick={()=>applyRx(rx)}>➕ Add to my health profile</button>}
+            <button className="x-btn tonal sm" onClick={()=>setRxList(p=>p.map(r=>r.id===rx.id?{...r,use:r.use===false}:r))}>{rx.use===false?'Use it for suggestions':'Don’t use it for suggestions'}</button>
+            {rxDel===rx.id?<button className="x-btn danger sm" onClick={()=>{setRxList(p=>p.filter(r=>r.id!==rx.id));setRxDel(null);setRxOpen(null);}}>Confirm delete</button>
+              :<button className="x-btn outline sm" onClick={()=>setRxDel(rx.id)}>Delete</button>}</div>
+          <div className="x-sub" style={{fontSize:12.5,lineHeight:1.45}}>Check it against the paper: the AI can misread handwriting. The coach only takes the medicines into account; it never tells you to change them.</div>
+        </>}
+      </div>);};
+    const freqSeg=k=><Seg items={[['off','Off'],['daily','Daily'],['twice','2× a day'],['weekly','Weekly']]} value={tr[k].freq||'off'} onChange={v=>setTr(k,{freq:v})}/>;
+    const timeRows=k=>{const f=tr[k].freq;if(!f||f==='off')return null;const n=f==='twice'?2:1;
+      return(<div style={{display:'flex',flexDirection:'column',gap:8}}>{(tr[k].times||[]).slice(0,n).map((t,i)=>{const key=k+i;return(<div key={key}>
+        <button className="x-item" onClick={()=>setDocTime(docTime===key?null:key)} style={{minHeight:52,borderRadius:20,background:docTime===key?'var(--s3)':'var(--s2)'}}>
+          <span style={{flex:1}} className="t">{k==='sugar'?(n===2?(i===0?'Fasting check':'After-meal check'):'Check'):(n===2?(i===0?'Morning':'Evening'):'Check')}{tr[k].freq==='weekly'?' on Sundays':''} at</span>
+          <b style={{fontSize:18}}>{fmt12(t)}</b><span className="x-chip" style={{background:'var(--s4)'}}>{docTime===key?'Done':'Change'}</span></button>
+        {docTime===key&&<div style={{marginTop:8}}><TimePicker value={t} onChange={v=>setTr(k,{times:(tr[k].times||[]).map((x,j)=>j===i?v:x)})}/></div>}</div>);})}</div>);};
+    const last=k=>{const a=vitalsSince(60).filter(v=>v.k===k);return a.length?a[a.length-1]:null;};
+    const lb=last('bp'),ls=last('sugar');
+    return(<div className="x-wrap" style={{paddingTop:0}}>
+      <div className="x-sub" style={{lineHeight:1.5,padding:'0 4px'}}>Tell the app about your health and your doctor’s advice. The coach, the meal checks, walk training and water reminders all follow it. Your doctor’s word comes first; this isn’t medical advice.</div>
+      {card('conds','🩺','Health conditions','Pick any you have',<>
+        <div className="x-chips">{CONDITIONS.filter(c=>c[0]!=='pcos'||profile.gender!=='male').map(([id,em,l])=><button key={id} className={`x-chip${h.conds.includes(id)?' on':''}`} onClick={()=>tog(id)}>{em} {l}{h.conds.includes(id)?' ✓':''}</button>)}</div>
+        <input className="x-field" placeholder="Anything else (e.g. migraine, anaemia, recent surgery)" value={h.other||''} onChange={e=>setHealth({other:e.target.value.slice(0,160)})}/>
+        {(h.conds.includes('heart')||h.conds.includes('joints'))&&<div style={{display:'flex',alignItems:'center',gap:10}}>
+          <span style={{flex:1,fontSize:14,fontWeight:700}}>My doctor says jogging is fine</span>
+          <Seg items={[['no','No'],['yes','Yes']]} value={h.jogOk?'yes':'no'} onChange={v=>setHealth({jogOk:v==='yes'})}/></div>}
+      </>)}
+      {card('foods','🥗','Food advice from your doctor or dietician','The coach suggests from it and the meal checks follow it',<>
+        <Seg items={[['doctor','From my doctor'],['dietician','From my dietician']]} value={h.foodsBy||'doctor'} onChange={v=>setHealth({foodsBy:v})}/>
+        <label className="x-lab">Have more of<textarea className="x-field" rows={2} placeholder="e.g. sprouts, salad before meals, jowar or bajra roti, buttermilk" value={h.foodsMore||''} onChange={e=>setHealth({foodsMore:e.target.value.slice(0,400)})}/></label>
+        <label className="x-lab">Avoid or limit<textarea className="x-field" rows={2} placeholder="e.g. sugar and sweets, white rice at night, fried snacks, pickles" value={h.foodsAvoid||''} onChange={e=>setHealth({foodsAvoid:e.target.value.slice(0,400)})}/></label>
+        <div style={{display:'flex',alignItems:'center',gap:10,flexWrap:'wrap'}}><span style={{flex:1,minWidth:150,fontSize:14,fontWeight:700}}>Daily fluid limit from your doctor (if any)</span>
+          {numF(h.fluidMl,v=>setHealth({fluidMl:v}),'Fluid limit in ml',96)}<b>ml</b></div>
+      </>)}
+      {HG.any&&<div className="x-card" data-doc="guide" style={{display:'flex',flexDirection:'column',gap:8,background:'var(--s2)'}}>
+        <div className="x-eyebrow">What the app does for this</div>
+        {HG.food.length>0&&<div style={{fontSize:14,lineHeight:1.5}}>🍽️ Flags {HG.food.join(', ')} in your meals, and the coach suggests swaps.</div>}
+        {HG.jog&&<div style={{fontSize:14,lineHeight:1.5}}>🚶 {HG.jog}</div>}
+        {HG.water&&<div style={{fontSize:14,lineHeight:1.5}}>💧 {HG.water}</div>}
+        <div style={{fontSize:14,lineHeight:1.5}}>🧠 The coach reads your conditions, your doctor’s advice and your readings before it suggests meals, walks and water.</div></div>}
+      {card('rx','📄','Prescriptions & reports','A photo or PDF: the AI reads it, and the coach takes it into account',<>
+        {rxAsk&&<div className="x-card amber" style={{display:'flex',flexDirection:'column',gap:10,borderRadius:20}}>
+          <b>Send this to the free AI?</b>
+          <span style={{fontSize:14,lineHeight:1.5}}>It goes to Google’s free Gemini to be read, and on the free tier Google may use what’s sent to improve its products. For more privacy, add your own key or use Claude in Settings → AI.</span>
+          <div style={{display:'flex',gap:8,flexWrap:'wrap'}}><button className="x-btn sm" onClick={()=>readRx(rxAsk)}>Read it anyway</button>
+            <button className="x-btn tonal sm" onClick={()=>{setRxAsk(null);setSettingsPage('ai');window.scrollTo(0,0);}}>AI settings</button>
+            <button className="x-btn ghost sm" onClick={()=>setRxAsk(null)}>Cancel</button></div></div>}
+        {rxBusy?<div style={{display:'flex',flexDirection:'column',gap:8,padding:'6px 2px'}}><b>Reading {rxBusy.name}…</b><WavyBar value={null} max={100} color="var(--pink)" track="var(--s3)" moving/></div>
+          :!rxAsk&&<div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
+            <label className="x-btn sm" style={{position:'relative'}}>📷 Take a photo<input type="file" accept="image/*" capture="environment" aria-label="Take a photo of a prescription" style={{position:'absolute',inset:0,opacity:0,width:'100%'}} onChange={e=>{pickRx(e.target.files&&e.target.files[0]);e.target.value='';}}/></label>
+            <label className="x-btn tonal sm" style={{position:'relative'}}>📂 Photo or PDF<input type="file" accept="image/*,application/pdf" aria-label="Upload a prescription or report" data-rx-input="" style={{position:'absolute',inset:0,opacity:0,width:'100%'}} onChange={e=>{pickRx(e.target.files&&e.target.files[0]);e.target.value='';}}/></label></div>}
+        {rxList.map(rxCard)}
+      </>)}
+      {card('bp','🩺','Blood pressure',lb?`Last: ${bpText(lb)} on ${dateNice(localDate(new Date(lb.t)))}, ${bpBand(lb.sys,lb.dia).label.toLowerCase()}`:'Your target, and reminders to check',<>
+        <button className="x-btn sm" style={{alignSelf:'flex-start'}} onClick={()=>openVital('bp',TODAY)}>🩺 Log BP</button>
+        {lab('Target: under',{marginTop:8})}
+        <div style={{display:'flex',alignItems:'center',gap:8}}>{numF(T.bp.sys,v=>setT('bp',{sys:+v||''}),'Target upper BP')}<b style={{fontSize:22}}>/</b>{numF(T.bp.dia,v=>setT('bp',{dia:+v||''}),'Target lower BP')}<span className="x-sub">mmHg</span></div>
+        {lab('Remind me to check')}{freqSeg('bp')}{timeRows('bp')}
+        <div className="x-sub" style={{fontSize:12.5,lineHeight:1.45}}>Starts at the common target of under 130/80. Set it to what your doctor gave you.{!native?' Reminders come from the Android app.':''}</div>
+      </>)}
+      {card('sugar','🩸','Blood sugar',ls?`Last: ${ls.mg} mg/dL ${sugarWhenName(ls.when).toLowerCase()} on ${dateNice(localDate(new Date(ls.t)))}`:'Your targets, and reminders to check',<>
+        <button className="x-btn sm" style={{alignSelf:'flex-start'}} onClick={()=>openVital('sugar',TODAY)}>🩸 Log sugar</button>
+        {lab('Targets (mg/dL)',{marginTop:8})}
+        <div style={{display:'flex',alignItems:'center',gap:8,flexWrap:'wrap'}}><span style={{fontSize:14,fontWeight:700,minWidth:96}}>Fasting</span>
+          {numF(T.sugar.fasting[0],v=>setT('sugar',{fasting:[+v||'',T.sugar.fasting[1]]}),'Fasting from',64)}<span>–</span>{numF(T.sugar.fasting[1],v=>setT('sugar',{fasting:[T.sugar.fasting[0],+v||'']}),'Fasting to',64)}</div>
+        <div style={{display:'flex',alignItems:'center',gap:8,flexWrap:'wrap'}}><span style={{fontSize:14,fontWeight:700,minWidth:96}}>2 h after meals</span><span>under</span>{numF(T.sugar.after,v=>setT('sugar',{after:+v||''}),'After meals under',64)}</div>
+        {lab('Remind me to check')}{freqSeg('sugar')}{timeRows('sugar')}
+        <div className="x-sub" style={{fontSize:12.5,lineHeight:1.45}}>Starts at common targets (80–130 fasting, under 180 two hours after meals). Set them to what your doctor gave you.{!native?' Reminders come from the Android app.':''}</div>
+      </>)}
+    </div>);
   }
   function renderWaterSettings(){
     const c=waterCfg;const setW=f=>setPrefs(p=>({...p,water:{...c,...f}}));
@@ -6335,6 +6661,7 @@ Reply with ONLY this JSON:
         RACE&&daysBetween(TODAY,RACE.date)>=0&&`🏁 ${RACE.name||raceKmLabel(RACE.km)} in ${daysBetween(TODAY,RACE.date)} days`].filter(Boolean).join(' · '),'violet'],
       ['body','📏','Body',currentBF?`${currentBF}% body fat`:'Height, weight, measurements','pink'],
       ['goals','🎯','Goals',`${fmtN(G.calMin)}–${fmtN(G.calMax)} kcal · ${G.protein} g protein · ${G.steps/1000}k steps`,'amber'],
+      ['doctor','🩺','Health & doctor',health.conds.length||rxList.length?[health.conds.map(condName).join(', '),rxList.length&&`${rxList.length} document${rxList.length>1?'s':''}`].filter(Boolean).join(' · '):'Conditions, prescriptions, BP, sugar','pink'],
       ['train','🏋️','Walk training',trainCfg.on?`On · ${RACE&&daysBetween(TODAY,RACE.date)>=0?'for '+(RACE.name||'your race'):'aiming a little above your usual'}`:'Off · cues to pace up, jog and ease off','mint'],
       ['ai','✨','AI',prov==='claude'?'Claude (your key)':'Free (Gemini)','pri'],
       ['reminders','🔔','Reminders',[logCfg.on&&'Logging',logCfg.on&&(logCfg.coach||logCfg.walk)&&'Coach',moveCfg.on&&'Movement',waterCfg.on&&'Water'].filter(Boolean).join(' · ')||'All off','violet'],
@@ -6342,6 +6669,7 @@ Reply with ONLY this JSON:
       ['look','🎨','Look & feel',`${{system:'Follows phone',light:'Light',dark:'Dark'}[themeMode]} · ${(ACCENTS.find(([h])=>h.toLowerCase()===accent.toLowerCase())||[0,'Custom'])[1]} · cloth scroll ${{...CLOTH_DEF,...(prefs.cloth||{})}.on?'on':'off'}`,'mint'],
       ['data','💾','Data & backup',driveSt&&driveSt.email?(driveSt.last?`Drive · backed up ${new Date(driveSt.last).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}`:'Drive · no backup yet'):`${dietEntries.length} meals · back up to Google Drive`,'amber'],
       ['app','ℹ️','About & updates',`Version ${window.LMNative?.version||''}`,'violet']];
+    const shareApp=async()=>{const r=await window.LMNative?.shareApp?.();if(r==='copied')showToast('Link copied — paste it anywhere','var(--ok)');else if(r==='failed')showToast('Couldn’t open sharing','var(--warn)');};
     if(!settingsPage)return(
       <div>
         {head('Settings',profile.name?`Hi ${profile.name}`:'Make it yours')}
@@ -6354,13 +6682,20 @@ Reply with ONLY this JSON:
                 <Ico d={ICON.right} size={22} style={{color:'var(--fg3)'}}/>
               </button>))}
           </div>
-          <div className="x-sub" style={{textAlign:'center',padding:'10px 0'}}>Fitness Tracker · Material 3 Expressive</div>
+          <button className="x-item" data-share-app="" onClick={shareApp} style={{minHeight:72,marginTop:12,borderRadius:28}}>
+            <Shape kind="sunny" size={46} fill="var(--mint-c)" color="var(--on-mint-c)" font={22}>📤</Shape>
+            <span style={{flex:1,minWidth:0}}><span className="t" style={{display:'block',fontSize:16}}>Share the app</span><span className="s" style={{display:'block'}}>Send a friend the download link</span></span>
+            <Ico d={ICON.right} size={22} style={{color:'var(--fg3)'}}/>
+          </button>
+          <div style={{textAlign:'center',padding:'16px 0 6px'}}><MadeInIndia size={15}/></div>
+          <div className="x-sub" style={{textAlign:'center',paddingBottom:10,fontSize:12.5}}>Fitness Tracker · by Yash Gumaste</div>
         </div>
       </div>);
     const pg=PAGES.find(x=>x[0]===settingsPage)||PAGES[0];
     let content=null;
     if(settingsPage==='profile')content=renderProfileSettings();
     if(settingsPage==='train')content=renderTrainSettings();
+    if(settingsPage==='doctor')content=renderDoctorSettings();
     if(settingsPage==='body')content=<div className="x-wrap" style={{paddingTop:0}}>
       {!bodySaved&&pagePill({id:'measure',tone:'setup',icon:'📏',text:'Add your measurements',tap:openBody})}
           <button className="x-card sa" onClick={openBody} style={{display:'flex',flexDirection:'column',gap:12}}>
@@ -6437,6 +6772,15 @@ Reply with ONLY this JSON:
       {renderLogSettings()}
       {remHead('🚶','Movement','When you’ve been still too long')}{renderMoveSettings()}
       {remHead('💧','Water','Sips through the day')}{renderWaterSettings()}
+      {remHead('🏆','Celebrations','Your step goal and records')}
+      <div className="x-card" data-cheer-settings="" style={{display:'flex',flexDirection:'column',gap:12}}>
+        <div className="x-sub" style={{lineHeight:1.5}}>A trophy, a cheer and a notification when today’s steps reach your goal, and when you beat your best of the last 14, 30, 60, 90, 180 or 365 days.</div>
+        <Seg items={[['on','On'],['off','Off']]} value={cheerCfg.on?'on':'off'} onChange={v=>setPrefs(p=>({...p,cheer:{...cheerCfg,on:v==='on'}}))}/>
+        {cheerCfg.on&&<><div className="x-eyebrow">Sound</div>
+          <Seg items={[['on','🔊 Cheer + buzz'],['off','Buzz only']]} value={cheerCfg.sound?'on':'off'} onChange={v=>setPrefs(p=>({...p,cheer:{...cheerCfg,sound:v==='on'}}))}/>
+          <div className="x-sub" style={{fontSize:12.5}}>The cheer plays at notification volume, so it stays quiet when your phone is on silent or vibrate.</div>
+          <button className="x-btn tonal" onClick={()=>{window.__lmCheer('both');window.LMNative?.cheer?.(cheerCfg.sound);}}>🎉 Try it</button></>}
+      </div>
     </div>;
     if(settingsPage==='health')content=renderHealthSettings();
     if(settingsPage==='look')content=<div className="x-wrap" style={{paddingTop:0}}>
@@ -6551,6 +6895,23 @@ Reply with ONLY this JSON:
                 {nm('owner')&&<div className="x-sub">Allowed to update it without asking: {nm('owner')}</div>}
                 {instSrc.installedAt>0&&instSrc.installedAt!==instSrc.updatedAt&&<div className="x-sub">First installed: {when(instSrc.installedAt)}</div>}
               </div>);})()}
+          </div>
+          <div className="x-card" data-about-maker="" style={{display:'flex',flexDirection:'column',gap:14}}>
+            <div style={{textAlign:'center',padding:'6px 0 2px'}}><MadeInIndia size={24}/></div>
+            <div style={{display:'flex',alignItems:'center',gap:14,padding:'12px 14px',borderRadius:22,background:'var(--s2)'}}>
+              <Shape kind="cookie12" size={52} fill="var(--violet-c)" color="var(--on-violet-c)" font={22}>YG</Shape>
+              <div style={{flex:1,minWidth:0}}><div className="x-eyebrow">Made by</div><b style={{display:'block',fontSize:18}}>Yash Gumaste</b>
+                <span className="x-sub" style={{fontSize:13}}>Built for his own walks, runs and meals, and shared for yours</span></div></div>
+            <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
+              <button className="x-btn tonal sm" onClick={()=>window.LMNative.openUrl('https://github.com/yashgumaste')}>GitHub ↗</button>
+              <button className="x-btn tonal sm" onClick={()=>window.LMNative.openUrl('https://github.com/yashgumaste/fitness-tracker')}>The app’s code ↗</button>
+              <button className="x-btn tonal sm" data-share-app="" onClick={shareApp}>📤 Share the app</button></div>
+            <div><div className="x-eyebrow" style={{marginBottom:8}}>Powered by</div>
+              <div style={{display:'flex',flexDirection:'column',gap:6,fontSize:14,lineHeight:1.45}}>
+                {[['✨','AI coach & food analysis','Claude by Anthropic, or Gemini by Google'],['❤️','Steps, sleep & workouts','Health Connect by Android'],
+                  ['📍','Walk routes & pace','Your phone’s GPS and step counter'],['🧱','Built with','React, Capacitor and Kotlin · Material 3 Expressive design']].map(([e,a,b])=>
+                  <div key={a} style={{display:'flex',gap:10}}><span style={{width:22,textAlign:'center'}}>{e}</span><span><b>{a}</b><span className="x-sub" style={{display:'block',fontSize:13}}>{b}</span></span></div>)}
+              </div></div>
           </div>
           {curRel&&<div className="x-card" style={{display:'flex',flexDirection:'column',gap:12}}>
             <div><div className="x-eyebrow">What’s new in this version</div><h2 style={{margin:'4px 0 0'}}>{curRel.version} <span className="x-sub" style={{fontSize:14,fontWeight:500}}>· {fmtRelDate(curRel.date)}</span></h2></div>
@@ -6684,6 +7045,7 @@ Reply with ONLY this JSON:
       const opts=[['🍽️','Food','AI works out the macros','pri',()=>openFood(TODAY,null)],['💧','Water','Glass, bottle or custom','sky',()=>openSheet('water',{date:TODAY},{amt:300})],
         ['▶️','Start a walk','Record route, pace and steps','mint',()=>startRecording('walk')],['🥾','Start a hike','Route, climb, height and pace','mint',()=>startRecording('hike')],['🚶','Add a walk','Times, steps, distance','mint',()=>openWalk(TODAY)],['😴','Sleep','Last night','night',()=>openSleep(TODAY)],['💤','Nap','During the day','night',()=>openNap(TODAY)],
         ['⚖️','Weight','Today’s weigh-in','violet',()=>openWeight(TODAY)],['😶','Feeling','Symptoms & energy','pink',()=>openFeel(TODAY)],
+        ['🩺','BP','Blood pressure','pink',()=>openVital('bp',TODAY)],['🩸','Sugar','Blood glucose','amber',()=>openVital('sugar',TODAY)],
         ['🏋️','Workout','Today’s plan','amber',()=>goWorkout(TODAY)],['📱','Phone steps','Whole-day total','',()=>openSteps(TODAY)]];
       body=<div className="x-grid2">{opts.map(([em,l,sb,c,fn],i)=>(
         <button key={l} className={`x-card ${c==='sky'||c==='night'?'':c}`} onClick={fn} style={{minHeight:108,display:'flex',flexDirection:'column',justifyContent:'space-between',gap:8,
@@ -6772,6 +7134,8 @@ Reply with ONLY this JSON:
               </div>);})}</div></>}
           {!rows.length&&!m.cal&&<button className="x-btn tonal wide" style={{marginTop:14}} disabled={calcingEntries.has(e.id)} onClick={()=>calcEntry(e.id)}>{calcingEntries.has(e.id)?'Calculating…':'⚡ Calculate macros'}</button>}
           {(e.carbHeavy||e.gasRisk)&&<div className="x-chips" style={{marginTop:12}}>{e.carbHeavy&&<span className="x-chip amber">Carb-heavy</span>}{e.gasRisk&&<span className="x-chip err">💨 May cause gas</span>}</div>}
+          {HG.any&&(e.health_note||(HG.flags.sugary&&e.sugary)||(HG.flags.fried&&e.fried)||(HG.flags.salty&&e.salty))&&<div data-health-note="" style={{marginTop:12,padding:'10px 14px',borderRadius:18,background:'var(--s2)',fontSize:14,lineHeight:1.45}}>
+            <b>🩺 For your health: </b>{[HG.flags.sugary&&e.sugary&&'sugary',HG.flags.fried&&e.fried&&'oily',HG.flags.salty&&e.salty&&'salty'].filter(Boolean).join(', ').replace(/^./,c=>c.toUpperCase())}{(HG.flags.sugary&&e.sugary)||(HG.flags.fried&&e.fried)||(HG.flags.salty&&e.salty)?'. ':''}{e.health_note||''}</div>}
           {e.note&&<div className="x-card" style={{marginTop:12,background:'var(--s2)'}}><div className="t-reading" style={{color:'var(--fg2)'}}>{e.note}</div></div>}
         </>;
         foot=<>{delBtn('Delete',()=>{setDietEntries(p=>p.filter(x=>x.id!==e.id));showToast('Meal deleted','var(--text-secondary)');close();})}
@@ -7037,6 +7401,54 @@ Reply with ONLY this JSON:
         {prevK&&<div className="x-sub" style={{textAlign:'center',marginTop:10}}>Last: {weightLog[prevK]} kg on {dateNice(prevK)}{v>20?` · ${v-weightLog[prevK]>0?'+':''}${(v-weightLog[prevK]).toFixed(1)} kg`:''}</div>}</>;
       foot=<>{has&&delBtn('Delete',()=>{setWeightLog(p=>{const n={...p};delete n[date];return n;});close();})}<button className="x-btn" disabled={!(v>20)} onClick={save}>Save</button></>;
     }
+    else if(s.type==='vital'){
+      const date=s.date,isT=date===TODAY,k=d.k,T=health.targets,diab=health.conds.includes('diabetes');
+      title=k==='bp'?'Blood pressure':'Blood sugar';sub=dateLong(date);
+      lead=<Shape kind="cookie9" size={52} fill={k==='bp'?'var(--pink-c)':'var(--amber-c)'} font={24}>{k==='bp'?'🩺':'🩸'}</Shape>;
+      const sys=+d.sys,dia=+d.dia,mg=+d.mg,pulse=+d.pulse;
+      const okBP=sys>=60&&sys<=260&&dia>=30&&dia<=160&&sys>dia,okS=mg>=20&&mg<=700,ok=k==='bp'?okBP:okS;
+      const band=k==='bp'?(okBP?bpBand(sys,dia):null):(okS?sugarBand(mg,d.when,T.sugar,diab):null);
+      const tv=d.time||(isT?hmOf(Date.now()):'08:00');
+      const save=()=>{if(!ok)return;const t=Math.min(isT?Date.now():Infinity,new Date(date+'T'+tv+':00').getTime());
+        const rec={id:s.id||uid(),t,k,...(k==='bp'?{sys,dia,...(pulse>=30&&pulse<=220?{pulse}:{})}:{mg,when:d.when||'random'}),...(d.note&&d.note.trim()?{note:d.note.trim().slice(0,80)}:{})};
+        setVitals(p=>{const l=(p[date]||[]).filter(x=>x.id!==rec.id);return{...p,[date]:[...l,rec].sort((a,b)=>a.t-b.t)};});
+        showToast(k==='bp'?`BP ${sys}/${dia} saved`:`Sugar ${mg} mg/dL saved`,'var(--ok)');close();};
+      const num=(key,ph,w,label)=><label style={{display:'flex',flexDirection:'column',alignItems:'center',gap:4}}>
+        <input type="text" inputMode="numeric" className="x-field" aria-label={label} placeholder={ph} value={d[key]||''} onChange={e=>set({[key]:e.target.value.replace(/[^0-9]/g,'').slice(0,3)})}
+          onKeyDown={e=>{if(e.key==='Enter')save();}} style={{width:w,fontSize:32,fontWeight:850,textAlign:'center',padding:'10px 4px'}}/>
+        <span className="x-sub" style={{fontSize:12}}>{label}</span></label>;
+      const recent=Object.keys(vitals).sort().reverse().flatMap(dd=>vitalsOn(dd).reverse()).filter(v=>v.k===k&&v.id!==s.id).slice(0,4);
+      const warn=band&&(band.k==='crisis'?'Sit quietly for 5 minutes and measure again. If it’s still 180/120 or more, or you have chest pain, breathlessness, weakness, numbness or trouble speaking, get emergency help now.'
+        :band.k==='low'&&k==='sugar'?'Low sugar: have 15 g of fast sugar now (3 teaspoons of sugar or glucose in water, or 150 ml of juice), check again in 15 minutes and repeat if it’s still under 70. Then eat a proper snack.'
+        :band.k==='vhigh'?'Very high: drink some water, check again in a couple of hours, and call your doctor, especially if you feel sick, very thirsty or drowsy.':null);
+      body=<>
+        {k==='bp'?<div style={{display:'flex',alignItems:'flex-start',justifyContent:'center',gap:8,marginTop:4}}>
+            {num('sys',String(T.bp.sys),104,'Upper (SYS)')}<b style={{fontSize:34,lineHeight:'64px',color:'var(--fg3)'}}>/</b>{num('dia',String(T.bp.dia),104,'Lower (DIA)')}
+            <span style={{width:8}}/>{num('pulse','72',84,'Pulse')}</div>
+          :<><div style={{display:'flex',alignItems:'center',justifyContent:'center',gap:10,marginTop:4}}>
+              <input type="text" inputMode="numeric" autoFocus className="x-field" aria-label="Blood sugar" placeholder="110" value={d.mg||''} onChange={e=>set({mg:e.target.value.replace(/[^0-9]/g,'').slice(0,3)})}
+                onKeyDown={e=>{if(e.key==='Enter')save();}} style={{width:150,fontSize:36,fontWeight:850,textAlign:'center'}}/><b style={{fontSize:18}}>mg/dL</b></div>
+            <div className="x-eyebrow" style={{margin:'16px 2px 8px'}}>When</div>
+            <div className="x-chips">{SUGAR_WHEN.map(([v,l])=><button key={v} className={`x-chip${d.when===v?' on':''}`} onClick={()=>set({when:v})}>{l}</button>)}</div></>}
+        {band&&<div data-band={band.k} style={{display:'flex',alignItems:'center',gap:10,marginTop:16,padding:'10px 14px',borderRadius:18,background:`var(--${band.tone}-c)`,color:`var(--on-${band.tone}-c)`,fontWeight:800}}>
+          <span style={{flex:1}}>{band.label}</span><span style={{fontWeight:650,fontSize:13}}>{k==='bp'?`target under ${T.bp.sys}/${T.bp.dia}`:d.when==='after'?`target under ${T.sugar.after}`:d.when==='fasting'||d.when==='before'?`target ${T.sugar.fasting[0]}–${T.sugar.fasting[1]}`:''}</span></div>}
+        {warn&&<div className="x-card err" style={{marginTop:10,borderRadius:18,padding:'12px 14px',fontSize:13.5,lineHeight:1.5}}>{warn}</div>}
+        <button className="x-item" onClick={()=>set({timeOpen:!d.timeOpen})} style={{marginTop:14,borderRadius:24,background:d.timeOpen?'var(--s3)':'var(--s2)'}}>
+          <Shape kind="cookie12" size={44} fill="var(--violet-c)" color="var(--on-violet-c)" font={20}>🕐</Shape>
+          <span style={{flex:1,minWidth:0}}><span className="s" style={{display:'block',margin:0}}>Measured at</span>
+            <span style={{fontFamily:'var(--font-ui)',fontStretch:'120%',fontWeight:850,fontSize:20}}>{fmt12(tv)}{!d.time&&isT?' · now':''}</span></span>
+          <span className="x-chip" style={{background:'var(--s4)'}}>{d.timeOpen?'Done':'Change'}</span></button>
+        {d.timeOpen&&<div style={{marginTop:10}}><TimePicker value={tv} onChange={v=>set({time:v})} max={isT?hmOf(Date.now()):undefined}/></div>}
+        <input className="x-field" placeholder={k==='bp'?'Note (optional): left arm, after a walk…':'Note (optional): after sweets, before medicine…'} value={d.note||''} onChange={e=>set({note:e.target.value})} style={{marginTop:12}}/>
+        {recent.length>0&&<><div className="x-eyebrow" style={{margin:'16px 2px 8px'}}>Recent</div>
+          <div className="x-list">{recent.map(v=>{const b=v.k==='bp'?bpBand(v.sys,v.dia):sugarBand(v.mg,v.when,T.sugar,diab);const dd=localDate(new Date(v.t));
+            return <button key={v.id} className="x-item" onClick={()=>openVital(v.k,dd,v.id)} style={{minHeight:52,background:'var(--s2)'}}>
+              <b className="x-num" style={{fontSize:18,minWidth:78}}>{v.k==='bp'?bpText(v):v.mg}</b>
+              <span style={{flex:1,minWidth:0}} className="s">{dateNice(dd)} · {fmtTime(v.t)}{v.k==='sugar'?' · '+sugarWhenName(v.when):''}</span>
+              <span className="x-tag" style={{background:`var(--${b.tone}-c)`,color:`var(--on-${b.tone}-c)`}}>{b.label}</span></button>;})}</div></>}
+      </>;
+      foot=<>{s.id&&delBtn('Delete',()=>{setVitals(p=>({...p,[date]:(p[date]||[]).filter(x=>x.id!==s.id)}));close();})}<button className="x-btn" disabled={!ok} onClick={save}>Save</button></>;
+    }
     else if(s.type==='feel'){
       const date=s.date;const list=symptomLog[date]||[];
       title='How do you feel?';sub=dateLong(date);
@@ -7212,7 +7624,7 @@ Reply with ONLY this JSON:
     const prot=Math.round(w*({lose:1.6,gain:1.8,maintain:1.4}[d.goal]||1.6)/5)*5;
     return{...out,calMin:r50(target-75),calMax:r50(target+75),protein:Math.min(prot,220)};
   }
-  const SETUP_PAGES=['welcome','you','body','shape','goal','targets','ai','phone','done'];
+  const SETUP_PAGES=['welcome','you','body','shape','goal','health','targets','ai','phone','done'];
   function startSetup(page){
     const lw=latestWeight?.w;const G={...DEFAULT_GOALS,...(prefs.goals||{})};
     setSetupDraft({name:profile.name||'',gender:profile.gender||null,age:profile.age||'',
@@ -7220,7 +7632,8 @@ Reply with ONLY this JSON:
       neckCm:bodySaved?bodyMeasure.neckCm:'',waistCm:bodySaved?bodyMeasure.waistCm:'',hipCm:bodyMeasure.hipCm||'',
       goal:profile.goal||'lose',activity:profile.activity||'light',targetKg:profile.targetKg||'',
       calMin:G.calMin,calMax:G.calMax,protein:G.protein,steps:G.steps,water:G.water,touchedTargets:!!prefs.goals?.calMin,
-      provider:window.LMNative?.provider()||'gemini',claudeKey:'',remindOn:!!prefs.water?.on});
+      provider:window.LMNative?.provider()||'gemini',claudeKey:'',remindOn:!!prefs.water?.on,
+      hConds:health.conds,hOther:health.other||'',foodsMore:health.foodsMore||'',foodsAvoid:health.foodsAvoid||'',foodsBy:health.foodsBy||'doctor'});
     setSetupStep(Math.max(0,SETUP_PAGES.indexOf(page||'welcome')));setSetupOpen(true);window.scrollTo(0,0);
   }
   function applySetup(d,finish){
@@ -7232,7 +7645,8 @@ Reply with ONLY this JSON:
       if(!weightLog[TODAY])setWeightLog(p=>({...p,[TODAY]:+(+d.weightKg).toFixed(1)}));
     }
     setPrefs(p=>({...p,...(d.touchedTargets?{goalsSet:true,goals:{...DEFAULT_GOALS,...(p.goals||{}),calMin:+d.calMin,calMax:+d.calMax,protein:+d.protein,steps:+d.steps,water:+d.water}}:{}),
-      water:{...(p.water||{}),on:!!d.remindOn},...(finish?{setupDone:true}:{})}));
+      water:{...(p.water||{}),on:!!d.remindOn},...(finish?{setupDone:true}:{}),
+      health:{...(p.health||{}),conds:d.hConds||[],other:d.hOther||'',foodsMore:d.foodsMore||'',foodsAvoid:d.foodsAvoid||'',foodsBy:d.foodsBy||'doctor'}}));
     if(window.LMNative){window.LMNative.setProvider(d.provider);
       if(d.provider==='claude'&&/^sk-ant-/.test(d.claudeKey||''))window.LMNative.setKey(d.claudeKey).then(()=>setAiState(a=>({...a,hasKey:true})));}
   }
@@ -7249,12 +7663,13 @@ Reply with ONLY this JSON:
     const lean=bf&&+d.weightKg?(+d.weightKg)*(1-bf/100):null;const BG=d.gender==='female'?[25,31]:[18,24];
     const sugTarget=lean?Math.round(lean/(1-(BG[0]+BG[1])/200)):(+d.heightCm?Math.round(22*(d.heightCm/100)**2):null);
     const hero={welcome:['sunny','👋','var(--pri-c)'],you:['cookie9','🙂','var(--violet-c)'],body:['cookie12','📏','var(--mint-c)'],shape:['flower','🧵','var(--pink-c)'],
-      goal:['cookie6','🎯','var(--amber-c)'],targets:['cookie9','📊','var(--sky-c)'],ai:['flower','✨','var(--violet-c)'],phone:['cookie12','📱','var(--mint-c)'],done:['sunny','🎉','var(--pri-c)']}[page];
+      goal:['cookie6','🎯','var(--amber-c)'],health:['flower','🩺','var(--pink-c)'],targets:['cookie9','📊','var(--sky-c)'],ai:['flower','✨','var(--violet-c)'],phone:['cookie12','📱','var(--mint-c)'],done:['sunny','🎉','var(--pri-c)']}[page];
     const T={welcome:['Hey there!','Let’s make this tracker yours. A few quick steps — about two minutes. Skip anything you like.'],
       you:['What should we call you?','This makes the coach a little friendlier.'],
       body:['Height and weight','Used for calories, protein and body-fat maths.'],
       shape:['Body fat (optional)','Grab a tape measure for a body-fat estimate — or skip this for now.'],
       goal:['What’s the goal?','Pick what you’re working towards.'],
+      health:['Any health conditions?','So the coach suggests what’s right for you. Skip if none. Your doctor’s word always comes first.'],
       targets:['Your daily targets','Suggested from your answers. Nudge anything you like.'],
       ai:['Pick your AI','It reads your meals for macros and coaches you.'],
       phone:['Hook up your phone','Steps from your phone, and your logs in Google Health.'],
@@ -7325,6 +7740,16 @@ Reply with ONLY this JSON:
       {lab('Goal weight (optional)')}
       <div style={{display:'flex',alignItems:'center',gap:10,flexWrap:'wrap'}}>{big('targetKg','kg',sugTarget?String(sugTarget):'70')}
         {sugTarget&&!d.targetKg&&<button className="x-chip pri" onClick={()=>set({targetKg:sugTarget})}>Use {sugTarget} kg</button>}</div>
+    </>;
+    if(page==='health')body=<>
+      <div className="x-chips" style={{gap:8}}>{CONDITIONS.filter(c=>c[0]!=='pcos'||d.gender!=='male').map(([id,em,l])=>{const on=(d.hConds||[]).includes(id);
+        return <button key={id} className={`x-chip${on?' on':''}`} onClick={()=>set({hConds:on?d.hConds.filter(x=>x!==id):[...(d.hConds||[]),id]})}>{em} {l}{on?' ✓':''}</button>;})}</div>
+      <input className="x-field" placeholder="Anything else? (optional)" value={d.hOther||''} onChange={e=>set({hOther:e.target.value.slice(0,160)})} style={{marginTop:12}}/>
+      {lab('Foods your doctor or dietician suggested (optional)')}
+      <Seg items={[['doctor','Doctor'],['dietician','Dietician']]} value={d.foodsBy||'doctor'} onChange={v=>set({foodsBy:v})}/>
+      <textarea className="x-field" rows={2} placeholder="Have more of: e.g. sprouts, salad, jowar roti, buttermilk" value={d.foodsMore||''} onChange={e=>set({foodsMore:e.target.value.slice(0,400)})} style={{marginTop:10}}/>
+      <textarea className="x-field" rows={2} placeholder="Avoid or limit: e.g. sugar, fried snacks, pickles" value={d.foodsAvoid||''} onChange={e=>set({foodsAvoid:e.target.value.slice(0,400)})} style={{marginTop:10}}/>
+      <div className="x-sub" style={{marginTop:12}}>You can add a prescription photo, BP and sugar targets and reminders later in Settings → Health & doctor.</div>
     </>;
     if(page==='targets'){
       const differs=sug.calMin!==+d.calMin||sug.protein!==+d.protein;
@@ -7769,6 +8194,7 @@ Only facts you actually found; use null when unsure; never guess times, cutoffs 
   fabNow.current=dockOn&&dockSpec.fab?dockSpec.fab.id:null;
   return(
     <div style={{minHeight:'100dvh',background:'var(--bg)',color:'var(--text-primary)',display:'flex',flexDirection:'column',position:'relative'}}>
+      {cheerShow&&<Celebrate c={cheerShow} onClose={()=>setCheerShow(null)}/>}
       {toast&&<div className="x-snack" role="status" style={sheet?{top:'calc(12px + env(safe-area-inset-top,0px))',bottom:'auto'}:null}><i style={{background:toast.color}}/>{toast.msg}</div>}
       {setupOpen&&!sheet&&renderSetup()}
       {renderBigWater()}
@@ -7938,6 +8364,29 @@ function shapePath(kind){
     d+=(i?'L':'M')+(50+r*Math.cos(t)).toFixed(2)+' '+(50+r*Math.sin(t)).toFixed(2);}
   return _shapes[kind]=d+'Z';
 }
+// The trophy moment: confetti, a trophy popping in, the steps, the goal or the record beaten. Tap anywhere to close.
+function Celebrate({c,onClose}){
+  const fmtN=n=>Math.round(n||0).toLocaleString('en-IN');
+  const pieces=useMemo(()=>Array.from({length:44},(_,i)=>{const a=(i/44)*Math.PI*2+((i*7)%5)*.11,r=110+((i*53)%9)*17;
+    return{dx:Math.cos(a)*r,dy:Math.sin(a)*r*.75-70,fall:180+((i*31)%7)*34,rot:((i*97)%360)+300,
+      c:['var(--pri)','var(--amber)','var(--mint)','var(--pink)','var(--violet)','var(--sky)'][i%6],w:i%3===0?16:9,h:i%3===0?6:9,round:i%3===1,delay:(i%6)*.035};}),[]);
+  return(<div className="lm-cheer" role="dialog" aria-label="Celebration" data-cheer="" onClick={onClose}>
+    <div className="lm-cheer-burst" key={c.at}>{pieces.map((p,i)=><i key={i} style={{'--dx':p.dx+'px','--dy':p.dy+'px','--fall':p.fall+'px','--rot':p.rot+'deg',
+      background:p.c,width:p.w,height:p.h,borderRadius:p.round?'50%':3,animationDelay:p.delay+'s'}}/>)}</div>
+    <div className="lm-cheer-card">
+      <div style={{position:'relative',width:156,height:156,margin:'-4px auto 10px'}}>
+        <div className="lm-cheer-spin" style={{position:'absolute',inset:0}}><Shape kind="sunny" size={156} fill="var(--amber-c)"/></div>
+        <span className="lm-cheer-pop" style={{position:'absolute',inset:0,display:'grid',placeItems:'center',fontSize:82,lineHeight:1}}>{c.goalNew?'🏆':'🏅'}</span></div>
+      <div className="x-eyebrow" style={{color:'var(--amber)'}}>{c.goalNew?'Step goal reached':'New record'}</div>
+      <div style={{display:'flex',alignItems:'baseline',justifyContent:'center',gap:8,margin:'4px 0 6px'}}>
+        <span className="x-num" style={{fontSize:54,lineHeight:1,color:'var(--fg)'}}>{fmtN(c.steps)}</span><span style={{fontWeight:800,fontSize:18}}>steps</span></div>
+      {c.goalNew&&<div style={{fontWeight:750,fontSize:15.5,lineHeight:1.4}}>Your {fmtN(c.goal)} goal is done{c.streak>1?` · ${c.streak} days in a row 🔥`:'. Well walked!'}</div>}
+      {c.rec&&<div style={{display:'inline-flex',gap:8,alignItems:'center',marginTop:10,padding:'8px 14px',borderRadius:20,background:'var(--amber-c)',color:'var(--on-amber-c)',fontWeight:800,fontSize:14}}>
+        🏅 {recName(c.rec[0])} <span style={{fontWeight:650,opacity:.85}}>· past {fmtN(c.rec[1])}</span></div>}
+      <button className="x-btn" style={{width:'100%',marginTop:18,background:'var(--amber)',color:'#000'}} onClick={onClose}>Yay! 🎉</button>
+    </div>
+  </div>);
+}
 function Shape({kind='cookie9',size=44,fill='var(--s3)',color,children,style,font}){
   return(
     <span style={{position:'relative',width:size,height:size,display:'inline-grid',placeItems:'center',flex:'none',color,fontSize:font||size*0.46,...style}}>
@@ -8040,7 +8489,12 @@ function trainPlan(ctx){
   const out=[];let t=0;const add=(sec,kind,label,o={})=>{out.push({from:t,kind,label,...o});t+=sec;};
   const outdoor=!ctx.indoor,ate=ctx.ateMin!=null&&ctx.ateMin<90,ph=ctx.phase,r=ctx.race;
   const tg=(c,k,s)=>({cadMin:c?Math.round(c):null,kmhMin:outdoor&&k?+k.toFixed(1):null,strideMin:outdoor&&s?+s.toFixed(2):null});
-  const canJog=outdoor&&!ate&&(ctx.slot==='morning'||(b.jogShare||0)>0.2||(r&&r.how!=='walk'));
+  const canJog=outdoor&&!ate&&!ctx.health&&(ctx.slot==='morning'||(b.jogShare||0)>0.2||(r&&r.how!=='walk'));
+  // heart condition not cleared by the doctor: a steady brisk walk, nothing to push
+  if(ctx.health&&ctx.health.gentle){
+    add(ctx.slot==='morning'?300:180,'warm','Warm up: easy pace',{});add(Math.max(10,len-8)*60,'brisk','Steady brisk walk',{...tg(cad,kmh),cadMax:Math.round(cad*1.06)});
+    add(180,'cool','Cool down: easy pace',{});
+    return{mode:'easy',why:ctx.health.why||'Steady walking only, as your doctor advised.',blocks:withSay(out,ctx),canJog:false};}
   // hurt (a leg, hip or back, or walking with a limp): an easy walk only, whatever the coach or a race says
   if(ctx.hurt&&ctx.hurt.walk!=='ok'){
     add(Math.min(len,20)*60,'easy',ctx.hurt.walk==='cant'?'Rest it: only walk if it doesn’t hurt':'Easy walk: go gently on it',{cadMax:cad});
@@ -8313,6 +8767,14 @@ function RouteThumb({pts}){
   const ox=(56-wd*k)/2,oy=(56-ht*k)/2,d=ll.map((p,i)=>(i?'L':'M')+(ox+(p[0]-x0)*k).toFixed(1)+' '+(oy+(p[1]-y0)*k).toFixed(1)).join(' ');
   return(<svg viewBox="0 0 56 56" width="100%" height="100%" style={{display:'block',background:'var(--mint-c)'}} aria-hidden="true">
     <path d={d} fill="none" stroke="var(--mint)" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round"/></svg>);
+}
+// "Made with ♥ in India", as madewithloveinindia.org asks: their wording, the heart in #f43f5e, a link to their site
+function MadeInIndia({size=15,link=true,style}){
+  const t=<>Made with <span aria-label="Love" style={{color:'#f43f5e'}}>&hearts;</span> in India</>;
+  return link?<a href="https://madewithloveinindia.org" target="_blank" rel="noopener" data-mwl=""
+      onClick={e=>{if(window.LMNative?.openUrl){e.preventDefault();window.LMNative.openUrl('https://madewithloveinindia.org');}}}
+      style={{color:'inherit',textDecoration:'none',fontWeight:800,fontSize:size,...style}}>{t}</a>
+    :<span data-mwl="" style={{fontWeight:800,fontSize:size,...style}}>{t}</span>;
 }
 // short step counts for bar labels: 950, 1.2k, 12k
 const kfmt=v=>v>=1e6?(v/1e6).toFixed(1).replace(/\.0$/,'')+'M':v>=1000?(v/1000).toFixed(v>=10000?0:1).replace(/\.0$/,'')+'k':String(Math.round(v));

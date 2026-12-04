@@ -66,7 +66,7 @@
   async function geminiKey(){if(gemKeyCache===undefined)gemKeyCache=await kv.get('gemini_key');return gemKeyCache||(hasFreeKey()?FREE_GEMINI_KEY:null);}
   const GEMINI={fast:'gemini-flash-lite-latest',smart:'gemini-flash-latest'};
 
-  async function askGemini(prompt,maxTokens,kind,json,search){
+  async function askGemini(prompt,maxTokens,kind,json,search,files){
     const key=await geminiKey();
     if(!key)throw new Error('The free AI is not set up in this build — add a Gemini key or switch to Claude in Settings → AI');
     // Google's free models are sometimes overloaded (503 "high demand"): wait a moment and try again, then use the
@@ -77,7 +77,7 @@
     let model=order[0];
     const send=(thinking,room)=>fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,{method:'POST',
       headers:{'content-type':'application/json','x-goog-api-key':key},
-      body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt}]}],
+      body:JSON.stringify({contents:[{role:'user',parts:[...(files||[]).map(f=>({inline_data:{mime_type:f.mime,data:f.data}})),{text:prompt}]}],
         // search: let the model look things up on Google (a race's date, distance, route); JSON mode can't be
         // combined with it on every model, so the reply's JSON is picked out of the text instead
         ...(search?{tools:[{google_search:{}}]}:{}),
@@ -109,17 +109,20 @@
     return text;
   }
 
-  // opts.search: allow a web search first (finding a race's details)
+  // opts.search: allow a web search first (finding a race's details); opts.files: [{mime, data (base64)}], photos or
+  // PDFs for the AI to read (a prescription, a lab report)
   async function ask(prompt,maxTokens,kind,json,opts={}){
-    const search=!!opts.search;
-    if(provider()==='gemini')return askGemini(prompt,maxTokens,kind,json,search);
+    const search=!!opts.search,files=opts.files||null;
+    if(provider()==='gemini')return askGemini(prompt,maxTokens,kind,json,search,files);
     const key=await apiKey();
     if(!key)throw new Error('Add your Claude API key in Settings → AI, or switch to the free AI');
     const tier=(JSON.parse(localStorage.getItem('lm-ai-models')||'{}'))[kind]||(kind==='fast'?'fast':'smart');
     const M=MODELS[tier]||MODELS.smart;
     const send=async(withExtra,room)=>{
-      const body={model:M.id,max_tokens:room||maxTokens,messages:[{role:'user',content:prompt}],
-        ...(json?{system:`You are a ${search?'':'nutrition '}data API. Reply with only the JSON the user asks for: no words, notes or markdown before or after it.`}:{}),
+      const content=files&&files.length?[...files.map(f=>f.mime==='application/pdf'?{type:'document',source:{type:'base64',media_type:f.mime,data:f.data}}
+        :{type:'image',source:{type:'base64',media_type:f.mime,data:f.data}}),{type:'text',text:prompt}]:prompt;
+      const body={model:M.id,max_tokens:room||maxTokens,messages:[{role:'user',content}],
+        ...(json?{system:`You are a ${search||files?'':'nutrition '}data API. Reply with only the JSON the user asks for: no words, notes or markdown before or after it.`}:{}),
         ...(search?{tools:[{type:'web_search_20250305',name:'web_search',max_uses:5}]}:{}),...(withExtra?M.extra:{})};
       return fetch('https://api.anthropic.com/v1/messages',{method:'POST',
         headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
@@ -248,6 +251,25 @@
   }
 
   /* ── Open a web page (updates, API console) ── */
+  // The celebration sound and buzz: the phone plays its copy (quiet on silent); in a browser, Web Audio plays the same recipe
+  const CHEER_FN=__CHEER_FN__;let cheerBuf=null,cheerCtx=null;
+  async function cheer(sound){
+    const AI=plug('AppIcon');if(AI&&AI.cheer){try{await AI.cheer({sound:!!sound});return 'native';}catch(_){}}
+    try{navigator.vibrate&&navigator.vibrate([40,70,40,70,160]);}catch(_){}
+    if(!sound)return 'buzz';
+    try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return 'none';cheerCtx=cheerCtx||new C();
+      if(!cheerBuf){const sr=22050,d=CHEER_FN(sr);cheerBuf=cheerCtx.createBuffer(1,d.length,sr);cheerBuf.copyToChannel?cheerBuf.copyToChannel(d,0):cheerBuf.getChannelData(0).set(d);}
+      if(cheerCtx.state==='suspended')await cheerCtx.resume();const s=cheerCtx.createBufferSource();s.buffer=cheerBuf;s.connect(cheerCtx.destination);s.start();return 'web';}
+    catch(_){return 'none';}
+  }
+  // Share the app: the phone's share sheet with a short line and the download link
+  const APP_LINK='https://github.com/yashgumaste/fitness-tracker/releases/latest';
+  async function shareApp(){
+    const text='Fitness Tracker: food, steps, walks, water and an AI coach, in one app. Made with ♥ in India.\nGet it here: '+APP_LINK;
+    if(Share){try{await Share.share({title:'Fitness Tracker',text,dialogTitle:'Share Fitness Tracker'});return 'shared';}catch(e){return /cancel/i.test(String(e&&e.message))?'cancel':'failed';}}
+    if(navigator.share){try{await navigator.share({title:'Fitness Tracker',text});return 'shared';}catch(_){return 'cancel';}}
+    try{await navigator.clipboard.writeText(text);return 'copied';}catch(_){return 'failed';}
+  }
   function openUrl(url){if(Browser)Browser.open({url});else window.open(url,'_blank');}
 
   /* ── Google Drive backup (hidden app folder in your own Drive) ── */
@@ -422,5 +444,5 @@
     setGeminiKey:async k=>{gemKeyCache=k||null;await kv.set('gemini_key',k||null);},hasGeminiKey:async()=>!!(await kv.get('gemini_key')),
 isNative,kv,ask,usage,MODELS,setKey:async k=>{keyCache=k||null;await kv.set('anthropic_key',k||null);},hasKey:async()=>!!(await apiKey()),
     walk,drive,planLogs,testLog,clearLog,planWater,reminderExtras,testNotification,takeLoggedWater,planMove,testMove,shareBackup,openUrl,bars,setIcon,iconFor,logo:LOGO,checkUpdate,downloadUpdate,updateStatus,installUpdate,installSource,rawBase:RAW,version:'__APP_VERSION__',
-    tick,releasesUrl:'https://github.com/'+REPO+'/releases/latest'};
+    tick,cheer,shareApp,appLink:APP_LINK,releasesUrl:'https://github.com/'+REPO+'/releases/latest'};
 })();

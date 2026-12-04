@@ -87,6 +87,7 @@ class LiveService : Service() {
             try { Widgets.readSteps(applicationContext) } catch (e: Exception) { }      // Health Connect, as the app reads it
             try { Widgets.refreshAll(applicationContext) } catch (e: Exception) { }
             try { (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).notify(Live.NOTE_ID, Live.note(applicationContext)) } catch (e: Exception) { }
+            try { Cheer.check(applicationContext) } catch (e: Exception) { }
         }
         handler.postDelayed(this, 60_000) } }
 
@@ -104,4 +105,91 @@ class LiveService : Service() {
 /** After a restart or an app update: start the live notification again (if it's on). */
 class LiveBootReceiver : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) { Live.start(c) }
+}
+
+/**
+ * Cheers: a notification when today's steps reach the goal, and "Most steps in 30 days" (and so on) when they beat
+ * your best of that stretch. The app sends the goal and the bests to beat with the widgets' numbers
+ * (today.cheer = {on, rec: [[days, best], …] (days -1 = ever), told: {goal, rec}}); this checks them each time the
+ * steps are read in the background (Live widgets every minute, the widgets every 15). Once a day each; a bigger
+ * record later the same day replaces the first one quietly. The app shows its own trophy when you're in it.
+ */
+object Cheer {
+    const val CHANNEL = "cheers2"; private const val ID_GOAL = 7810; private const val ID_REC = 7811; private const val PREFS = "lm_cheer"
+    private fun fmt(n: Int) = String.format(Locale.US, "%,d", n)
+    fun recName(days: Int) = when { days < 0 -> "Your most steps ever"; days >= 365 -> "Most steps in a year"; else -> "Most steps in $days days" }
+
+    fun check(c: Context) {
+        val ch = try { Widgets.todayJson(c)?.optJSONObject("cheer") } catch (e: Exception) { null } ?: return
+        if (!ch.optBoolean("on", true)) return
+        val m = try { Widgets.model(c) } catch (e: Exception) { null } ?: return
+        if (!m.ok) return
+        val today = java.time.LocalDate.now().toString()
+        val p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (p.getString("date", "") != today) p.edit().putString("date", today).putBoolean("goal", false).putInt("rec", 0).apply()
+        val told = ch.optJSONObject("told")
+        if (m.steps >= m.stepGoal && m.stepGoal > 0 && !p.getBoolean("goal", false) && told?.optBoolean("goal") != true) {
+            if (post(c, ID_GOAL, "🏆 Step goal reached!", "${fmt(m.steps)} steps today: your ${fmt(m.stepGoal)} goal is done. Well walked!", false))
+                p.edit().putBoolean("goal", true).apply()
+        }
+        // the biggest record beaten: rank by days, "ever" (-1) on top
+        val rank = { d: Int -> if (d < 0) 100000 else d }
+        var best = 0; var bestMax = 0
+        ch.optJSONArray("rec")?.let { a -> for (i in 0 until a.length()) a.optJSONArray(i)?.let { r ->
+            val d = r.optInt(0); val mx = r.optInt(1)
+            if (m.steps > mx && m.steps >= 3000 && (best == 0 || rank(d) > rank(best))) { best = d; bestMax = mx } } }
+        val prevRec = p.getInt("rec", 0); val appRec = told?.optInt("rec", 0) ?: 0
+        val had = maxOf(if (prevRec != 0) rank(prevRec) else 0, if (appRec != 0) rank(appRec) else 0)
+        if (best != 0 && rank(best) > had) {
+            if (post(c, ID_REC, "🏅 ${recName(best)}!", "${fmt(m.steps)} steps today, past your best of ${fmt(bestMax)}${if (best > 0) " in the last $best days" else ""}.", had > 0))
+                p.edit().putInt("rec", best).apply()
+        }
+    }
+
+    private fun post(c: Context, id: Int, title: String, text: String, quiet: Boolean): Boolean {
+        val nm = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(CHANNEL) == null) {
+            val ch = NotificationChannel(CHANNEL, "Goals & records", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = "A cheer when you reach your step goal or set a record"
+                val snd = c.resources.getIdentifier("lm_cheer", "raw", c.packageName)
+                if (snd != 0) setSound(android.net.Uri.parse("android.resource://${c.packageName}/$snd"),
+                    android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION).setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+                enableVibration(true); vibrationPattern = longArrayOf(0, 40, 70, 40, 70, 160)
+            }
+            nm.createNotificationChannel(ch)
+        }
+        if (!androidx.core.app.NotificationManagerCompat.from(c).areNotificationsEnabled()) return false
+        val open = c.packageManager.getLaunchIntentForPackage(c.packageName)?.apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP; putExtra(Logs.EXTRA_KIND, "cheer") }
+        val pi = if (open != null) PendingIntent.getActivity(c, id, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE) else null
+        val n = NotificationCompat.Builder(c, CHANNEL)
+            .setSmallIcon(Water.smallIcon(c)).setColor(0xFFFFC247.toInt())
+            .setContentTitle(title).setContentText(text).setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setAutoCancel(true).setOnlyAlertOnce(quiet).setSilent(quiet).setContentIntent(pi).build()
+        return try { nm.notify(id, n); true } catch (e: SecurityException) { false }
+    }
+
+    /** In the app: the cheer sound (at notification volume, so it's quiet when the phone is on silent) and a buzz. */
+    private var player: android.media.MediaPlayer? = null
+    fun play(c: Context, sound: Boolean) {
+        try {
+            val v: android.os.Vibrator? = if (Build.VERSION.SDK_INT >= 31) (c.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as android.os.VibratorManager).defaultVibrator
+                else c.getSystemService(Context.VIBRATOR_SERVICE) as android.os.Vibrator
+            if (v != null && v.hasVibrator() && Build.VERSION.SDK_INT >= 26)
+                v.vibrate(android.os.VibrationEffect.createWaveform(longArrayOf(0, 40, 70, 40, 70, 160), intArrayOf(0, 180, 0, 200, 0, 255), -1))
+        } catch (e: Exception) { }
+        if (!sound) return
+        try {
+            val am = c.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
+            if (am.ringerMode != android.media.AudioManager.RINGER_MODE_NORMAL) return
+            val snd = c.resources.getIdentifier("lm_cheer", "raw", c.packageName); if (snd == 0) return
+            player?.release()
+            player = android.media.MediaPlayer().apply {
+                setAudioAttributes(android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION_EVENT)
+                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+                c.resources.openRawResourceFd(snd).use { setDataSource(it.fileDescriptor, it.startOffset, it.length) }
+                setOnCompletionListener { it.release(); if (player === it) player = null }
+                prepare(); start() }
+        } catch (e: Exception) { }
+    }
 }

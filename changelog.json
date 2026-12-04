@@ -1,5 +1,27 @@
 {
-  "unreleased": [],
+  "unreleased": [
+    {
+      "text": "Step goal reached? A trophy pops up with confetti, a cheer and a happy buzz, and you get a notification even with the app closed (when Live widgets is on). Beat your best of the last 14, 30, 60, 90, 180 or 365 days and it says so too: “Most steps in 30 days”, like Samsung Health. Turn it off, or keep just the buzz, in Settings → Reminders → Celebrations."
+    },
+    {
+      "text": "New: Settings → Health & doctor. Pick any health conditions (high BP, diabetes, fatty liver, a heart condition, thyroid and more) and add the foods your doctor or dietician suggested. The coach, the meal suggestions, walk training and water all follow them, with your doctor’s advice first."
+    },
+    {
+      "text": "Log BP and blood sugar, each with its own button in the + menu and its own section in Settings → Health & doctor: your targets and reminders to check (daily, twice a day or weekly). Each reading shows whether it’s in range, with clear advice for a dangerous one, and appears on your day and in Progress."
+    },
+    {
+      "text": "Add a photo or PDF of a prescription or medical report: the AI reads the medicines, the advice and the foods to eat or avoid, and can add them to your health profile. On the free AI it asks first, because Google may use what’s sent there."
+    },
+    {
+      "text": "With a condition set, meals that work against it are flagged (sugary for diabetes, salty for BP, oily for fatty liver or cholesterol), with a short note on the meal, and the coach suggests better swaps for the next meal and the next day."
+    },
+    {
+      "text": "Share the app with a friend from Settings → Share the app. About now shows who made the app and what powers it, and “Made with ♥ in India” is on the loading screen."
+    },
+    {
+      "text": "Switching to the free AI keeps your Claude key saved, and the AI page now says so."
+    }
+  ],
   "releases": [
     {
       "version": "1.85",

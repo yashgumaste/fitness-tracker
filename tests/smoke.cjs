@@ -37,6 +37,7 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     localStorage.setItem('lm-steps-v1',JSON.stringify({'2026-11-09':{b,at:Date.now()}}));
     localStorage.setItem('lm-weight-v1',JSON.stringify({'2026-11-06':79.1,'2026-11-09':78.8}));
     localStorage.setItem('kv:anthropic_key','sk-ant-test');
+    window.__lmNoCheer=true;   // the step-goal trophy would cover the page; its own step turns it on
     // fake AI: answers in Claude's or Gemini's format depending on where the app sends it
     let gem=false;
     const reply=t=>({ok:true,status:200,clone(){return this;},text:async()=>'',json:async()=>gem
@@ -51,6 +52,8 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
       if(window.__busyModel&&String(u).includes('/models/'+window.__busyModel+':'))return{ok:false,status:503,
         text:async()=>JSON.stringify({error:{message:'This model is currently experiencing high demand.'}}),json:async()=>({}),clone(){return this;}};
       if(/Split each meal/.test(body))return reply('[]');
+      if(/Read this medical document/.test(body))return reply(JSON.stringify({kind:'prescription',doctor:'Dr. A. Sharma',date:'2026-11-28',conditions:['Type 2 diabetes','Hypertension'],condition_ids:['diabetes','bp'],
+        medicines:[{name:'Metformin',dose:'500 mg',when:'after breakfast and dinner'}],tests:[],advice:{diet:'No sugar, less salt',exercise:'Walk 30 min daily'},foods_more:['salad before meals'],foods_avoid:['sugar','sweets'],fluid_limit_ml:null,summary:'For diabetes and BP.',unclear:null}));
       if(/Rest of today plan/.test(body)){window.__rodCalls=(window.__rodCalls||0)+1;if(window.__rodDown)return reply('not json');return reply(JSON.stringify({headline:'Protein-first dinner, light and early',
         meals:[{meal:'Dinner',by:'8:30 PM',eat:'2 chapati, 1 katori dal, 1 katori paneer bhurji, salad',kcal:620,protein:34},{meal:'Snack',by:'6:00 PM',eat:'1 katori paneer bhurji with 1 chapati',kcal:250,protein:16}],tip:'Have a glass of buttermilk if hungry later'}));}
       if(/reviewing one whole day/.test(body))return reply(JSON.stringify({rating:'✅ Solid',summary:'A steady day.',food_insight:'Protein was low at lunch.',walk_insight:null,workout_insight:null,body_insight:'Slept well.',top_win:'Good sleep.',focus_next:'Add dal at dinner.',recovery_tip:'Drink water early.',tomorrow:{Breakfast:'Protein first: 2 boiled eggs with 1 chapati.',Lunch:window.__lunchTip||null,Snack:null,Dinner:'Dinner by 8 PM, half the rice.',walk_morning:'Aim for 11:30 min/km at 105 steps a minute.',walk_second:'A 20-minute brisk walk after tea.',keep:[{at:'Lunch',text:'Yesterday’s dal-and-sabji lunch was spot on. Same again?'}],water:'500 ml before 10 AM this time.',move:'Yesterday’s walk was great. Stand up and keep it rolling.'}}));
@@ -79,6 +82,7 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     await expect('Body fat');await p.fill('input[placeholder="36"]','33');await p.fill('input[placeholder="90"]','78');await p.fill('input[placeholder="100"]','98');
     await expect('% body fat');await click('.x-btn','Next');
     await click('.x-card','Lose fat');await click('.x-btn','Next');
+    await expect('Any health conditions?');await click('.x-btn','Next');
     await expect('daily targets');await click('.x-card','Suggested for you');await click('.x-btn','Next');
     await expect('Pick your AI');await click('.x-btn','Next');
     if(await has('Hook up your phone'))await click('.x-btn','Next');
@@ -397,6 +401,29 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     await p.evaluate(()=>window.__lmLogOpen('update'));await W(600);
     if(!(await p.$('[aria-label="Back to settings"]')))throw new Error('should open a settings page');await expect('Version');
     await p.click('[aria-label="Back to settings"]');await W(300);await tab(0);});
+  await step('Step goal reached: trophy and cheer once a day, told to the widgets',async()=>{
+    await tab(0);await p.evaluate(()=>{window.__lmNoCheer=false;window.__lmCheerNow();});await W(700);
+    if(!(await p.$('[data-cheer]')))throw new Error('no celebration for 10,120 of 10,000 steps');
+    await expect('Step goal reached');await expect('Your 10,000 goal is done');
+    const told=await p.evaluate(()=>window.__lmWidgetSnap().today.cheer.told);if(!told.goal)throw new Error('widgets not told the goal was cheered');
+    await click('.lm-cheer .x-btn','Yay');await W(500);if(await p.$('[data-cheer]'))throw new Error('Yay should close it');
+    await p.evaluate(()=>window.__lmCheerNow());await W(500);if(await p.$('[data-cheer]'))throw new Error('cheered twice in a day');
+    await p.evaluate(()=>{window.__lmNoCheer=true;});
+    await tab(4);await click('.x-item','Reminders');await expect('Celebrations');await p.click('[aria-label="Back to settings"]');await W(300);await tab(0);});
+  await step('About: made by, powered by, Made with ♥ in India; Share the app; the Claude key stays when on the free AI',async()=>{
+    await tab(4);await W(300);
+    if(!(await p.$('[data-share-app]')))throw new Error('no Share the app in Settings');
+    const mw=await p.$eval('[data-mwl]',e=>[e.textContent,e.getAttribute('href'),getComputedStyle(e.querySelector('[aria-label=Love]')).color]);
+    if(mw[0]!=='Made with ♥ in India'||mw[1]!=='https://madewithloveinindia.org'||mw[2]!=='rgb(244, 63, 94)')throw new Error('Made in India badge off: '+mw);
+    await click('.x-item','About & updates');await expect('Yash Gumaste');await expect('Powered by');
+    await p.click('[aria-label="Back to settings"]');await W(300);
+    // switching to the free AI keeps the Claude key (it's stored on its own) and says so
+    await click('.x-item','AI');await W(300);await click('.x-seg button','Free (Gemini)');await W(300);
+    if(!(await p.$('[data-claude-kept]')))throw new Error('the Gemini page should say the Claude key is still saved');
+    if(await p.evaluate(()=>localStorage.getItem('kv:anthropic_key'))!=='sk-ant-test')throw new Error('switching to Gemini wiped the Claude key');
+    await click('.x-seg button','Claude');await W(300);await expect('Claude key added');
+    await click('.x-seg button','Free (Gemini)');await W(200);
+    await p.click('[aria-label="Back to settings"]');await W(300);await tab(0);});
   await step('Rapid double taps: a second tap cannot dismiss, confirm or open what the first tap brought up',async()=>{
     const dbl=async sel=>{const b=await (await p.$(sel)).boundingBox(),x=b.x+b.width/2,y=b.y+b.height/2;await p.mouse.click(x,y);await W(120);await p.mouse.click(x,y);await W(500);};
     await tab(0);await W(300);
@@ -704,6 +731,45 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     await tab(4);await p.click('[aria-label="Back to settings"]').catch(()=>{});await W();await click('.x-item','Profile');await W(300);
     await click('[data-race] button','Remove');await W(300);await expect('Add a race');
     await p.click('[aria-label="Back to settings"]');await W();});
+  await step('Health & doctor: conditions, BP and sugar, a prescription read, the coach and meal checks told',async()=>{
+    await tab(4);await p.click('[aria-label="Back to settings"]').catch(()=>{});await W(300);await click('.x-item','Health & doctor');await W(400);
+    await click('[data-doc=conds] .x-chip','Diabetes');await W(200);await expect('What the app does for this');await expect('sugary drinks and refined carbs');
+    // a prescription photo, read by the AI (on the free key it asks first)
+    const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==','base64');
+    await p.setInputFiles('[data-rx-input]',{name:'rx.png',mimeType:'image/png',buffer:png});await W(500);
+    if(await has('Send this to the free AI?'))await click('.x-btn','Read it anyway');await W(1500);
+    await expect('Metformin');await click('.x-btn','Add to my health profile');await W(300);
+    const h=await p.evaluate(()=>JSON.parse(localStorage.getItem('lm-prefs-v1')||'{}').health||null);await W(1200);
+    const h2=await p.evaluate(()=>JSON.parse(localStorage.getItem('lm-prefs-v1')||'{}').health||{});
+    if(!(h2.conds||[]).includes('bp')||!/sugar/.test(h2.foodsAvoid||''))throw new Error('the prescription was not added to the profile: '+JSON.stringify(h2));
+    // BP: a high reading, saved to the day
+    await click('.x-btn','Log BP');await W(500);
+    await p.fill('[aria-label="Upper (SYS)"]','142');await p.fill('[aria-label="Lower (DIA)"]','91');await W(200);
+    if(await p.$eval('[data-band]',e=>e.dataset.band)!=='s2')throw new Error('142/91 should be stage 2');
+    await click('.x-sheet .x-btn','Save');await W(500);
+    // sugar: a low fasting reading warns what to do
+    await click('.x-btn','Log sugar');await W(500);
+    await p.evaluate(()=>{const i=document.querySelector('.x-sheet input[aria-label="Blood sugar"]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(i,'64');i.dispatchEvent(new Event('input',{bubbles:true}));});
+    await click('.x-sheet .x-chip','Fasting');await W(200);await expect('have 15 g of fast sugar');await click('.x-sheet .x-btn','Save');await W(500);
+    // reminders to check: twice a day plans two a day
+    await p.evaluate(()=>[...document.querySelectorAll('[data-doc=bp] .x-seg button')].find(b=>/2× a day/.test(b.textContent)).click());await W(300);await expect('Evening at');
+    await p.click('[aria-label="Back to settings"]');await W(300);
+    // on the day's timeline, and in what the meal check is told
+    await tab(0);await W(500);await expect('BP 142/91 mmHg');await expect('Sugar 64 mg/dL');
+    await p.evaluate(()=>document.querySelector('.dock-add').click());await W(500);
+    const tiles=await p.$$eval('.x-sheet .x-grid2 button',b=>b.map(x=>x.innerText.split('\n').filter(Boolean)[1]));
+    if(!tiles.includes('BP')||!tiles.includes('Sugar'))throw new Error('the Log menu should have BP and Sugar as separate tiles: '+tiles);
+    await click('.x-sheet .x-grid2 button','Sugar');await W(500);const st=await p.evaluate(()=>document.querySelector('.x-sheet').innerText);if(!/Blood sugar/.test(st)||/Blood pressure/.test(st))throw new Error('the sugar sheet should be sugar only');await close();
+    await tab(1);await p.evaluate(()=>document.querySelector('.dock-add').click());await W(500);await p.fill('.x-sheet textarea','1 ladoo');await p.keyboard.press('Enter');await W(1500);
+    const bodies=await p.evaluate(()=>(window.__aiBodies||[]).filter(b=>/1 ladoo/.test(b)));
+    if(!bodies.some(b=>/food nutritionist/.test(b)&&/HEALTH: this person has [^.]*Diabetes/.test(b)))throw new Error('the meal check was not told about diabetes');
+    const hc=await p.evaluate(()=>window.__lmHealthCtx());
+    if(!/Conditions: Diabetes, High BP/.test(hc)||!/Metformin/.test(hc)||!/BP, last 7 days: 1 reading/.test(hc)||!/latest 64/.test(hc))throw new Error('the coach is not told the health profile, prescription and readings: '+hc.slice(0,300));
+    // a heart condition not cleared by the doctor: training walks have no jogs
+    const pl=await p.evaluate(()=>window.__lmTrainPlan({slot:'morning',base:{cad:110,kmh:5.5,min:30,jogShare:.5},health:{gentle:true,why:'x'}}));
+    if(pl.blocks.some(b=>b.jog))throw new Error('jogs planned despite the health limit');
+    // tidy up for the rest of the checks
+    await p.evaluate(()=>window.__lmTest.health({conds:[],foodsMore:'',foodsAvoid:'',track:{bp:{freq:'off',times:['08:00','20:00']},sugar:{freq:'off',times:['07:30','14:30']}}}));await W(300);});
   await step('Saved to storage',async()=>{await W(1200);const ok=await p.evaluate(()=>Object.keys(localStorage).some(k=>k.startsWith('fs:')));if(!ok)throw new Error('nothing was saved');});
 
   await b.close();

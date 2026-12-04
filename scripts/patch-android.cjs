@@ -136,6 +136,8 @@ for(const f of ['build.gradle','build.gradle.kts']){
 }
 
 // Notification icon (white water drop)
+// the celebration sound (step goal, records): made by scripts/cheer-sound.cjs, used by the notification and the app
+{const raw=path.join(app,'src/main/res/raw');fs.mkdirSync(raw,{recursive:true});fs.writeFileSync(path.join(raw,'lm_cheer.wav'),require('./cheer-sound.cjs').wav(22050));}
 const dr=path.join(app,'src/main/res/drawable');fs.mkdirSync(dr,{recursive:true});
 fs.writeFileSync(path.join(dr,'ic_stat_water.xml'),`<vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">

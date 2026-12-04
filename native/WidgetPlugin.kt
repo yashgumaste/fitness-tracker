@@ -152,6 +152,7 @@ class WidgetWorker(c: Context, p: WorkerParameters) : CoroutineWorker(c, p) {
     override suspend fun doWork(): Result {
         try { Widgets.readSteps(applicationContext) } catch (e: Exception) { }
         Widgets.refreshAll(applicationContext)
+        try { Cheer.check(applicationContext) } catch (e: Exception) { }
         return Result.success()
     }
 }
@@ -165,6 +166,9 @@ object Widgets {
     fun save(c: Context, s: String) { c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("snap", s).apply() }
     private fun snap(c: Context): JSONObject? = try { c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("snap", null)?.let { JSONObject(it) } } catch (e: Exception) { null }
     private fun live(c: Context): JSONObject? = try { c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("live", null)?.let { JSONObject(it) } } catch (e: Exception) { null }
+
+    /** The app's numbers for today (null when they're from another day) */
+    fun todayJson(c: Context): JSONObject? { val ts = LocalDate.now(ZoneId.systemDefault()).toString(); return snap(c)?.optJSONObject("today")?.takeIf { it.optString("date") == ts } }
 
     fun count(c: Context): Map<String, Int> {
         val m = AppWidgetManager.getInstance(c)

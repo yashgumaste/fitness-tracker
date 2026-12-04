@@ -27,6 +27,13 @@ public class AppIconPlugin extends Plugin {
         call.resolve();
     }
 
+    /** The celebration: the cheer sound (quiet when the phone is on silent or vibrate) and a happy buzz */
+    @PluginMethod
+    public void cheer(PluginCall call) {
+        Cheer.INSTANCE.play(getContext(), Boolean.TRUE.equals(call.getBoolean("sound", true)));
+        call.resolve();
+    }
+
     @PluginMethod
     public void set(PluginCall call) {
         String name = call.getString("name", "cyan");
