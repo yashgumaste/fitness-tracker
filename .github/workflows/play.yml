@@ -1,0 +1,107 @@
+name: Build for Google Play
+
+# The Google Play version: an App Bundle (.aab) signed with the upload key, to upload in Play Console.
+# Same app as the nightly GitHub build, except Play updates it (no self-updater, no permission to install apps)
+# and reminders don't use USE_EXACT_ALARM. Run it from the Actions tab (Run workflow); it never publishes anything.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Signing key present?
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "::error::Add the KEYSTORE_BASE64 and KEYSTORE_PASSWORD secrets"; exit 1; fi
+
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      # the same version number as the latest GitHub release, so either one installs over the other
+      - name: Version number
+        run: |
+          LAST=$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || echo v1.0)
+          N=${LAST#v1.}
+          echo "BUILD=$N" >> $GITHUB_ENV
+          echo "APP_VERSION=1.$N" >> $GITHUB_ENV
+          echo "Building 1.$N for Google Play"
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Android SDK (preinstalled on the runner)
+        run: |
+          echo "ANDROID_HOME=${ANDROID_HOME:-/usr/local/lib/android/sdk}" >> $GITHUB_ENV
+          yes | "${ANDROID_HOME:-/usr/local/lib/android/sdk}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+
+      - name: Install packages
+        run: npm install --no-audit --no-fund
+
+      # the checks run on a copy with a stand-in AI key (the AI is faked in the tests)
+      - name: Test the app
+        run: |
+          node scripts/build-web.cjs
+          npx playwright install --with-deps chromium
+          node tests/smoke.cjs
+        env:
+          STORE: play
+          GEMINI_FREE_KEY: test-key
+
+      # then the real thing, with no built-in AI key: people use their own key (and later, Pro)
+      - name: Build the app page
+        run: node scripts/build-web.cjs
+        env:
+          STORE: play
+
+      - name: Create the Android project
+        run: npx cap add android
+
+      - name: App icon
+        run: npx capacitor-assets generate --android --iconBackgroundColor "#000000" --iconBackgroundColorDark "#000000" --splashBackgroundColor "#000000" --splashBackgroundColorDark "#000000"
+
+      - name: Android settings (Google Play build)
+        run: node scripts/patch-android.cjs
+        env:
+          RUN: ${{ env.BUILD }}
+          STORE: play
+
+      - name: Copy app into Android project
+        run: npx cap sync android
+
+      - name: Build the App Bundle
+        working-directory: android
+        run: ./gradlew bundleRelease --no-daemon --stacktrace
+
+      - name: Sign it with the upload key (from the repository secrets)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          IN=$(ls android/app/build/outputs/bundle/release/*.aab | head -1)
+          cp "$IN" "FitnessTracker-$APP_VERSION.aab"
+          jarsigner -keystore "$RUNNER_TEMP/release.jks" -storepass:env KEYSTORE_PASSWORD -sigalg SHA256withRSA -digestalg SHA-256 \
+            "FitnessTracker-$APP_VERSION.aab" fitness
+          jarsigner -verify "FitnessTracker-$APP_VERSION.aab" | tail -1
+          rm -f "$RUNNER_TEMP/release.jks"
+
+      - name: Keep the App Bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: play-bundle
+          path: FitnessTracker-*.aab
+          retention-days: 14

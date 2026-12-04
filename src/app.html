@@ -2406,7 +2406,12 @@ function App(){
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[storageReady]);
   const dbRef=useRef(null);
-  const saveTimers=useRef({});
+  const saveTimers=useRef({}),erasing=useRef(false);
+  const [eraseArm,setEraseArm]=useState(false);
+  // Delete all my data: everything on this phone, then a fresh start
+  const eraseAll=async()=>{erasing.current=true;Object.values(saveTimers.current).forEach(clearTimeout);
+    try{await window.LMNative?.eraseAll?.();}catch(_){}try{localStorage.clear();}catch(_){}
+    window.location.reload();};
 
   // Debounced save — always to localStorage (works in the HTML file),
   // plus to the artifact db (per-user, private) when running as a published artifact
@@ -2418,6 +2423,7 @@ function App(){
   };
   const dietMonthSaved=useRef({});   // month → JSON last written to the db (skip unchanged months)
   function scheduleSave(key,value){
+    if(erasing.current)return;   // deleting everything: nothing may be written back
     clearTimeout(saveTimers.current[key]);
     saveTimers.current[key]=setTimeout(async()=>{
       try{localStorage.setItem(key,JSON.stringify(value));}catch(_){}
@@ -3119,6 +3125,7 @@ function App(){
 `;
   }
   async function fetchDayInsight(date){
+    if(!aiOK(()=>fetchDayInsight(date)))return;
     if(!buildTimeline(date).length&&!(dietGrouped[date]||[]).length)return;
     setShowDayInsight(p=>({...p,[date]:true}));
     setDayInsightLoading(date);
@@ -3264,6 +3271,7 @@ ${wantPlan?'"keep" has 0-2 items: only habits that really were good that day. If
 
   /* ═══ AI FULL ANALYSIS ═══ */
   async function fetchAiAnalysis(){
+    if(!aiOK(()=>fetchAiAnalysis()))return;
     setAiAnalysisLoading(true);
     setAiAnalysis(null);
     try{
@@ -3898,7 +3906,7 @@ Reply ONLY with valid JSON (no markdown):
   const setHealth=f=>setPrefs(p=>({...p,health:{...(p.health||{}),...(typeof f==='function'?f({...HEALTH_DEF,...(p.health||{})}):f)}}));
   const HG=healthGuide(health);
   const rxUsed=rxList.filter(r=>r.use!==false&&r.sum);
-  HEALTH_BRIEF.text=[health.conds.length&&health.conds.map(condName).join(', '),(health.other||'').trim(),
+  HEALTH_BRIEF.text=prefs.aiShare!==true?'':[health.conds.length&&health.conds.map(condName).join(', '),(health.other||'').trim(),
     health.foodsAvoid.trim()&&`advice to avoid or limit: ${health.foodsAvoid.trim()}`,health.foodsMore.trim()&&`advice to have more: ${health.foodsMore.trim()}`].filter(Boolean).join('; ');
   const vitalsOn=d=>(vitals[d]||[]).slice().sort((a,b)=>a.t-b.t);
   const vitalsSince=days=>{const out=[];for(let i=days-1;i>=0;i--)out.push(...vitalsOn(calAddDays(TODAY,-i)));return out;};
@@ -3925,6 +3933,14 @@ Reply ONLY with valid JSON (no markdown):
 ${L.join('\n')}
 Health rules: follow the doctor's and dietician's advice over general targets; don't diagnose, and never suggest changing, stopping or timing medicines differently from the prescription. Name the foods that work against these conditions when they were eaten (${HG.food.length?HG.food.join('; '):'none flagged'}) and give a better swap. Suggest meals that suit the conditions (e.g. for sugar: protein and vegetables first, millets or whole grains, small portions of rice; for BP: less salt, more vegetables, fruit and dahi; for fatty liver or cholesterol: less fried food and sugar). If a reading is dangerous (BP 180/120 or more; sugar under 70 or 300 or more), say to contact a doctor now.`;};
 
+  // ── Your say on health data and the AI: the coach, meal suggestions and prescription reading send a summary of
+  // your health data (steps from Health Connect, sleep, readings, conditions) to the AI you picked, so they ask
+  // first. Meal reading alone (just what you typed) works without it. ──
+  const aiShare=prefs.aiShare===true;
+  const aiAgain=useRef(null),aiShareRef=useRef(false);aiShareRef.current=aiShare;
+  // a ref, so an action retried right after "Allow" (an older copy of the function) sees the answer at once
+  const aiOK=again=>{if(aiShareRef.current)return true;aiAgain.current=again||null;openSheet('aiconsent');return false;};
+  const setAiShare=v=>{aiShareRef.current=!!v;setPrefs(p=>({...p,aiShare:v,aiShareAt:Date.now()}));};
   // ── Prescriptions and reports: a photo or PDF the AI reads; what it found feeds the coach ──
   const [rxBusy,setRxBusy]=useState(null),[rxAsk,setRxAsk]=useState(null),[rxOpen,setRxOpen]=useState(null),[rxDel,setRxDel]=useState(null),[docTime,setDocTime]=useState(null);
   const fileData=f=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result));r.onerror=()=>rej(new Error('Couldn’t open that file'));r.readAsDataURL(f);});
@@ -3941,7 +3957,7 @@ Reply with ONLY this JSON:
 "foods_more":["<foods it says to have more of>"],"foods_avoid":["<foods it says to avoid or limit>"],"fluid_limit_ml":<a daily fluid limit in ml if one is written, else null>,
 "follow_up":"<next visit or test, or null>","summary":"<2 short sentences in plain words: what this document says>","unclear":"<what couldn't be read, or null>"}`;
   async function readRx(file){
-    if(!file)return;setRxAsk(null);
+    if(!file)return;setRxAsk(null);if(!aiOK(()=>readRx(file)))return;
     const mime=file.type||(/\.pdf$/i.test(file.name||'')?'application/pdf':'image/jpeg');
     if(!/^image\/|^application\/pdf$/.test(mime)){showToast('Pick a photo or a PDF','var(--warn)');return;}
     if(file.size>15e6){showToast('That file is too big (over 15 MB)','var(--warn)');return;}
@@ -5036,6 +5052,8 @@ Reply with ONLY this JSON:
               <div className="x-eyebrow" style={{marginBottom:6}}>⏰ Reminders for {calAddDays(day,1)===TODAY?'today':calAddDays(day,1)===calAddDays(TODAY,1)?'tomorrow':dateNice(calAddDays(day,1))}</div>
               {rows.map(([l,tx],i)=><div key={i} style={{fontSize:14,lineHeight:1.45,marginTop:i?6:0}}><b>{l}:</b> {tx}</div>)}
               <div className="x-sub" style={{fontSize:12,marginTop:6}}>Meal tips come {fmtLead(remOff('coach'))} and walks {fmtLead(remOff('walk'))} before your usual times. Change in Settings → Logging reminders.</div></div>;})()}
+          <div data-ai-note="" style={{fontSize:12,lineHeight:1.45,color:'var(--fg2)',padding:'2px 4px'}}>From the AI: it can get things wrong, and it isn’t medical advice. Ask your doctor about anything medical.{' '}
+            <button className="x-btn ghost sm" style={{padding:'0 6px',minHeight:0,height:'auto',fontSize:12}} onClick={()=>window.LMNative?.openUrl?.('https://github.com/yashgumaste/fitness-tracker/issues/new?title='+encodeURIComponent('Report AI advice ('+day+')')+'&body='+encodeURIComponent('What was wrong or unsafe?\n\n---\n'+[ins.summary,ins.food_insight,ins.focus_next].filter(Boolean).join('\n').slice(0,1500)))}>Report it</button></div>
         </>}
       </div>
     </div>);
@@ -5455,11 +5473,11 @@ Reply with ONLY this JSON:
   const [energyPage,setEnergyPage_]=useState(null);   // {view:'day'|'week'|'month'|'quarter'|'year', date, sel}
   // redo the suggestions whenever what you've eaten (or the meals still ahead) changes, while it's shown somewhere
   const rodShown=(tab==='diet'&&dietView==='today')||(energyPage&&energyPage.view==='day'&&energyPage.date===TODAY)||(prefs.widgets&&prefs.widgets.eat);
-  useEffect(()=>{if(!storageReady||!rodN||!rodN.ahead.length||rodBusy||!rodShown)return;
+  useEffect(()=>{if(!storageReady||!rodN||!rodN.ahead.length||rodBusy||!rodShown||!aiShare)return;
     if(rodCur&&rodCur.sig===rodSig)return;const [fs,fa]=String(rodFail.current).split('@');if(fs===rodSig&&Date.now()-(+fa||0)<10*60e3)return;
     const t=setTimeout(fetchRod,1200);return()=>clearTimeout(t);},[rodSig,rodShown,storageReady,rodTry]);
   // leaving the app right after logging: ask the coach now, so the widget has fresh suggestions; coming back retries
-  const rodNow=useRef(null);rodNow.current=()=>{if(storageReady&&rodN&&rodN.ahead.length&&rodShown&&!rodBusy&&!(rodCur&&rodCur.sig===rodSig))fetchRod();};
+  const rodNow=useRef(null);rodNow.current=()=>{if(storageReady&&aiShare&&rodN&&rodN.ahead.length&&rodShown&&!rodBusy&&!(rodCur&&rodCur.sig===rodSig))fetchRod();};
   useEffect(()=>{const f=()=>{if(document.hidden)rodNow.current&&rodNow.current();else{rodFail.current='';setRodTry(x=>x+1);}};
     document.addEventListener('visibilitychange',f);return()=>document.removeEventListener('visibilitychange',f);},[]);
   const setEnergyPage=vtSet('energyPage',setEnergyPage_,(a,b)=>!a&&b?'open':a&&!b?'back':null);
@@ -6330,8 +6348,8 @@ Reply with ONLY this JSON:
     if(prov==='gemini')return(<>
       <div className="x-card" style={{display:'flex',flexDirection:'column',gap:12}}>
         {providerSeg}
-        <div className="x-sub">{window.LMNative.hasFreeKey()?'Uses the built-in free Gemini key — nothing to set up. ':'This build has no free key — add your own Gemini key below. '}
-          Free allowance is shared and resets daily. Google may use what's sent on the free tier to improve its products.</div>
+        <div className="x-sub">{window.LMNative.hasFreeKey()?'Uses the built-in free Gemini key: nothing to set up. Its free allowance is shared and resets daily. ':'Add your own Gemini key below: it’s free from Google AI Studio and gives you your own daily allowance. '}
+          On Google’s free tier, Google may use what’s sent to improve its products.</div>
         {ai.hasKey&&<div data-claude-kept="" style={{fontSize:13.5,fontWeight:700,padding:'8px 12px',borderRadius:14,background:'var(--s2)'}}>✨ Your Claude key is still saved on this phone — switch back to Claude any time.</div>}
         <label className="x-lab">Your own Gemini key (optional)
           <input className="x-field" type="password" autoComplete="off" spellCheck={false} placeholder={ai.gemKey?'•••••••• saved':'AIza…'} value={ai.gemDraft||''}
@@ -6344,6 +6362,12 @@ Reply with ONLY this JSON:
         </div>
         {usageBox}
       </div>
+      
+      <div className="x-card" data-ai-share="" style={{display:'flex',flexDirection:'column',gap:10,marginTop:12}}>
+        <b>Health data for the coach</b>
+        <div className="x-sub" style={{lineHeight:1.5}}>The coach, meal suggestions and prescription reading send a summary of your health data (steps, sleep, readings, conditions) to the AI. Meal reading alone works without it.</div>
+        <Seg items={[['no','Not allowed'],['yes','Allowed']]} value={aiShare?'yes':'no'} onChange={v=>setAiShare(v==='yes')}/>
+        <button className="x-btn ghost sm" style={{alignSelf:'flex-start'}} onClick={()=>window.LMNative?.openUrl?.(PRIVACY_URL)}>Privacy policy ↗</button></div>
       <div className="x-eyebrow" style={{margin:'18px 4px 8px'}}>What the AI does</div><AiSplit/></>);
     return(<>
       <div className="x-card" style={{display:'flex',flexDirection:'column',gap:12}}>
@@ -6371,6 +6395,12 @@ Reply with ONLY this JSON:
           </div>))}
         {usageBox}
       </div>
+      
+      <div className="x-card" data-ai-share="" style={{display:'flex',flexDirection:'column',gap:10,marginTop:12}}>
+        <b>Health data for the coach</b>
+        <div className="x-sub" style={{lineHeight:1.5}}>The coach, meal suggestions and prescription reading send a summary of your health data (steps, sleep, readings, conditions) to the AI. Meal reading alone works without it.</div>
+        <Seg items={[['no','Not allowed'],['yes','Allowed']]} value={aiShare?'yes':'no'} onChange={v=>setAiShare(v==='yes')}/>
+        <button className="x-btn ghost sm" style={{alignSelf:'flex-start'}} onClick={()=>window.LMNative?.openUrl?.(PRIVACY_URL)}>Privacy policy ↗</button></div>
       <div className="x-eyebrow" style={{margin:'18px 4px 8px'}}>What the AI does</div><AiSplit/>
     </>);
   }
@@ -6419,7 +6449,8 @@ Reply with ONLY this JSON:
     const last=k=>{const a=vitalsSince(60).filter(v=>v.k===k);return a.length?a[a.length-1]:null;};
     const lb=last('bp'),ls=last('sugar');
     return(<div className="x-wrap" style={{paddingTop:0}}>
-      <div className="x-sub" style={{lineHeight:1.5,padding:'0 4px'}}>Tell the app about your health and your doctor’s advice. The coach, the meal checks, walk training and water reminders all follow it. Your doctor’s word comes first; this isn’t medical advice.</div>
+      <div className="x-sub" style={{lineHeight:1.5,padding:'0 4px'}}>Tell the app about your health and your doctor’s advice. The coach, the meal checks, walk training and water reminders all follow it. Your doctor’s word comes first.</div>
+      <div data-med-note="" style={{fontSize:13,lineHeight:1.5,padding:'10px 14px',borderRadius:18,background:'var(--s2)'}}>🩺 {MED_NOTE}</div>
       {card('conds','🩺','Health conditions','Pick any you have',<>
         <div className="x-chips">{CONDITIONS.filter(c=>c[0]!=='pcos'||profile.gender!=='male').map(([id,em,l])=><button key={id} className={`x-chip${h.conds.includes(id)?' on':''}`} onClick={()=>tog(id)}>{em} {l}{h.conds.includes(id)?' ✓':''}</button>)}</div>
         <input className="x-field" placeholder="Anything else (e.g. migraine, anaemia, recent surgery)" value={h.other||''} onChange={e=>setHealth({other:e.target.value.slice(0,160)})}/>
@@ -6855,6 +6886,13 @@ Reply with ONLY this JSON:
               <button className="x-btn ghost" onClick={()=>setShowExportText(false)}>Close</button>
             </>}
           </div>
+          <div className="x-card" data-erase="" style={{display:'flex',flexDirection:'column',gap:10}}>
+            <b>Delete all my data</b>
+            <div className="x-sub" style={{lineHeight:1.5}}>Removes everything the app keeps on this phone: your logs, settings, health details, prescriptions and AI keys. Back up first if you might want it again. What’s already in Health Connect or your Drive backup stays there; delete it in those apps.</div>
+            {eraseArm?<div style={{display:'flex',gap:8,flexWrap:'wrap'}}><button className="x-btn danger" onClick={eraseAll}>Yes, delete everything</button>
+                <button className="x-btn ghost" onClick={()=>setEraseArm(false)}>Cancel</button></div>
+              :<button className="x-btn outline" style={{color:'var(--err)'}} onClick={()=>setEraseArm(true)}>Delete all my data…</button>}
+          </div>
     </div>;
     if(settingsPage==='app')content=<div className="x-wrap" style={{paddingTop:0}}>
           {update&&<div className="x-card" style={{display:'flex',flexDirection:'column',gap:14,background:'var(--pri-c)',color:'var(--on-pri-c)'}}>
@@ -6880,13 +6918,14 @@ Reply with ONLY this JSON:
               {window.LMNative?.logo&&<span style={{width:56,height:56,borderRadius:18,background:isLight?'#fff':'#000',boxShadow:'inset 0 0 0 1px var(--line)',display:'grid',placeItems:'center',flex:'none'}}>
                 <svg viewBox="0 0 24 24" width="36" height="36" aria-label="Fitness Tracker logo"><path fill="var(--pri)" fillRule="evenodd" d={window.LMNative.logo.body}/><path fill="var(--pri)" d={window.LMNative.logo.leaf}/></svg></span>}
               <div style={{flex:1}}><b style={{display:'block',fontSize:18}}>Fitness Tracker</b><span className="x-sub">Version {window.LMNative?.version}</span></div></div>
+{window.LMNative?.store==='play'?<div className="x-sub">Updates come from Google Play.</div>:<>
             <button className="x-btn tonal" disabled={updChecking} onClick={async()=>{
               if(!window.LMNative?.checkUpdate){window.LMNative.openUrl(window.LMNative.releasesUrl);return;}
               setUpdChecking(true);const u=await window.LMNative.checkUpdate(true);setUpdChecking(false);
               if(!u)showToast('Couldn’t reach GitHub — check your internet','var(--warn)');
               else if(u.newer){setUpdate(u);try{localStorage.removeItem('lm-update-skip');}catch(_){}}
               else showToast('You have the latest version','var(--ok)');}}>{updChecking?'Checking…':'🔄 Check for updates'}</button>
-            <div className="x-sub">The app checks by itself when you open it. Updates install over this version and keep your data.</div>
+            <div className="x-sub">The app checks by itself when you open it. Updates install over this version and keep your data.</div></>}
             {instSrc&&instSrc.updatedAt>0&&(()=>{
               // app names Android gives for its own installers, in plain words
               const nm=k=>{const p=instSrc[k];if(!p)return null;const n=instSrc[k+'Name'];
@@ -6909,7 +6948,9 @@ Reply with ONLY this JSON:
             <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
               <button className="x-btn tonal sm" onClick={()=>window.LMNative.openUrl('https://github.com/yashgumaste')}>GitHub ↗</button>
               <button className="x-btn tonal sm" onClick={()=>window.LMNative.openUrl('https://github.com/yashgumaste/fitness-tracker')}>The app’s code ↗</button>
-              <button className="x-btn tonal sm" data-share-app="" onClick={shareApp}>📤 Share the app</button></div>
+              <button className="x-btn tonal sm" data-share-app="" onClick={shareApp}>📤 Share the app</button>
+              <button className="x-btn tonal sm" onClick={()=>window.LMNative.openUrl(PRIVACY_URL)}>🔒 Privacy policy ↗</button></div>
+            <div className="x-sub" style={{fontSize:12.5,lineHeight:1.5}}>{MED_NOTE}</div>
             <div><div className="x-eyebrow" style={{marginBottom:8}}>Powered by</div>
               <div style={{display:'flex',flexDirection:'column',gap:6,fontSize:14,lineHeight:1.45}}>
                 {[['✨','AI coach & food analysis','Claude by Anthropic, or Gemini by Google'],['❤️','Steps, sleep & workouts','Health Connect by Android'],
@@ -7405,6 +7446,20 @@ Reply with ONLY this JSON:
         {prevK&&<div className="x-sub" style={{textAlign:'center',marginTop:10}}>Last: {weightLog[prevK]} kg on {dateNice(prevK)}{v>20?` · ${v-weightLog[prevK]>0?'+':''}${(v-weightLog[prevK]).toFixed(1)} kg`:''}</div>}</>;
       foot=<>{has&&delBtn('Delete',()=>{setWeightLog(p=>{const n={...p};delete n[date];return n;});close();})}<button className="x-btn" disabled={!(v>20)} onClick={save}>Save</button></>;
     }
+    else if(s.type==='aiconsent'){
+      const prov=(window.LMNative?.provider?.()||'gemini')==='claude'?'Anthropic Claude':'Google Gemini';
+      title='Let the AI use your health data?';sub='For the coach, meal suggestions and prescription reading';
+      lead=<Shape kind="flower" size={52} fill="var(--violet-c)" font={24}>🧠</Shape>;
+      body=<div data-ai-consent="" style={{display:'flex',flexDirection:'column',gap:12,fontSize:15,lineHeight:1.5}}>
+        <div>To coach you, the app sends a summary of your days to the AI you picked, <b>{prov}</b>:</div>
+        <div style={{padding:'10px 14px',borderRadius:18,background:'var(--s2)',fontSize:14}}>meals, steps and walks (including steps from Health Connect), workouts, sleep, water, weight, how you feel, BP and sugar readings, your health conditions, your doctor’s food advice, and any prescriptions you add.</div>
+        <div>It’s used only to answer you: never for ads, never sold. {prov==='Google Gemini'&&!aiState.gemKey&&window.LMNative?.hasFreeKey?.()?'On the free Gemini tier, Google may use what’s sent to improve its products. ':''}You can change this any time in Settings → AI.</div>
+        <div className="x-sub" style={{fontSize:13}}>Reading a meal’s calories from what you type works either way: only that text is sent.</div>
+        <button className="x-btn ghost sm" style={{alignSelf:'flex-start'}} onClick={()=>window.LMNative?.openUrl?.(PRIVACY_URL)}>Privacy policy ↗</button>
+      </div>;
+      foot=<><button className="x-btn outline" onClick={()=>{setAiShare(false);aiAgain.current=null;close();}}>Not now</button>
+        <button className="x-btn" onClick={()=>{setAiShare(true);const f=aiAgain.current;aiAgain.current=null;close();if(f)setTimeout(f,350);}}>Allow</button></>;
+    }
     else if(s.type==='vital'){
       const date=s.date,isT=date===TODAY,k=d.k,T=health.targets,diab=health.conds.includes('diabetes');
       title=k==='bp'?'Blood pressure':'Blood sugar';sub=dateLong(date);
@@ -7444,6 +7499,7 @@ Reply with ONLY this JSON:
           <span className="x-chip" style={{background:'var(--s4)'}}>{d.timeOpen?'Done':'Change'}</span></button>
         {d.timeOpen&&<div style={{marginTop:10}}><TimePicker value={tv} onChange={v=>set({time:v})} max={isT?hmOf(Date.now()):undefined}/></div>}
         <input className="x-field" placeholder={k==='bp'?'Note (optional): left arm, after a walk…':'Note (optional): after sweets, before medicine…'} value={d.note||''} onChange={e=>set({note:e.target.value})} style={{marginTop:12}}/>
+        <div className="x-sub" style={{fontSize:12,lineHeight:1.45,marginTop:10}}>{MED_NOTE}</div>
         {recent.length>0&&<><div className="x-eyebrow" style={{margin:'16px 2px 8px'}}>Recent</div>
           <div className="x-list">{recent.map(v=>{const b=v.k==='bp'?bpBand(v.sys,v.dia):sugarBand(v.mg,v.when,T.sugar,diab);const dd=localDate(new Date(v.t));
             return <button key={v.id} className="x-item" onClick={()=>openVital(v.k,dd,v.id)} style={{minHeight:52,background:'var(--s2)'}}>
@@ -7636,7 +7692,7 @@ Reply with ONLY this JSON:
       neckCm:bodySaved?bodyMeasure.neckCm:'',waistCm:bodySaved?bodyMeasure.waistCm:'',hipCm:bodyMeasure.hipCm||'',
       goal:profile.goal||'lose',activity:profile.activity||'light',targetKg:profile.targetKg||'',
       calMin:G.calMin,calMax:G.calMax,protein:G.protein,steps:G.steps,water:G.water,touchedTargets:!!prefs.goals?.calMin,
-      provider:window.LMNative?.provider()||'gemini',claudeKey:'',remindOn:!!prefs.water?.on,
+      provider:window.LMNative?.provider()||'gemini',claudeKey:'',gemKey:'',aiShare:prefs.aiShare===true,liveOn:prefs.liveWidgets!==false,remindOn:!!prefs.water?.on,
       hConds:health.conds,hOther:health.other||'',foodsMore:health.foodsMore||'',foodsAvoid:health.foodsAvoid||'',foodsBy:health.foodsBy||'doctor'});
     setSetupStep(Math.max(0,SETUP_PAGES.indexOf(page||'welcome')));setSetupOpen(true);window.scrollTo(0,0);
   }
@@ -7649,10 +7705,12 @@ Reply with ONLY this JSON:
       if(!weightLog[TODAY])setWeightLog(p=>({...p,[TODAY]:+(+d.weightKg).toFixed(1)}));
     }
     setPrefs(p=>({...p,...(d.touchedTargets?{goalsSet:true,goals:{...DEFAULT_GOALS,...(p.goals||{}),calMin:+d.calMin,calMax:+d.calMax,protein:+d.protein,steps:+d.steps,water:+d.water}}:{}),
-      water:{...(p.water||{}),on:!!d.remindOn},...(finish?{setupDone:true}:{}),
+      water:{...(p.water||{}),on:!!d.remindOn},...(finish?{setupDone:true}:{}),liveWidgets:d.liveOn!==false,
+      ...(d.aiShare!==(p.aiShare===true)?{aiShare:!!d.aiShare,aiShareAt:Date.now()}:{}),
       health:{...(p.health||{}),conds:d.hConds||[],other:d.hOther||'',foodsMore:d.foodsMore||'',foodsAvoid:d.foodsAvoid||'',foodsBy:d.foodsBy||'doctor'}}));
     if(window.LMNative){window.LMNative.setProvider(d.provider);
-      if(d.provider==='claude'&&/^sk-ant-/.test(d.claudeKey||''))window.LMNative.setKey(d.claudeKey).then(()=>setAiState(a=>({...a,hasKey:true})));}
+      if(d.provider==='claude'&&/^sk-ant-/.test(d.claudeKey||''))window.LMNative.setKey(d.claudeKey).then(()=>setAiState(a=>({...a,hasKey:true})));
+      if(d.provider==='gemini'&&/^AIza/.test(d.gemKey||'')&&window.LMNative.setGeminiKey)window.LMNative.setGeminiKey(d.gemKey).then(()=>setAiState(a=>({...a,gemKey:true})));}
   }
   function renderSetup(){
     const d=setupDraft,set=f=>setSetupDraft(p=>({...p,...f}));
@@ -7777,12 +7835,19 @@ Reply with ONLY this JSON:
     }
     if(page==='ai')body=<>
       <div style={{display:'flex',flexDirection:'column',gap:8}}>
-        {choice('provider','gemini','⚡','Free (Gemini)','Works right away · Google may use what’s sent to improve its products','mint')}
+        {choice('provider','gemini','⚡','Free (Gemini)',window.LMNative?.hasFreeKey?.()?'Works right away · Google may use what’s sent to improve its products':'Free with your own Gemini key from Google (about 2 minutes to get)','mint')}
         {choice('provider','claude','✨','Claude — your own key','Best advice, private · about $2 a month','violet')}
       </div>
       {d.provider==='claude'&&<>{lab('Claude API key')}
         <input className="x-field" type="password" autoComplete="off" spellCheck={false} placeholder="sk-ant-…" value={d.claudeKey} onChange={e=>set({claudeKey:e.target.value.trim()})} style={{fontFamily:'ui-monospace,monospace'}}/>
         <div className="x-sub" style={{marginTop:6}}>From platform.claude.com → API Keys. You can add it later in Settings → AI.</div></>}
+      {d.provider==='gemini'&&!window.LMNative?.hasFreeKey?.()&&<>{lab('Your Gemini key')}
+        <input className="x-field" type="password" autoComplete="off" spellCheck={false} placeholder="AIza…" value={d.gemKey||''} onChange={e=>set({gemKey:e.target.value.trim()})} style={{fontFamily:'ui-monospace,monospace'}}/>
+        <button className="x-btn ghost sm" style={{marginTop:6}} onClick={()=>window.LMNative?.openUrl?.('https://aistudio.google.com/apikey')}>Get a free Gemini key ↗</button></>}
+      {lab('Health data for the coach')}
+      <div className="x-card" data-setup-share="" style={{display:'flex',flexDirection:'column',gap:10,borderRadius:22}}>
+        <div style={{fontSize:14,lineHeight:1.5}}>Let the coach, meal suggestions and prescription reading use your health data (steps, sleep, BP and sugar, conditions)? It’s sent to the AI only to answer you; never for ads. Meal reading works either way.</div>
+        <Seg items={[['no','Not now'],['yes','Allow']]} value={d.aiShare?'yes':'no'} onChange={v=>set({aiShare:v==='yes'})}/></div>
       {lab('What the AI does')}<AiSplit/>
     </>;
     if(page==='phone')body=<>
@@ -7796,6 +7861,11 @@ Reply with ONLY this JSON:
         <div style={{display:'flex',gap:12,alignItems:'center'}}><Shape kind="cookie12" size={48} fill="var(--sky-c)" font={22}>💧</Shape>
           <div style={{flex:1}}><b style={{fontSize:17}}>Water reminders</b><div className="x-sub">Every 1 h 30, 9 AM–9 PM · change in Settings</div></div></div>
         <Seg items={[['off','Off'],['on','On']]} value={d.remindOn?'on':'off'} onChange={v=>set({remindOn:v==='on'})}/>
+      </div>
+      <div className="x-card" data-setup-live="" style={{display:'flex',flexDirection:'column',gap:10,marginTop:8}}>
+        <div style={{display:'flex',gap:12,alignItems:'center'}}><Shape kind="sunny" size={48} fill="var(--mint-c)" font={22}>👟</Shape>
+          <div style={{flex:1}}><b style={{fontSize:17}}>Live step count</b><div className="x-sub">A quiet notification with today’s steps that keeps the widgets up to date every minute</div></div></div>
+        <Seg items={[['off','Off'],['on','On']]} value={d.liveOn!==false?'on':'off'} onChange={v=>set({liveOn:v==='on'})}/>
       </div>
     </>;
     if(page==='done')body=<>
@@ -8781,6 +8851,9 @@ function MadeInIndia({size=15,link=true,style}){
       style={{color:'inherit',textDecoration:'none',fontWeight:800,fontSize:size,...style}}>{t}</a>
     :<span data-mwl="" style={{fontWeight:800,fontSize:size,...style}}>{t}</span>;
 }
+// Google Play's health-app rules: say plainly that it isn't a medical device, and to ask a professional
+const MED_NOTE='Fitness Tracker isn’t a medical device and doesn’t diagnose, treat, cure or prevent any condition. Ask your doctor or another healthcare professional for medical advice.';
+const PRIVACY_URL='https://github.com/yashgumaste/fitness-tracker/blob/main/PRIVACY.md';
 // What needs the AI and what works without it: shown in the setup and in Settings → AI.
 // KEEP THIS UP TO DATE: every new feature goes in one of the two lists (see CLAUDE.md).
 const AI_FEATURES={

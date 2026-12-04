@@ -37,6 +37,12 @@
     throw new Error('Not available in the app: '+name);
   }};
 
+  /* ── Delete everything the app keeps on this phone (Settings → Data & backup) ── */
+  async function eraseAll(){
+    if(FS){try{await FS.rmdir({path:'store',directory:'DATA',recursive:true});}catch(_){}}
+    for(const k of ['anthropic_key','gemini_key'])try{await kv.set(k,null);}catch(_){}
+    try{localStorage.clear();}catch(_){}
+  }
   /* ── Small key/value settings (API key etc.) ── */
   const kv={
     async get(k){if(Prefs){const r=await Prefs.get({key:k});return r.value;}try{return localStorage.getItem('kv:'+k);}catch(_){return null;}},
@@ -68,7 +74,7 @@
 
   async function askGemini(prompt,maxTokens,kind,json,search,files){
     const key=await geminiKey();
-    if(!key)throw new Error('The free AI is not set up in this build — add a Gemini key or switch to Claude in Settings → AI');
+    if(!key)throw new Error('To use the AI, add your own Gemini key (it’s free from Google) or a Claude key in Settings → AI');
     // Google's free models are sometimes overloaded (503 "high demand"): wait a moment and try again, then use the
     // other model (lite ↔ full) before giving up. A short test (Settings → AI) can pass while the bigger one is busy.
     const order=kind==='fast'?[GEMINI.fast,GEMINI.smart]:[GEMINI.smart,GEMINI.fast];
@@ -263,7 +269,7 @@
     catch(_){return 'none';}
   }
   // Share the app: the phone's share sheet with a short line and the download link
-  const APP_LINK='https://github.com/yashgumaste/fitness-tracker/releases/latest';
+  const APP_LINK='__STORE__'==='play'?'https://play.google.com/store/apps/details?id=com.yashgumaste.fitnesstracker':'https://github.com/yashgumaste/fitness-tracker/releases/latest';
   async function shareApp(){
     const text='Fitness Tracker: food, steps, walks, water and an AI coach, in one app. Made with ♥ in India.\nGet it here: '+APP_LINK;
     if(Share){try{await Share.share({title:'Fitness Tracker',text,dialogTitle:'Share Fitness Tracker'});return 'shared';}catch(e){return /cancel/i.test(String(e&&e.message))?'cancel':'failed';}}
@@ -324,8 +330,9 @@
   const REPO='yashgumaste/fitness-tracker';
   const newerThan=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);
     for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d>0;}return false;};
+  const STORE='__STORE__';   // 'play' in the Google Play build: Play updates the app, so no update checks here
   async function checkUpdate(force){
-    const cur='__APP_VERSION__';if(!/^\d/.test(cur))return null;
+    const cur='__APP_VERSION__';if(!/^\d/.test(cur)||STORE==='play')return null;
     try{
       if(!force){const c=JSON.parse(localStorage.getItem('lm-update')||'null');if(c&&Date.now()-c.at<6*3600e3)return newerThan(c.latest,cur)?c:null;}
       const r=await fetch(`https://api.github.com/repos/${REPO}/releases/latest`,{headers:{Accept:'application/vnd.github+json'}});
@@ -444,5 +451,5 @@
     setGeminiKey:async k=>{gemKeyCache=k||null;await kv.set('gemini_key',k||null);},hasGeminiKey:async()=>!!(await kv.get('gemini_key')),
 isNative,kv,ask,usage,MODELS,setKey:async k=>{keyCache=k||null;await kv.set('anthropic_key',k||null);},hasKey:async()=>!!(await apiKey()),
     walk,drive,planLogs,testLog,clearLog,planWater,reminderExtras,testNotification,takeLoggedWater,planMove,testMove,shareBackup,openUrl,bars,setIcon,iconFor,logo:LOGO,checkUpdate,downloadUpdate,updateStatus,installUpdate,installSource,rawBase:RAW,version:'__APP_VERSION__',
-    tick,cheer,shareApp,appLink:APP_LINK,releasesUrl:'https://github.com/'+REPO+'/releases/latest'};
+    tick,cheer,shareApp,eraseAll,appLink:APP_LINK,store:'__STORE__',releasesUrl:'https://github.com/'+REPO+'/releases/latest'};
 })();

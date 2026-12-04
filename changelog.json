@@ -26,6 +26,18 @@
     },
     {
       "text": "The setup and Settings → AI now show, side by side, what needs the AI (reading meals, the coach, prescriptions) and what works without it (steps, walks, water, sleep, BP and sugar, and more)."
+    },
+    {
+      "text": "Your say on health data: the coach, meal suggestions and prescription reading now ask before sending your health data (steps, sleep, readings, conditions) to the AI. Allow it in the setup or the first time you ask the coach, and change it any time in Settings → AI. Reading a meal’s calories works either way."
+    },
+    {
+      "text": "New: Settings → Data & backup → Delete all my data, which removes everything the app keeps on your phone."
+    },
+    {
+      "text": "A clear note that the app isn’t a medical device, in Health & doctor, the BP and sugar screens and About, and under each coach review, with a way to report advice that looks wrong. The privacy policy is updated for BP, sugar, prescriptions and the AI, and linked in the app."
+    },
+    {
+      "text": "The setup now asks about the live step count, and lets you paste your own free Gemini key."
     }
   ],
   "releases": [

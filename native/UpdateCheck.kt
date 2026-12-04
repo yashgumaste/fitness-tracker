@@ -31,6 +31,7 @@ object UpdateCheck {
     private const val REPO = "yashgumaste/fitness-tracker"
 
     fun schedule(c: Context) {
+        if (StoreKind.PLAY) { WorkManager.getInstance(c).cancelUniqueWork(WORK); return }   // Google Play updates the app
         val req = PeriodicWorkRequestBuilder<UpdateWorker>(6, TimeUnit.HOURS)
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build()
         WorkManager.getInstance(c).enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.KEEP, req)

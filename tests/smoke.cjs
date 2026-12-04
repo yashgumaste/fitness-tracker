@@ -84,7 +84,7 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     await click('.x-card','Lose fat');await click('.x-btn','Next');
     await expect('Any health conditions?');await click('.x-btn','Next');
     await expect('daily targets');await click('.x-card','Suggested for you');await click('.x-btn','Next');
-    await expect('Pick your AI');await expect('Works without AI');await click('.x-btn','Next');
+    await expect('Pick your AI');await expect('Works without AI');await click('[data-setup-share] .x-seg button','Allow');await click('.x-btn','Next');
     if(await has('Hook up your phone'))await click('.x-btn','Next');
     await expect('all set, Tester');await click('.x-btn','Start tracking');await W(500);
     await expect('Tester');});
@@ -424,7 +424,17 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     if(await p.evaluate(()=>localStorage.getItem('kv:anthropic_key'))!=='sk-ant-test')throw new Error('switching to Gemini wiped the Claude key');
     await click('.x-seg button','Claude');await W(300);await expect('Claude key added');
     await click('.x-seg button','Free (Gemini)');await W(200);
-    await p.click('[aria-label="Back to settings"]');await W(300);await tab(0);});
+    // health data for the coach: off → asking the coach asks first; Allow → it goes ahead
+    await click('[data-ai-share] .x-seg button','Not allowed');await W(200);
+    await p.click('[aria-label="Back to settings"]');await W(300);
+    // the coach reminder's tap asks for a fresh review of today
+    await p.evaluate(()=>window.__lmLogOpen('coach'));await W(600);
+    if(!(await p.$('[data-ai-consent]'))){await p.evaluate(()=>{const b=[...document.querySelectorAll('button')].find(x=>/Ask the coach|Get a fresh review/.test(x.textContent||x.getAttribute('aria-label')||''));b&&b.click();});await W(600);}
+    if(!(await p.$('[data-ai-consent]')))throw new Error('asking the coach without permission should ask first');
+    await click('.x-sheet .x-btn','Allow');await W(1800);
+    if(!(await p.evaluate(()=>JSON.parse(localStorage.getItem('lm-prefs-v1')||'{}').aiShare)))throw new Error('Allow was not saved');
+    await expect('From the AI: it can get things wrong');
+    await p.click('[aria-label="Back"]').catch(()=>{});await W(400);await tab(0);});
   await step('Live steps notification tapped: opens the Home page, whatever was open',async()=>{
     await tab(0);await p.click('[aria-label="Steps and walks"]');await W(400);await expect('By the hour');
     await p.evaluate(()=>window.__lmLogOpen('home'));await W(600);
@@ -778,6 +788,10 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     if(pl.blocks.some(b=>b.jog))throw new Error('jogs planned despite the health limit');
     // tidy up for the rest of the checks
     await p.evaluate(()=>window.__lmTest.health({conds:[],foodsMore:'',foodsAvoid:'',track:{bp:{freq:'off',times:['08:00','20:00']},sugar:{freq:'off',times:['07:30','14:30']}}}));await W(300);});
+  await step('Data & backup: Delete all my data asks first',async()=>{
+    await tab(4);await p.click('[aria-label="Back to settings"]').catch(()=>{});await W(300);await click('.x-item','Data & backup');await W(300);
+    await click('[data-erase] .x-btn','Delete all my data');await W(200);await expect('Yes, delete everything');await click('[data-erase] .x-btn','Cancel');
+    await p.click('[aria-label="Back to settings"]');await W(300);await tab(0);});
   await step('Saved to storage',async()=>{await W(1200);const ok=await p.evaluate(()=>Object.keys(localStorage).some(k=>k.startsWith('fs:')));if(!ok)throw new Error('nothing was saved');});
 
   await b.close();

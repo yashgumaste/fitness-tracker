@@ -3,18 +3,24 @@
 const fs=require('fs'),path=require('path');
 const app=path.join(__dirname,'..','android','app');
 const run=parseInt(process.env.RUN||'1',10);
+// STORE=play: the Google Play build. Play updates the app itself, so no self-updater (and no permission to install
+// apps), and no USE_EXACT_ALARM (Play allows it only for alarm-clock and calendar apps): reminders use
+// SCHEDULE_EXACT_ALARM when you allow "Alarms & reminders", and come within a few minutes otherwise.
+const PLAY=process.env.STORE==='play';
 
 // Manifest
 const mf=path.join(app,'src/main/AndroidManifest.xml');
 let m=fs.readFileSync(mf,'utf8');
 for(const perm of ['android.permission.POST_NOTIFICATIONS','android.permission.VIBRATE','android.permission.RECEIVE_BOOT_COMPLETED','android.permission.WAKE_LOCK','android.permission.REQUEST_INSTALL_PACKAGES','android.permission.ACTIVITY_RECOGNITION','com.google.android.gms.permission.ACTIVITY_RECOGNITION',
   'android.permission.ACCESS_FINE_LOCATION','android.permission.ACCESS_COARSE_LOCATION','android.permission.FOREGROUND_SERVICE','android.permission.FOREGROUND_SERVICE_LOCATION','android.permission.FOREGROUND_SERVICE_HEALTH','android.permission.POST_PROMOTED_NOTIFICATIONS']){
+  if(PLAY&&perm==='android.permission.REQUEST_INSTALL_PACKAGES')continue;
   if(!m.includes(perm))m=m.replace('</manifest>',`    <uses-permission android:name="${perm}" />\n</manifest>`);
 }
 // Exact alarms, so reminders come on time (without them Android may hold an alarm back by an hour to save battery):
 // USE_EXACT_ALARM is granted on install on Android 13+; SCHEDULE_EXACT_ALARM covers Android 12
-if(!m.includes('android.permission.USE_EXACT_ALARM'))m=m.replace('</manifest>','    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />\n</manifest>');
-if(!m.includes('android.permission.SCHEDULE_EXACT_ALARM'))m=m.replace('</manifest>','    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />\n</manifest>');
+if(PLAY){if(!m.includes('android.permission.SCHEDULE_EXACT_ALARM'))m=m.replace('</manifest>','    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />\n</manifest>');}
+else{if(!m.includes('android.permission.USE_EXACT_ALARM'))m=m.replace('</manifest>','    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />\n</manifest>');
+  if(!m.includes('android.permission.SCHEDULE_EXACT_ALARM'))m=m.replace('</manifest>','    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />\n</manifest>');}
 if(!m.includes('android.hardware.sensor.stepcounter'))m=m.replace('</manifest>','    <uses-feature android:name="android.hardware.sensor.stepcounter" android:required="false" />\n</manifest>');
 if(!/windowSoftInputMode/.test(m))m=m.replace(/<activity\b/,'<activity\n            android:windowSoftInputMode="adjustResize"');
 if(!/android:allowBackup/.test(m))m=m.replace(/<application\b/,'<application\n        android:allowBackup="true"');
@@ -102,6 +108,8 @@ fs.copyFileSync(path.join(__dirname,'..','native','WalkTrackerPlugin.kt'),path.j
 fs.copyFileSync(path.join(__dirname,'..','native','DriveBackupPlugin.kt'),path.join(javaDir,'DriveBackupPlugin.kt'));
 fs.copyFileSync(path.join(__dirname,'..','native','LogReminderPlugin.kt'),path.join(javaDir,'LogReminderPlugin.kt'));
 fs.copyFileSync(path.join(__dirname,'..','native','UpdateCheck.kt'),path.join(javaDir,'UpdateCheck.kt'));
+// which store this build is for (the update check stays off in the Play build)
+fs.writeFileSync(path.join(javaDir,'StoreKind.kt'),`package com.yashgumaste.fitnesstracker\n\n/** Written by scripts/patch-android.cjs: true in the Google Play build */\nobject StoreKind { const val PLAY = ${PLAY} }\n`);
 fs.copyFileSync(path.join(__dirname,'..','native','LiveWidgets.kt'),path.join(javaDir,'LiveWidgets.kt'));
 fs.copyFileSync(path.join(__dirname,'..','native','WidgetPlugin.kt'),path.join(javaDir,'WidgetPlugin.kt'));
 const ma=path.join(javaDir,'MainActivity.java');
@@ -262,4 +270,4 @@ const WIDGETS=[['StepsWidget','Steps',2,2,40,40,'steps'],['BurnWidget','Calories
 `).join('')+'    </application>');
     fs.writeFileSync(mf,m);}}
 }
-console.log('android patched · versionCode',run);
+console.log('android patched · versionCode',run,PLAY?'· Google Play build':'· GitHub build');
