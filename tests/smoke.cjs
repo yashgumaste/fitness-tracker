@@ -704,6 +704,12 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     await expect('Half marathon');await expect('Cutoff 3 hrs 30 mins');await expect('Tomorrow');await expect('Race tomorrow: rest');
     // the race is tomorrow (test clock: 9 Nov): reminders, workouts, targets and the coach follow
     await tab(0);await W(1800);await expect('race tomorrow');
+    // each day keeps its own targets: only the day before the race drops to 6,000 steps, not yesterday
+    const ofGoal=()=>p.evaluate(()=>[...document.querySelectorAll('span')].map(e=>e.textContent.trim()).find(t=>/^of [\d,]+$/.test(t)));
+    if(await ofGoal()!=='of 6,000')throw new Error('the day before the race should aim for 6,000 steps, got '+await ofGoal());
+    await p.evaluate(()=>document.querySelectorAll('.x-day')[5].click());await W(500);
+    const ofY=await ofGoal();if(!ofY||ofY==='of 6,000')throw new Error('yesterday was judged by the race-eve step goal: '+ofY);
+    await p.evaluate(()=>document.querySelectorAll('.x-day')[6].click());await W(300);
     // at 5 PM the evening's kit check and early night are still to come
     const tNow=await p.evaluate(()=>Date.now());await p.clock.setFixedTime(new Date('2026-11-09T17:00:00+05:30'));
     await p.evaluate(()=>{window.__planned=null;window.dispatchEvent(new Event('lm-resume'));});await W(800);

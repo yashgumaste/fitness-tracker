@@ -1,5 +1,13 @@
 {
-  "unreleased": [],
+  "unreleased": [
+    {
+      "icon": "flag",
+      "title": "Each day keeps its own goals",
+      "sub": "Race-week targets no longer change past days",
+      "text": "Before a race the app lowers your step goal for the day before and raises your calories while carb-loading. Those changes used to apply to every day you looked at, so yesterday showed 6,000 steps instead of your usual goal. Now each day is judged by its own goals: the week dots on Home, the Steps page and its charts, Food history, In & out, your step streak and the coach’s reviews.",
+      "where": "home"
+    }
+  ],
   "releases": [
     {
       "version": "1.92",

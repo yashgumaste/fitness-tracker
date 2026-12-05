@@ -2623,24 +2623,34 @@ function App(){
   /* ─── DERIVED: DIET ─── */
   const dietGrouped=useMemo(()=>dietEntries.reduce((a,e)=>{const k=toKey(e.timestamp);(a[k]=a[k]||[]).push(e);return a;},{}), [dietEntries]);
   const dietDayKeys=useMemo(()=>Object.keys(dietGrouped).sort(),[dietGrouped]);
-  {const G={...DEFAULT_GOALS,...(prefs.goals||{})};
-    GOALS.calories.min=+G.calMin;GOALS.calories.max=+G.calMax;GOALS.protein.target=+G.protein;
-    WALK_GOAL.day=+G.steps;WALK_GOAL.steps=+G.walkSteps;WALK_GOAL.km=+G.walkKm;WALK_GOAL.min=+G.walkMin;WATER_GOAL.ml=+G.water||3000;
-    {const h=prefs.health||{};if(+h.fluidMl>0)WATER_GOAL.ml=Math.min(WATER_GOAL.ml,+h.fluidMl);}
-    KM_PER_STEP=WALK_GOAL.km/WALK_GOAL.steps;
-    // the race changes today's targets: no calorie deficit while carb-loading, on race day and the 2 days after;
-    // more carbs (a bit less fat) on the carb-load days; fewer steps the day before and while recovering
-    RACE=prefs.race&&prefs.race.date&&+prefs.race.km>0?prefs.race:null;MACRO_T.carbs=200;MACRO_T.fat=70;
-    const rph=racePhase(TODAY),rd=RACE?daysBetween(TODAY,RACE.date):0;
+  // Each day has its own targets: the race lifts calories while carb-loading, on race day and just after (more carbs,
+  // a bit less fat on the carb-load days), and lowers steps the day before and while recovering. Today's go into
+  // GOALS / WALK_GOAL / MACRO_T; any other day is judged by targetsOn(day), never by today's.
+  function targetsOn(d){
+    const G={...DEFAULT_GOALS,...(prefs.goals||{})};
+    let calMin=+G.calMin,calMax=+G.calMax,steps=+G.steps,carbs=200,fat=70;
+    const rph=racePhase(d),rd=RACE?daysBetween(d,RACE.date):0;
     if(rph==='load'||rph==='eve'||rph==='race'||(rph==='recover'&&rd>=-2)){
       const w=+bodyMeasure.weightKg||0,mt=suggestTargets({weightKg:w,heightCm:bodyMeasure.heightCm,age:bodyMeasure.age,gender:profile.gender,goal:'maintain',activity:profile.activity});
       const lift=rph==='load'||rph==='eve'?150:0;
-      if(w&&+bodyMeasure.heightCm){GOALS.calories.min=Math.max(GOALS.calories.min,mt.calMin);GOALS.calories.max=Math.max(GOALS.calories.max,mt.calMax+lift);}
-      else{GOALS.calories.min+=300;GOALS.calories.max+=300+lift;}
+      if(w&&+bodyMeasure.heightCm){calMin=Math.max(calMin,mt.calMin);calMax=Math.max(calMax,mt.calMax+lift);}
+      else{calMin+=300;calMax+=300+lift;}
       if(rph!=='recover'&&w){const g=RACE.how==='walk'?5:+RACE.km>=30?7:6;
-        MACRO_T.carbs=Math.min(Math.round(w*g/5)*5,Math.round(GOALS.calories.max*0.65/4/5)*5);MACRO_T.fat=55;}
+        carbs=Math.min(Math.round(w*g/5)*5,Math.round(calMax*0.65/4/5)*5);fat=55;}
     }
-    if(rph==='eve'||(rph==='recover'&&rd>=-2))WALK_GOAL.day=Math.min(WALK_GOAL.day,6000);}
+    if(rph==='eve'||(rph==='recover'&&rd>=-2))steps=Math.min(steps,6000);
+    return{calMin,calMax,steps,carbs,fat};
+  }
+  const stepGoalOn=d=>d===TODAY?WALK_GOAL.day:targetsOn(d).steps;
+  const calRangeOn=d=>d===TODAY?{calMin:GOALS.calories.min,calMax:GOALS.calories.max}:targetsOn(d);
+  const calOkOn=(d,cal)=>{const t=calRangeOn(d);return cal>=t.calMin&&cal<=t.calMax;};
+  {const G={...DEFAULT_GOALS,...(prefs.goals||{})};
+    GOALS.protein.target=+G.protein;
+    WALK_GOAL.steps=+G.walkSteps;WALK_GOAL.km=+G.walkKm;WALK_GOAL.min=+G.walkMin;WATER_GOAL.ml=+G.water||3000;
+    {const h=prefs.health||{};if(+h.fluidMl>0)WATER_GOAL.ml=Math.min(WATER_GOAL.ml,+h.fluidMl);}
+    KM_PER_STEP=WALK_GOAL.km/WALK_GOAL.steps;
+    RACE=prefs.race&&prefs.race.date&&+prefs.race.km>0?prefs.race:null;
+    const t=targetsOn(TODAY);GOALS.calories.min=t.calMin;GOALS.calories.max=t.calMax;WALK_GOAL.day=t.steps;MACRO_T.carbs=t.carbs;MACRO_T.fat=t.fat;}
   const todayDiet=dietGrouped[TODAY]||[];
   // Always derive macros from items[] when available, filtering AI summary rows
   const isSummaryName=n=>/^(total|sub.?total|grand.?total|sum|overall)$/i.test((n||'').trim());
@@ -3215,7 +3225,7 @@ function App(){
       const avg=f=>prev.length?prev.reduce((a,m)=>a+(m[f]||0),0)/prev.filter(m=>m[f]).length:null;
       const dayTot=moveDay(date);
       const walksStr=wm.length
-        ?wm.map(walkLine).join('\n')+`\nDay total: ${dayTot.steps} / ${WALK_GOAL.day} steps (${dayTot.src==='hc'?'phone count':'walks only'}), ~${dayTot.kcal} kcal burned by moving`+
+        ?wm.map(walkLine).join('\n')+`\nDay total: ${dayTot.steps} / ${stepGoalOn(date)} steps (${dayTot.src==='hc'?'phone count':'walks only'}), ~${dayTot.kcal} kcal burned by moving`+
           (prev.length?`\nLast 7 days (${prev.length} timed walks): avg pace ${fmtPace(avg('pace'))} min/km, avg speed ${avg('speed').toFixed(1)} km/h${avg('cadence')?`, avg cadence ${Math.round(avg('cadence'))} steps/min`:''}${avg('stride')?`, avg stride ${Math.round(avg('stride'))} cm`:''}`:'\nNo earlier timed walks to compare with.')
         :'No walks logged';
 
@@ -3244,7 +3254,7 @@ function App(){
 
 ${healthCtx()?healthCtx()+'\n\n':''}USER CONTEXT:
 - Goal: ${{lose:'Fat loss',maintain:'Maintain weight, get fitter',gain:'Build muscle'}[profile.goal]||'Fat loss'}${currentBF?`, ${currentBF}% → ${BF_GOAL[0]}-${BF_GOAL[1]}% body fat`:''}${bmiNow?`, BMI ${bmiNow}`:''}${profile.targetKg?`, goal weight ${profile.targetKg} kg`:targetWeightAt18?`, ${targetWeightAt24}-${targetWeightAt18} kg target`:''}${profile.gender?`, ${profile.gender==='female'?'woman':profile.gender==='male'?'man':'adult'}`:''}${bodySaved?`, age ${bodyMeasure.age}`:''}${latestWeight?`, weight ${latestWeight.w} kg`:''}
-- Daily targets: ${GOALS.calories.min}-${GOALS.calories.max} kcal, ${GOALS.protein.target} g protein, ${fmtN(WALK_GOAL.day)} steps, ${fmtL(WATER_GOAL.ml)} water, sleep 7-9 h
+- Daily targets that day: ${calRangeOn(date).calMin}-${calRangeOn(date).calMax} kcal, ${GOALS.protein.target} g protein, ${fmtN(stepGoalOn(date))} steps, ${fmtL(WATER_GOAL.ml)} water, sleep 7-9 h
 - Indian diet (rotis, dal, sabji, dahi, paneer, etc.)${raceCtx(date,...(wantPlan?[planDay]:[]))?'\n'+raceCtx(date,...(wantPlan?[planDay]:[])):''}
 - Week ${weekNum} of 12-week plan (Phase ${phase}: ${phase===1?'Foundation — learning movements':phase===2?'Progression — adding weight':'Strength — pushing limits'})
 
@@ -3581,7 +3591,7 @@ Reply ONLY with valid JSON (no markdown):
   const moveSummary=date=>{const mv=moveDay(date);if(!mv.steps&&!mv.walks.length)return '';
     return [...mv.walks.map(w=>`${w.name}${w.end?` ${fmtSpan(w.start,w.end)}`:''}${w.min?` (${w.min} min)`:''}, ${fmtN(w.steps)} steps, ${w.km.toFixed(1)} km${w.cadence?`, ${w.cadence} steps/min`:''}, ~${w.kcal} kcal`),
       ...(mv.runs.length?[`Short runs outside walks: ${mv.runs.map(r=>`${fmtClock(r.start)} (${r.min} min, up to ${r.cad} steps/min)`).join(', ')}`]:[]),
-      `Whole day: ${fmtN(mv.steps)} / ${fmtN(WALK_GOAL.day)} steps, ${mv.km.toFixed(1)} km, ~${mv.kcal} kcal burned by moving (walks ${mv.walkKcal}, everyday steps ${mv.otherKcal})`].join('; ');};
+      `Whole day: ${fmtN(mv.steps)} / ${fmtN(stepGoalOn(date))} steps, ${mv.km.toFixed(1)} km, ~${mv.kcal} kcal burned by moving (walks ${mv.walkKcal}, everyday steps ${mv.otherKcal})`].join('; ');};
   // ── Steps page (Day / Week / Month / Year) ──
   const [stepsPage,setStepsPage_]=useState(null);   // {view:'day'|'week'|'month'|'year', date, sel}
   const setStepsPage=vtSet('stepsPage',setStepsPage_,(a,b)=>!a&&b?'open':a&&!b?'back':null);
@@ -3921,8 +3931,8 @@ Reply ONLY with valid JSON (no markdown):
     if(tummy&&tummy.id!=='constipation')M.push({title:tummy.id==='gas'?`Gas logged ${tummy.w} 💨`:tummy.id==='bloat'?`Bloated ${tummy.w}? 🫧`:`Feeling heavy ${tummy.w}? 🪨`,body:'A short walk is the best antacid nobody sells.'});
     if(tummy&&tummy.id==='constipation')M.push({title:'Things a bit stuck? 🧱',body:'Walking gets your gut moving too. 10 minutes, go.'});
     if(hikeY)M.push({title:`After yesterday’s ${hikeY.name.toLowerCase()} 🥾`,body:'A gentle walk loosens stiff legs better than the sofa does.'});
-    if(mvY.steps>=WALK_GOAL.day)M.push({title:`Yesterday: ${fmtN(mvY.steps)} steps 🔥`,body:'Today-you vs yesterday-you. Don’t let yesterday win.'});
-    else if(mvY.src==='hc'&&mvY.steps>0&&mvY.steps<WALK_GOAL.day*0.5)M.push({title:`Yesterday was a ${fmtN(mvY.steps)}-step day 🛋️`,body:'Today we write a better chapter. Start with 5 minutes.'});
+    if(mvY.steps>=stepGoalOn(Y))M.push({title:`Yesterday: ${fmtN(mvY.steps)} steps 🔥`,body:'Today-you vs yesterday-you. Don’t let yesterday win.'});
+    else if(mvY.src==='hc'&&mvY.steps>0&&mvY.steps<stepGoalOn(Y)*0.5)M.push({title:`Yesterday was a ${fmtN(mvY.steps)}-step day 🛋️`,body:'Today we write a better chapter. Start with 5 minutes.'});
     if(gymT||gymY)M.push({title:'Gym done, but sitting isn’t a workout 💪',body:'A short walk keeps recovery flowing.'});
     if(slept&&slept<6*60)M.push({title:`Only ${fmtHM(slept)} of sleep 😴`,body:'A walk in daylight beats a third coffee.'});
     if(stressed)M.push({title:`Stress logged ${stressed} 😰`,body:'Walk it off, literally. 5 minutes of fresh air.'});
@@ -4269,8 +4279,8 @@ Reply with ONLY this JSON:
     if(!out.length)return 'Nothing logged';
     const m=macrosOf(day),fl=fitLogs[day]||{},{sug}=daySug(day);
     const gym=(sug?.exercises||[]).reduce((a,ex)=>{const l=fl[ex.id]||{};return a+(l.done?calcCal(ex.id,l.sets||ex.sets,l.reps||ex.reps).kcal:0);},0);
-    out.push(`TOTALS: eaten ${rnd(m.cal)} kcal (goal ${GOALS.calories.min}-${GOALS.calories.max}), ${rnd(m.pro)} g protein (goal ${GOALS.protein.target}), ${rnd(m.carbs)} g carbs, ${rnd(m.fat)} g fat`+
-      ` · ${mv.steps?`steps ${fmtN(mv.steps)} of ${fmtN(WALK_GOAL.day)}, ${mv.km.toFixed(1)} km${mv.src==='hc'?' (phone count)':''}`:'steps not recorded'}`+
+    out.push(`TOTALS: eaten ${rnd(m.cal)} kcal (goal ${calRangeOn(day).calMin}-${calRangeOn(day).calMax}), ${rnd(m.pro)} g protein (goal ${GOALS.protein.target}), ${rnd(m.carbs)} g carbs, ${rnd(m.fat)} g fat`+
+      ` · ${mv.steps?`steps ${fmtN(mv.steps)} of ${fmtN(stepGoalOn(day))}, ${mv.km.toFixed(1)} km${mv.src==='hc'?' (phone count)':''}`:'steps not recorded'}`+
       ` · burned by activity ~${mv.kcal+gym} kcal${mv.kcal+gym?` (walks ${mv.walkKcal}, everyday steps ${mv.otherKcal}${gym?`, gym ${gym}`:''})`:''}`+
       ` · water ${waterMl(day)?`${fmtL(waterMl(day))} of ${fmtL(WATER_GOAL.ml)}`:'not logged'}`);
     return out.join('\n');
@@ -4432,7 +4442,7 @@ Reply with ONLY this JSON:
     const age=+(profile.age||bodyMeasure?.age||30),base=age<18?540:age<26?480:450;
     const last=sleepTotal(sleepLog[night]),mv=moveDay(night),fl=fitLogs[night];   // a nap pays back some of a short night
     const debt=last&&last<360?30:0;
-    const hike=mv.walks.find(w=>w.kind==='hike'),hard=!!(hike||mv.steps>=WALK_GOAL.day*1.2||(fl&&fl._dayComplete));
+    const hike=mv.walks.find(w=>w.kind==='hike'),hard=!!(hike||mv.steps>=stepGoalOn(night)*1.2||(fl&&fl._dayComplete));
     return {base,need:Math.min(570,base+debt+(hard?15:0)),debt,last,nightM:sleepMin(sleepLog[night]),napM:napMin(sleepLog[night]),hard,hike,steps:mv.steps,gym:!!(fl&&fl._dayComplete)};
   }
   // Tomorrow's wake-up time: same weekday last week → this morning (if tomorrow is the same kind of day) → usual → default
@@ -4510,9 +4520,9 @@ Reply with ONLY this JSON:
         if(fl&&fl._dayComplete)hi=`After yesterday's ${getDayInfo(yd)?.label||'workout'}, a good night's rest is where the progress happens 💪`;
         else if(lateDin&&(ldH>=22||ldH<4)){hi=`Dinner was late last night (${fmtTime(lateDin)}).`;q='Did it get in the way of your sleep?';}
         else if(gps&&gps.km>=2)hi=`That ${gps.km.toFixed(1)} km ${gps.name.toLowerCase()} yesterday was great 🗺️`;
-        else if(mv.steps>=WALK_GOAL.day)hi=`${fmtN(mv.steps)} steps yesterday 👟 Your legs earned a good night.`;
+        else if(mv.steps>=stepGoalOn(yd))hi=`${fmtN(mv.steps)} steps yesterday 👟 Your legs earned a good night.`;
         else if(prevMin&&prevMin<6*60)hi=`Hope it was better than the ${fmtHM(prevMin)} the night before.`;
-        else if(mv.src==='hc'&&mv.steps>0&&mv.steps<WALK_GOAL.day*0.4&&yd<TODAY)hi=`Quiet day yesterday (${fmtN(mv.steps)} steps). Today's a fresh start.`;
+        else if(mv.src==='hc'&&mv.steps>0&&mv.steps<stepGoalOn(yd)*0.4&&yd<TODAY)hi=`Quiet day yesterday (${fmtN(mv.steps)} steps). Today's a fresh start.`;
       }
       if(!hi&&wd===1)hi=pick(['Let’s set the tone for the week.','A good week starts with a good night.']);
       if(!hi&&wd===0&&late)hi='Hope you slept in properly.';
@@ -4806,7 +4816,7 @@ Reply with ONLY this JSON:
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const stepRecs=useMemo(()=>storageReady?stepRecords(d=>moveDay(d).steps,TODAY):[],[storageReady,TODAY,walkLog,stepsLog,prefs.goals]);
   const todaySteps=storageReady?moveDay(TODAY).steps:0;
-  const stepStreak=()=>{let n=0;for(let i=0;i<400;i++){if(moveDay(calAddDays(TODAY,-i)).steps>=WALK_GOAL.day)n++;else break;}return n;};
+  const stepStreak=()=>{let n=0;for(let i=0;i<400;i++){const dd=calAddDays(TODAY,-i);if(moveDay(dd).steps>=stepGoalOn(dd))n++;else break;}return n;};
   useEffect(()=>{
     if(!storageReady||!cheerCfg.on||window.__lmNoCheer||rec||document.hidden)return;
     const goal=WALK_GOAL.day,st=todaySteps,rb=recBeaten(st,stepRecs);
@@ -4935,8 +4945,8 @@ Reply with ONLY this JSON:
     <div className="x-head"><div style={{minWidth:0}}><div className="x-eyebrow">{eyebrow}</div><h1>{title}</h1></div>{right}</div>);
 
   // ── shared blocks ──
-  function renderFuel(m,onClick){
-    const kcal=rnd(m.cal),lo=GOALS.calories.min,hi=GOALS.calories.max;
+  function renderFuel(m,onClick,d=TODAY){
+    const tg=d===TODAY?null:targetsOn(d),kcal=rnd(m.cal),lo=tg?tg.calMin:GOALS.calories.min,hi=tg?tg.calMax:GOALS.calories.max;
     const st=kcal===0?['Nothing logged yet','var(--on-pri-c)']:kcal<lo?[`${fmtN(lo-kcal)} kcal to go`,'var(--on-pri-c)']:kcal<=hi?['In range ✓','var(--mint)']:[`${fmtN(kcal-hi)} over`,'var(--err)'];
     const Tag=onClick?'button':'div';
     return(
@@ -4951,7 +4961,7 @@ Reply with ONLY this JSON:
         </div>
         <WavyBar value={kcal} max={hi} color="var(--pri)" track="rgba(0,0,0,.32)" h={18} over={kcal>hi}/>
         <div className="x-grid3" style={{marginTop:16}}>
-          {[['Protein',m.pro,GOALS.protein.target,'var(--violet)'],['Carbs',m.carbs,MACRO_T.carbs,'var(--amber)'],['Fat',m.fat,MACRO_T.fat,'var(--pink)']].map(([l,v,t,c])=>(
+          {[['Protein',m.pro,GOALS.protein.target,'var(--violet)'],['Carbs',m.carbs,tg?tg.carbs:MACRO_T.carbs,'var(--amber)'],['Fat',m.fat,tg?tg.fat:MACRO_T.fat,'var(--pink)']].map(([l,v,t,c])=>(
             <div key={l} style={{minWidth:0}}>
               <div style={{fontSize:12,fontWeight:750}}>{l}</div>
               <div style={{margin:'4px 0 7px',whiteSpace:'nowrap'}}><span className="x-num" style={{fontSize:21,color:'var(--fg)'}}>{rnd(v)}</span><span style={{fontSize:12,fontWeight:700}}> / {t} g</span></div>
@@ -4976,8 +4986,8 @@ Reply with ONLY this JSON:
       <div className="x-card" style={{padding:'18px 18px 16px',background:'var(--pri-c)',color:'var(--on-pri-c)',display:'flex',flexDirection:'column',gap:14}}>
         <div style={{display:'flex',alignItems:'center',gap:10}}>
           <span className="x-eyebrow" style={{color:'var(--on-pri-c)'}}>Eaten</span>
-          <span className="x-tag" style={{marginLeft:'auto',background:'var(--bg)',color:tot>GOALS.calories.max?'var(--err)':tot>=GOALS.calories.min?'var(--pri)':'var(--fg2)'}}>
-            {tot>GOALS.calories.max?`${fmtN(tot-GOALS.calories.max)} over target`:tot>=GOALS.calories.min?'within target':`${fmtN(GOALS.calories.min-tot)} under target`}</span>
+          <span className="x-tag" style={{marginLeft:'auto',background:'var(--bg)',color:tot>calRangeOn(day).calMax?'var(--err)':tot>=calRangeOn(day).calMin?'var(--pri)':'var(--fg2)'}}>
+            {tot>calRangeOn(day).calMax?`${fmtN(tot-calRangeOn(day).calMax)} over target`:tot>=calRangeOn(day).calMin?'within target':`${fmtN(calRangeOn(day).calMin-tot)} under target`}</span>
         </div>
         <div style={{display:'flex',alignItems:'baseline',gap:8,flexWrap:'wrap',marginTop:-4}}>
           <span className="x-num" style={{fontSize:48,color:'var(--fg)'}}>{fmtN(tot)}</span><span style={{fontWeight:750}}>kcal{day===TODAY?' so far today':''}</span>
@@ -5662,7 +5672,7 @@ Reply with ONLY this JSON:
 
   function renderStepsPage(){
     const sp=stepsPage,v=sp.view,set=f=>setStepsPage(p=>({...p,...f}));
-    const goal=WALK_GOAL.day,k=kfmt;void nowTick;
+    const goal=+({...DEFAULT_GOALS,...(prefs.goals||{})}).steps,k=kfmt;void nowTick;   // your usual goal; each day has its own (stepGoalOn)
     const hcOn=!!hcState?.read?.includes('Steps'),native=!!window.LMNative?.isNative;
     const nd=new Date(),nowMin=nd.getHours()*60+nd.getMinutes();
     const hl=m=>{const h=Math.floor(m/60)%24;return h===0?'12 AM':h===12?'12 PM':h<12?h+' AM':(h-12)+' PM';};
@@ -5736,7 +5746,7 @@ Reply with ONLY this JSON:
       const wa=items[st],wb=items[Math.min(items.length-1,st+23)];
       const winTxt=wa&&wa.h!==0?`${wa.d===TODAY?'Today':dShort(wa.d)} ${hl(wa.h*60)} – ${wb.d===TODAY?'today':dShort(wb.d)} ${hl(wb.h*60+60)}`:null;
       const ago=mv.at?Math.max(0,Math.round((Date.now()-mv.at)/60000)):null;
-      const go=d=>set({date:d,from:d+'|0',sel:null});
+      const go=d=>set({date:d,from:d+'|0',sel:null}),dg=stepGoalOn(date);
       body=<>
         {navRow(isT?'Today':dateLong(date),winTxt,()=>go(calAddDays(date,-1)),()=>go(calAddDays(date,1)),date<TODAY,
           !isT&&<button className="x-btn sm outline" onClick={()=>go(TODAY)} style={{alignSelf:'center'}}>Back to today</button>,()=>go(TODAY))}
@@ -5744,8 +5754,8 @@ Reply with ONLY this JSON:
         <div className="x-card mint sa" style={{display:'flex',flexDirection:'column',gap:12}}>
           <div style={{display:'flex',alignItems:'baseline',gap:8,flexWrap:'wrap'}}>
             <span className="x-num" style={{fontSize:52,color:'var(--fg)',lineHeight:1}}>{fmtN(mv.steps)}</span>
-            <span style={{fontWeight:750}}>of {fmtN(goal)} steps{mv.steps>=goal?' ✓':''}</span></div>
-          <WavyBar value={mv.steps} max={goal} color="var(--mint)" track="rgba(0,0,0,.3)" h={14}/>
+            <span style={{fontWeight:750}}>of {fmtN(dg)} steps{mv.steps>=dg?' ✓':''}</span></div>
+          <WavyBar value={mv.steps} max={dg} color="var(--mint)" track="rgba(0,0,0,.3)" h={14}/>
           <div className="x-grid3" style={{gap:8}}>
             {[['Distance',mv.km.toFixed(1),'km'],['Walking',mv.walkMin||'—',mv.walkMin?'min':''],['Burned',mv.kcal?'~'+fmtN(mv.kcal):'—','kcal']].map(([l,a,b])=>
               <div key={l} style={{background:'rgba(0,0,0,.22)',borderRadius:18,padding:'10px 12px'}}>
@@ -5789,7 +5799,7 @@ Reply with ONLY this JSON:
         const S0=v==='week'?calStartOfWeek(calAddDays(TODAY,-364)):localDate(new Date(TD.getFullYear()-1,TD.getMonth(),1));
         const end=v==='week'?calAddDays(calStartOfWeek(TODAY),6):calAddDays(calStartOfMonth(TODAY),calDaysInMonth(TODAY)-1);
         for(let d=from<S0?from:S0;d<=end;d=calAddDays(d,1)){const dt=new Date(d+'T00:00:00'),dn=dt.getDate(),val=d<=TODAY?moveDay(d).steps:0;
-          items.push({key:d,v:val,future:d>TODAY,center:true,fill:val>=goal?'var(--mint)':d===TODAY?'var(--pri)':'var(--pri-c)',ink:val>=goal||d===TODAY?'#000':'var(--on-pri-c)',
+          items.push({key:d,v:val,future:d>TODAY,center:true,fill:val>=stepGoalOn(d)?'var(--mint)':d===TODAY?'var(--pri)':'var(--pri-c)',ink:val>=stepGoalOn(d)?'var(--on-bright)':d===TODAY?'var(--on-pri)':'var(--on-pri-c)',
             label:v==='week'?`${dt.toLocaleDateString('en-IN',{weekday:'narrow'})} ${dn}`:dn===1?dt.toLocaleDateString('en-IN',{month:'short'}):[8,15,22,29].includes(dn)?String(dn):null,strong:dn===1||d===TODAY});}
         const st=Math.max(0,items.findIndex(x=>x.key===from));winDays=items.slice(st,st+per).map(x=>x.key);
         const aligned=v==='week'?from===calStartOfWeek(from):from===calStartOfMonth(from)&&per===calDaysInMonth(from);
@@ -5805,7 +5815,7 @@ Reply with ONLY this JSON:
         for(let y=y0;y<=Y;y++)for(let m=0;m<12;m++){const key=`${y}-${String(m+1).padStart(2,'0')}-01`,n=calDaysInMonth(key);
           const st=[];for(let i=0;i<n;i++){const d=calAddDays(key,i);if(d>TODAY)break;const s=moveDay(d).steps;if(s>0)st.push(s);}
           const val=st.length?st.reduce((p,q)=>p+q,0)/st.length:0,cur=TODAY.slice(0,7)===key.slice(0,7);
-          items.push({key,v:val,future:key>TODAY,center:true,fill:val>=goal?'var(--mint)':cur?'var(--pri)':'var(--pri-c)',ink:val>=goal||cur?'#000':'var(--on-pri-c)',
+          items.push({key,v:val,future:key>TODAY,center:true,fill:val>=goal?'var(--mint)':cur?'var(--pri)':'var(--pri-c)',ink:val>=goal?'var(--on-bright)':cur?'var(--on-pri)':'var(--on-pri-c)',
             label:m===0?`J ’${String(y).slice(2)}`:new Date(key+'T00:00:00').toLocaleDateString('en-IN',{month:'narrow'}),strong:m===0||cur});}
         const st=Math.max(0,items.findIndex(x=>x.key===from)),ms=items.slice(st,st+12).map(x=>x.key);
         winDays=[];ms.forEach(mk=>{const n=calDaysInMonth(mk);for(let i=0;i<n;i++)winDays.push(calAddDays(mk,i));});
@@ -5818,7 +5828,7 @@ Reply with ONLY this JSON:
       const st=Math.max(0,items.findIndex(x=>x.key===from));
       const mx=Math.max(goal*1.2,...items.slice(Math.max(0,st-per),st+2*per).map(x=>x.v||0));
       const past=winDays.filter(d=>d<=TODAY),mvs=past.map(moveDay),withSteps=mvs.filter(m=>m.steps>0);
-      const total=withSteps.reduce((p,m)=>p+m.steps,0),avg=withSteps.length?total/withSteps.length:0,hit=withSteps.filter(m=>m.steps>=goal).length;
+      const total=withSteps.reduce((p,m)=>p+m.steps,0),avg=withSteps.length?total/withSteps.length:0,hit=past.filter((d,i)=>mvs[i].steps>0&&mvs[i].steps>=stepGoalOn(d)).length;
       const km=mvs.reduce((p,m)=>p+m.km,0),kcal=mvs.reduce((p,m)=>p+m.kcal,0),walksN=mvs.reduce((p,m)=>p+m.walks.length,0);
       const best=withSteps.length?past[mvs.indexOf(withSteps.reduce((p,m)=>m.steps>p.steps?m:p))]:null;
       body=<>
@@ -5827,7 +5837,7 @@ Reply with ONLY this JSON:
           <div className="x-eyebrow" style={{color:'var(--on-mint-c)'}}>Average a day</div>
           <div style={{display:'flex',alignItems:'baseline',gap:8}}><span className="x-num" style={{fontSize:48,color:'var(--fg)',lineHeight:1}}>{fmtN(avg)}</span>
             <span style={{fontWeight:750}}>steps</span></div>
-          <div style={{fontWeight:700,fontSize:13.5}}>{withSteps.length?`${hit} of ${withSteps.length} day${withSteps.length===1?'':'s'} at your ${k(goal)} goal`:'No steps yet'}</div>
+          <div style={{fontWeight:700,fontSize:13.5}}>{withSteps.length?`${hit} of ${withSteps.length} day${withSteps.length===1?'':'s'} at your step goal`:'No steps yet'}</div>
         </div>
         <div className="x-card"><ScrollBars label={v==='year'?'Steps a day, by month':'Steps per day'} items={items} per={per} start={st} max={mx} goal={goal} values={v!=='month'||per<=31}
             onView={i=>set({from:items[i].key,per})} onPick={pickIt}/>
@@ -5873,7 +5883,7 @@ Reply with ONLY this JSON:
           !isT&&<button className="x-btn sm tonal" onClick={()=>setHomeDay(null)}>Today</button>)}
         <div className="x-days" role="tablist" aria-label="Pick a day">
           {week.map(d=>{const mm=macrosOf(d);const dt=new Date(d+'T00:00:00');const on=d===day;
-            const food=mm.cal>=GOALS.calories.min&&mm.cal<=GOALS.calories.max;const steps=moveDay(d).steps>=WALK_GOAL.day;const gym=!!fitLogs[d]?._dayComplete;
+            const food=calOkOn(d,mm.cal);const steps=moveDay(d).steps>=stepGoalOn(d);const gym=!!fitLogs[d]?._dayComplete;
             return(
             <button key={d} className={`x-day${on?' on':''}`} onClick={()=>setHomeDay(d===TODAY?null:d)} aria-selected={on}>
               <small>{dt.toLocaleDateString('en-IN',{weekday:'narrow'})}</small>
@@ -5884,14 +5894,14 @@ Reply with ONLY this JSON:
         </div>
         <div className="x-wrap" style={{marginTop:14}}>
           {isT&&!prefs.goalsSet&&pagePill({id:'goals',tone:'setup',icon:'🎯',text:'Set your own calorie & protein goals',tap:()=>goSettings('goals')})}
-          {renderFuel(m,()=>{setTab('diet');setDietView(isT?'today':'history');})}
+          {renderFuel(m,()=>{setTab('diet');setDietView(isT?'today':'history');},day)}
           {renderBurn(day,()=>{setEnergyPage({view:'day',date:day,sel:null});window.scrollTo(0,0);})}
           <div className="x-grid2">
             <button className="x-card mint sb" onClick={()=>openStepsPage(day)} aria-label="Steps and walks" style={{display:'flex',flexDirection:'column',alignItems:'center',gap:8,padding:'16px 10px'}}>
               <span className="x-eyebrow" style={{color:'var(--on-mint-c)',alignSelf:'flex-start',paddingLeft:6}}>Move</span>
-              <WavyRing value={tot.best} max={WALK_GOAL.day} size={124} color="var(--mint)" track="rgba(0,0,0,.32)">
+              <WavyRing value={tot.best} max={stepGoalOn(day)} size={124} color="var(--mint)" track="rgba(0,0,0,.32)">
                 <span className="x-num" style={{fontSize:24,color:'var(--fg)',display:'block'}}>{tot.best>=10000?(tot.best/1000).toFixed(1)+'k':fmtN(tot.best)}</span>
-                <span style={{fontSize:11,fontWeight:750}}>of {fmtN(WALK_GOAL.day)}</span>
+                <span style={{fontSize:11,fontWeight:750}}>of {fmtN(stepGoalOn(day))}</span>
               </WavyRing>
               <span style={{fontSize:13,fontWeight:750}}>{tot.km.toFixed(1)} km · {walksN} walk{walksN===1?'':'s'}{mv.kcal?` · ${fmtN(mv.kcal)} kcal`:''}</span>
             </button>
@@ -5987,7 +5997,7 @@ Reply with ONLY this JSON:
               <span className="x-chip dash">+ Log</span>
             </button>);
           const tot=macrosOf(dk);
-          const calOk=tot.cal>=GOALS.calories.min&&tot.cal<=GOALS.calories.max,proOk=tot.pro>=GOALS.protein.target;
+          const calOk=calOkOn(dk,tot.cal),proOk=tot.pro>=GOALS.protein.target;
           const pending=es.some(e=>!e.items||!e.items.length||e.needsSplit);
           const pk=tot.pro*4,ck=tot.carbs*4,fk=tot.fat*9,sum=pk+ck+fk||1;
           const syms=symptomLog[dk]||[];
@@ -6000,7 +6010,7 @@ Reply with ONLY this JSON:
                   <div className="x-sub">{dt.toLocaleDateString('en-IN',{month:'long',year:'numeric'})}</div>
                 </div>
                 <div style={{textAlign:'right'}}>
-                  <div className="x-num" style={{fontSize:24,color:calOk?'var(--mint)':tot.cal>GOALS.calories.max?'var(--err)':'var(--amber)'}}>{fmtN(tot.cal)}</div>
+                  <div className="x-num" style={{fontSize:24,color:calOk?'var(--mint)':tot.cal>calRangeOn(dk).calMax?'var(--err)':'var(--amber)'}}>{fmtN(tot.cal)}</div>
                   <div style={{fontSize:12,fontWeight:700,color:'var(--fg2)'}}>kcal · <span style={{color:proOk?'var(--violet)':'var(--fg2)'}}>{rnd(tot.pro)} g protein</span></div>
                 </div>
               </div>
@@ -6100,7 +6110,7 @@ Reply with ONLY this JSON:
 
         <div className="x-grid3">
           <button className="x-stat" onClick={()=>openWeight(date)} style={{border:'none',textAlign:'left',color:'var(--fg)'}}><small>Weight</small><b style={{color:'var(--violet)'}}>{wt||'—'}</b><i>{wt?'kg':'+ log'}</i></button>
-          <button className="x-stat" onClick={()=>openStepsPage(date)} style={{border:'none',textAlign:'left',color:'var(--fg)'}}><small>Steps</small><b style={{color:tot.best>=WALK_GOAL.day?'var(--mint)':'var(--pri)'}}>{tot.best?(tot.best/1000).toFixed(1)+'k':'—'}</b><i>{mv.src==='hc'?'from phone':tot.best?'by the hour →':'+ add'}</i></button>
+          <button className="x-stat" onClick={()=>openStepsPage(date)} style={{border:'none',textAlign:'left',color:'var(--fg)'}}><small>Steps</small><b style={{color:tot.best>=stepGoalOn(date)?'var(--mint)':'var(--pri)'}}>{tot.best?(tot.best/1000).toFixed(1)+'k':'—'}</b><i>{mv.src==='hc'?'from phone':tot.best?'by the hour →':'+ add'}</i></button>
           <div className="x-stat"><small>Burned</small><b style={{color:'var(--amber)'}}>{exKcal+walkKcal||'—'}</b><i>{exKcal&&walkKcal?'gym + steps':walkKcal?'from steps':'kcal est.'}</i></div>
         </div>
 
@@ -6174,7 +6184,7 @@ Reply with ONLY this JSON:
     const planned=days.filter(d=>getDayInfo(d)?.type!=='rest'&&d<=TODAY&&d>=PLAN_START).length;
     const wts=days.filter(d=>weightLog[d]).map(d=>parseFloat(weightLog[d]));
     const sd=days.filter(d=>stepsOf(d)>0);const stepSum=sd.reduce((a,d)=>a+stepsOf(d),0);
-    const hit=sd.filter(d=>stepsOf(d)>=WALK_GOAL.day).length;
+    const hit=sd.filter(d=>stepsOf(d)>=stepGoalOn(d)).length;
     const km=days.reduce((a,d)=>a+moveDay(d).km,0);
     const gymK=sess.reduce((a,d)=>a+({upper:280,lower:320,full_core:350,run_easy:220,run_tempo:280,cardio_core:250}[getDayInfo(d)?.type]||250),0);
     const walkK=days.reduce((a,d)=>a+moveDay(d).kcal,0);   // walks + everyday steps
@@ -6218,7 +6228,7 @@ Reply with ONLY this JSON:
                 <small style={{fontWeight:750,fontSize:11}}>{dt.toLocaleDateString('en-IN',{weekday:'narrow'})}</small>
                 <Shape kind={dn?'cookie9':'cookie12'} size={38} fill={dn?ac:'var(--s3)'} color={dn?'#000':'var(--fg)'} font={15}><b>{dt.getDate()}</b></Shape>
                 <span style={{fontSize:16,lineHeight:1}}>{info?.icon||'🌿'}</span>
-                <small style={{fontSize:10,fontWeight:800,color:st>=WALK_GOAL.day?'var(--mint)':'var(--fg3)'}}>{st?k(st):'·'}</small>
+                <small style={{fontSize:10,fontWeight:800,color:st>=stepGoalOn(d)?'var(--mint)':'var(--fg3)'}}>{st?k(st):'·'}</small>
               </button>);})}
           </div>
           {stats}
@@ -6226,7 +6236,7 @@ Reply with ONLY this JSON:
             <div className="x-eyebrow">Daily steps</div>
             {days.map(d=>{const st=stepsOf(d);return(<div key={d} style={{display:'grid',gridTemplateColumns:'36px 1fr 52px',gap:8,alignItems:'center'}}>
               <small style={{fontWeight:750,color:d===TODAY?'var(--pri)':'var(--fg2)'}}>{new Date(d+'T00:00:00').toLocaleDateString('en-IN',{weekday:'short'})}</small>
-              <WavyBar value={st} max={Math.max(WALK_GOAL.day,...days.map(stepsOf))} color={st>=WALK_GOAL.day?'var(--mint)':'var(--pri)'} h={12}/>
+              <WavyBar value={st} max={Math.max(WALK_GOAL.day,...days.map(stepsOf))} color={st>=stepGoalOn(d)?'var(--mint)':'var(--pri)'} h={12}/>
               <small style={{textAlign:'right',fontWeight:750,fontVariantNumeric:'tabular-nums'}}>{st?fmtN(st):'—'}</small></div>);})}
           </div>}
           {sess.length>0&&<div className="x-list">{sess.map(d=>{const info=getDayInfo(d);const [ac,cont]=tone(info?.type);
@@ -6242,7 +6252,7 @@ Reply with ONLY this JSON:
               {days.map(d=>{const info=getDayInfo(d);const [ac]=tone(info?.type);const dn=doneOf(d);const st=stepsOf(d);const dt=new Date(d+'T00:00:00');
                 return(<button key={d} onClick={()=>goDay(d)} aria-label={dateNice(d)} style={{opacity:d>TODAY?.35:1,color:dn?'#000':d===TODAY?'var(--pri)':'var(--fg2)'}}>
                   {dn?<Shape kind="cookie9" size={38} fill={ac} color="var(--on-bright)" font={14} style={{position:'absolute'}}><b>{dt.getDate()}</b></Shape>
-                    :<span style={{width:36,height:36,borderRadius:18,display:'grid',placeItems:'center',boxShadow:st>=WALK_GOAL.day?'inset 0 0 0 2.5px var(--mint)':d===TODAY?'inset 0 0 0 2px var(--pri)':'none'}}>{dt.getDate()}</span>}
+                    :<span style={{width:36,height:36,borderRadius:18,display:'grid',placeItems:'center',boxShadow:st>=stepGoalOn(d)?'inset 0 0 0 2.5px var(--mint)':d===TODAY?'inset 0 0 0 2px var(--pri)':'none'}}>{dt.getDate()}</span>}
                 </button>);})}
             </div>
             <div className="x-chips" style={{marginTop:12,justifyContent:'center'}}>
