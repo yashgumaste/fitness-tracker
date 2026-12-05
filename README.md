@@ -89,3 +89,7 @@ A build can also be started by hand from the Actions tab (**Run workflow**).
 
 ## Building it yourself
 The workflow needs three repository secrets: `GEMINI_FREE_KEY` (optional, the built-in free AI), and `KEYSTORE_BASE64` and `KEYSTORE_PASSWORD` (your signing key, base64-encoded, with alias `fitness`). A fork signed with a different key can't update this app's installs; that's what keeps updates safe.
+
+---
+
+<p align="center"><a href="https://madewithloveinindia.org" target="_blank">Made with <span aria-label="Love" style="color: #f43f5e">&hearts;</span> in India</a></p>
