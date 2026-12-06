@@ -865,6 +865,19 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     await p.evaluate(()=>window.__lmBack());await W(500);if(await has('Fitness Tracker v1.12'))throw new Error('Back did not close the page');
     await p.click('[aria-label="Back to settings"]').catch(()=>{});await W(300);
     await p.evaluate(V=>{const C=window.LM_CHANGELOG;C.releases=C.releases.filter(r=>r.version!==V);if(window.__wnKeep)C.releases.unshift(window.__wnKeep);},V);});
+  await step('A finished race shows its course distance; the GPS distance is kept',async()=>{
+    const r=await p.evaluate(()=>{const T=window.__lmTest,d0=new Date('2026-11-09T06:00:00+05:30').getTime();
+      const pts=Array.from({length:60},(_,i)=>[i*50,19.2+i*0.0007,72.97,10,i*120]);
+      const mk=(id,dist,cues)=>({id:String(id),start:id,end:id+52*60000,kind:'walk',race:{name:'Test 5K',rehearse:false,goalM:5000,cues},altSrc:'gps',movingMs:51*60000,steps:6600,distGps:dist,distSteps:0,pts});
+      T.addTrack(mk(d0,4960,[[3059,'finish','That’s the full distance. Well done!']]));
+      T.addTrack(mk(d0+3*3600000,4400,[]));   // stopped well short: GPS distance stays
+      return new Promise(res=>setTimeout(()=>{const T=window.__lmTest,ws=T.moveDay('2026-11-09').walks||[];   // the hook after the re-render
+        const a=ws.find(w=>w.trackId===String(d0)),b=ws.find(w=>w.trackId===String(d0+3*3600000));
+        T.dropTrack(String(d0));T.dropTrack(String(d0+3*3600000));
+        res({a:a&&[a.km,a.kmGps],b:b&&[b.km,b.kmGps]});},300));});
+    if(!r.a||Math.abs(r.a[0]-5)>1e-9||Math.abs(r.a[1]-4.96)>1e-9)throw new Error('finished race should count 5 km with GPS 4.96: '+JSON.stringify(r));
+    if(!r.b||Math.abs(r.b[0]-4.4)>1e-9||r.b[1]!=null)throw new Error('an unfinished race keeps its GPS distance: '+JSON.stringify(r));
+  });
   await step('Saved to storage',async()=>{await W(1200);const ok=await p.evaluate(()=>Object.keys(localStorage).some(k=>k.startsWith('fs:')));if(!ok)throw new Error('nothing was saved');});
 
   await b.close();

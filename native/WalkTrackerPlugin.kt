@@ -163,7 +163,7 @@ class WalkTrackerPlugin : Plugin() {
     /** Ends the walk and returns all of it. */
     @PluginMethod
     fun stop(call: PluginCall) {
-        val r = WalkState.status(0); r.put("end", System.currentTimeMillis())
+        val r = WalkState.status(0, true); r.put("end", System.currentTimeMillis())
         WalkState.state = "idle"
         MoveCheck.prefs(context).edit().putLong("movedAt", System.currentTimeMillis()).apply()   // just walked: no "you've been sitting" nudge
         context.stopService(Intent(context, WalkService::class.java))
@@ -195,6 +195,14 @@ object WalkState {
     var lastFix = 0L; var lastAcc = 0f
     @Volatile var satsUsed = 0; @Volatile var satsSeen = 0   // while finding GPS: satellites in the fix / in view
     private var last: Location? = null
+    // GPS near tall buildings sometimes throws a point across the road and back (a reflection off glass), and the first
+    // fix can land far off while it settles. The newest point's leg (pendingM) is only counted as certain once the next
+    // point shows it wasn't one of those, by the same rules the app uses to clean the saved route (cleanTrack), so the
+    // live distance, the kilometre and finish cues and the saved walk all agree.
+    private var prev: Location? = null
+    private var pendingM = 0.0
+    private var trimmed = false   // a point was dropped: the app's copy of the route is resent whole
+    fun confirmedM() = distanceM - pendingM
 
     // Where steps come from: the phone's step counter, else its step detector, else our own step counting from the
     // motion sensor (accelerometer). Some phones' step sensors go quiet (no events until they're restarted, or no
@@ -246,7 +254,7 @@ object WalkState {
         kind = k; state = "recording"; start = System.currentTimeMillis()
         movingBase = SystemClock.elapsedRealtime(); movingAcc = 0
         distanceM = 0.0; stepsBase = -1; stepsNow = -1; stepsPaused = 0
-        points.clear(); last = null; lastFix = 0; gainM = 0.0; refAlt = Double.NaN; det.clear(); cnt.clear(); cntRise = 0L; satsUsed = 0; satsSeen = 0
+        points.clear(); last = null; prev = null; pendingM = 0.0; trimmed = false; lastFix = 0; gainM = 0.0; refAlt = Double.NaN; det.clear(); cnt.clear(); cntRise = 0L; satsUsed = 0; satsSeen = 0
         trainJson = null; blocks = null; lastHw = SystemClock.elapsedRealtime(); detTotal = 0; accTotal = 0; accOn = false; accRhythm = false; accPend.clear(); accLast = 0L; beats.clear(); accS = Double.NaN; accBase = Double.NaN; accUp = false
     }
 
@@ -385,7 +393,16 @@ object WalkState {
             val d = p.distanceTo(l)
             if (d < maxOf(3f, l.accuracy * 0.5f)) return          // standing still: GPS jitter
             if (d / maxOf(1f, (l.time - p.time) / 1000f) > 12f) return   // > 43 km/h: a jump, not walking
-            distanceM += d
+            val a = prev
+            if (a != null && pendingM > 30 && d > 30 && a.distanceTo(l) < 0.35 * (pendingM + d)) {
+                // the last point stuck out and back: drop it and go straight on from the one before
+                distanceM -= pendingM; if (points.isNotEmpty()) { points.removeAt(points.size - 1); trimmed = true }
+                val ad = a.distanceTo(l).toDouble(); distanceM += ad; pendingM = ad   // prev stays: the new leg is from it
+            } else {
+                // the first point far from the rest (the fix still settling): drop it
+                if (a != null && points.size == 2 && pendingM > 40 && d < 0.3 * pendingM) { distanceM -= pendingM; points.removeAt(0); trimmed = true }
+                distanceM += d; pendingM = d.toDouble(); prev = p
+            }
         }
         last = l
         // height above sea level where Android can give it (14+), otherwise GPS height
@@ -405,10 +422,10 @@ object WalkState {
         }
     }
 
-    @Synchronized fun status(from: Int): JSObject {
+    @Synchronized fun status(from: Int, final: Boolean = false): JSObject {
         val o = JSObject()
         o.put("state", state); o.put("kind", kind); o.put("start", start)
-        o.put("movingMs", movingMs()); o.put("distanceM", distanceM); o.put("steps", steps())
+        o.put("movingMs", movingMs()); o.put("distanceM", if (final) distanceM else confirmedM()); o.put("steps", steps())
         o.put("gps", if (lastFix == 0L) "searching" else if (System.currentTimeMillis() - lastFix > 15000) "lost" else "ok")
         o.put("accuracy", lastAcc.toDouble())
         o.put("count", points.size); o.put("gainM", gainM)
@@ -421,20 +438,20 @@ object WalkState {
         if (race) { val cl = JSArray(); for (x in cueLog) try { cl.put(JSONArray(x)) } catch (e: Exception) { }; o.put("cues", cl) }
         o.put("stepIssue", if (!stepPerm) "permission" else if (!hasCounter && !hasDetector) "nosensor" else JSONObject.NULL)
         o.put("sats", JSArray().put(satsUsed).put(satsSeen))
-        val a = JSArray()
-        for (i in maxOf(0, from) until points.size) {
+        val a = JSArray(); val f0 = if (trimmed || from > points.size) 0 else maxOf(0, from); trimmed = false
+        for (i in f0 until points.size) {
             val p = points[i]; val q = JSONArray()
             q.put(p[0].toLong()); q.put(p[1]); q.put(p[2]); q.put(if (p[3].isNaN()) JSONObject.NULL else p[3]); q.put(p[4])
             q.put(if (p.size < 6 || p[5].isNaN()) JSONObject.NULL else p[5])
             q.put(if (p.size < 7) JSONObject.NULL else p[6].toLong())     // steps so far (for cadence and jogs)
             a.put(q)
         }
-        o.put("points", a); o.put("from", maxOf(0, from))
+        o.put("points", a); o.put("from", f0)
         return o
     }
 
     fun line(): String {
-        val km = String.format(Locale.US, "%.2f km", distanceM / 1000)
+        val km = String.format(Locale.US, "%.2f km", confirmedM() / 1000)
         val s = movingMs() / 1000; val t = if (s >= 3600) String.format(Locale.US, "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60) else String.format(Locale.US, "%d:%02d", s / 60, s % 60)
         val st = steps(); val up = if (kind == "hike" && gainM >= 1) " · ↑ ${gainM.toInt()} m" else ""
         return "$km · $t$up" + (if (st > 0) " · $st steps" else "") + (if (state == "paused") " · paused" else "")
@@ -664,7 +681,7 @@ class WalkService : Service(), LocationListener, SensorEventListener {
     private var lastKm = 0; private var lastKmMs = 0L
     private fun kmWatch() {
         if (WalkState.blocks == null || !WalkState.kmVoice || !WalkState.trainVoice || WalkState.state != "recording") return
-        val k = (WalkState.distanceM / 1000).toInt(); val ms = WalkState.movingMs()
+        val k = (WalkState.confirmedM() / 1000).toInt(); val ms = WalkState.movingMs()
         if (k <= lastKm) { if (k < lastKm) { lastKm = k; lastKmMs = ms }; return }
         val split = ms - lastKmMs; lastKm = k; lastKmMs = ms
         fun words(t: Long): String { val s = t / 1000; val h = s / 3600; val m = (s % 3600) / 60; val x = s % 60
@@ -672,7 +689,7 @@ class WalkService : Service(), LocationListener, SensorEventListener {
                 if (x > 0 && h == 0L) "$x second" + (if (x != 1L) "s" else "") else null).joinToString(" ") }
         val g = WalkState.goalM
         if (WalkState.race && g > 0) {
-            val left = (g - WalkState.distanceM) / 1000
+            val left = (g - WalkState.confirmedM()) / 1000
             val line = "Kilometre $k. ${words(ms)}." + when {
                 left <= 0.05 -> ""
                 left < 1 -> " Less than a kilometre to go. Give it what's left."
@@ -686,12 +703,12 @@ class WalkService : Service(), LocationListener, SensorEventListener {
     private var finished = false
     private fun finishWatch() {
         val g = WalkState.goalM; if (!WalkState.race || g <= 0 || WalkState.state != "recording") return
-        if (!finished && WalkState.distanceM >= g) { finished = true; if (WalkState.trainVib) Cues.buzz(this, "jog"); val l = "That's the full distance. Well done!"; say(l); WalkState.logCue("finish", l) }
+        if (!finished && WalkState.confirmedM() >= g) { finished = true; if (WalkState.trainVib) Cues.buzz(this, "jog"); val l = "That's the full distance. Well done!"; say(l); WalkState.logCue("finish", l) }
     }
     private fun trainTitle(): String? {
         val bl = WalkState.blocks ?: return null; val (i, sec) = trainBlock() ?: return null
         val nx = if (i + 1 < bl.size) bl[i + 1].from - sec else -1L
-        val togo = if (WalkState.race && WalkState.goalM > 0) " · " + String.format(Locale.US, "%.1f", Math.max(0.0, (WalkState.goalM - WalkState.distanceM) / 1000)) + " km to go" else ""
+        val togo = if (WalkState.race && WalkState.goalM > 0) " · " + String.format(Locale.US, "%.1f", Math.max(0.0, (WalkState.goalM - WalkState.confirmedM()) / 1000)) + " km to go" else ""
         if (WalkState.race && bl[i].word.isNotEmpty()) return bl[i].word + (if (nx > 0) " · " + String.format(Locale.US, "%d:%02d", nx / 60, nx % 60) + " left" else "") + togo
         if (nx <= 0) return bl[i].label
         val m = nx / 60; val sc = nx % 60

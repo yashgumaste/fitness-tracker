@@ -1,5 +1,12 @@
 {
-  "unreleased": [],
+  "unreleased": [
+    {
+      "icon": "sports_score",
+      "title": "Races count the full course",
+      "sub": "And the finish cue matches the saved distance",
+      "text": "A race you finish now shows the race’s measured distance (5.00 km for a 5K), with your pace and calories worked out from it, and the distance your phone’s GPS counted shown underneath. Phone GPS is usually 1–3% out either way. Also, while recording, GPS points that jump across the road and back near tall buildings are dropped straight away, so the kilometre cues, “That’s the full distance” and the saved walk always agree."
+    }
+  ],
   "releases": [
     {
       "version": "1.94",

@@ -3539,6 +3539,10 @@ Reply ONLY with valid JSON (no markdown):
       // nobody walks with. Then the steps are the better measure: steps × your step length.
       const gpsWeak=!hike&&(t.steps||0)>=200&&km*100000/t.steps<40;
       if(gpsWeak)km=t.steps*kmStep;
+      // a race you finished counts its course distance: the course is measured, and phone GPS is 1–3% out either way.
+      // Finished = the "full distance" cue came, or you stopped within 3% of it. The GPS distance stays as kmGps.
+      let kmGps=null;
+      if(t.race&&!t.race.rehearse&&+t.race.goalM>0&&((t.race.cues||[]).some(c=>c&&c[1]==='finish')||km>=t.race.goalM/1000*0.97)){kmGps=km;km=t.race.goalM/1000;}
       // a hike's moving time leaves out rests (no movement for 30 s or more); a walk's is the recorder's time minus pauses
       const mSec=hike&&st.movingSec>60?st.movingSec:t.movingMs/1000,min=Math.max(1,Math.round(mSec/60));
       const kmh=km/Math.max(1/60,mSec/3600),kind=hike?'hike':speedKind(kmh),d0=new Date(t.start),start=d0.getHours()*60+d0.getMinutes()+d0.getSeconds()/60;
@@ -3546,7 +3550,7 @@ Reply ONLY with valid JSON (no markdown):
       // hikes: calories from speed and slope (uphill costs much more), with a little extra for rough trail
       const kcal=(hike&&st.kcalPerKg>0?Math.round(st.kcalPerKg*kg*1.2):Math.round((WALK_MET[kind]-1)*kg*min/60))
         +Math.round(Math.max(0,8.5-WALK_MET[kind])*kg*st.jogSec/3600);   // short jogs burn more than walking
-      return{id:'gps-'+t.id,src:'gps',trackId:t.id,start,end:start+(t.end-t.start)/60000,min,steps,km,gpsWeak,cadence:t.steps?Math.round(t.steps/min):null,kind,kmh,
+      return{id:'gps-'+t.id,src:'gps',trackId:t.id,start,end:start+(t.end-t.start)/60000,min,steps,km,kmGps,gpsWeak,cadence:t.steps?Math.round(t.steps/min):null,kind,kmh,
         // recorded in race mode: named after the race (a rehearsal says so); only the race-mode recording, nothing before or after
         name:t.name||(t.race?(t.race.rehearse?`Rehearsal · ${t.race.name||'race'}`:t.race.name||'Race'):hike?`${partOfDay(start)[0]} hike`:walkName(kind,start)),
         emoji:t.race?'🏁':hike?'🥾':partOfDay(start)[1],race:t.race||null,kcal,stats:st,track:t};});
@@ -5459,6 +5463,7 @@ Reply with ONLY this JSON:
           <span className="x-num" style={{fontSize:64,lineHeight:1,color:'var(--fg)'}}>{e}{w.km.toFixed(2)}</span><span style={{fontWeight:800,fontSize:18}}>km</span>
           <span style={{flex:1}}/><span style={{fontWeight:800}}>{fmtDur(sec)} · {hike?`↑ ${fmtN(st.gain)} m`:`${fmtPaceS(pace)} min/km`}</span>
           {w.gpsWeak&&<span className="x-sub" style={{flexBasis:'100%',color:'var(--on-mint-c)'}}>≈ From your {fmtN(w.steps)} steps × step length: GPS barely moved (indoors or a weak signal), so it couldn’t measure this walk.</span>}
+          {w.kmGps!=null&&<span className="x-sub" data-race-dist="" style={{flexBasis:'100%',color:'var(--on-mint-c)'}}>🏁 The race’s measured distance. Your phone’s GPS counted {w.kmGps.toFixed(2)} km; phones are usually 1–3% out either way.</span>}
         </div>
         {gps&&st.jogs&&st.jogs.length>0&&<div className="x-card" style={{display:'flex',flexDirection:'column',gap:8}}>
           <div style={{display:'flex',alignItems:'baseline',gap:8}}><h2 className="x-h2" style={{margin:0,flex:1}}>🏃 Short jogs</h2>
