@@ -1,0 +1,73 @@
+name: Play signing key
+
+# One-off, for the first Google Play release: makes the encrypted copy of our release key that Play Console asks for
+# (App integrity → App signing → Use a different key → Export and upload a key from Java keystore), so Play signs the
+# app with the same key as the GitHub version and testers can move from one to the other keeping their data.
+# Paste Play's encryption public key (the .pem file's text; line breaks don't matter) and run it. The zip it makes is
+# encrypted with Google's key, so only Play can open it. It also lists the key's SHA-1 and SHA-256 fingerprints
+# (public, needed for Firebase and App Check).
+on:
+  workflow_dispatch:
+    inputs:
+      key:
+        description: "Play's encryption public key: the .pem file's text (or the long hex key the older tool used)"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  key:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Make the encrypted key for Play
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          PLAY_KEY: ${{ inputs.key }}
+        run: |
+          set -euo pipefail
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "::error::Add the KEYSTORE_BASE64 and KEYSTORE_PASSWORD secrets"; exit 1; fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          trap 'rm -f "$RUNNER_TEMP/release.jks"' EXIT
+
+          # the key's fingerprints (public): Firebase → Project settings → Add fingerprint, and App Check → Play Integrity
+          {
+            echo "## Release key fingerprints"
+            echo '```'
+            keytool -list -v -keystore "$RUNNER_TEMP/release.jks" -storepass:env KEYSTORE_PASSWORD -alias fitness | grep -E 'SHA1:|SHA256:' | sed 's/^[[:space:]]*//'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          curl -fsSL -o pepk.jar https://www.gstatic.com/play-apps-publisher-rapid/signing-tool/prod/pepk.jar
+
+          # Play's key: a PEM public key (pasting drops its line breaks, so rebuild them) or, for the older tool, hex
+          BODY=$(printf '%s' "$PLAY_KEY" | sed -E 's/-----(BEGIN|END) [A-Z ]+-----//g' | tr -d ' \t\r\n')
+          if printf '%s' "$BODY" | grep -Eq '^[0-9a-fA-F]{100,}$'; then
+            ARGS=(--encryptionkey="$BODY")
+          else
+            { echo '-----BEGIN PUBLIC KEY-----'; printf '%s' "$BODY" | fold -w 64; echo; echo '-----END PUBLIC KEY-----'; } > play_key.pem
+            openssl pkey -pubin -in play_key.pem -noout || { echo "::error::That doesn't look like Play's encryption public key"; exit 1; }
+            ARGS=(--rsa-aes-encryption --encryption-key-path=play_key.pem)
+          fi
+
+          mkdir -p out
+          # the key's password is the same as the keystore's (pepk uses it for both when --key-pass isn't given)
+          java -jar pepk.jar --keystore="$RUNNER_TEMP/release.jks" --alias=fitness --keystore-pass="$KEYSTORE_PASSWORD" \
+            --output=out/encrypted-key.zip --include-cert "${ARGS[@]}" \
+            || { echo "::error::pepk failed"; java -jar pepk.jar --help || true; exit 1; }
+          ls -l out
+          echo "Download the *play-signing-key* artifact below, unzip it once, and upload the **encrypted-key.zip** inside it in Play Console → App signing." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the encrypted key
+        uses: actions/upload-artifact@v4
+        with:
+          name: play-signing-key
+          path: out/encrypted-key.zip
+          retention-days: 3

@@ -1,0 +1,53 @@
+name: AI server
+
+# Puts the app's AI server (server/) live on Firebase: on every push that changes server/, and from the Actions tab.
+# It tests first. Deploying needs the FIREBASE_DEPLOY_KEY secret (a service account's JSON key, see
+# docs/PLAY_STORE.md); without it the run only tests. The Claude key is never here: it's in Secret Manager (CLAUDE_KEY).
+on:
+  push:
+    branches: [main]
+    paths: ['server/**', '.github/workflows/server.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: server-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Install and test
+        working-directory: server/functions
+        run: |
+          npm ci --no-audit --no-fund
+          npm test
+
+      - name: Deploy to Firebase
+        working-directory: server
+        env:
+          FIREBASE_DEPLOY_KEY: ${{ secrets.FIREBASE_DEPLOY_KEY }}
+        run: |
+          if [ -z "$FIREBASE_DEPLOY_KEY" ]; then
+            echo "::notice::No FIREBASE_DEPLOY_KEY secret yet: tested only, not deployed"; exit 0; fi
+          printf '%s' "$FIREBASE_DEPLOY_KEY" > "$RUNNER_TEMP/sa.json"
+          trap 'rm -f "$RUNNER_TEMP/sa.json"' EXIT
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          PROJECT=$(node -e "console.log(JSON.parse(require('fs').readFileSync(process.argv[1],'utf8')).project_id)" "$RUNNER_TEMP/sa.json")
+          npx --yes firebase-tools@15 deploy --only functions,firestore --project "$PROJECT" --non-interactive --force
+          URL="https://asia-south1-$PROJECT.cloudfunctions.net/ai"
+          # it's live and turns away anything that isn't the genuine app
+          sleep 10
+          CODE=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'content-type: application/json' -d '{"op":"status"}' "$URL")
+          echo "Check without App Check: HTTP $CODE (401 expected)"
+          [ "$CODE" = "401" ] || { echo "::error::The server should refuse requests without App Check (got $CODE)"; exit 1; }
+          echo "The app's AI server is live: $URL" >> "$GITHUB_STEP_SUMMARY"

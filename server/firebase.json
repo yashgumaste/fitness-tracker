@@ -1,0 +1,6 @@
+{
+  "functions": [
+    { "source": "functions", "codebase": "default", "runtime": "nodejs22", "ignore": ["node_modules", "test", ".git", "*.log"] }
+  ],
+  "firestore": { "rules": "firestore.rules", "indexes": "firestore.indexes.json" }
+}

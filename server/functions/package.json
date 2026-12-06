@@ -1,0 +1,13 @@
+{
+  "name": "fitness-tracker-server",
+  "private": true,
+  "description": "The app's AI: a Cloud Function that passes the Google Play app's AI requests to Claude",
+  "main": "index.js",
+  "type": "commonjs",
+  "engines": { "node": "22" },
+  "scripts": { "test": "node --test" },
+  "dependencies": {
+    "firebase-admin": "^14.5.1",
+    "firebase-functions": "^7.4.0"
+  }
+}
