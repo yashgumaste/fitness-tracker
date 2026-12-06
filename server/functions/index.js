@@ -19,7 +19,7 @@ setGlobalOptions({region:'asia-south1',maxInstances:3});
 const CLAUDE_KEY=defineSecret('CLAUDE_KEY');
 
 const callClaude=req=>fetch('https://api.anthropic.com/v1/messages',{method:'POST',
-  headers:{'content-type':'application/json','x-api-key':CLAUDE_KEY.value(),'anthropic-version':'2023-06-01'},
+  headers:{'content-type':'application/json','x-api-key':CLAUDE_KEY.value().trim(),'anthropic-version':'2023-06-01'},
   body:JSON.stringify(req),signal:AbortSignal.timeout(280e3)});
 
 let handler=null;
