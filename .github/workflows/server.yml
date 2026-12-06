@@ -44,6 +44,9 @@ jobs:
           export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
           PROJECT=$(node -e "console.log(JSON.parse(require('fs').readFileSync(process.argv[1],'utf8')).project_id)" "$RUNNER_TEMP/sa.json")
           npx --yes firebase-tools@15 deploy --only functions,firestore --project "$PROJECT" --non-interactive --force
+          # old copies of the server's container are deleted after a week, so they don't add a small storage bill
+          npx --yes firebase-tools@15 functions:artifacts:setpolicy --location asia-south1 --days 7 --project "$PROJECT" --force --non-interactive \
+            || echo "::warning::Couldn't set the cleanup policy for old server images"
           URL="https://asia-south1-$PROJECT.cloudfunctions.net/ai"
           # it's live and turns away anything that isn't the genuine app
           sleep 10
