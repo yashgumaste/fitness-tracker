@@ -39,12 +39,9 @@ jobs:
           trap 'rm -f "$RUNNER_TEMP/release.jks"' EXIT
 
           # the key's fingerprints (public): Firebase → Project settings → Add fingerprint, and App Check → Play Integrity
-          {
-            echo "## Release key fingerprints"
-            echo '```'
-            keytool -list -v -keystore "$RUNNER_TEMP/release.jks" -storepass:env KEYSTORE_PASSWORD -alias fitness | grep -E 'SHA1:|SHA256:' | sed 's/^[[:space:]]*//'
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
+          FP=$(keytool -list -v -keystore "$RUNNER_TEMP/release.jks" -storepass:env KEYSTORE_PASSWORD -alias fitness | grep -E 'SHA1:|SHA256:' | sed 's/^[[:space:]]*//')
+          echo "$FP"
+          { echo "## Release key fingerprints"; echo '```'; echo "$FP"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
           # no Play key given: just the fingerprints (for Firebase before Play is set up)
           if [ -z "$(printf '%s' "$PLAY_KEY" | tr -d ' \t\r\n')" ]; then
