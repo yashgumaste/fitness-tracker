@@ -113,6 +113,21 @@ secrets), so both are the same app and testers can move from GitHub to Play keep
 - `FIREBASE_DEPLOY_KEY`: the whole service-account JSON. The **AI server** workflow then deploys `server/` by itself
   and checks it's live. Delete both downloaded files afterwards.
 
+**Done (6 Dec 2026):**
+- Play Console: personal account created; identity documents in review; non-trader declared; device verified.
+  Phone verification opens after the identity is approved. The public developer email is the Gmail (change it in
+  Account details if wanted).
+- Claude: workspace *Fitness Tracker app*, $20/month limit (email at $15); key `play-server` (never expires, linked to
+  Yash) stored only in Secret Manager as `CLAUDE_KEY`.
+- Firebase project `fitness-tracker-b0fb5` (number 1031790809531), Blaze, billing account *Firebase Payment* (paid, not
+  the trial), budget ₹500. Android app with SHA-1 and SHA-256; App Check: Play Integrity registered (not enforced);
+  Firestore `(default)` in asia-south1; Play Integrity API enabled; service account `github-deploy`.
+- GitHub secrets `FIREBASE_ANDROID_CONFIG` and `FIREBASE_DEPLOY_KEY`. The server is live at
+  `https://asia-south1-fitness-tracker-b0fb5.cloudfunctions.net/ai` (refuses anything without App Check); old server
+  images are deleted after 7 days.
+- Card lesson: an Indian card already used in USD on Google (the $25 Play fee) can't pay an INR billing account (RBI
+  rules); use another card.
+
 **Settings that need no redeploy** (Firestore → `config/ai`): daily allowance, the ceiling for everyone, pausing the
 AI, and later Pro. See `server/README.md`.
 
