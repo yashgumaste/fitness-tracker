@@ -137,7 +137,7 @@ fs.writeFileSync(path.join(javaDir,'StoreKind.kt'),`package com.yashgumaste.fitn
 // (google-services.json). Without the secret the plugin is still there, and says the AI isn't set up.
 if(PLAY){
   fs.copyFileSync(path.join(__dirname,'..','native','AiServerPlugin.kt'),path.join(javaDir,'AiServerPlugin.kt'));
-  const sc=serverConfig(),q=v=>{if(!/^[\w:.-]*$/.test(v))throw new Error('Unexpected value in FIREBASE_ANDROID_CONFIG: '+v);return JSON.stringify(v);};
+  const sc=serverConfig(),q=v=>{if(!/^[\w:./-]*$/.test(v))throw new Error('Unexpected value in FIREBASE_ANDROID_CONFIG: '+v);return JSON.stringify(v);};
   fs.writeFileSync(path.join(javaDir,'ServerConfig.kt'),`package com.yashgumaste.fitnesstracker
 
 /** Written by scripts/patch-android.cjs from the FIREBASE_ANDROID_CONFIG secret: the app's AI server (server/) */
