@@ -59,7 +59,8 @@ The long poles are ID verification and the 14-day test. Starting the account ear
       An organization account has no tester rule, but needs a registered business and a D-U-N-S number.
 - [ ] A **support email** for the listing (it's shown publicly).
 - [ ] Government ID for verification; a card for the $25.
-- [ ] Phone screenshots (at least 2; ideally 4 to 8) and a 1024×500 feature graphic. I can make these.
+- [x] Phone screenshots and the feature graphic: `docs/play/` (6 screenshots, 1080×2160, from the Play build with
+      sample data: Today, Food, the coach, Steps, by the hour, Pro; and `feature-graphic.png`, 1024×500).
 - [ ] Testers who use the GitHub version now: when Play is ready they install from Play over it (same key, data kept).
 - [x] Decided: **all AI features in the Play version**, from the app's own AI server; Pro free during early access.
 
@@ -125,6 +126,8 @@ AI, and later Pro. See `server/README.md`.
   advice."* Also say: step counts come from Health Connect; walk tracking needs GPS; the AI features (meal reading,
   the coach, prescription reading) use Claude by Anthropic, are part of Pro, and are free during early access, with a
   daily allowance; AI answers can be wrong.
+- **Graphics:** `docs/play/screenshot-1.png` … `screenshot-6.png` (phone screenshots), `docs/play/feature-graphic.png`
+  (feature graphic), `docs/play/icon-512.png` (app icon, 512×512).
 - **Category:** Health & Fitness. **Contact:** the support email. **Privacy policy URL:**
   https://github.com/yashgumaste/fitness-tracker/blob/main/PRIVACY.md
 
