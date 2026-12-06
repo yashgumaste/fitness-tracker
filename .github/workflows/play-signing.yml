@@ -5,13 +5,14 @@ name: Play signing key
 # app with the same key as the GitHub version and testers can move from one to the other keeping their data.
 # Paste Play's encryption public key (the .pem file's text; line breaks don't matter) and run it. The zip it makes is
 # encrypted with Google's key, so only Play can open it. It also lists the key's SHA-1 and SHA-256 fingerprints
-# (public, needed for Firebase and App Check).
+# (public, needed for Firebase and App Check); run it with the box empty for just those.
 on:
   workflow_dispatch:
     inputs:
       key:
-        description: "Play's encryption public key: the .pem file's text (or the long hex key the older tool used)"
-        required: true
+        description: "Play's encryption public key: the .pem file's text (or the long hex key the older tool used). Leave empty to only list the key's fingerprints."
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -45,6 +46,10 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
+          # no Play key given: just the fingerprints (for Firebase before Play is set up)
+          if [ -z "$(printf '%s' "$PLAY_KEY" | tr -d ' \t\r\n')" ]; then
+            echo "No Play key given: fingerprints only" >> "$GITHUB_STEP_SUMMARY"; exit 0; fi
+
           curl -fsSL -o pepk.jar https://www.gstatic.com/play-apps-publisher-rapid/signing-tool/prod/pepk.jar
 
           # Play's key: a PEM public key (pasting drops its line breaks, so rebuild them) or, for the older tool, hex
@@ -66,6 +71,7 @@ jobs:
           echo "Download the *play-signing-key* artifact below, unzip it once, and upload the **encrypted-key.zip** inside it in Play Console → App signing." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Keep the encrypted key
+        if: ${{ hashFiles('out/encrypted-key.zip') != '' }}
         uses: actions/upload-artifact@v4
         with:
           name: play-signing-key
