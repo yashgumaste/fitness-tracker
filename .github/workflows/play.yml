@@ -1,8 +1,9 @@
 name: Build for Google Play
 
 # The Google Play version: an App Bundle (.aab) signed with the upload key, to upload in Play Console.
-# Same app as the nightly GitHub build, except Play updates it (no self-updater, no permission to install apps)
-# and reminders don't use USE_EXACT_ALARM. Run it from the Actions tab (Run workflow); it never publishes anything.
+# Same app as the nightly GitHub build, except Play updates it (no self-updater, no permission to install apps),
+# reminders don't use USE_EXACT_ALARM, and the AI comes from the app's own server (server/, App Check) instead of a
+# built-in key. Run it from the Actions tab (Run workflow); it never publishes anything.
 on:
   workflow_dispatch:
 
@@ -25,14 +26,16 @@ jobs:
         with:
           fetch-depth: 0
 
-      # the same version number as the latest GitHub release, so either one installs over the other
-      - name: Version number
+      # one above the latest GitHub release, so someone with the GitHub version sees Update on Play (same key, data
+      # kept); its What's new is the changes since that release, plus the Play-only ones
+      - name: Version number and What's new
         run: |
           LAST=$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || echo v1.0)
-          N=${LAST#v1.}
+          N=$(( ${LAST#v1.} + 1 ))
           echo "BUILD=$N" >> $GITHUB_ENV
           echo "APP_VERSION=1.$N" >> $GITHUB_ENV
-          echo "Building 1.$N for Google Play"
+          echo "Building 1.$N for Google Play (latest GitHub release: $LAST)"
+          node scripts/changelog.cjs play "1.$N"
 
       - uses: actions/setup-node@v5
         with:
@@ -51,7 +54,7 @@ jobs:
       - name: Install packages
         run: npm install --no-audit --no-fund
 
-      # the checks run on a copy with a stand-in AI key (the AI is faked in the tests)
+      # the checks run with a stand-in AI key (the AI is faked in the tests)
       - name: Test the app
         run: |
           node scripts/build-web.cjs
@@ -61,7 +64,7 @@ jobs:
           STORE: play
           GEMINI_FREE_KEY: test-key
 
-      # then the real thing, with no built-in AI key: people use their own key (and later, Pro)
+      # then the real thing, with no built-in AI key: the app's AI comes from the server, or people use their own key
       - name: Build the app page
         run: node scripts/build-web.cjs
         env:
@@ -73,11 +76,13 @@ jobs:
       - name: App icon
         run: npx capacitor-assets generate --android --iconBackgroundColor "#000000" --iconBackgroundColorDark "#000000" --splashBackgroundColor "#000000" --splashBackgroundColorDark "#000000"
 
+      # FIREBASE_ANDROID_CONFIG: google-services.json, for the app's AI (App Check); without it the AI says it isn't set up
       - name: Android settings (Google Play build)
         run: node scripts/patch-android.cjs
         env:
           RUN: ${{ env.BUILD }}
           STORE: play
+          FIREBASE_ANDROID_CONFIG: ${{ secrets.FIREBASE_ANDROID_CONFIG }}
 
       - name: Copy app into Android project
         run: npx cap sync android

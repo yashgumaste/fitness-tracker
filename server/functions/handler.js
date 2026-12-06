@@ -79,7 +79,8 @@ function makeHandler({verify,store,callClaude,now=()=>Date.now(),log=logger}){
   };
 }
 
-// Firestore: config/ai (settings, editable in the console) and usage/{day} → {n}, usage/{day}/phones/{id} → {n, min, m}
+// Firestore: config/ai (settings, editable in the console) and usage/{day} → {n}, usage/{day}/phones/{id} → {n, min, m};
+// the counts expire after 30 days
 function firestoreStore(db=getFirestore()){
   let cache=null,cacheAt=0;
   const dayRef=day=>db.collection('usage').doc(day),phoneRef=(day,id)=>dayRef(day).collection('phones').doc(id);
@@ -98,8 +99,10 @@ function firestoreStore(db=getFirestore()){
         if(n>=perDay)return{ok:false,reason:'day',used:n};
         if(m>=perMinute)return{ok:false,reason:'minute',used:n};
         if(gn>=globalPerDay)return{ok:false,reason:'global',used:n};
-        tx.set(phoneRef(day,id),{n:n+1,min:minute,m:m+1,at:now},{merge:true});
-        tx.set(dayRef(day),{n:gn+1},{merge:true});
+        // counts are deleted 30 days on (Firestore TTL on expireAt, see firestore.indexes.json)
+        const expireAt=new Date(now+30*864e5);
+        tx.set(phoneRef(day,id),{n:n+1,min:minute,m:m+1,at:now,expireAt},{merge:true});
+        tx.set(dayRef(day),{n:gn+1,expireAt},{merge:true});
         return{ok:true,used:n+1};
       });
     },

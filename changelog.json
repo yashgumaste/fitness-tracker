@@ -5,6 +5,21 @@
       "title": "Races count the full course",
       "sub": "And the finish cue matches the saved distance",
       "text": "A race you finish now shows the race’s measured distance (5.00 km for a 5K), with your pace and calories worked out from it, and the distance your phone’s GPS counted shown underneath. Phone GPS is usually 1–3% out either way. Also, while recording, GPS points that jump across the road and back near tall buildings are dropped straight away, so the kilometre cues, “That’s the full distance” and the saved walk always agree."
+    },
+    {
+      "icon": "workspace_premium",
+      "title": "AI with nothing to set up",
+      "sub": "Part of Pro, free during early access",
+      "store": "play",
+      "text": "Meal reading, the coach, weekly coaching, prescription reading and race lookup now work straight away, with no key to add: Claude answers through the app’s own server. They’re part of Pro, which is free while the app is in early access: 40 AI requests a day, back every midnight. Settings → Pro shows what’s included and how many you have left today. Prefer your own Claude key? Settings → AI still lets you use it instead.",
+      "where": "settings:pro",
+      "img": "docs/whatsnew/pro-free.png"
+    },
+    {
+      "icon": "health_and_safety",
+      "title": "Careful with readings",
+      "sub": "The coach sticks to your doctor’s targets",
+      "text": "The coach now only says whether your BP and sugar readings are within your doctor’s targets, above or below them, and how they compare with earlier days. It doesn’t explain what readings or symptoms mean, guess causes, or mention conditions you haven’t added; when something looks off or keeps happening, it says to tell your doctor."
     }
   ],
   "releases": [

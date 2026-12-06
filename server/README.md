@@ -18,7 +18,8 @@ phone (Play app) ──App Check token + install id──▶  ai  (Cloud Functio
   Only what the app uses gets through: text, photos and PDFs, a capped length, and a short web search.
 - **Allowances**: each phone (a random id the app makes on install) gets `perDay` requests a day, at most `perMinute`
   a minute, and all phones together `globalPerDay`. A request that fails is given back. Days are IST.
-- **Nothing the person sends is stored.** Firestore holds only the counts and the settings.
+- **Nothing the person sends is stored.** Firestore holds only the counts (deleted after 30 days by a TTL policy on
+  `expireAt`) and the settings.
 
 ## Settings (no redeploy)
 Firestore → `config` → document `ai`; any field here overrides the default in `functions/lib.js`:

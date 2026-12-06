@@ -7,6 +7,16 @@ const run=parseInt(process.env.RUN||'1',10);
 // apps), and no USE_EXACT_ALARM (Play allows it only for alarm-clock and calendar apps): reminders use
 // SCHEDULE_EXACT_ALARM when you allow "Alarms & reminders", and come within a few minutes otherwise.
 const PLAY=process.env.STORE==='play';
+// Firebase's settings for the app's AI (Play build): google-services.json, pasted whole into the FIREBASE_ANDROID_CONFIG secret
+function serverConfig(){
+  const raw=(process.env.FIREBASE_ANDROID_CONFIG||'').trim();if(!raw)return null;
+  const j=JSON.parse(raw),pkg='com.yashgumaste.fitnesstracker';
+  const c=(j.client||[]).find(x=>x&&x.client_info&&x.client_info.android_client_info&&x.client_info.android_client_info.package_name===pkg);
+  if(!c)throw new Error('FIREBASE_ANDROID_CONFIG has no Android app for '+pkg+' (add it in Firebase → Project settings)');
+  const out={projectId:j.project_info.project_id,sender:String(j.project_info.project_number||''),appId:c.client_info.mobilesdk_app_id,apiKey:((c.api_key||[])[0]||{}).current_key};
+  if(!out.projectId||!out.appId||!out.apiKey)throw new Error('FIREBASE_ANDROID_CONFIG is missing the project id, app id or API key');
+  return out;
+}
 
 // Manifest
 const mf=path.join(app,'src/main/AndroidManifest.xml');
@@ -86,7 +96,10 @@ dependencies {
     implementation "androidx.work:work-runtime-ktx:2.10.1"
     implementation "com.google.android.gms:play-services-auth:21.3.0"
     implementation "com.google.android.gms:play-services-location:21.3.0"
-}
+${PLAY?`    // the app's AI (Google Play build): App Check with Play Integrity, see native/AiServerPlugin.kt
+    implementation platform("com.google.firebase:firebase-bom:35.2.0")
+    implementation "com.google.firebase:firebase-appcheck-playintegrity"
+`:''}}
 tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
     compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.fromTarget(android.compileOptions.targetCompatibility.toString())) }
 }
@@ -120,6 +133,25 @@ object UpdateCheck { fun schedule(c: Context) {} }
 `);
 // which store this build is for (the update check stays off in the Play build)
 fs.writeFileSync(path.join(javaDir,'StoreKind.kt'),`package com.yashgumaste.fitnesstracker\n\n/** Written by scripts/patch-android.cjs: true in the Google Play build */\nobject StoreKind { const val PLAY = ${PLAY} }\n`);
+// The app's AI (Google Play build): the App Check plugin, and Firebase's settings from the FIREBASE_ANDROID_CONFIG secret
+// (google-services.json). Without the secret the plugin is still there, and says the AI isn't set up.
+if(PLAY){
+  fs.copyFileSync(path.join(__dirname,'..','native','AiServerPlugin.kt'),path.join(javaDir,'AiServerPlugin.kt'));
+  const sc=serverConfig(),q=v=>{if(!/^[\w:.-]*$/.test(v))throw new Error('Unexpected value in FIREBASE_ANDROID_CONFIG: '+v);return JSON.stringify(v);};
+  fs.writeFileSync(path.join(javaDir,'ServerConfig.kt'),`package com.yashgumaste.fitnesstracker
+
+/** Written by scripts/patch-android.cjs from the FIREBASE_ANDROID_CONFIG secret: the app's AI server (server/) */
+object ServerConfig {
+    const val READY = ${!!sc}
+    const val PROJECT_ID = ${q(sc?sc.projectId:'')}
+    const val APP_ID = ${q(sc?sc.appId:'')}
+    const val API_KEY = ${q(sc?sc.apiKey:'')}
+    const val SENDER_ID = ${q(sc?sc.sender:'')}
+    const val URL = ${q(sc?`https://asia-south1-${sc.projectId}.cloudfunctions.net/ai`:'')}
+}
+`);
+  console.log(sc?'app’s AI server: '+sc.projectId:'app’s AI server: not set up (no FIREBASE_ANDROID_CONFIG)');
+}
 fs.copyFileSync(path.join(__dirname,'..','native','LiveWidgets.kt'),path.join(javaDir,'LiveWidgets.kt'));
 fs.copyFileSync(path.join(__dirname,'..','native','WidgetPlugin.kt'),path.join(javaDir,'WidgetPlugin.kt'));
 const ma=path.join(javaDir,'MainActivity.java');
@@ -137,7 +169,7 @@ ${PLAY?'':'        registerPlugin(AppUpdatePlugin.class);\n'}        registerPlu
         registerPlugin(DriveBackupPlugin.class);
         registerPlugin(LogReminderPlugin.class);
         registerPlugin(WidgetPlugin.class);
-        super.onCreate(savedInstanceState);
+${PLAY?'        registerPlugin(AiServerPlugin.class);\n':''}        super.onCreate(savedInstanceState);
     }
 }`);
   if(!j.includes('AppIconPlugin'))throw new Error('Could not register AppIconPlugin in MainActivity:\n'+j);

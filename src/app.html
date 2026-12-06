@@ -631,6 +631,18 @@ button:active:not(:disabled){
 .dock-new{position:absolute;top:8px;right:9px;width:10px;height:10px;border-radius:50%;background:var(--dock-ic);box-shadow:0 0 0 2px var(--pri);}
 .dock-tab.on .dock-new{background:var(--pri);box-shadow:0 0 0 2px var(--s0);}
 
+/* ── Pro (Google Play version): free during early access ── */
+.pro-chip{display:inline-flex;align-items:center;gap:3px;height:22px;padding:0 9px 0 5px;border-radius:11px;background:var(--amber-c);
+  color:var(--on-amber-c);font-size:11.5px;font-weight:850;letter-spacing:.03em;vertical-align:middle;flex:none;white-space:nowrap;line-height:1;}
+.pro-banner{display:flex;align-items:center;gap:14px;width:100%;padding:16px 16px 16px 14px;border:none;border-radius:32px;text-align:left;
+  font:inherit;color:var(--fg);background:linear-gradient(135deg,var(--amber-c),var(--violet-c));cursor:pointer;position:relative;}
+.pro-banner .t{display:block;font-family:var(--font-ui);font-stretch:115%;font-weight:850;font-size:18px;line-height:1.15;}
+.pro-banner .s{display:block;font-size:13.5px;font-weight:650;color:var(--fg2);margin-top:3px;line-height:1.35;}
+.pro-hero{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;padding:26px 18px 22px;border-radius:36px;
+  background:linear-gradient(160deg,var(--amber-c),var(--violet-c));color:var(--fg);}
+.pro-hero h2{margin:4px 0 0;font-family:var(--font-ui);font-stretch:125%;font-weight:850;font-size:clamp(26px,7.4vw,32px);line-height:1.05;}
+.pro-row{display:flex;gap:12px;align-items:center;font-size:14.5px;line-height:1.4;font-weight:650;}
+
 /* ── Cards (M3 large-component radius: 28px) ── */
 .m3-card{background:var(--md-sys-color-surface-container-low);border-radius:28px;overflow:hidden;margin-bottom:10px;}
 .m3-card-outlined{background:var(--md-sys-color-surface-container-low);border-radius:28px;border:1px solid var(--md-sys-color-outline-variant);overflow:hidden;margin-bottom:10px;}
@@ -2325,6 +2337,12 @@ function App(){
   const [hcState,setHcState]=useState({read:[],write:[]});
   const [aiState,setAiState]=useState({hasKey:false});
   useEffect(()=>{if(!window.LMNative)return;window.LMNative.hasKey().then(h=>setAiState(a=>({...a,hasKey:h})));window.LMNative.hasGeminiKey().then(g=>setAiState(a=>({...a,gemKey:g})));},[]);
+  // the app's AI (Google Play version): today's allowance, as the server last said it; asked afresh on its pages
+  const [aiAllow,setAiAllow]=useState(()=>window.LMNative?.appAI?.allowance?.()||null);
+  useEffect(()=>{const f=()=>setAiAllow(window.LMNative?.appAI?.allowance?.()||null);window.addEventListener('lm-allowance',f);
+    const t=setInterval(f,60e3);return()=>{window.removeEventListener('lm-allowance',f);clearInterval(t);};},[]);
+  useEffect(()=>{if((settingsPage==='ai'||settingsPage==='pro')&&window.LMNative?.appAI?.on&&window.LMNative.provider()==='app')
+    window.LMNative.appAI.status().catch(()=>{});},[settingsPage]);
   const sheetBack=useRef(null);            // where the page was scrolled when a sheet opened
   const sheetOpen=!!sheet;
   useEffect(()=>{
@@ -3996,7 +4014,7 @@ Reply ONLY with valid JSON (no markdown):
     if(!L.length)return '';
     return `HEALTH (from the person and their doctor; this comes before everything else, never go against it):
 ${L.join('\n')}
-Health rules: follow the doctor's and dietician's advice over general targets; don't diagnose, and never suggest changing, stopping or timing medicines differently from the prescription. Name the foods that work against these conditions when they were eaten (${HG.food.length?HG.food.join('; '):'none flagged'}) and give a better swap. Suggest meals that suit the conditions (e.g. for sugar: protein and vegetables first, millets or whole grains, small portions of rice; for BP: less salt, more vegetables, fruit and dahi; for fatty liver or cholesterol: less fried food and sugar). If a reading is dangerous (BP 180/120 or more; sugar under 70 or 300 or more), say to contact a doctor now.`;};
+Health rules: follow the doctor's and dietician's advice over general targets; don't diagnose, and never suggest changing, stopping or timing medicines differently from the prescription. For BP and sugar readings, only say whether they're within the targets above, above or below them, and how they compare with earlier days: don't explain what they mean medically, don't guess causes, and don't name or hint at any condition the person hasn't given. Don't interpret symptoms or test results; when something looks off or keeps happening, say to tell their doctor. Name the foods that work against these conditions when they were eaten (${HG.food.length?HG.food.join('; '):'none flagged'}) and give a better swap. Suggest meals that suit the conditions (e.g. for sugar: protein and vegetables first, millets or whole grains, small portions of rice; for BP: less salt, more vegetables, fruit and dahi; for fatty liver or cholesterol: less fried food and sugar). If a reading is dangerous (BP 180/120 or more; sugar under 70 or 300 or more), say to contact a doctor now.`;};
 
   // ── Your say on health data and the AI: the coach, meal suggestions and prescription reading send a summary of
   // your health data (steps from Health Connect, sleep, readings, conditions) to the AI you picked, so they ask
@@ -5067,7 +5085,7 @@ Reply with ONLY this JSON:
       <button className="x-card" onClick={()=>openCoach(day)} aria-label={has?'Open the coach’s review':'Ask the coach'} style={{display:'flex',alignItems:'center',gap:14,textAlign:'left'}}>
         {loading?<LoadingIndicator size={50} label="The coach is thinking"/>:<Shape kind="flower" size={50} fill="var(--pri-c)" color="var(--pri)">🧠</Shape>}
         <span style={{flex:1,minWidth:0}}>
-          <span style={{display:'block',fontWeight:820,fontSize:16}}>{loading?'The coach is thinking…':has?`Coach: ${ins.rating}`:'Ask the coach'}</span>
+          <span style={{display:'flex',alignItems:'center',gap:8,fontWeight:820,fontSize:16}}>{loading?'The coach is thinking…':has?`Coach: ${ins.rating}`:'Ask the coach'}{!loading&&!has&&<ProChip/>}</span>
           <span className="x-sub" style={{display:'-webkit-box',WebkitLineClamp:2,WebkitBoxOrient:'vertical',overflow:'hidden'}}>{loading?'Tap to watch it come in'
             :has?ins.summary
             :isT&&(dietGrouped[day]||[]).some(e=>e.mealType==='Dinner')&&!(prefs.coach||{})[day]?'Dinner’s logged: review today and set tomorrow’s meal tips and walk reminders'
@@ -5899,6 +5917,13 @@ Reply with ONLY this JSON:
         </div>
         <div className="x-wrap" style={{marginTop:14}}>
           {isT&&!prefs.goalsSet&&pagePill({id:'goals',tone:'setup',icon:'🎯',text:'Set your own calorie & protein goals',tap:()=>goSettings('goals')})}
+          {isT&&isPlay()&&!prefs.proIntro&&<div className="pro-banner" data-pro-home="" role="button" tabIndex={0} onClick={()=>goSettings('pro')}
+            onKeyDown={e=>{if(e.key==='Enter')goSettings('pro');}} style={{marginBottom:12,paddingRight:8}}>
+            <Shape kind="sunny" size={50} fill="var(--amber)" color="var(--on-bright)"><Sym n="workspace_premium" size={28} fill/></Shape>
+            <span style={{flex:1,minWidth:0}}><span className="t">Pro is free for now</span>
+              <span className="s">Meal reading and the coach work straight away, with no key to add. Free during early access.</span></span>
+            <button className="x-ibtn sm" aria-label="Hide" style={{alignSelf:'flex-start'}} onClick={e=>{e.stopPropagation();setPrefs(p=>({...p,proIntro:Date.now()}));}}>✕</button>
+          </div>}
           {renderFuel(m,()=>{setTab('diet');setDietView(isT?'today':'history');},day)}
           {renderBurn(day,()=>{setEnergyPage({view:'day',date:day,sel:null});window.scrollTo(0,0);})}
           <div className="x-grid2">
@@ -6312,7 +6337,7 @@ Reply with ONLY this JSON:
           <div className="x-card pri sa" style={{display:'flex',flexDirection:'column',gap:12}}>
             <div style={{display:'flex',gap:12,alignItems:'center'}}>
               <Shape kind="sunny" size={56} fill="rgba(0,0,0,.3)" font={26}>✨</Shape>
-              <div><div className="x-num" style={{fontSize:22,color:'var(--fg)'}}>Weekly review</div><div style={{fontSize:13,fontWeight:650}}>AI reads your last 7 days of food, workouts and walks</div></div>
+              <div><div className="x-num" style={{fontSize:22,color:'var(--fg)',display:'flex',alignItems:'center',gap:8}}>Weekly review<ProChip/></div><div style={{fontSize:13,fontWeight:650}}>AI reads your last 7 days of food, workouts and walks</div></div>
             </div>
             {a?.error&&<div style={{color:'var(--err)',fontWeight:700}}>{a.error}</div>}
             <button className="x-btn" disabled={aiAnalysisLoading} onClick={fetchAiAnalysis}>{aiAnalysisLoading?<><BtnSpinner size={20}/>Reading your week…</>:'Analyse my week'}</button>
@@ -6411,7 +6436,31 @@ Reply with ONLY this JSON:
       <span style={{flex:1,fontWeight:750}}>This month</span>
       <span className="x-num" style={{fontSize:20,color:'var(--pri)'}}>${u.cost<0.01&&u.cost>0?'<0.01':u.cost.toFixed(2)}</span>
       <span className="x-sub">{u.n} requests</span></div>);
-    const providerSeg=<Seg items={[['gemini','⚡ Free (Gemini)'],['claude','✨ Claude']]} value={prov} onChange={setProv}/>;
+    const providerSeg=isPlay()?<Seg items={[['app','✨ The app’s AI'],['claude','🔑 My Claude key']]} value={prov} onChange={setProv}/>
+      :<Seg items={[['gemini','⚡ Free (Gemini)'],['claude','✨ Claude']]} value={prov} onChange={setProv}/>;
+    const shareCard=(<div className="x-card" data-ai-share="" style={{display:'flex',flexDirection:'column',gap:10,marginTop:12}}>
+        <b>Health data for the coach</b>
+        <div className="x-sub" style={{lineHeight:1.5}}>The coach, meal suggestions and prescription reading send a summary of your health data (steps, sleep, readings, conditions) to the AI. Meal reading alone works without it.</div>
+        <Seg items={[['no','Not allowed'],['yes','Allowed']]} value={aiShare?'yes':'no'} onChange={v=>setAiShare(v==='yes')}/>
+        <button className="x-btn ghost sm" style={{alignSelf:'flex-start'}} onClick={()=>window.LMNative?.openUrl?.(PRIVACY_URL)}>Privacy policy ↗</button></div>);
+    // the Google Play version's own AI: Claude through the app's server, part of Pro (free during early access)
+    if(prov==='app')return(<>
+      <div className="x-card" data-app-ai="" style={{display:'flex',flexDirection:'column',gap:12}}>
+        {providerSeg}
+        <div style={{display:'flex',gap:12,alignItems:'center'}}>
+          <Shape kind="cookie9" size={46} fill="var(--pri-c)" font={22}>✨</Shape>
+          <span style={{flex:1,minWidth:0}}><b style={{display:'block',fontSize:16}}>The app’s AI</b><span className="x-sub" style={{fontSize:13}}>Claude by Anthropic · nothing to set up</span></span>
+          <ProChip label="Free now"/></div>
+        <div className="x-sub" style={{lineHeight:1.5}}>Claude Haiku reads your meals; Claude Sonnet writes the coach’s reviews and reads prescriptions. It’s part of Pro, which is free during early access.</div>
+        <AllowanceMeter a={aiAllow}/>
+        <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
+          <button className="x-btn tonal" disabled={ai.testing} onClick={testAI}>{ai.testing?'Testing…':'Test AI'}</button>
+          <button className="x-btn outline" onClick={()=>{setSettingsPage('pro');window.scrollTo(0,0);}}>About Pro</button></div>
+        {ai.hasKey&&<div data-claude-kept="" style={{fontSize:13.5,fontWeight:700,padding:'8px 12px',borderRadius:14,background:'var(--s2)'}}>🔑 Your Claude key is still saved on this phone — switch to it any time.</div>}
+        <div className="x-sub" style={{fontSize:12.5,lineHeight:1.45}}>What you send goes to Anthropic through the app’s server, only to answer you. The server keeps a count of requests, not what you sent.</div>
+      </div>
+      {shareCard}
+      <div className="x-eyebrow" style={{margin:'18px 4px 8px'}}>What the AI does</div><AiSplit/></>);
     if(prov==='gemini')return(<>
       <div className="x-card" style={{display:'flex',flexDirection:'column',gap:12}}>
         {providerSeg}
@@ -6439,7 +6488,7 @@ Reply with ONLY this JSON:
     return(<>
       <div className="x-card" style={{display:'flex',flexDirection:'column',gap:12}}>
         {providerSeg}
-        <div className="x-sub">{ai.hasKey?'Claude key added ✓':'Paste your Claude API key to use Claude.'}</div>
+        <div className="x-sub">{ai.hasKey?'Claude key added ✓':'Paste your Claude API key to use Claude.'}{isPlay()?' Your key is used instead of the app’s AI, and you pay Anthropic for what you use.':''}</div>
         {!ai.hasKey||ai.editing?<>
           <div className="x-sub">Paste your Claude API key from platform.claude.com → API Keys. It stays on this phone.</div>
           <input className="x-field" type={ai.show?'text':'password'} autoComplete="off" spellCheck={false} placeholder="sk-ant-…" value={ai.draft||''}
@@ -6470,6 +6519,43 @@ Reply with ONLY this JSON:
         <button className="x-btn ghost sm" style={{alignSelf:'flex-start'}} onClick={()=>window.LMNative?.openUrl?.(PRIVACY_URL)}>Privacy policy ↗</button></div>
       <div className="x-eyebrow" style={{margin:'18px 4px 8px'}}>What the AI does</div><AiSplit/>
     </>);
+  }
+  // Settings → Pro (Google Play version): what Pro is, today's allowance, and that it's free during early access.
+  // Later, the plans (bought through Google Play) go in the "Free while in early access" card's place.
+  function renderProPage(){
+    const own=window.LMNative?.provider?.()==='claude';
+    const row=(e,t)=><div key={t} className="pro-row"><span style={{width:26,textAlign:'center',flex:'none',fontSize:19}}>{e}</span><span style={{flex:1,minWidth:0}}>{t}</span></div>;
+    return(<div className="x-wrap" data-pro-page="" style={{paddingTop:0}}>
+      <div className="pro-hero">
+        <Shape kind="sunny" size={92} fill="var(--amber)" color="var(--on-bright)"><Sym n="workspace_premium" size={54} fill/></Shape>
+        <h2>Fitness Tracker Pro</h2>
+        <span className="pro-chip" style={{height:30,fontSize:13.5,padding:'0 13px 0 9px',gap:5}}><Sym n="celebration" size={18}/>Free during early access</span>
+        <div style={{fontSize:15,lineHeight:1.5,color:'var(--fg2)',maxWidth:340}}>The AI features with nothing to set up: Claude reads your meals and prescriptions, and coaches you every day.</div>
+      </div>
+      {own?<div className="x-card" data-pro-own="" style={{display:'flex',flexDirection:'column',gap:10}}>
+          <div style={{fontSize:14.5,lineHeight:1.5}}>🔑 You’re using your own Claude key, so the app’s AI and its daily allowance aren’t used.</div>
+          <button className="x-btn tonal sm" style={{alignSelf:'flex-start'}} onClick={()=>{window.LMNative.setProvider('app');setAiState(a=>({...a,tick:(a.tick||0)+1}));window.LMNative.appAI.status().catch(()=>{});}}>Use the app’s AI</button></div>
+        :<AllowanceMeter a={aiAllow}/>}
+      <div className="x-card" style={{display:'flex',flexDirection:'column',gap:12}}>
+        <div className="x-eyebrow">What’s in Pro</div>
+        {AI_FEATURES.ai.map(([e,t])=>row(e,t))}
+        {row('🔁',`${(aiAllow&&aiAllow.limit)||40} AI requests a day, back every midnight`)}
+        {row('✨','Claude by Anthropic: Haiku reads meals, Sonnet coaches')}
+      </div>
+      <div className="x-card" style={{display:'flex',flexDirection:'column',gap:12}}>
+        <div className="x-eyebrow">Always free, Pro or not</div>
+        {AI_FEATURES.free.map(([e,t])=>row(e,t))}
+      </div>
+      <div className="x-card" data-pro-free="" style={{display:'flex',flexDirection:'column',gap:10,background:'var(--amber-c)',color:'var(--on-amber-c)'}}>
+        <b style={{fontSize:17,color:'var(--fg)'}}>Free while in early access</b>
+        <div style={{fontSize:14.5,lineHeight:1.5}}>{PRO_FREE_NOTE}</div>
+        <div style={{fontSize:14.5,lineHeight:1.5}}>When Pro has plans, they’ll be here, bought through Google Play.</div>
+      </div>
+      {!own&&<div className="x-card" style={{display:'flex',flexDirection:'column',gap:10}}>
+        <b>Your own Claude key</b>
+        <div className="x-sub" style={{lineHeight:1.5}}>Prefer your own Claude API key? Add it in Settings → AI, and the app uses it instead of its own AI.</div>
+        <button className="x-btn tonal sm" style={{alignSelf:'flex-start'}} onClick={()=>{setSettingsPage('ai');window.scrollTo(0,0);}}>AI settings</button></div>}
+    </div>);
   }
   function renderDoctorSettings(){
     const h=health,T=h.targets,tr=h.track,native=!!window.LMNative?.isNative;
@@ -6538,7 +6624,7 @@ Reply with ONLY this JSON:
         {HG.jog&&<div style={{fontSize:14,lineHeight:1.5}}>🚶 {HG.jog}</div>}
         {HG.water&&<div style={{fontSize:14,lineHeight:1.5}}>💧 {HG.water}</div>}
         <div style={{fontSize:14,lineHeight:1.5}}>🧠 The coach reads your conditions, your doctor’s advice and your readings before it suggests meals, walks and water.</div></div>}
-      {card('rx','📄','Prescriptions & reports','A photo or PDF: the AI reads it, and the coach takes it into account',<>
+      {card('rx','📄',isPlay()?<span style={{display:'inline-flex',alignItems:'center',gap:8,flexWrap:'wrap'}}>Prescriptions & reports<ProChip/></span>:'Prescriptions & reports','A photo or PDF: the AI reads it, and the coach takes it into account',<>
         {rxAsk&&<div className="x-card amber" style={{display:'flex',flexDirection:'column',gap:10,borderRadius:20}}>
           <b>Send this to the free AI?</b>
           <span style={{fontSize:14,lineHeight:1.5}}>It goes to Google’s free Gemini to be read, and on the free tier Google may use what’s sent to improve its products. For more privacy, add your own key or use Claude in Settings → AI.</span>
@@ -6765,19 +6851,27 @@ Reply with ONLY this JSON:
       ['goals','🎯','Goals',`${fmtN(G.calMin)}–${fmtN(G.calMax)} kcal · ${G.protein} g protein · ${G.steps/1000}k steps`,'amber'],
       ['doctor','🩺','Health & doctor',health.conds.length||rxList.length?[health.conds.map(condName).join(', '),rxList.length&&`${rxList.length} document${rxList.length>1?'s':''}`].filter(Boolean).join(' · '):'Conditions, prescriptions, BP, sugar','pink'],
       ['train','🏋️','Walk training',trainCfg.on?`On · ${RACE&&daysBetween(TODAY,RACE.date)>=0?'for '+(RACE.name||'your race'):'aiming a little above your usual'}`:'Off · cues to pace up, jog and ease off','mint'],
-      ['ai','✨','AI',prov==='claude'?'Claude (your key)':'Free (Gemini)','pri'],
+      ['ai','✨','AI',prov==='claude'?'Claude (your key)':prov==='app'?`The app’s AI · ${aiAllow?`${Math.max(0,aiAllow.limit-aiAllow.used)} requests left today`:'Pro, free now'}`:'Free (Gemini)','pri'],
       ['reminders','🔔','Reminders',[logCfg.on&&'Logging',logCfg.on&&(logCfg.coach||logCfg.walk)&&'Coach',moveCfg.on&&'Movement',waterCfg.on&&'Water'].filter(Boolean).join(' · ')||'All off','violet'],
       ['health','❤️','Health Connect',window.LMNative?.isNative?(hcOn?'Connected':'Not connected'):'Android app only','pink'],
       ['look','🎨','Look & feel',`${{system:'Follows phone',light:'Light',dark:'Dark'}[themeMode]} · ${(ACCENTS.find(([h])=>h.toLowerCase()===accent.toLowerCase())||[0,'Custom'])[1]} · cloth scroll ${{...CLOTH_DEF,...(prefs.cloth||{})}.on?'on':'off'}`,'mint'],
       ['data','💾','Data & backup',driveSt&&driveSt.email?(driveSt.last?`Drive · backed up ${new Date(driveSt.last).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}`:'Drive · no backup yet'):`${dietEntries.length} meals · back up to Google Drive`,'amber'],
-      ['app','ℹ️','About & updates',`Version ${window.LMNative?.version||''}`,'violet']];
+      ['app','ℹ️','About & updates',`Version ${window.LMNative?.version||''}`,'violet'],
+      ...(isPlay()?[['pro',<Sym n="workspace_premium" size={24} fill/>,'Pro','Free during early access','amber']]:[])];
+    const proLeft=aiAllow?Math.max(0,aiAllow.limit-aiAllow.used):null;
     const shareApp=async()=>{const r=await window.LMNative?.shareApp?.();if(r==='copied')showToast('Link copied — paste it anywhere','var(--ok)');else if(r==='failed')showToast('Couldn’t open sharing','var(--warn)');};
     if(!settingsPage)return(
       <div>
         {head('Settings',profile.name?`Hi ${profile.name}`:'Make it yours')}
         <div className="x-wrap">
+          {isPlay()&&<button className="pro-banner" data-pro-banner="" onClick={()=>{setSettingsPage('pro');window.scrollTo(0,0);}} style={{marginBottom:12}}>
+            <Shape kind="sunny" size={54} fill="var(--amber)" color="var(--on-bright)"><Sym n="workspace_premium" size={30} fill/></Shape>
+            <span style={{flex:1,minWidth:0}}><span className="t">Fitness Tracker Pro</span>
+              <span className="s">{prov==='claude'?'Free during early access · you’re using your own key':`Free during early access${proLeft!=null?` · ${proLeft} of ${aiAllow.limit} AI requests left today`:' · the AI, with nothing to set up'}`}</span></span>
+            <Ico d={ICON.right} size={24} style={{color:'var(--fg2)'}}/>
+          </button>}
           <div className="x-list">
-            {PAGES.map(([id,em,t,sub,c],i)=>(
+            {PAGES.filter(p=>p[0]!=='pro').map(([id,em,t,sub,c],i)=>(
               <button key={id} className="x-item" onClick={()=>{setSettingsPage(id);window.scrollTo(0,0);}} style={{minHeight:72}}>
                 <Shape kind={['cookie9','cookie12','flower','sunny','cookie6'][i%5]} size={46} fill={`var(--${c}-c)`} color={`var(--on-${c}-c)`} font={22}>{em}</Shape>
                 <span style={{flex:1,minWidth:0}}><span className="t" style={{display:'block',fontSize:16}}>{t}</span><span className="s" style={{display:'block',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>{sub}</span></span>
@@ -6870,6 +6964,7 @@ Reply with ONLY this JSON:
       </div>;
     }
     if(settingsPage==='ai')content=<div className="x-wrap" style={{paddingTop:0}}>{renderAISettings()}</div>;
+    if(settingsPage==='pro')content=renderProPage();
     // every reminder on one page: logging, the coach's, movement and water
     if(settingsPage==='reminders')content=<div className="x-wrap" style={{paddingTop:0}}>
       {renderLogSettings()}
@@ -7021,7 +7116,7 @@ Reply with ONLY this JSON:
             <div className="x-sub" style={{fontSize:12.5,lineHeight:1.5}}>{MED_NOTE}</div>
             <div><div className="x-eyebrow" style={{marginBottom:8}}>Powered by</div>
               <div style={{display:'flex',flexDirection:'column',gap:6,fontSize:14,lineHeight:1.45}}>
-                {[['✨','AI coach & food analysis','Claude by Anthropic, or Gemini by Google'],['❤️','Steps, sleep & workouts','Health Connect by Android'],
+                {[['✨','AI coach & food analysis',isPlay()?'Claude by Anthropic':'Claude by Anthropic, or Gemini by Google'],['❤️','Steps, sleep & workouts','Health Connect by Android'],
                   ['📍','Walk routes & pace','Your phone’s GPS and step counter'],['🧱','Built with','React, Capacitor and Kotlin · Material 3 Expressive design']].map(([e,a,b])=>
                   <div key={a} style={{display:'flex',gap:10}}><span style={{width:22,textAlign:'center'}}>{e}</span><span><b>{a}</b><span className="x-sub" style={{display:'block',fontSize:13}}>{b}</span></span></div>)}
               </div></div>
@@ -7516,7 +7611,8 @@ Reply with ONLY this JSON:
       foot=<>{has&&delBtn('Delete',()=>{setWeightLog(p=>{const n={...p};delete n[date];return n;});close();})}<button className="x-btn" disabled={!(v>20)} onClick={save}>Save</button></>;
     }
     else if(s.type==='aiconsent'){
-      const prov=(window.LMNative?.provider?.()||'gemini')==='claude'?'Anthropic Claude':'Google Gemini';
+      const pv=window.LMNative?.provider?.()||'gemini';
+      const prov=pv==='claude'?'Anthropic Claude':pv==='app'?'Anthropic Claude, through the app’s own server':'Google Gemini';
       title='Let the AI use your health data?';sub='For the coach, meal suggestions and prescription reading';
       lead=<Shape kind="flower" size={52} fill="var(--violet-c)" font={24}>🧠</Shape>;
       body=<div data-ai-consent="" style={{display:'flex',flexDirection:'column',gap:12,fontSize:15,lineHeight:1.5}}>
@@ -7528,6 +7624,19 @@ Reply with ONLY this JSON:
       </div>;
       foot=<><button className="x-btn outline" onClick={()=>{setAiShare(false);aiAgain.current=null;close();}}>Not now</button>
         <button className="x-btn" onClick={()=>{setAiShare(true);const f=aiAgain.current;aiAgain.current=null;close();if(f)setTimeout(f,350);}}>Allow</button></>;
+    }
+    else if(s.type==='ailimit'){
+      // the app's AI said no more today (or, once Pro is sold, that this needs Pro)
+      const a=s.allowance||aiAllow||{},pro=s.kind==='pro_needed';
+      title=pro?'This needs Pro':'That’s today’s AI used';sub=pro?'Pro is bought through Google Play':`${a.limit||40} AI requests a day, free during early access`;
+      lead=<Shape kind="sunny" size={52} fill="var(--amber)" color="var(--on-bright)"><Sym n={pro?'workspace_premium':'hourglass_top'} size={28} fill/></Shape>;
+      body=<div data-ai-limit="" style={{display:'flex',flexDirection:'column',gap:12,fontSize:15,lineHeight:1.5}}>
+        {pro?<div>{s.message||'This part of the app is in Pro.'}</div>
+          :<div>Your AI requests come back at midnight. Everything that doesn’t need the AI keeps working: logging, steps, walks, water, sleep and the rest.</div>}
+        {!pro&&<AllowanceMeter a={a}/>}
+        <div className="x-sub" style={{fontSize:13.5}}>{pro?PRO_FREE_NOTE:'Pro is free during early access, so there’s nothing to buy. Have your own Claude key? Settings → AI lets you use it instead.'}</div>
+      </div>;
+      foot=<><button className="x-btn outline" onClick={()=>{close();setTimeout(()=>goSettings('ai'),300);}}>AI settings</button><button className="x-btn" onClick={close}>OK</button></>;
     }
     else if(s.type==='vital'){
       const date=s.date,isT=date===TODAY,k=d.k,T=health.targets,diab=health.conds.includes('diabetes');
@@ -7898,8 +8007,13 @@ Reply with ONLY this JSON:
     }
     if(page==='ai')body=<>
       <div style={{display:'flex',flexDirection:'column',gap:8}}>
+        {isPlay()?<>
+          {choice('provider','app','✨','The app’s AI','Claude, ready to go · Pro, free during early access','pri')}
+          {choice('provider','claude','🔑','Claude — your own key','Use your own Claude API key instead · you pay Anthropic','violet')}
+        </>:<>
         {choice('provider','gemini','⚡','Free (Gemini)',window.LMNative?.hasFreeKey?.()?'Works right away · Google may use what’s sent to improve its products':'Free with your own Gemini key from Google (about 2 minutes to get)','mint')}
         {choice('provider','claude','✨','Claude — your own key','Best advice, private · about $2 a month','violet')}
+        </>}
       </div>
       {d.provider==='claude'&&<>{lab('Claude API key')}
         <input className="x-field" type="password" autoComplete="off" spellCheck={false} placeholder="sk-ant-…" value={d.claudeKey} onChange={e=>set({claudeKey:e.target.value.trim()})} style={{fontFamily:'ui-monospace,monospace'}}/>
@@ -8274,7 +8388,8 @@ Only facts you actually found; use null when unsure; never guess times, cutoffs 
   };
   useEffect(()=>()=>clearInterval(dlTimer.current),[]);
   // What's new: the changelog is built into the app; pictures load from GitHub
-  const CL=window.LM_CHANGELOG||{releases:[]};
+  const CL=(()=>{const c=window.LM_CHANGELOG||{releases:[]},st=window.LMNative?.store==='play'?'play':'github';
+    return{...c,releases:(c.releases||[]).map(r=>({...r,items:(r.items||[]).filter(i=>i&&(!i.store||i.store===st))})).filter(r=>r.items.length)};})();
   const appVer=window.LMNative?.version||'';
   const curRel=(CL.releases||[]).find(r=>r.version===appVer);
   const prevRels=(CL.releases||[]).filter(r=>r.version!==appVer);
@@ -8337,6 +8452,7 @@ Only facts you actually found; use null when unsure; never guess times, cutoffs 
 
   vtCur.current={tab,sheet,settingsPage,dietView,fitView,stepsPage,recOpen,actPage,energyPage,coachPage};
   // the page is rendered first: it can add its own prompts as pills (pagePill), shown pinned at the top
+  window.__lmAiLimit=info=>{if(!sheet&&!setupOpen)openSheet('ailimit',{kind:info&&info.type,allowance:info&&info.allowance,message:info&&info.message});};
   const pagePills=[];
   pagePill=p=>{pagePills.push(p);return null;};
   let pageDockSpec=null;pageDock=d=>{pageDockSpec={...pageDockSpec,...d};return null;};
@@ -8988,9 +9104,31 @@ const AI_FEATURES={
     ['🩸','BP, sugar & health conditions'],['🔥','Calories burned, In & out, trends'],['🏆','Celebrations, reminders & backup']]};
 function AiSplit(){
   const col=(title,tone,list)=><div style={{flex:'1 1 150px',minWidth:0,display:'flex',flexDirection:'column',gap:6,padding:'12px 14px',borderRadius:22,background:`var(--${tone}-c)`,color:`var(--on-${tone}-c)`}}>
-    <b style={{fontSize:14.5,color:'var(--fg)'}}>{title}</b>
+    <b style={{fontSize:14.5,color:'var(--fg)',display:'flex',alignItems:'center',gap:6,flexWrap:'wrap'}}>{title}{tone==='violet'&&<ProChip label="Pro · free now"/>}</b>
     {list.map(([e,t])=><div key={t} style={{display:'flex',gap:8,fontSize:13,lineHeight:1.35,fontWeight:650}}><span style={{width:18,textAlign:'center',flex:'none'}}>{e}</span><span>{t}</span></div>)}</div>;
   return(<div data-ai-split="" style={{display:'flex',gap:8,flexWrap:'wrap'}}>{col('✨ Needs AI','violet',AI_FEATURES.ai)}{col('✓ Works without AI','mint',AI_FEATURES.free)}</div>);
+}
+// ── Pro (the Google Play version only). The AI features come from the app's own AI server and are Pro, which is
+// free during early access: nothing is sold yet and no payment details are asked for. The server keeps each phone's
+// daily allowance (server/README.md); later, Pro will be bought through Google Play and checked by the server.
+// The GitHub version has no Pro: its AI is free Gemini or your own key. ──
+const isPlay=()=>window.LMNative?.store==='play';
+const PRO_FREE_NOTE='Everything in Pro is free while the app is in early access. There’s nothing to buy, and no payment details are asked for. If Pro ever becomes paid, the app will tell you well before, and nothing is charged unless you choose a plan yourself.';
+function ProChip({label='Pro',style}){
+  if(!isPlay())return null;
+  return <span className="pro-chip" data-pro-chip="" style={style}><Sym n="workspace_premium" size={16} fill/>{label}</span>;
+}
+// Today's AI requests on the app's AI: what the server last said (it comes with every answer), and when they come back
+function AllowanceMeter({a}){
+  const lim=(a&&a.limit)||40,used=a?Math.min(a.used||0,lim):0,left=Math.max(0,lim-used);
+  return(<div data-allowance="" style={{display:'flex',flexDirection:'column',gap:10,padding:'12px 14px 14px',borderRadius:22,background:'var(--s2)'}}>
+    <div style={{display:'flex',alignItems:'baseline',gap:8}}>
+      <b style={{flex:1}}>Today</b>
+      <span className="x-num" style={{fontSize:22,color:left?'var(--pri)':'var(--amber)'}}>{left}</span>
+      <span className="x-sub">of {lim} AI requests left</span></div>
+    <WavyBar value={used} max={lim} color={left?'var(--pri)':'var(--amber)'} track="var(--s4)" h={12}/>
+    <div className="x-sub" style={{fontSize:12.5}}>{!a?'Counts once you’ve used the AI today':left?'They come back at midnight':'Used up for today: they come back at midnight'}</div>
+  </div>);
 }
 // short step counts for bar labels: 950, 1.2k, 12k
 const kfmt=v=>v>=1e6?(v/1e6).toFixed(1).replace(/\.0$/,'')+'M':v>=1000?(v/1000).toFixed(v>=10000?0:1).replace(/\.0$/,'')+'k':String(Math.round(v));

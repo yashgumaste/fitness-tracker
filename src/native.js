@@ -40,7 +40,8 @@
   /* ── Delete everything the app keeps on this phone (Settings → Data & backup) ── */
   async function eraseAll(){
     if(FS){try{await FS.rmdir({path:'store',directory:'DATA',recursive:true});}catch(_){}}
-    for(const k of ['anthropic_key','gemini_key'])try{await kv.set(k,null);}catch(_){}
+    for(const k of ['anthropic_key','gemini_key','install_id'])try{await kv.set(k,null);}catch(_){}
+    instCache=undefined;
     try{localStorage.clear();}catch(_){}
   }
   /* ── Small key/value settings (API key etc.) ── */
@@ -64,10 +65,59 @@
       r.in+=u.input_tokens||0;r.out+=u.output_tokens||0;r.n++;
       localStorage.setItem('lm-ai-usage',JSON.stringify(all));}catch(_){}
   }
-  // Which AI to use: 'gemini' (free, default) or 'claude' (your own key)
+  // Which AI to use. Google Play version: 'app' (the app's own AI, default) or 'claude' (your own key, which wins if
+  // you choose it). GitHub version: 'gemini' (free, default) or 'claude'.
+  const IS_PLAY='__STORE__'==='play';
   const FREE_GEMINI_KEY='__GEMINI_FREE_KEY__';
-  const hasFreeKey=()=>FREE_GEMINI_KEY&&!FREE_GEMINI_KEY.startsWith('__');
-  function provider(){try{return localStorage.getItem('lm-ai-provider')||'gemini';}catch(_){return 'gemini';}}
+  const hasFreeKey=()=>!IS_PLAY&&FREE_GEMINI_KEY&&!FREE_GEMINI_KEY.startsWith('__');
+  function provider(){let p=null;try{p=localStorage.getItem('lm-ai-provider');}catch(_){}
+    return p==='claude'?'claude':IS_PLAY?'app':'gemini';}
+
+  /* ── The app's own AI (Google Play version): the AI server (server/ in the repo) asks Claude for us. Each request
+        carries an App Check token from Google Play (native AiServer plugin), so only the genuine app is answered,
+        and this phone's random install id, for its daily allowance. Pro: free during early access. ── */
+  const AIS=plug('AiServer');
+  const lmErr=(msg,code,extra)=>Object.assign(new Error(msg),{lm:true,code},extra||{});
+  const CHECK_MSG='This copy of the app couldn’t be checked with Google Play. Install or update it from Google Play, or use your own Claude key in Settings → AI.';
+  let instCache;
+  async function installId(){
+    if(instCache)return instCache;let v=null;try{v=await kv.get('install_id');}catch(_){}
+    if(!v){v=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,12);try{await kv.set('install_id',v);}catch(_){}}
+    return instCache=v;
+  }
+  async function aiServer(){
+    if(window.__lmAiServerStub)return window.__lmAiServerStub;   // the tests' stand-in
+    if(!AIS)throw lmErr('The app’s AI works in the Android app from Google Play','not_ready');
+    const i=await AIS.info().catch(()=>({}));
+    if(!i.ready||!i.url)throw lmErr('The app’s AI isn’t set up in this build yet — use your own Claude key in Settings → AI','not_ready');
+    return{url:i.url,token:async force=>(await AIS.token({force:!!force})).token};
+  }
+  async function appPost(payload){
+    const s=await aiServer();let tok;
+    try{tok=await s.token(false);}catch(e){throw lmErr(CHECK_MSG,'app_check');}
+    const id=await installId();
+    const post=t=>fetch(s.url,{method:'POST',headers:{'content-type':'application/json','x-firebase-appcheck':t,'x-install-id':id},body:JSON.stringify(payload)});
+    let r;try{r=await post(tok);}catch(e){throw lmErr('No internet connection — try again','offline');}
+    // a token that just went stale: once more with a fresh one
+    if(r.status===401){try{tok=await s.token(true);r=await post(tok);}catch(_){}}
+    return r;
+  }
+  // today's allowance as the server last said it: {plan, used, limit, resetsAt}
+  function saveAllowance(a){
+    if(!a||typeof a!=='object')return;
+    try{localStorage.setItem('lm-ai-allowance',JSON.stringify({plan:a.plan,used:+a.used||0,limit:+a.limit||0,resetsAt:+a.resetsAt||0,at:Date.now()}));}catch(_){}
+    try{window.dispatchEvent(new Event('lm-allowance'));}catch(_){}
+  }
+  function allowance(){
+    let a=null;try{a=JSON.parse(localStorage.getItem('lm-ai-allowance')||'null');}catch(_){}
+    if(!a)return null;if(a.resetsAt&&Date.now()>=a.resetsAt)a={...a,used:0};return a;
+  }
+  async function appStatus(){
+    const r=await appPost({op:'status'});
+    let j=null;try{j=await r.json();}catch(_){}
+    if(!r.ok){if(r.status===401)throw lmErr(CHECK_MSG,'app_check');throw lmErr(((j||{}).error||{}).message||'The app’s AI isn’t answering — try again later','status');}
+    saveAllowance(j.allowance);return j;
+  }
   let gemKeyCache;
   async function geminiKey(){if(gemKeyCache===undefined)gemKeyCache=await kv.get('gemini_key');return gemKeyCache||(hasFreeKey()?FREE_GEMINI_KEY:null);}
   const GEMINI={fast:'gemini-flash-lite-latest',smart:'gemini-flash-latest'};
@@ -120,11 +170,13 @@
   // opts.search: allow a web search first (finding a race's details); opts.files: [{mime, data (base64)}], photos or
   // PDFs for the AI to read (a prescription, a lab report)
   async function ask(prompt,maxTokens,kind,json,opts={}){
-    const search=!!opts.search,files=opts.files||null;
-    if(provider()==='gemini')return askGemini(prompt,maxTokens,kind,json,search,files);
-    const key=await apiKey();
-    if(!key)throw new Error('Add your Claude API key in Settings → AI, or switch to the free AI');
-    const tier=(JSON.parse(localStorage.getItem('lm-ai-models')||'{}'))[kind]||(kind==='fast'?'fast':'smart');
+    const search=!!opts.search,files=opts.files||null,prov=provider();
+    if(prov==='gemini')return askGemini(prompt,maxTokens,kind,json,search,files);
+    const viaApp=prov==='app';
+    const key=viaApp?null:await apiKey();
+    if(!viaApp&&!key)throw new Error(IS_PLAY?'Add your Claude API key in Settings → AI, or switch to the app’s AI':'Add your Claude API key in Settings → AI, or switch to the free AI');
+    // the app's AI: meals on Haiku, everything else on Sonnet (the server decides); your own key: your choice per kind
+    const tier=viaApp?(kind==='fast'?'fast':'smart'):((JSON.parse(localStorage.getItem('lm-ai-models')||'{}'))[kind]||(kind==='fast'?'fast':'smart'));
     const M=MODELS[tier]||MODELS.smart;
     const send=async(withExtra,room)=>{
       const content=files&&files.length?[...files.map(f=>f.mime==='application/pdf'?{type:'document',source:{type:'base64',media_type:f.mime,data:f.data}}
@@ -132,19 +184,30 @@
       const body={model:M.id,max_tokens:room||maxTokens,messages:[{role:'user',content}],
         ...(json?{system:`You are a ${search||files?'':'nutrition '}data API. Reply with only the JSON the user asks for: no words, notes or markdown before or after it.`}:{}),
         ...(search?{tools:[{type:'web_search_20250305',name:'web_search',max_uses:5}]}:{}),...(withExtra?M.extra:{})};
+      if(viaApp){const {model,...rest}=body;return appPost({op:'ask',tier,body:rest});}
       return fetch('https://api.anthropic.com/v1/messages',{method:'POST',
         headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
         body:JSON.stringify(body)});
     };
     let r;
-    try{r=await send(true);}catch(e){throw new Error('No internet connection — try again');}
+    try{r=await send(true);}catch(e){if(e&&e.lm)throw e;throw new Error('No internet connection — try again');}
     // If a model rejects the thinking/effort options, retry once without them
     if(r.status===400){const t=await r.clone().text();if(/thinking|effort|output_config/i.test(t))r=await send(false);}
     // overloaded (529) or a passing server error: wait a moment and try again, twice
     for(const pause of [2000,5000]){if(![529,503,500,502,504].includes(r.status))break;await new Promise(res=>setTimeout(res,pause));
       try{r=await send(true);if(r.status===400)r=await send(false);}catch(e){break;}}
     if(!r.ok){
-      const t=await r.text();let msg=t.slice(0,160);try{msg=JSON.parse(t).error.message;}catch(_){}
+      const t=await r.text();let msg=t.slice(0,160),j=null;try{j=JSON.parse(t);msg=j.error.message;}catch(_){}
+      if(viaApp){
+        // the app's AI: its own answers (allowance used up, paused, not the genuine app…) come with a plain message
+        const type=j&&j.error&&j.error.type;
+        if(j&&j.allowance)saveAllowance(j.allowance);
+        if(r.status===401||type==='app_check')throw lmErr(CHECK_MSG,'app_check');
+        if(r.status===413)throw lmErr('That file is too big to send — try a photo of it instead','too_big');
+        if(['daily_limit','pro_needed','slow_down','busy_today','paused','setup','upstream'].includes(type)){
+          if(type==='daily_limit'||type==='pro_needed')try{window.__lmAiLimit&&window.__lmAiLimit({type,message:msg,allowance:j.allowance});}catch(_){}
+          throw lmErr(msg,type,{allowance:j.allowance});}
+      }
       if(r.status===529||r.status===503)throw new Error('Claude is very busy right now — try again in a few minutes');
       if(r.status===401)throw new Error('API key not accepted — check it in Settings → AI');
       if(r.status===402||/credit balance/i.test(msg))throw new Error('Out of API credits — top up at platform.claude.com');
@@ -152,12 +215,14 @@
       throw new Error('AI error '+r.status+': '+msg);
     }
     let d=await r.json();
-    if(d.usage)recordUsage(M.id,d.usage);
+    const uid=viaApp?'app':M.id;   // the app's AI costs you nothing, so it's counted apart from your own key's spend
+    if(viaApp&&d.allowance)saveAllowance(d.allowance);
+    if(d.usage)recordUsage(uid,d.usage);
     // the answer hit the length limit (a long weekly review, say): ask again with twice the room
     if(d.stop_reason==='max_tokens'){
       try{let r2=await send(true,Math.min(8192,maxTokens*2));
         if(r2.status===400){const t=await r2.clone().text();if(/thinking|effort|output_config/i.test(t))r2=await send(false,Math.min(8192,maxTokens*2));}
-        if(r2.ok){d=await r2.json();if(d.usage)recordUsage(M.id,d.usage);}}catch(_){}
+        if(r2.ok){d=await r2.json();if(viaApp&&d.allowance)saveAllowance(d.allowance);if(d.usage)recordUsage(uid,d.usage);}}catch(_){}
     }
     if(search){const tx=(d.content||[]).filter(c=>c.type==='text').map(c=>c.text||'');const last=tx.filter(t=>/[\[{]/.test(t)).pop();if(last)return last.trim();}
     return(d.content||[]).map(c=>c.text||'').join('').trim();
@@ -165,7 +230,7 @@
   function usage(){
     const m=new Date().toISOString().slice(0,7);let all={};try{all=JSON.parse(localStorage.getItem('lm-ai-usage')||'{}');}catch(_){}
     const mm=all[m]||{};let cost=0,n=0;const rows=[];
-    for(const [id,r] of Object.entries(mm)){const M=Object.values(MODELS).find(x=>x.id===id)||(/gemini/.test(id)?{in:0,out:0,name:'Gemini (free)'}:{in:2,out:10,name:id});
+    for(const [id,r] of Object.entries(mm)){const M=Object.values(MODELS).find(x=>x.id===id)||(/gemini/.test(id)?{in:0,out:0,name:'Gemini (free)'}:id==='app'?{in:0,out:0,name:'The app’s AI'}:{in:2,out:10,name:id});
       const c=r.in/1e6*M.in+r.out/1e6*M.out;cost+=c;n+=r.n;rows.push({name:M.name,n:r.n,cost:c});}
     return{cost,n,rows};
   }
@@ -367,7 +432,7 @@
   async function notesFor(version,body){
     try{const r=await fetch(RAW+'changelog.json',{cache:'no-store'});if(r.ok){const c=await r.json();
       const rel=(c.releases||[]).find(x=>x.version===version);
-      if(rel)return rel.items.map(i=>({...i,img:i.img?RAW+i.img:null}));}}catch(_){}
+      if(rel)return rel.items.filter(i=>!i.store||i.store===STORE).map(i=>({...i,img:i.img?RAW+i.img:null}));}}catch(_){}
     const b=String(body||''),out=[];
     b.replace(/<summary><b>([\s\S]*?)<\/b>(?:\s*·\s*([\s\S]*?))?<\/summary>([\s\S]*?)<\/details>/g,(_,title,sub,text)=>{
       const un=t=>String(t||'').replace(/&lt;/g,'<').replace(/&amp;/g,'&').trim();
@@ -456,6 +521,7 @@
   };
 
   window.LMNative={hc,widgets,provider,setProvider:p=>{try{localStorage.setItem('lm-ai-provider',p);}catch(_){}},hasFreeKey,
+    appAI:{on:IS_PLAY,status:appStatus,allowance},
     setGeminiKey:async k=>{gemKeyCache=k||null;await kv.set('gemini_key',k||null);},hasGeminiKey:async()=>!!(await kv.get('gemini_key')),
 isNative,kv,ask,usage,MODELS,setKey:async k=>{keyCache=k||null;await kv.set('anthropic_key',k||null);},hasKey:async()=>!!(await apiKey()),
     walk,drive,planLogs,testLog,clearLog,planWater,reminderExtras,testNotification,takeLoggedWater,planMove,testMove,shareBackup,openUrl,bars,setIcon,iconFor,logo:LOGO,checkUpdate,downloadUpdate,updateStatus,installUpdate,installSource,rawBase:RAW,version:'__APP_VERSION__',

@@ -39,15 +39,24 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     localStorage.setItem('kv:anthropic_key','sk-ant-test');
     window.__lmNoCheer=true;   // the step-goal trophy would cover the page; its own step turns it on
     // fake AI: answers in Claude's or Gemini's format depending on where the app sends it
-    let gem=false;
+    let gem=false,appA=null;
     const reply=t=>({ok:true,status:200,clone(){return this;},text:async()=>'',json:async()=>gem
       ?{candidates:[{content:{parts:[{text:t}]}}],usageMetadata:{promptTokenCount:100,candidatesTokenCount:50}}
-      :{content:[{type:'text',text:t}],usage:{input_tokens:100,output_tokens:50}}});
+      :{content:[{type:'text',text:t}],usage:{input_tokens:100,output_tokens:50},...(appA?{allowance:appA}:{})}});
+    // the Google Play version's own AI: a stand-in for the AI server (App Check token and all)
+    window.__lmAiServerStub={url:'https://ai.test/ai',token:async()=>'test-app-check-token'};
+    const allow=n=>({plan:'early',used:n,limit:40,resetsAt:Date.now()+3*3600e3});
     window.__aiCalls=[];
     window.fetch=async(u,o)=>{
       while(window.__slowAI)await new Promise(r=>setTimeout(r,50));   // lets a test see the loading state
       if(/api\.github\.com/.test(String(u)))return{ok:true,status:200,json:async()=>({tag_name:'v99.1',html_url:'https://github.com/x/releases/v99.1',body:'**What\'s new**\n- Faster logging\n- Brighter charts',assets:[{name:'FitnessTracker-99.1.apk',browser_download_url:'https://github.com/x/FitnessTracker-99.1.apk'}]})};
       const body=o&&o.body?String(o.body):'';gem=/generativelanguage/.test(String(u));window.__aiCalls.push(String(u));(window.__aiBodies=window.__aiBodies||[]).push(body);
+      appA=null;
+      if(/ai\.test/.test(String(u))){(window.__appReqs=window.__appReqs||[]).push({h:o.headers,b:JSON.parse(body)});
+        if(/"op":"status"/.test(body))return{ok:true,status:200,clone(){return this;},text:async()=>'',json:async()=>({enabled:true,allowance:allow(window.__appUsed||0)})};
+        if(window.__appLimit)return{ok:false,status:429,clone(){return this;},json:async()=>({}),
+          text:async()=>JSON.stringify({type:'error',error:{type:'daily_limit',message:'You’ve used today’s 40 AI requests. They come back at midnight.'},allowance:allow(40)})};
+        window.__appUsed=(window.__appUsed||0)+1;appA=allow(window.__appUsed);}
       // Google's "high demand" answer, for one model
       // a model whose daily allowance is used up
       if(window.__usedUpModel&&String(u).includes('/models/'+window.__usedUpModel+':'))return{ok:false,status:429,
@@ -68,6 +77,8 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
   });
   await p.goto('file://'+path.join(__dirname,'..','www','index.html'));
   await p.waitForTimeout(1500);
+  // the Google Play build (STORE=play): its own AI instead of Gemini, and Pro (free during early access)
+  const PLAY=await p.evaluate(()=>window.LMNative.store==='play');
 
   const W=ms=>p.waitForTimeout(ms||300);
   // emoji show without their colour marker (U+FE0F) on screen, so compare without it
@@ -421,13 +432,14 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     if(mw[0]!=='Made with ♥ in India'||mw[1]!=='https://madewithloveinindia.org'||mw[2]!=='rgb(244, 63, 94)')throw new Error('Made in India badge off: '+mw);
     await click('.x-item','About & updates');await expect('Yash Gumaste');await expect('Powered by');
     await p.click('[aria-label="Back to settings"]');await W(300);
-    // switching to the free AI keeps the Claude key (it's stored on its own) and says so
-    await click('.x-item','AI');await W(300);await click('.x-seg button','Free (Gemini)');await W(300);
+    // switching to the free AI (Play: the app's AI) keeps the Claude key (it's stored on its own) and says so
+    const FREE=PLAY?'The app’s AI':'Free (Gemini)',OWN=PLAY?'My Claude key':'Claude';
+    await click('.x-item','AI');await W(300);await click('.x-seg button',FREE);await W(300);
     await expect('Works without AI');await expect('Meal calories & macros');
-    if(!(await p.$('[data-claude-kept]')))throw new Error('the Gemini page should say the Claude key is still saved');
-    if(await p.evaluate(()=>localStorage.getItem('kv:anthropic_key'))!=='sk-ant-test')throw new Error('switching to Gemini wiped the Claude key');
-    await click('.x-seg button','Claude');await W(300);await expect('Claude key added');
-    await click('.x-seg button','Free (Gemini)');await W(200);
+    if(!(await p.$('[data-claude-kept]')))throw new Error('the free AI page should say the Claude key is still saved');
+    if(await p.evaluate(()=>localStorage.getItem('kv:anthropic_key'))!=='sk-ant-test')throw new Error('switching to the free AI wiped the Claude key');
+    await click('.x-seg button',OWN);await W(300);await expect('Claude key added');
+    await click('.x-seg button',FREE);await W(200);
     // health data for the coach: off → asking the coach asks first; Allow → it goes ahead
     await click('[data-ai-share] .x-seg button','Not allowed');await W(200);
     await p.click('[aria-label="Back to settings"]');await W(300);
@@ -531,6 +543,7 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     await p.evaluate(()=>{window.__slowAI=false;});await W(1500);await expect('Protein was low at lunch.');
     await p.click('[aria-label="Back"]');await W(600);await expect('Breakfast');});
   await step('Busy free AI: waits, then the lighter model',async()=>{
+    if(PLAY)return;   // Gemini: the GitHub version only
     await p.evaluate(()=>{window.__busyModel='gemini-flash-latest';window.__aiCalls=[];window.__lmLogOpen('coach');});await W(800);
     await p.click('[aria-label="Get a fresh review"]');await p.waitForTimeout(7500);
     const c=await p.evaluate(()=>window.__aiCalls);await p.evaluate(()=>{window.__busyModel=null;});
@@ -538,19 +551,59 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     if(await p.evaluate(()=>/Couldn’t get the coach/.test(document.body.innerText)))throw new Error('the review should have come through');
     await p.click('.dock-pill.bar [aria-label=Back]');await W();});
   await step('Free AI used up for the day: the coach switches to the lighter model',async()=>{
+    if(PLAY)return;   // Gemini: the GitHub version only
     await p.evaluate(()=>{window.__usedUpModel='gemini-flash-latest';window.__aiCalls=[];window.__lmLogOpen('coach');});await W(800);
     await p.click('[aria-label="Get a fresh review"]');await p.waitForTimeout(3000);
     const c=await p.evaluate(()=>window.__aiCalls);await p.evaluate(()=>{window.__usedUpModel=null;});
     if(c.filter(u=>/gemini-flash-latest/.test(u)).length!==1||!c.some(u=>/flash-lite/.test(u)))throw new Error('calls: '+c.join(' | '));
     if(await p.evaluate(()=>/Couldn’t get the coach|used up its allowance/.test(document.body.innerText)))throw new Error('the review should have come through');
     await p.click('.dock-pill.bar [aria-label=Back]');await W();});
-  await step('Free AI used by default',async()=>{const c=await p.evaluate(()=>window.__aiCalls);if(!c.some(u=>/generativelanguage/.test(u)))throw new Error('AI did not go to Gemini: '+c.join(','));});
+  await step('Free AI used by default',async()=>{const c=await p.evaluate(()=>window.__aiCalls);
+    // (Play: the app's own AI; only the step that picks "your own key" goes straight to Anthropic)
+    if(PLAY){if(c.some(u=>/generativelanguage/.test(u))||!c.some(u=>/ai\.test/.test(u)))throw new Error('the Play version should use its own AI: '+c.join(','));return;}
+    if(!c.some(u=>/generativelanguage/.test(u)))throw new Error('AI did not go to Gemini: '+c.join(','));});
+  await step('The app’s AI (Play): App Check token, install id, a tier not a model; Pro, free for now',async()=>{
+    if(!PLAY){   // the GitHub version has no Pro
+      await tab(4);await p.click('[aria-label="Back to settings"]').catch(()=>{});await W(300);
+      if(await p.$('[data-pro-banner]')||await p.$('[data-pro-chip]'))throw new Error('the GitHub version shows Pro');return;}
+    const rq=await p.evaluate(()=>(window.__appReqs||[]).filter(r=>r.b.op==='ask'));
+    if(!rq.length)throw new Error('no requests to the app’s AI');
+    const r=rq[rq.length-1];
+    if(r.h['x-firebase-appcheck']!=='test-app-check-token'||!/^[A-Za-z0-9-]{8,64}$/.test(r.h['x-install-id']||''))throw new Error('headers: '+JSON.stringify(r.h));
+    if(r.b.body.model||!['fast','smart'].includes(r.b.tier))throw new Error('the app should send a tier and no model: '+JSON.stringify(r.b).slice(0,200));
+    if(new Set(rq.map(x=>x.h['x-install-id'])).size!==1)throw new Error('the install id should stay the same');
+    // Settings: the Pro banner, the Pro page with today's allowance and the early-access note
+    await tab(4);await p.click('[aria-label="Back to settings"]').catch(()=>{});await W(300);
+    if(!(await p.$('[data-pro-banner]')))throw new Error('no Pro banner in Settings');
+    await p.click('[data-pro-banner]');await W(600);
+    await expect('Fitness Tracker Pro');await expect('Free during early access');await expect('What’s in Pro');await expect('Always free, Pro or not');
+    await expect('There’s nothing to buy');await expect('bought through Google Play');
+    if(!(await p.$('[data-allowance]')))throw new Error('no allowance on the Pro page');
+    await expect('of 40 AI requests left');
+    await p.click('[aria-label="Back to settings"]');await W(300);
+    await click('.x-item','AI');await W(500);
+    if(!(await p.$('[data-app-ai]')))throw new Error('Settings → AI should show the app’s AI');
+    await expect('Claude by Anthropic');if(!(await p.$('[data-app-ai] [data-pro-chip]')))throw new Error('no Pro chip on the app’s AI');
+    await p.click('[aria-label="Back to settings"]');await W(300);
+    // allowance used up: the sheet says when it comes back, and the error doesn't blame a key
+    await p.evaluate(()=>{window.__appLimit=true;window.__lmLogOpen('coach');});await W(800);
+    await p.click('[aria-label="Get a fresh review"]');await W(1500);
+    if(!(await p.$('[data-ai-limit]')))throw new Error('no allowance-used-up sheet');
+    await expect('That’s today’s AI used');await expect('come back at midnight');
+    await p.evaluate(()=>{window.__appLimit=false;});await close();
+    for(let i=errors.length-1;i>=0;i--)if(/used today’s 40 AI requests/.test(errors[i]))errors.splice(i,1);   // the coach logs the refusal: expected here
+    await p.click('.dock-pill.bar [aria-label=Back]').catch(()=>{});await W();
+    // Home: the Pro banner, until it's closed
+    await tab(0);await W(300);
+    if(!(await p.$('[data-pro-home]')))throw new Error('no Pro banner on Home');
+    await p.click('[data-pro-home] [aria-label=Hide]');await W(300);
+    if(await p.$('[data-pro-home]'))throw new Error('the Home Pro banner should go once closed');});
   await step('Colour picker',async()=>{await tab(4);await click('.x-item','Look & feel');await expect('Cloth-like scrolling');await expect('Springiness');await click('.x-btn','Make your own colour');for(const m of ['RGB','HSV','Hex'])await click('.x-seg button',m);await close();});
   await step('Update check',async()=>{await p.evaluate(()=>{window.LMNative.installSource=async()=>({installedAt:Date.parse('2026-11-01T10:00:00+05:30'),updatedAt:Date.parse('2026-11-09T01:58:00+05:30'),
       installer:'com.google.android.packageinstaller',initiator:'dev.imranr.obtainium',initiatorName:'Obtainium'});});
     await tab(4);await p.click('[aria-label="Back to settings"]').catch(()=>{});await W();await click('.x-item','About & updates');
     // the Google Play build has no updater of its own: Play updates it
-    if(await p.evaluate(()=>window.LMNative.store==='play')){await expect('Updates come from Google Play');if(await p.evaluate(()=>[...document.querySelectorAll('button')].some(b=>/Check for updates/.test(b.textContent))))throw new Error('the Play build must not have its own updater');
+    if(await p.evaluate(()=>window.LMNative.store==='play')){await expect('Updates come from Google Play');if(await p.evaluate(()=>[...document.querySelectorAll('button.x-btn')].some(b=>/Check for updates/.test(b.textContent))))throw new Error('the Play build must not have its own updater');
       await p.click('[aria-label="Back to settings"]');await W();return;}
     await click('.x-btn','Check for updates');await W(500);
     await expect('Last updated:');await expect('Obtainium (dev.imranr.obtainium)');await expect('Android’s installer');
@@ -678,11 +731,12 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
       window.fetch=async(u,o)=>{u=String(u);const body=o&&o.body?String(o.body):'';
         if(/nominatim/.test(u)){window.__geoN++;const k=window.__geoN;return{ok:true,status:200,json:async()=>[{lat:String(19.20+k*0.01),lon:String(72.97+k*0.005)}]};}
         if(/routing\.openstreetmap/.test(u))return{ok:true,status:200,json:async()=>({routes:[{distance:21300,geometry:{coordinates:[[72.975,19.21],[72.978,19.215],[72.98,19.22],[72.985,19.23]]}}]})};
-        if(/Look up this running event/.test(body)){window.__raceSearch=/google_search/.test(body);
+        if(/Look up this running event/.test(body)){window.__raceSearch=/google_search|web_search/.test(body);
           const t=JSON.stringify({found:true,name:'Thane Lakes Half Marathon 2026',date:'2026-11-10',city:'Thane',place:'Upvan Lake, Thane',
             events:[{label:'Half Marathon',km:21.1,start:'05:45',cutoff_min:210},{label:'10K Run',km:10,start:'06:30',cutoff_min:null}],
             course:'Starts at Upvan Lake, out along Pokhran Road 2 and back.',landmarks:['Upvan Lake','Pokhran Road 2','Hiranandani Estate'],url:'https://example.com/race',note:null});
-          return{ok:true,status:200,clone(){return this;},text:async()=>t,json:async()=>({candidates:[{content:{parts:[{text:t}]}}],usageMetadata:{promptTokenCount:10,candidatesTokenCount:10}})};}
+          return{ok:true,status:200,clone(){return this;},text:async()=>t,json:async()=>(/generativelanguage/.test(u)?{candidates:[{content:{parts:[{text:t}]}}],usageMetadata:{promptTokenCount:10,candidatesTokenCount:10}}
+            :{content:[{type:'text',text:t}],usage:{input_tokens:10,output_tokens:10}})};}
         return f0(u,o);};});
     await p.evaluate(()=>{window.__planned=null;window.LMNative.planLogs=async items=>{window.__planned=items;return{ok:true,count:items.length,next:items[0]||null};};});
     await tab(4);await p.click('[aria-label="Back to settings"]').catch(()=>{});await W();await click('.x-item','Profile');await W(400);

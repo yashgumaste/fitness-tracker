@@ -1,1 +1,7 @@
-{ "indexes": [], "fieldOverrides": [] }
+{
+  "indexes": [],
+  "fieldOverrides": [
+    { "collectionGroup": "usage", "fieldPath": "expireAt", "ttl": true, "indexes": [] },
+    { "collectionGroup": "phones", "fieldPath": "expireAt", "ttl": true, "indexes": [] }
+  ]
+}

@@ -11,8 +11,18 @@ The app side is done; what's left is in Play Console. Answers to paste are below
     forbids apps updating themselves from elsewhere, and scans bundles for it);
   - has no `USE_EXACT_ALARM` (Play allows it only for alarm-clock and calendar apps); reminders use
     `SCHEDULE_EXACT_ALARM` when allowed, and otherwise come within a few minutes;
-  - has **no built-in AI key**: people add their own free Gemini key (or Claude) in the setup or Settings → AI.
+  - has **no built-in AI key** and no Gemini: the AI comes from **the app's own AI server** (`server/`, Claude, see
+    below), or from the person's own Claude key if they choose it in Settings → AI.
   - says "Updates come from Google Play" in About; Share the app links to the Play listing.
+- **The app's own AI** (Play build only): a Cloud Function on Firebase (Mumbai) passes the app's AI requests to Claude.
+  Only the genuine app from Play gets through (App Check with Play Integrity, `native/AiServerPlugin.kt`); each phone
+  has a daily allowance (40), there's a ceiling for everyone, and the Claude key sits in Secret Manager in a Claude
+  workspace with its own spend limit. Nothing the person sends is stored, only counts (deleted after 30 days).
+  See `server/README.md`.
+- **Pro, free during early access** (Play build only): the AI features are labelled Pro, with a Pro page (Settings →
+  Pro), a banner on Home and in Settings, Pro chips on the AI features, today's allowance, and a sheet when it's used
+  up. Nothing is sold yet: no Play Billing, no prices. The server already has the hooks for Pro (`freeForAll`,
+  `isPro`, `x-pro-token`) for when it's paid.
 - **Health data and the AI: asks first.** The coach, meal suggestions and prescription reading send health data
   (including steps from Health Connect) to the AI only after the person taps *Allow* (setup, or the first time).
   Switch in Settings → AI. Meal reading (just the typed text) works either way. Health Connect's policy forbids
@@ -33,7 +43,7 @@ The app side is done; what's left is in Play Console. Answers to paste are below
 | Sun ~11:30 | Create the app, store listing, App content forms (answers below) | 2 to 3 h |
 | Sun ~14:30 | **App signing: use our own key** (below), run *Build for Google Play*, upload the `.aab` to **Closed testing**, add testers | 45 min |
 | Sun–Mon | Google reviews the closed test (often a day or two) | wait |
-| +14 days | **At least 12 testers opted in for 14 days in a row** (rule for new personal accounts) | 14 days |
+| +14 days | **At least 12 testers opted in for 14 days in a row** (rule for new personal accounts; the 14 days only count while 12 or more are opted in) | 14 days |
 | ~20 Dec | Apply for production (questions below) | 20 min |
 | ~20–27 Dec | Google's review ("usually 7 days or less") | wait |
 | **~late Dec** | **Live on Play** | |
@@ -41,13 +51,17 @@ The app side is done; what's left is in Play Console. Answers to paste are below
 The long poles are ID verification and the 14-day test. Starting the account earlier (even Saturday) only helps.
 
 ## Have ready before Sunday
-- [ ] 12 or more testers' **Gmail addresses** (the Google accounts they use on Play). More than 12 is safer: anyone
-      who opts out restarts nothing for the others, but the count must stay at 12+.
+- [ ] 12 or more testers' **Gmail addresses** (the Google accounts they use on Play), not counting you. More than 12 is
+      safer: the count must stay at 12+ for the whole 14 days. Closed testing works with fewer (you and 3 can use it
+      from day one), but production can't be applied for until 12 have been in for 14 days. Where to find them:
+      family, friends, colleagues; tester-swap groups (Reddit r/AndroidClosedTesting, r/TestersCommunity). Avoid paid
+      tester services: Google asks how testers used the app, and inactive testers can get the application turned down.
+      An organization account has no tester rule, but needs a registered business and a D-U-N-S number.
 - [ ] A **support email** for the listing (it's shown publicly).
 - [ ] Government ID for verification; a card for the $25.
 - [ ] Phone screenshots (at least 2; ideally 4 to 8) and a 1024×500 feature graphic. I can make these.
 - [ ] Testers who use the GitHub version now: when Play is ready they install from Play over it (same key, data kept).
-- [ ] Decide: **AI at launch = people's own key only** (simplest; Pro with Firebase comes later), or wait for Pro.
+- [x] Decided: **all AI features in the Play version**, from the app's own AI server; Pro free during early access.
 
 ## App signing: use our own key (decide before the first upload; it can't be undone)
 Play re-signs every app. By default it makes a new key, and then the Play app and the GitHub app are **different apps
@@ -56,11 +70,50 @@ install from Play, and the other way round. Instead, give Play **our existing re
 secrets), so both are the same app and testers can move from GitHub to Play keeping their data:
 - When creating the first release: *App integrity → App signing → Choose signing key → Use a different key →
   Export and upload a key from Java keystore*. Play shows an encryption key and the PEPK tool.
-- The keystore is only in the repository secrets: paste Play's encryption key to Claude, and a one-off workflow makes the
-  encrypted file (`pepk` output) to upload. Then upload the `.aab` as usual.
+- The keystore is only in the repository secrets: Actions → **Play signing key** → Run workflow → paste the `.pem`
+  file's text. Download the `play-signing-key` artifact, unzip it once, and upload the `encrypted-key.zip` inside.
+  The run page also lists the key's SHA-1 and SHA-256 (for Firebase). Then upload the `.aab` as usual.
 - Same key also helps with Android's developer verification (sideloaded apps must come from verified developers:
   Indonesia, Singapore, Thailand from Sept 2026, everywhere in 2027): the GitHub build is then plainly the same
   registered app.
+
+## Setup, step by step (Play, Claude, Firebase, GitHub)
+**1. Play Console** (start first: ID verification takes time)
+1. play.google.com/console → sign up as **Yourself** (personal), pay $25, verify phone and email, upload ID.
+2. **Create app**: Fitness Tracker, App, Free, tick the declarations.
+3. **Store listing** and **App content**: the answers are below.
+4. **App signing** on the first release: *Use a different key → Export and upload a key from Java keystore*, then the
+   **Play signing key** workflow (above).
+5. Release: run **Build for Google Play** (after the Firebase steps, so the AI works), upload the `.aab` to
+   **Closed testing**, add testers in Closed testing → Testers **and** Settings → License testing.
+6. Test and release → App integrity → **Play Integrity API** → **Link Cloud project** → the Firebase project.
+
+**2. Claude** (platform.claude.com)
+1. Settings → Workspaces → **Create workspace** "Fitness Tracker app"; set its **monthly spend limit** ($20 to start).
+2. API keys → **Create key** in that workspace. It goes only into Secret Manager (below): never in the app, GitHub or chat.
+
+**3. Firebase** (console.firebase.google.com)
+1. **Create a project** (Analytics off).
+2. **Upgrade to Blaze** (pay as you go); Google Cloud → Billing → **Budgets & alerts**: ₹500/month with email alerts.
+   Expected Google cost: about ₹0 (free tier); the AI cost is on Claude.
+3. Project settings → **Add app → Android**: `com.yashgumaste.fitnesstracker` → download **google-services.json**.
+4. **Firestore Database** → Create → Standard edition → **asia-south1 (Mumbai)** → Production mode.
+5. console.cloud.google.com, same project:
+   - **Secret Manager** → Enable → Create secret `CLAUDE_KEY` = the Claude key.
+   - APIs & Services → Library → **Google Play Integrity API** → Enable.
+   - IAM & Admin → **Service accounts** → Create `github-deploy` with **Editor, Cloud Functions Admin, Cloud Run Admin,
+     Secret Manager Admin, Service Account User** → Keys → Add key → JSON.
+6. After app signing: Play Console → App integrity → App signing → copy the app signing key's **SHA-256** →
+   Firebase → Project settings → the Android app → **Add fingerprint**; Firebase → **App Check** → the Android app →
+   **Play Integrity** → paste the SHA-256 → Save. (Don't press Enforce: the server checks App Check itself.)
+
+**4. GitHub** → Settings → Secrets and variables → Actions:
+- `FIREBASE_ANDROID_CONFIG`: the whole google-services.json (the Play build reads Firebase's settings from it).
+- `FIREBASE_DEPLOY_KEY`: the whole service-account JSON. The **AI server** workflow then deploys `server/` by itself
+  and checks it's live. Delete both downloaded files afterwards.
+
+**Settings that need no redeploy** (Firestore → `config/ai`): daily allowance, the ceiling for everyone, pausing the
+AI, and later Pro. See `server/README.md`.
 
 ## Play Console answers
 
@@ -69,16 +122,17 @@ secrets), so both are the same app and testers can move from GitHub to Play keep
 - **Short description (80 max):** Track food, steps, walks, water, sleep and BP, with an AI coach. Made in India.
 - **Full description** must include, word for word: *"Fitness Tracker is not a medical device and does not diagnose,
   treat, cure, or prevent any medical condition. Ask your doctor or another healthcare professional for medical
-  advice."* Also say: step counts come from Health Connect; walk tracking needs GPS; AI features need your own free
-  Gemini key or a Claude key.
+  advice."* Also say: step counts come from Health Connect; walk tracking needs GPS; the AI features (meal reading,
+  the coach, prescription reading) use Claude by Anthropic, are part of Pro, and are free during early access, with a
+  daily allowance; AI answers can be wrong.
 - **Category:** Health & Fitness. **Contact:** the support email. **Privacy policy URL:**
   https://github.com/yashgumaste/fitness-tracker/blob/main/PRIVACY.md
 
 ### App content
 - **Privacy policy:** the URL above.
 - **Ads:** No ads.
-- **App access:** All features work without an account. The AI needs a key: give the reviewer a Gemini key with a
-  small quota in the instructions (make one just for this and delete it after review).
+- **App access:** All features are available without special access: no account, no key, nothing to buy (the AI
+  comes from the app's own server, free during early access).
 - **Content rating:** fill the questionnaire honestly (no violence, no gambling, no user-to-user chat, no sharing
   location with others).
 - **Target audience:** 18 and over.
@@ -100,13 +154,20 @@ secrets), so both are the same app and testers can move from GitHub to Play keep
     walk, the notification shows, tap **Finish**.
   - *Health* (live step count): health data sync, a step counter. Video: turn **Live step count** on in the setup
     (or **Live widgets** in Settings → Health Connect), the notification shows today's steps, turn it off.
-- **Data safety** (data sent off the phone goes to the AI service the person picks, which processes it for them, so
-  it's *collected*, not *shared*; Health Connect and the person's own Drive aren't the developer collecting it):
-  - Collected, optional, for app functionality: **Health info, Fitness info** (to the AI, with consent);
-    **Photos, Files and docs** (prescriptions the person chooses to have read).
+- **Data safety** (AI requests go through the app's server to Anthropic, which process them for us as service
+  providers, so it's *collected*, not *shared*; Health Connect and the person's own Drive aren't the developer
+  collecting it):
+  - Collected, optional (the person chooses to use the AI), for **app functionality**, not processed ephemerally
+    (Anthropic keeps API requests for a while under its policy):
+    **Health info, Fitness info** (the coach, with consent); **Photos, Files and docs** (prescriptions the person
+    chooses to have read); **App activity → Other user-generated content** (the meals typed for the AI to read).
+  - Collected, for **app functionality and fraud prevention/security**: **Device or other IDs** (the random install
+    ID for the daily allowance, and the Play Integrity check).
   - Not collected: name, email, location (routes stay on the phone), contacts, financial info.
-  - Encrypted in transit: Yes. Users can delete their data: Yes (Delete all my data; uninstalling).
+  - Encrypted in transit: Yes. Users can delete their data: Yes (Delete all my data; uninstalling; the server's counts
+    are deleted after 30 days).
   - No data sold, no ads.
+- **In-app purchases:** none yet (Pro is free during early access).
 
 ### Apply for production (after 14 days)
 - **About your closed test:** how you found testers (friends, family, colleagues), how they used it daily, what they
@@ -125,4 +186,7 @@ secrets), so both are the same app and testers can move from GitHub to Play keep
 ## After launch
 - Nightly builds keep going; a GitHub release per version with notes (linking to Play), and the App Bundle uploaded
   to Play's testing track automatically, to promote with one tap.
-- Pro: Firebase AI Logic with App Check, plus Play Billing (see the AI and Pro notes in the chat of 4 Dec 2026).
+- Pro, when it's paid: Play Billing in the app (a native plugin), the purchase token sent to the server
+  (`x-pro-token`), checked there with the Play Developer API (`isPro` in `server/functions/handler.js`), Play's
+  real-time notifications for renewals; then `freeForAll: false` in `config/ai`. Update this guide (in-app purchases,
+  Data safety: purchase history), PRIVACY.md, and tell people in the app well before.
