@@ -1,75 +1,80 @@
 {
-  "unreleased": [
-    {
-      "icon": "rocket_launch",
-      "title": "A shorter setup",
-      "sub": "The basics, then a quick tour",
-      "where": "settings:app",
-      "img": "docs/whatsnew/tour.png",
-      "text": "Setup now asks only the basics: your name, age, height and weight, your goal, any health conditions, and Health Connect. Age and height are typed straight in, and feet and inches stay exactly as you type them. Body-fat measurements, your own targets, water reminders and the AI’s use of your health data come up later, when they matter. At the end, a short tour shows where everything is. Take it again any time from Settings → About & updates."
-    },
-    {
-      "icon": "self_improvement",
-      "title": "Gentle workouts",
-      "sub": "For 50 and over, or with a heart or joint condition",
-      "where": "fitness",
-      "img": "docs/whatsnew/gentle.png",
-      "text": "A gentler workout plan: walking, chair and wall exercises, balance and stretches. No planks, sprints or heavy weights. Building muscle starts with body weight, then a resistance band, and light weights only after a couple of months. It’s chosen by your age and health conditions; change it in Settings → Profile → Workout plan. The coach follows the same plan."
-    },
-    {
-      "icon": "bar_chart",
-      "title": "Food by week and month",
-      "sub": "Food → History, like Steps",
-      "where": "diet",
-      "img": "docs/whatsnew/food-week.png",
-      "text": "Food → History now opens on the week: calories and protein for each day against your targets, with your averages, days on target and where your calories came from. Switch to Month, or to Every day for the full list. Tap a day to see its numbers and its meals."
-    },
-    {
-      "icon": "description",
-      "title": "Report for your doctor",
-      "sub": "Print it or save it as a PDF",
-      "where": "settings:doctor",
-      "img": "docs/whatsnew/doctor-report.png",
-      "text": "Settings → Health & doctor → Report for your doctor. Pick the last 7, 14 or 30 days, or your own dates, and get a page with every day’s calories eaten and burned, protein, carbs, fat, water, steps, walks, workouts, sleep and how you felt, plus averages. Print it, or save it as a PDF to send to your doctor. You can add each meal too."
-    },
-    {
-      "icon": "touch_app",
-      "title": "Know what to tap",
-      "sub": "Before Android asks for a permission",
-      "where": "settings:health",
-      "img": "docs/whatsnew/what-to-tap.png",
-      "text": "Before Android asks for anything (Health Connect, notifications, location for walks, physical activity, or Google sign-in for Drive backups), a page says what it’s for and exactly what to tap on the screen that comes next."
-    },
-    {
-      "icon": "directions_walk",
-      "title": "Steps from other apps",
-      "sub": "See where today’s steps come from",
-      "where": "settings:health",
-      "text": "Settings → Health Connect shows which apps today’s steps came from, and how to let Google Fit, Samsung Health, Mi Fitness or a watch share theirs if steps are missing, with a button that opens Health Connect. Sync now tells you how many steps it found."
-    },
-    {
-      "icon": "schedule",
-      "title": "AM or PM, worked out",
-      "sub": "Lunch at 1 means 1 PM",
-      "where": "diet",
-      "text": "Picking a time fills in AM or PM to suit what you’re logging: lunch at 1 is 1 PM, bedtime at 11 is 11 PM, waking at 6 is 6 AM. A note says so, and you can tap AM or PM to change it. A meal logged late now starts at its usual time instead of “now”."
-    },
-    {
-      "icon": "save",
-      "title": "Save at the top",
-      "sub": "Never hidden behind the keyboard",
-      "where": "home",
-      "text": "Wherever you type (meals, weight, steps, BP and sugar, walks, measurements), Save now sits at the top next to the title, so the keyboard can’t hide it. “Log it” is now Save. Hints inside text boxes are lighter, so they never look already filled in, and the box you need has the cursor ready."
-    },
-    {
-      "icon": "fit_screen",
-      "title": "Fits every screen",
-      "sub": "No more sliding sideways",
-      "where": "home",
-      "text": "On phones with a bigger display size or font, the page could slide sideways. The bottom bar now shrinks to fit narrow screens, and the app’s text grows with your phone’s font setting only as far as the screen allows. A feeling logged for several times of the day no longer squeezes its name in the timeline."
-    }
-  ],
+  "unreleased": [],
   "releases": [
+    {
+      "version": "1.101",
+      "date": "2026-12-08",
+      "items": [
+        {
+          "icon": "rocket_launch",
+          "title": "A shorter setup",
+          "sub": "The basics, then a quick tour",
+          "where": "settings:app",
+          "img": "docs/whatsnew/tour.png",
+          "text": "Setup now asks only the basics: your name, age, height and weight, your goal, any health conditions, and Health Connect. Age and height are typed straight in, and feet and inches stay exactly as you type them. Body-fat measurements, your own targets, water reminders and the AI’s use of your health data come up later, when they matter. At the end, a short tour shows where everything is. Take it again any time from Settings → About & updates."
+        },
+        {
+          "icon": "self_improvement",
+          "title": "Gentle workouts",
+          "sub": "For 50 and over, or with a heart or joint condition",
+          "where": "fitness",
+          "img": "docs/whatsnew/gentle.png",
+          "text": "A gentler workout plan: walking, chair and wall exercises, balance and stretches. No planks, sprints or heavy weights. Building muscle starts with body weight, then a resistance band, and light weights only after a couple of months. It’s chosen by your age and health conditions; change it in Settings → Profile → Workout plan. The coach follows the same plan."
+        },
+        {
+          "icon": "bar_chart",
+          "title": "Food by week and month",
+          "sub": "Food → History, like Steps",
+          "where": "diet",
+          "img": "docs/whatsnew/food-week.png",
+          "text": "Food → History now opens on the week: calories and protein for each day against your targets, with your averages, days on target and where your calories came from. Switch to Month, or to Every day for the full list. Tap a day to see its numbers and its meals."
+        },
+        {
+          "icon": "description",
+          "title": "Report for your doctor",
+          "sub": "Print it or save it as a PDF",
+          "where": "settings:doctor",
+          "img": "docs/whatsnew/doctor-report.png",
+          "text": "Settings → Health & doctor → Report for your doctor. Pick the last 7, 14 or 30 days, or your own dates, and get a page with every day’s calories eaten and burned, protein, carbs, fat, water, steps, walks, workouts, sleep and how you felt, plus averages. Print it, or save it as a PDF to send to your doctor. You can add each meal too."
+        },
+        {
+          "icon": "touch_app",
+          "title": "Know what to tap",
+          "sub": "Before Android asks for a permission",
+          "where": "settings:health",
+          "img": "docs/whatsnew/what-to-tap.png",
+          "text": "Before Android asks for anything (Health Connect, notifications, location for walks, physical activity, or Google sign-in for Drive backups), a page says what it’s for and exactly what to tap on the screen that comes next."
+        },
+        {
+          "icon": "directions_walk",
+          "title": "Steps from other apps",
+          "sub": "See where today’s steps come from",
+          "where": "settings:health",
+          "text": "Settings → Health Connect shows which apps today’s steps came from, and how to let Google Fit, Samsung Health, Mi Fitness or a watch share theirs if steps are missing, with a button that opens Health Connect. Sync now tells you how many steps it found."
+        },
+        {
+          "icon": "schedule",
+          "title": "AM or PM, worked out",
+          "sub": "Lunch at 1 means 1 PM",
+          "where": "diet",
+          "text": "Picking a time fills in AM or PM to suit what you’re logging: lunch at 1 is 1 PM, bedtime at 11 is 11 PM, waking at 6 is 6 AM. A note says so, and you can tap AM or PM to change it. A meal logged late now starts at its usual time instead of “now”."
+        },
+        {
+          "icon": "save",
+          "title": "Save at the top",
+          "sub": "Never hidden behind the keyboard",
+          "where": "home",
+          "text": "Wherever you type (meals, weight, steps, BP and sugar, walks, measurements), Save now sits at the top next to the title, so the keyboard can’t hide it. “Log it” is now Save. Hints inside text boxes are lighter, so they never look already filled in, and the box you need has the cursor ready."
+        },
+        {
+          "icon": "fit_screen",
+          "title": "Fits every screen",
+          "sub": "No more sliding sideways",
+          "where": "home",
+          "text": "On phones with a bigger display size or font, the page could slide sideways. The bottom bar now shrinks to fit narrow screens, and the app’s text grows with your phone’s font setting only as far as the screen allows. A feeling logged for several times of the day no longer squeezes its name in the timeline."
+        }
+      ]
+    },
     {
       "version": "1.98",
       "date": "2026-12-07",
