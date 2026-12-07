@@ -262,13 +262,24 @@
   const LR=plug('LogReminder');
   const logOpen=k=>{if(!k)return;if(window.__lmLogOpen)window.__lmLogOpen(k);else window.__lmLogOpenQueued=k;};
   if(LR){LR.addListener('open',e=>logOpen(e&&e.kind));LR.takeOpen().then(r=>logOpen(r&&r.kind)).catch(()=>{});}
+  // Before Android asks for a permission, the app shows what it's for and exactly what to tap there
+  // (window.__lmBeforePerm, set by the app; false = "Not now"). Not when Android won't ask (already allowed,
+  // or turned down for good), so nothing nags.
+  async function tellFirst(kinds){const f=window.__lmBeforePerm;if(!f||!kinds.length)return true;try{return await f(kinds);}catch(_){return true;}}
+  const askable=st=>st&&st!=='granted'&&st!=='denied';
+  async function notifOk(){
+    if(!LN)return true;
+    const c=await LN.checkPermissions().catch(()=>({display:'granted'}));
+    if(c.display==='granted')return true;
+    if(askable(c.display)&&!(await tellFirst(['notif'])))return false;
+    const q=await LN.requestPermissions().catch(()=>({display:'denied'}));return q.display==='granted';
+  }
   async function planLogs(items){
     if(!LR)return{ok:false,reason:'web'};
-    if(items.length&&LN){const perm=await LN.checkPermissions().catch(()=>({display:'granted'}));
-      if(perm.display!=='granted'){const q=await LN.requestPermissions();if(q.display!=='granted'){await LR.schedule({items:[]});return{ok:false,reason:'notifications'};}}}
+    if(items.length&&!(await notifOk())){await LR.schedule({items:[]});return{ok:false,reason:'notifications'};}
     await LR.schedule({items});return{ok:true,count:items.length,next:items[0]||null};
   }
-  async function testLog(item){if(!LR)return false;if(LN){const q=await LN.requestPermissions().catch(()=>({display:'granted'}));if(q.display!=='granted')return false;}
+  async function testLog(item){if(!LR)return false;if(!(await notifOk()))return false;
     try{return (await LR.test(item)).ok;}catch(_){return false;}}
   const clearLog=kind=>{if(LR)LR.clear({kind}).catch(()=>{});};
   async function takeLoggedWater(){if(!WR)return[];try{return (await WR.takeLogged()).drinks||[];}catch(_){return[];}}
@@ -282,8 +293,7 @@
       if(mine.length)await LN.cancel({notifications:mine}).catch(()=>{});
     }
     if(!cfg||!cfg.on){if(WR)await WR.cancelAll().catch(()=>{});return{ok:true,count:0};}
-    const perm=await LN.checkPermissions();
-    if(perm.display!=='granted'){const p=await LN.requestPermissions();if(p.display!=='granted')return{ok:false,reason:'denied'};}
+    if(!(await notifOk()))return{ok:false,reason:'denied'};
     const [sh,sm]=cfg.start.split(':').map(Number),[eh,em]=cfg.end.split(':').map(Number),every=Math.max(30,+cfg.every||90);
     const now=Date.now(),gap=every*60000*0.75,out=[];
     for(let d=0;d<3&&out.length<WATER_MAX;d++){
@@ -306,7 +316,7 @@
   }
   async function testNotification(){
     if(!LN)return false;await lnSetup();
-    const p=await LN.requestPermissions();if(p.display!=='granted')return false;
+    if(!(await notifOk()))return false;
     if(WR){try{return (await WR.test()).ok;}catch(_){}}
     await LN.schedule({notifications:[{id:WATER_BASE+999,title:'💧 Drink water',body:'This is how your reminders will look',channelId:'water',
       actionTypeId:'WATER',smallIcon:'ic_stat_water',iconColor:'#4FC3F7',schedule:{at:new Date(Date.now()+3000),allowWhileIdle:true}}]});
@@ -359,6 +369,22 @@
   if(WT)WT.addListener('open',()=>{if(window.__lmWalkOpen)window.__lmWalkOpen();else window.__lmWalkOpenQueued=true;});
   const walk={
     available:()=>!!WT,
+    // before the countdown: everything Android will ask for a walk (notifications, location, physical activity),
+    // said up front on one page with what to tap, then Android's own questions. false = "Not now".
+    async prepare(){
+      if(!WT)return true;
+      const need=[];
+      try{if(LN){const c=await LN.checkPermissions();if(askable(c.display))need.push('notif');}
+        const w=WT.checkPermissions?await WT.checkPermissions().catch(()=>null):null;
+        if(w&&askable(w.location))need.push('location');
+        if(w&&askable(w.activity))need.push('activity');}catch(_){}
+      if(!need.length)return true;
+      if(!(await tellFirst(need)))return false;
+      if(need.includes('notif'))await LN.requestPermissions().catch(()=>{});
+      const rest=need.filter(k=>k!=='notif');
+      if(rest.length&&WT.requestPermissions)await WT.requestPermissions({permissions:rest}).catch(()=>{});
+      return true;
+    },
     async start(kind){
       if(LN){try{const p=await LN.checkPermissions();if(p.display!=='granted')await LN.requestPermissions();}catch(_){}}
       return WT.start({kind:kind||'walk'});
@@ -386,7 +412,8 @@
   async function planMove(cfg){
     if(!Move)return{ok:false,reason:'web'};
     try{
-      if(cfg.on&&LN){const perm=await LN.checkPermissions();if(perm.display!=='granted'){const p=await LN.requestPermissions();if(p.display!=='granted')return{ok:false,reason:'notifications'};}}
+      if(cfg.on&&!(await notifOk()))return{ok:false,reason:'notifications'};
+      if(cfg.on&&Move.checkPermissions){const m=await Move.checkPermissions().catch(()=>null);if(m&&askable(m.activity)&&!(await tellFirst(['activity'])))return{ok:false,reason:'denied'};}
       const r=await Move.configure({on:!!cfg.on,mins:+cfg.mins||60,from:hm(cfg.start),to:hm(cfg.end)});
       return r.on||!cfg.on?{ok:true}:{ok:false,reason:r.reason||'denied'};
     }catch(e){return{ok:false,reason:'error'};}
@@ -497,6 +524,18 @@
     try{await StatusBar.setBackgroundColor({color:light?'#F6FAFA':'#000000'});}catch(_){}
   }
 
+  /* ── Printing (the report for your doctor): Android's print screen, with "Save as PDF" ── */
+  const PR=plug('Printer');
+  const printer={
+    available:()=>!!PR,
+    async print(html,name){
+      if(PR)return PR.print({html,name:name||'Fitness Tracker report'});
+      // in a browser: a hidden frame with the page, and the browser's own print
+      const f=document.createElement('iframe');f.style.cssText='position:fixed;width:0;height:0;border:0;right:0;bottom:0';document.body.appendChild(f);
+      f.srcdoc=html;await new Promise(r=>{f.onload=r;});f.contentWindow.focus();f.contentWindow.print();setTimeout(()=>f.remove(),60000);
+    }
+  };
+
   /* ── Health Connect ── */
   const HCP=plug('HealthConnect');
   const hc={
@@ -507,7 +546,9 @@
     async readStepBuckets(end,days){if(!HCP)return{days:[]};return HCP.readStepBuckets({end,days,minutes:10});},
     async readStepMinutes(date){if(!HCP||!HCP.readStepMinutes)return null;return HCP.readStepMinutes({date});},
     async upsert(records){if(!HCP||!records.length)return{written:0};return HCP.upsert({records});},
-    async remove(type,ids){if(!HCP||!ids.length)return;return HCP.remove({type,ids});}
+    async remove(type,ids){if(!HCP||!ids.length)return;return HCP.remove({type,ids});},
+    async sources(){if(!HCP||!HCP.stepSources)return null;try{return (await HCP.stepSources()).sources||[];}catch(_){return null;}},
+    openSettings(){return HCP&&HCP.openSettings?HCP.openSettings():Promise.reject(new Error('Health Connect works in the Android app'));}
   };
 
   /* ── Home-screen widgets (Steps, Calories burned, Calories eaten, In & out): native, fed by snapshots ── */
@@ -520,7 +561,7 @@
     live:on=>WG&&WG.live?WG.live(on==null?{}:{on}).catch(()=>({on:false})):Promise.resolve({on:false})
   };
 
-  window.LMNative={hc,widgets,provider,setProvider:p=>{try{localStorage.setItem('lm-ai-provider',p);}catch(_){}},hasFreeKey,
+  window.LMNative={hc,widgets,printer,provider,setProvider:p=>{try{localStorage.setItem('lm-ai-provider',p);}catch(_){}},hasFreeKey,
     appAI:{on:IS_PLAY,status:appStatus,allowance},
     setGeminiKey:async k=>{gemKeyCache=k||null;await kv.set('gemini_key',k||null);},hasGeminiKey:async()=>!!(await kv.get('gemini_key')),
 isNative,kv,ask,usage,MODELS,setKey:async k=>{keyCache=k||null;await kv.set('anthropic_key',k||null);},hasKey:async()=>!!(await apiKey()),

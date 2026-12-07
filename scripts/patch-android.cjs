@@ -123,6 +123,7 @@ fs.copyFileSync(path.join(__dirname,'..','native','WaterReminderPlugin.kt'),path
 fs.copyFileSync(path.join(__dirname,'..','native','WalkTrackerPlugin.kt'),path.join(javaDir,'WalkTrackerPlugin.kt'));
 fs.copyFileSync(path.join(__dirname,'..','native','DriveBackupPlugin.kt'),path.join(javaDir,'DriveBackupPlugin.kt'));
 fs.copyFileSync(path.join(__dirname,'..','native','LogReminderPlugin.kt'),path.join(javaDir,'LogReminderPlugin.kt'));
+fs.copyFileSync(path.join(__dirname,'..','native','PrintPlugin.kt'),path.join(javaDir,'PrintPlugin.kt'));
 if(!PLAY)fs.copyFileSync(path.join(__dirname,'..','native','UpdateCheck.kt'),path.join(javaDir,'UpdateCheck.kt'));
 else fs.writeFileSync(path.join(javaDir,'UpdateCheck.kt'),`package com.yashgumaste.fitnesstracker
 
@@ -169,7 +170,14 @@ ${PLAY?'':'        registerPlugin(AppUpdatePlugin.class);\n'}        registerPlu
         registerPlugin(DriveBackupPlugin.class);
         registerPlugin(LogReminderPlugin.class);
         registerPlugin(WidgetPlugin.class);
+        registerPlugin(PrintPlugin.class);
 ${PLAY?'        registerPlugin(AiServerPlugin.class);\n':''}        super.onCreate(savedInstanceState);
+        // Android's font size setting enlarges the app's text too. Up to 15% bigger is kept; more than that
+        // pushed cards and the dock past the edge of the screen, so the page slid sideways.
+        try {
+            float scale = getResources().getConfiguration().fontScale;
+            getBridge().getWebView().getSettings().setTextZoom(Math.round(Math.min(Math.max(scale, 1f), 1.15f) * 100));
+        } catch (Exception e) { }
     }
 }`);
   if(!j.includes('AppIconPlugin'))throw new Error('Could not register AppIconPlugin in MainActivity:\n'+j);

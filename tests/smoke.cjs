@@ -92,20 +92,32 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
 
   await step('First-time setup',async()=>{
     await expect('Hey there');await click('.x-btn','Let’s go');
-    await p.fill('input[placeholder="Your name"]','Tester');await click('.x-card','A woman');await click('.x-btn','Next');
-    await expect('Height and weight');await p.fill('input[placeholder="170"]','165');await p.fill('input[placeholder="75"]','62');await click('.x-btn','Next');
-    await expect('Body fat');await p.fill('input[placeholder="36"]','33');await p.fill('input[placeholder="90"]','78');await p.fill('input[placeholder="100"]','98');
-    await expect('% body fat');await click('.x-btn','Next');
+    await p.fill('input[aria-label="Your name"]','Tester');await click('.x-card','A woman');
+    // age is typed (no "—" with + starting at 30)
+    await p.fill('input[aria-label="Your age in years"]','34');await click('.x-btn','Next');
+    // feet and inches stay as typed (4 ft used to turn into 3 ft 11 in)
+    await expect('Height and weight');await click('.x-seg button','ft');await p.fill('input[aria-label=Feet]','4');await p.fill('input[aria-label=Inches]','11');
+    const fi=await p.evaluate(()=>[...document.querySelectorAll('[data-setup-ftin] input')].map(i=>i.value).join(' '));if(fi!=='4 11')throw new Error('feet and inches changed while typing: '+fi);
+    await click('.x-seg button','cm');await p.fill('input[aria-label="Height in cm"]','165');await p.fill('input[aria-label="Weight in kg"]','62');await click('.x-btn','Next');
     await click('.x-card','Lose fat');await click('.x-btn','Next');
     await expect('Any health conditions?');await click('.x-btn','Next');
-    await expect('daily targets');await click('.x-card','Suggested for you');await click('.x-btn','Next');
-    await expect('Pick your AI');await expect('Works without AI');await click('[data-setup-share] .x-seg button','Allow');await click('.x-btn','Next');
     if(await has('Hook up your phone'))await click('.x-btn','Next');
-    await expect('all set, Tester');await click('.x-btn','Start tracking');await W(500);
-    await expect('Tester');});
+    // no AI key, body fat or targets pages in the setup any more
+    for(const t of ['Pick your AI','Body fat (optional)','Your daily targets'])if(await has(t))throw new Error('setup still shows '+t);
+    await expect('all set, Tester');await expect('kcal');
+    await click('.x-btn','Show me around');await W(500);await expect('your day at a glance');
+    for(let i=0;i<6;i++){await click('.tour .x-btn','Next');}
+    await expect('make it yours');await click('.tour .x-btn','Let’s go');await W(500);
+    if(await p.$('.tour'))throw new Error('the tour should close');
+    await expect('Tester');await W(1200);
+    const g=await p.evaluate(()=>JSON.parse(localStorage.getItem('lm-prefs-v1')||'{}').goals||{});if(!(g.calMin>0&&g.protein>0))throw new Error('targets were not worked out from the answers');});
   await step('Home loads',async()=>{await expect('Fuel');await expect('Timeline');});
   await step('Food today',async()=>{await tab(1);await expect('Breakfast');await expect('Water');});
-  await step('Food history',async()=>{await click('.x-seg button','History');await expect('kcal');
+  await step('Food history',async()=>{await click('.x-seg button','History');
+    // opens on the week (like Steps), with Month and the full list
+    if(!(await p.$('[data-food-period=week]')))throw new Error('food history should open on the week');await expect('Calories a day');await expect('Protein a day');
+    await click('.x-seg button','Month');if(!(await p.$('[data-food-period=month]')))throw new Error('Month view missing');await expect('November 2026');
+    await click('.x-seg button','Every day');await expect('kcal');
     const meals=await p.evaluate(()=>[...document.querySelectorAll('section[aria-label]')].map(x=>x.getAttribute('aria-label')));
     if(!meals.some(m=>['Breakfast','Lunch','Snack','Dinner'].includes(m)))throw new Error('history days should be split by meal; got '+meals.join(', '));
     // log for a past day: the app's own date picker, not the browser's
@@ -262,7 +274,9 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
         list:async()=>[{id:'b1',name:'fitness-backup-1.json',size:'48000',createdTime:new Date().toISOString()}],
         restore:async id=>{window.__drive.push('restore:'+id);return{files:9};}};});
     await tab(4);await p.click('[aria-label="Back to settings"]').catch(()=>{});await W();await click('.x-item','Data & backup');await W();
-    await click('.x-btn','Sign in with Google');await W(600);await expect('tester@gmail.com');await expect('KB');
+    // first, a page says what to tap on Google's sign-in screens
+    await click('.x-btn','Sign in with Google');await W(400);if(!(await p.$('[data-perm-ask=drive]')))throw new Error('no what-to-tap page before Google sign-in');
+    await expect('Pick your');await click('.x-btn','OK, show me');await W(600);await expect('tester@gmail.com');await expect('KB');
     await click('.x-seg button','Weekly');await click('.x-seg button','Wi-Fi or mobile data');
     await click('.x-btn','Restore from Drive');await W(300);await expect('latest');
     const log=await p.evaluate(()=>window.__drive.join(','));if(!/backup/.test(log)||!/schedule:weekly:false/.test(log))throw new Error('drive calls: '+log);
@@ -321,7 +335,10 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     if(!(await p.$('nav.dock-pill')))throw new Error('tabs should be back on Home');});
   await step('Coach plans tomorrow’s reminders',async()=>{
     await p.evaluate(()=>{window.__planned=null;window.LMNative.planLogs=async items=>{window.__planned=items;return{ok:true,count:items.length,next:items[0]||null};};});
-    await tab(0);await p.evaluate(()=>window.__lmLogOpen('coach'));await W(2500);await expect('Reminders for');await expect('2 boiled eggs');
+    await tab(0);await p.evaluate(()=>window.__lmLogOpen('coach'));await W(800);
+    // the setup no longer asks: the first time the coach needs health data, it asks right there
+    await expect('Let the AI use your health data');await click('.x-sheet-foot button','Allow');await W(2500);
+    await expect('Reminders for');await expect('2 boiled eggs');
     const items=await p.evaluate(()=>window.__planned||[]);const tags=items.filter(x=>x.kind==='nudge').map(x=>x.tag);
     for(const t of ['2026-11-10-Breakfast','2026-11-10-Dinner','2026-11-10-walkPM'])if(!tags.includes(t))throw new Error('missing reminder '+t+'; got '+tags.join(', '));
     if(tags.some(t=>/keep/.test(t)))throw new Error('no "keep it going" nudges: '+tags.join(', '));
@@ -490,15 +507,15 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
   await step('Log food with AI',async()=>{await tab(0);await p.evaluate(()=>document.querySelector('.dock-add').click());await W();
     // logged straight away; the macros follow when the AI answers
     await p.evaluate(()=>{window.__slowAI=true;});
-    await click('.x-sheet button','Food');await p.fill('.x-sheet textarea','2 boiled eggs');await click('.x-sheet-head button','Log it');await W(500);
+    await click('.x-sheet button','Food');await p.fill('.x-sheet textarea','2 boiled eggs');await click('.x-sheet-head button','Save');await W(500);
     if(await p.$('.x-sheet textarea'))throw new Error('the sheet should close at once, not wait for the AI');
     await tab(1);await expect('2 boiled eggs');await expect('Working out macros');
     await p.evaluate(()=>{window.__slowAI=false;});await W(1500);await expect('140 kcal');});
   await step('AI reply in words is handled',async()=>{await tab(0);await p.evaluate(()=>document.querySelector('.dock-add').click());await W();
-    await click('.x-sheet button','Food');await p.fill('.x-sheet textarea','1 plate cabbage rice');await click('.x-sheet-head button','Log it');await W(1200);
+    await click('.x-sheet button','Food');await p.fill('.x-sheet textarea','1 plate cabbage rice');await click('.x-sheet-head button','Save');await W(1200);
     await tab(1);await expect('420 kcal');if(!(await p.evaluate(()=>window.__jsonMode)))throw new Error('Gemini was not asked for JSON');});
   await step('Same with Claude',async()=>{await p.evaluate(()=>localStorage.setItem('lm-ai-provider','claude'));await tab(0);await p.evaluate(()=>document.querySelector('.dock-add').click());await W();
-    await click('.x-sheet button','Food');await p.fill('.x-sheet textarea','2 bowls cabbage rice');await click('.x-sheet-head button','Log it');await W(1200);
+    await click('.x-sheet button','Food');await p.fill('.x-sheet textarea','2 bowls cabbage rice');await click('.x-sheet-head button','Save');await W(1200);
     await p.evaluate(()=>localStorage.setItem('lm-ai-provider','gemini'));await tab(1);await expect('2 bowls cabbage rice');
     if(!(await p.evaluate(()=>window.__jsonMode)))throw new Error('Claude was not told to reply in JSON');});
   await step('Water',async()=>{await tab(0);await p.evaluate(()=>document.querySelector('.dock-add').click());await W();await click('.x-sheet button','Water');
@@ -515,8 +532,8 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     await p.evaluate(()=>[...document.querySelectorAll('.x-sheet button')].find(b=>b.innerText.trim()==='AM').click());await W(400);   // PM → AM is earlier, fine; AM → PM later than now isn't
     ftl=await p.evaluate(()=>document.querySelector('.x-sheet-foot').innerText);if(!/8:30\s*AM/i.test(ftl))throw new Error('AM should be allowed, got '+ftl);
     await click('.x-sheet button','30 min ago');await W(200);
-    const ft=await p.evaluate(()=>document.querySelector('.x-sheet-foot').innerText);if(!/Log 250 ml · 8:00\s*PM/i.test(ft))throw new Error('foot should be "Log 250 ml · 8:00 PM", got '+ft);
-    await click('.x-sheet-foot button','Log 250 ml');await W(600);if(await p.$('.x-sheet'))throw new Error('water sheet should close after logging');
+    const ft=await p.evaluate(()=>document.querySelector('.x-sheet-foot').innerText);if(!/Save 250 ml · 8:00\s*PM/i.test(ft))throw new Error('foot should be "Save 250 ml · 8:00 PM", got '+ft);
+    await click('.x-sheet-foot button','Save 250 ml');await W(600);if(await p.$('.x-sheet'))throw new Error('water sheet should close after logging');
     await p.evaluate(()=>document.querySelector('.dock-add').click());await W();await click('.x-sheet button','Water');await W(300);
     {const r=await p.evaluate(()=>[...document.querySelectorAll('.x-sheet [aria-label^="Edit 250 ml"]')].map(e=>e.getAttribute('aria-label')));if(!r.some(t=>/8:00\s*PM/i.test(t)))throw new Error('logged drink should be at 8:00 PM: '+r.join(', '));}
     // edit it: one step more and an hour earlier
@@ -526,12 +543,12 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     if(!/7:30\s*PM/i.test(row))throw new Error('edited drink should be 300 ml at 7:30 PM, got: '+row.replace(/\n/g,' '));
     await close();});
   await step('Walk',async()=>{await tab(0);await p.evaluate(()=>document.querySelector('.dock-add').click());await W();await click('.x-sheet button','Add a walk');
-    await expect('Start + duration');await p.fill('.x-sheet input[inputmode=numeric]','3500');await click('.x-sheet-foot button','Save walk');
+    await expect('Start + duration');await p.fill('.x-sheet input[inputmode=numeric]','3500');await click('[data-sheet-save]','Save');
     if(await p.$('.x-sheet'))throw new Error('walk panel did not close after saving');});
   await step('Sleep',async()=>{await tab(0);await p.evaluate(()=>document.querySelector('.dock-add').click());await W();await click('.x-sheet button','Sleep');
     await click('.x-sheet button','Good');await click('.x-sheet-foot button','Save sleep');});
   await step('Weight',async()=>{await tab(0);await p.evaluate(()=>document.querySelector('.dock-add').click());await W();await click('.x-sheet button','Weight');
-    await p.fill('.x-sheet input','78.4');await click('.x-sheet-foot button','Save');});
+    await p.fill('.x-sheet input','78.4');await click('[data-sheet-save]','Save');});
   await step('Feeling',async()=>{await tab(0);await p.evaluate(()=>document.querySelector('.dock-add').click());await W();await click('.x-sheet button','Feeling');
     await click('.x-sheet .x-chip','Gas');await close();});
   await step('Coach',async()=>{await tab(1);

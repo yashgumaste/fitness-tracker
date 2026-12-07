@@ -18,11 +18,14 @@ import androidx.health.connect.client.records.metadata.Device
 import androidx.health.connect.client.records.metadata.Metadata
 import androidx.health.connect.client.request.AggregateGroupByDurationRequest
 import androidx.health.connect.client.request.AggregateRequest
+import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
 import androidx.health.connect.client.units.Energy
 import androidx.health.connect.client.units.Length
 import androidx.health.connect.client.units.Mass
 import androidx.health.connect.client.units.Volume
+import android.content.Intent
+import android.os.Build
 import com.getcapacitor.JSArray
 import com.getcapacitor.JSObject
 import com.getcapacitor.Plugin
@@ -289,5 +292,41 @@ class HealthConnectPlugin : Plugin() {
             try { client().deleteRecords(k, recordIdsList = emptyList(), clientRecordIdsList = ids); call.resolve() }
             catch (e: Exception) { call.reject(e.message ?: "Could not delete from Health Connect") }
         }
+    }
+
+    /** Which apps today's steps in Health Connect came from, with their (raw) step counts: shows whether, say,
+     *  Google Fit or Samsung Health shares its steps at all. */
+    @PluginMethod
+    fun stepSources(call: PluginCall) {
+        scope.launch {
+            try {
+                val z = ZoneId.systemDefault(); val start = LocalDate.now(z).atStartOfDay(z).toInstant()
+                val by = LinkedHashMap<String, Long>(); var token: String? = null; var pages = 0
+                do {
+                    val res = client().readRecords(ReadRecordsRequest(StepsRecord::class, TimeRangeFilter.between(start, Instant.now()), pageSize = 1000, pageToken = token))
+                    for (r in res.records) { val k = r.metadata.dataOrigin.packageName; by[k] = (by[k] ?: 0L) + r.count }
+                    token = res.pageToken; pages++
+                } while (token != null && pages < 50)
+                val pm = context.packageManager; val out = JSArray()
+                for ((pkg, n) in by.entries.sortedByDescending { it.value }) {
+                    val o = JSObject(); o.put("pkg", pkg); o.put("steps", n)
+                    try { o.put("name", pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()) } catch (e: Exception) { }
+                    out.put(o)
+                }
+                val r = JSObject(); r.put("sources", out); call.resolve(r)
+            } catch (e: Exception) { call.reject(e.message ?: "Could not read step sources") }
+        }
+    }
+
+    /** Opens Health Connect's own settings (apps and their permissions, data sources). */
+    @PluginMethod
+    fun openSettings(call: PluginCall) {
+        val actions = mutableListOf<String>()
+        if (Build.VERSION.SDK_INT >= 34) actions.add("android.health.connect.action.HEALTH_HOME_SETTINGS")
+        actions.add(HealthConnectClient.ACTION_HEALTH_CONNECT_SETTINGS)
+        for (a in actions) {
+            try { activity.startActivity(Intent(a)); call.resolve(); return } catch (e: Exception) { }
+        }
+        call.reject("Couldn't open Health Connect")
     }
 }

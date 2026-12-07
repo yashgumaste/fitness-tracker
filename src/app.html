@@ -95,7 +95,28 @@ button.x-item:active{background:var(--s3);}
 .x-field{width:100%;min-width:0;background:var(--s3);color:var(--fg);border:2px solid transparent;border-radius:18px;padding:12px 14px;font-size:17px;font-weight:600;
   outline:none;font-family:inherit;text-transform:none;letter-spacing:0;}
 .x-field:focus{border-color:var(--pri);background:var(--s1);}
-.x-field::placeholder{color:var(--fg3);font-weight:500;}
+.x-field::placeholder{color:var(--fg3);opacity:.55;font-weight:500;}
+.sheet-save{height:44px;padding:0 18px;font-size:16px;flex:none;}
+.step-help{margin:8px 0 0;padding-left:20px;display:flex;flex-direction:column;gap:6px;font-size:14.5px;line-height:1.45;}
+/* big number boxes (setup): the hint is lighter and smaller than what you type, so it never looks filled in */
+.x-big{font-size:26px;font-weight:850;text-align:center;padding:10px 6px;}
+.x-big::placeholder{font-size:19px;font-weight:600;}
+.setup-bar{position:sticky;bottom:0;z-index:5;display:flex;gap:10px;align-items:center;margin:18px -18px 0;
+  padding:20px 18px calc(env(safe-area-inset-bottom,0px) + 16px);background:linear-gradient(to bottom,transparent,var(--bg) 22px);}
+.setup-more{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 96px);z-index:6;
+  background:var(--fg);color:var(--bg);font-weight:800;box-shadow:0 6px 18px rgba(0,0,0,.22);animation:lm-bob 1.6s var(--spring) infinite;}
+@keyframes lm-bob{0%,100%{translate:0 0}50%{translate:0 4px}}
+.tour{position:fixed;inset:0;z-index:250;background:var(--bg);display:flex;flex-direction:column;gap:18px;overflow-y:auto;
+  padding:calc(env(safe-area-inset-top,0px) + 18px) 20px calc(env(safe-area-inset-bottom,0px) + 22px);touch-action:pan-y;}
+.tour-dot{width:8px;height:8px;border-radius:4px;background:var(--s4);transition:width .35s var(--spring),background .2s}
+.tour-dot.on{width:26px;background:var(--pri)}
+.tour-card{flex:1;display:flex;flex-direction:column;justify-content:center;animation:lm-tour-in .45s var(--spring) both}
+@keyframes lm-tour-in{from{opacity:0;transform:translateX(36px) scale(.96)}to{opacity:1;transform:none}}
+.tour-demo{display:flex;flex-direction:column;align-items:center;gap:12px;padding:8px 0}
+.tour-demo .dock-tab:not(.on),.tour-demo .dock-add:not(.tour-hot){opacity:.45}
+.tour-hot{animation:lm-hot 1.4s ease-in-out infinite}
+@keyframes lm-hot{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--pri) 55%,transparent)}50%{box-shadow:0 0 0 10px color-mix(in srgb,var(--pri) 0%,transparent)}}
+.tour-pill{display:inline-flex;gap:10px;align-items:center;padding:10px 16px;border-radius:999px;background:var(--sky-c);color:var(--on-sky-c);font-weight:800;animation:lm-hot 1.4s ease-in-out infinite}
 textarea.x-field{resize:none;line-height:1.45;}
 .x-grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;}
 .x-grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;}
@@ -144,7 +165,7 @@ textarea.x-field{resize:none;line-height:1.45;}
 .x-tl>button:first-child{border-top-left-radius:24px;border-top-right-radius:24px;}
 .x-tl>button:last-child{border-bottom-left-radius:24px;border-bottom-right-radius:24px;}
 .x-tl>button:active{background:var(--s3);}
-.x-tl .tm{margin-left:auto;align-self:flex-start;padding-top:4px;font-size:12px;font-weight:750;color:var(--fg3);white-space:nowrap;font-variant-numeric:tabular-nums;}
+.x-tl .tm{margin-left:auto;align-self:flex-start;padding-top:4px;font-size:12px;font-weight:750;color:var(--fg3);white-space:nowrap;font-variant-numeric:tabular-nums;max-width:40%;overflow:hidden;text-overflow:ellipsis;}
 
 /* Meal sections */
 .x-meal{background:var(--s1);border-radius:30px;padding:8px;}
@@ -284,6 +305,9 @@ body{
   font-variant-numeric:tabular-nums;
   min-height:100dvh;overflow-x:clip;
 }
+/* nothing may make the page wider than the screen: on Android, anything that sticks out (even the fixed dock)
+   lets the whole page slide sideways */
+html{overflow-x:hidden;}
 /* The page itself scrolls — no inner scroll boxes (they drew black/stale patches on Android WebView) */
 #root{min-height:100dvh;display:flex;flex-direction:column;}
 .lm-scroller{overflow:visible!important;flex:none!important;min-height:auto!important;}
@@ -843,6 +867,9 @@ button.x-item:active{border-radius:14px}
 .dock-add svg{width:30px;height:30px;fill:currentColor;}
 .dock-add.open{border-radius:32px;background:var(--pri);color:var(--on-pri);}
 .dock-add:active{border-radius:32px;}
+/* narrow screens (a bigger "Display size" in Android settings): the island and + shrink so they always fit */
+@media (max-width:372px){.dock{gap:8px}.dock-tab{width:46px;height:46px}.dock-add{width:58px;height:58px;border-radius:22px}.dock-act{min-width:46px;height:46px}}
+@media (max-width:330px){.dock{gap:6px}.dock-pill{padding:5px}.dock-tab{width:41px;height:41px}.dock-tab svg{width:23px;height:23px}.dock-add{width:52px;height:52px;border-radius:20px}}
 
 /* Bottom sheets (Log, details) */
 .sheet-scrim{position:fixed;inset:0;z-index:300;background:rgba(0,0,0,.72);display:flex;align-items:flex-end;justify-content:center;
@@ -1599,11 +1626,62 @@ function raceDayInfo(ds,base){
   return null;
 }
 
+/* ── The gentle plan: for 50 and over, or with a heart condition or joint pain (Settings → Profile → Workout plan).
+   Walking, chair and wall exercises, balance and stretches. No planks, sprints, jumping or heavy weights; building
+   muscle goes body weight → band → light weights over the weeks. Set each render, like RACE. ── */
+let FIT_GENTLE=false,FIT_GOAL='lose',FIT_START=null;
+// the gentle plan's weeks count from your own start (setup, or your first workout), not the original plan's date
+const gentleWeek=ds=>FIT_START&&ds?Math.max(1,Math.floor(daysBetween(FIT_START,ds)/7)+1):1;
+const GENTLE_RULE='- Exercise: they are on the GENTLE plan (age 50+, or a heart or joint condition). Suggest only walking, chair and wall exercises, balance and stretches. Never planks, sprints, jumping, burpees or heavy weights. For building muscle: body weight first, then a resistance band, and light weights (1–3 kg) only after weeks of regular sessions and if their doctor agrees.';
+const fitGentleFor=(level,age,conds)=>level==='gentle'||(level!=='standard'&&(+age>=50||(conds||[]).some(c=>c==='heart'||c==='joints')));
+function gentleDayInfo(ds){
+  return[{type:'g_walk',label:'Easy walk + stretches',icon:'🚶'},{type:'g_strength',label:'Gentle strength',icon:'💪'},
+    {type:'g_walk',label:'Brisk walk',icon:'🚶'},{type:'g_balance',label:'Balance + mobility',icon:'🧘'},
+    {type:'g_strength',label:'Gentle strength',icon:'💪'},{type:'g_walk',label:'Walk + light cardio',icon:'🚶'},
+    {type:'rest',label:'Rest day',icon:'😴'}][getDOW(ds)];
+}
+function gentleWorkout(type,weekNum){
+  const p=weekNum<=4?1:weekNum<=8?2:3,gain=FIT_GOAL==='gain',by=(a,b,c)=>[a,b,c][p-1];
+  const safe='Gentle plan: stop if anything hurts, or you feel dizzy or short of breath. Check with your doctor before you start, especially with a heart or BP condition.';
+  if(type==='g_strength')return{
+    warmup:'5 min marching in place or an easy walk, then arm circles',cooldown:'5 min of gentle stretches for calves, thighs and shoulders. Breathe slowly.',
+    comebackNote:gain?`💪 Building muscle safely: body weight first (weeks 1–4), then a resistance band (weeks 5–8), then light weights only if your doctor is happy. ${safe}`:safe,
+    exercises:[
+      {id:'g_sit',name:'Sit-to-stand from a chair',sets:by(2,3,3),reps:by(8,10,12),unit:'reps',note:'Stand up tall, then sit down slowly. Use the armrests if you need to.'},
+      {id:'g_wallpush',name:'Wall push-up',sets:by(2,3,3),reps:by(8,10,12),unit:'reps',note:'Hands on the wall at shoulder height, body straight. Bring your chest towards the wall, then push back.'},
+      p===1?{id:'g_squeeze',name:'Shoulder blade squeeze',sets:2,reps:10,unit:'reps',note:'Sit tall and squeeze your shoulder blades together for 3 seconds.'}
+        :p===3&&gain?{id:'g_dbrow',name:'Light dumbbell row',sugKg:'1–3',sets:3,reps:10,unit:'reps',note:'One hand on a chair, pull the weight to your hip. Only if your doctor is happy; a band works just as well.'}
+        :{id:'g_bandrow',name:'Band row',sets:by(2,2,3),reps:by(10,10,12),unit:'reps',note:'Loop a resistance band round a door handle or your feet and pull your elbows back. No band? Use a towel.'},
+      {id:'g_heel',name:'Heel raises, holding a chair',sets:by(2,2,3),reps:by(10,12,12),unit:'reps',note:'Rise onto your toes slowly, then lower. Good for calves and balance.'},
+      {id:'g_sideleg',name:'Side leg raise, holding a chair',sets:2,reps:by(8,10,12),unit:'reps each side',note:'Lift the leg out to the side a little, keep your back straight.'},
+      ...(p>=2?[{id:'g_press',name:p===3&&gain?'Overhead press, light dumbbells':'Overhead press with water bottles',...(p===3&&gain?{sugKg:'1–2'}:{}),sets:2,reps:10,unit:'reps',note:'Two 500 ml bottles are plenty. Press up slowly without arching your back.'}]:[]),
+    ]};
+  if(type==='g_balance')return{
+    warmup:'3 min of marching in place, holding a chair if you like',cooldown:'Sit and breathe slowly for a minute',comebackNote:safe,
+    exercises:[
+      {id:'g_oneleg',name:'Stand on one leg, holding a chair',sets:3,reps:by('10 sec','20 sec','30 sec'),unit:'each leg',note:'Hold the chair lightly. When it gets easy, use just one finger.'},
+      {id:'g_heeltoe',name:'Heel-to-toe walk along a wall',sets:2,reps:10,unit:'steps',note:'Put one foot right in front of the other, like walking on a line. Keep a hand near the wall.'},
+      {id:'g_sit2',name:'Sit-to-stand from a chair',sets:2,reps:8,unit:'reps',note:'Slow and steady, both ways.'},
+      {id:'g_ankle',name:'Ankle circles (seated)',sets:1,reps:10,unit:'each way',note:'Helps balance and stiff ankles.'},
+      {id:'g_neck',name:'Shoulder rolls and neck turns',sets:1,reps:10,unit:'reps',note:'Slow and easy, never to the point of pain.'},
+      {id:'g_catcow',name:'Cat-cow (seated or on all fours)',sets:1,reps:8,unit:'reps',note:'Round your back, then gently arch it. Good for a stiff back.'},
+    ]};
+  return{
+    warmup:'2–3 min of easy walking',cooldown:'Calf and thigh stretches against a wall, 20 seconds each',comebackNote:safe,
+    exercises:[
+      {id:'g_walk',name:'Walk',sets:1,reps:by('20 min','25 min','30 min'),unit:'min',note:'At a pace where you can still talk. Two shorter walks are just as good.'},
+      {id:'g_march',name:'Marching in place',sets:2,reps:'1 min',unit:'min',note:'Lift your knees a little, swing your arms. Hold a chair if you like.'},
+      {id:'g_calf',name:'Calf stretch at a wall',sets:2,reps:'20 sec',unit:'each leg',note:'Back leg straight, heel down, lean gently into the wall.'},
+      {id:'g_hams',name:'Seated hamstring stretch',sets:2,reps:'20 sec',unit:'each leg',note:'Sit on the edge of a chair, one leg out straight, lean forward a little.'},
+    ]};
+}
+
 function getDayInfo(ds){
   const base=getDayInfoBase(ds);
   return (RACE&&raceDayInfo(ds,base))||base;
 }
 function getDayInfoBase(ds){
+  if(FIT_GENTLE)return gentleDayInfo(ds);
   if(SCHEDULE[ds])return SCHEDULE[ds];
   const dow=getDOW(ds);
   if(dow===0)return{type:'full_core',  label:'Full Body + Core',     icon:'🔥'};
@@ -1619,6 +1697,7 @@ function getDayInfoBase(ds){
 // Called for today's date with today's logged macros.
 // Returns the effective workout type to use (may differ from scheduled).
 function getDietAdaptedWorkout(scheduledType, dietMacros, fitLogs, dateStr){
+  if(FIT_GENTLE)return{...getDayInfo(dateStr),adapted:false,reason:null};   // the gentle plan isn't swapped for intervals or heavier days
   const cal=dietMacros?.cal||0;
   const pro=dietMacros?.pro||0;
   const carbs=dietMacros?.carbs||0;
@@ -1845,6 +1924,7 @@ function getSmartSuggestions(dayType, scheduledExIds, customActivities, fitLogs,
     else priority=['Brisk Treadmill Walk','Incline Treadmill Walk','Plank Hold','Hip Flexor Stretch','Hamstring Stretch','Foam Roll (Full Body)','Russian Twist'];
   }
 
+  if(FIT_GENTLE)priority=['Hamstring Stretch','Hip Flexor Stretch','Cat-Cow + Child\'s Pose'];   // nothing heavy on the gentle plan
   // ── Map priority names to pool entries, filter already-added ───────────
   const poolByName=Object.fromEntries(ACTIVITY_POOL.map(a=>[a.name,a]));
   const result=[];
@@ -1909,6 +1989,7 @@ const EX_LINKS={
 };
 
 function getWorkout(type,weekNum,dateStr,isFirstDayBack){
+  if(/^g_/.test(type))return gentleWorkout(type,gentleWeek(dateStr));
   const w=Math.min(weekNum,12);
   let rawPhase=w<=4?1:w<=8?2:3;
   let comebackNote=null;
@@ -2668,7 +2749,10 @@ function App(){
     {const h=prefs.health||{};if(+h.fluidMl>0)WATER_GOAL.ml=Math.min(WATER_GOAL.ml,+h.fluidMl);}
     KM_PER_STEP=WALK_GOAL.km/WALK_GOAL.steps;
     RACE=prefs.race&&prefs.race.date&&+prefs.race.km>0?prefs.race:null;
+    FIT_GENTLE=fitGentleFor(prefs.fitLevel,profile.age||(bodySaved&&bodyMeasure.age),(prefs.health||{}).conds);FIT_GOAL=profile.goal||'lose';
+    FIT_START=prefs.fitStart||Object.keys(fitLogs).filter(k=>fitLogs[k]&&fitLogs[k]._dayComplete).sort()[0]||TODAY;
     const t=targetsOn(TODAY);GOALS.calories.min=t.calMin;GOALS.calories.max=t.calMax;WALK_GOAL.day=t.steps;MACRO_T.carbs=t.carbs;MACRO_T.fat=t.fat;}
+  const fitGentle=FIT_GENTLE;
   const todayDiet=dietGrouped[TODAY]||[];
   // Always derive macros from items[] when available, filtering AI summary rows
   const isSummaryName=n=>/^(total|sub.?total|grand.?total|sum|overall)$/i.test((n||'').trim());
@@ -3273,7 +3357,7 @@ function App(){
 ${healthCtx()?healthCtx()+'\n\n':''}USER CONTEXT:
 - Goal: ${{lose:'Fat loss',maintain:'Maintain weight, get fitter',gain:'Build muscle'}[profile.goal]||'Fat loss'}${currentBF?`, ${currentBF}% → ${BF_GOAL[0]}-${BF_GOAL[1]}% body fat`:''}${bmiNow?`, BMI ${bmiNow}`:''}${profile.targetKg?`, goal weight ${profile.targetKg} kg`:targetWeightAt18?`, ${targetWeightAt24}-${targetWeightAt18} kg target`:''}${profile.gender?`, ${profile.gender==='female'?'woman':profile.gender==='male'?'man':'adult'}`:''}${bodySaved?`, age ${bodyMeasure.age}`:''}${latestWeight?`, weight ${latestWeight.w} kg`:''}
 - Daily targets that day: ${calRangeOn(date).calMin}-${calRangeOn(date).calMax} kcal, ${GOALS.protein.target} g protein, ${fmtN(stepGoalOn(date))} steps, ${fmtL(WATER_GOAL.ml)} water, sleep 7-9 h
-- Indian diet (rotis, dal, sabji, dahi, paneer, etc.)${raceCtx(date,...(wantPlan?[planDay]:[]))?'\n'+raceCtx(date,...(wantPlan?[planDay]:[])):''}
+- Indian diet (rotis, dal, sabji, dahi, paneer, etc.)${FIT_GENTLE?'\n'+GENTLE_RULE:''}${raceCtx(date,...(wantPlan?[planDay]:[]))?'\n'+raceCtx(date,...(wantPlan?[planDay]:[])):''}
 - Week ${weekNum} of 12-week plan (Phase ${phase}: ${phase===1?'Foundation — learning movements':phase===2?'Progression — adding weight':'Strength — pushing limits'})
 
 EVERYTHING LOGGED THAT DAY, in time order (meals with macros, drinks, walks, workout, sleep, weigh-in, feelings) and totals:
@@ -3427,10 +3511,10 @@ USER PROFILE:
 - Goal: ${{lose:'Fat loss',maintain:'Maintain weight, get fitter',gain:'Build muscle'}[profile.goal]||'Fat loss'}${currentBF?` from ${currentBF}% → ${BF_GOAL[0]}-${BF_GOAL[1]}% body fat`:''}${bmiNow?`, BMI ${bmiNow}`:''}
 - Target weight: ${profile.targetKg?profile.targetKg+' kg':targetWeightAt18?targetWeightAt18+'–'+targetWeightAt24+' kg':'not set'} | Start: ${startW||'?'} kg | Current: ${curW||'?'} kg
 - Primary focus: reduce waist circumference (currently ${bodyMeasure.waistCm}cm) — visceral/abdominal fat
-- Daily targets: ${GOALS.calories.min}–${GOALS.calories.max} kcal, ≥${GOALS.protein.target}g protein, ${fmtN(WALK_GOAL.day)} steps. Prioritize compound lifts + cardio for fat loss
+- Daily targets: ${GOALS.calories.min}–${GOALS.calories.max} kcal, ≥${GOALS.protein.target}g protein, ${fmtN(WALK_GOAL.day)} steps. ${FIT_GENTLE?'Prioritize walking and gentle strength':'Prioritize compound lifts + cardio for fat loss'}
 - Program week: ${weekNum} (${totalDays} days since start)${raceCtx(TODAY,calAddDays(TODAY,1))?'\n'+raceCtx(TODAY,calAddDays(TODAY,1)):''}
 - Total sessions completed: ${fitSessions}
-- Diet follows Indian food patterns (roti, dal, sabji, dahi, paneer, eggs etc.)
+- Diet follows Indian food patterns (roti, dal, sabji, dahi, paneer, eggs etc.)${FIT_GENTLE?'\n'+GENTLE_RULE:''}
 ${illnessFoodRule(TODAY)}
 
 SLEEP, LAST 7 NIGHTS (goal 7–9 h): ${Array.from({length:7},(_,i)=>calAddDays(TODAY,i-6)).map(k=>sleepLog[k]&&(sleepMin(sleepLog[k])||napMin(sleepLog[k]))?`${k}: ${sleepText(sleepLog[k])}`:null).filter(Boolean).join('; ')||'not logged'}
@@ -3767,12 +3851,13 @@ Reply ONLY with valid JSON (no markdown):
       <div className="x-sub" style={{fontSize:12.5,textAlign:'center'}}>{START_MODES[m].hint}</div>
     </div>);
   }
-  function startRecording(kind,opts={}){
+  async function startRecording(kind,opts={}){
     kind=kind==='hike'?'hike':'walk';
     if(opts.race&&!RACE){showToast('Add your race in Profile first','var(--warn)');return;}
     const W=window.LMNative?.walk;
     if(!W||!W.available()){showToast(`Recording a ${kind} works in the Android app`,'var(--warn)');return;}
     setSheet(null);
+    if(W.prepare&&!(await W.prepare()))return;   // Android's permission questions first, explained
     cdT.current.forEach(clearTimeout);cdT.current=[];
     const at=(ms,f)=>cdT.current.push(setTimeout(f,ms));
     const ck=opts.race?(opts.rehearse?'rehearsal':'race'):kind;
@@ -4102,7 +4187,8 @@ Reply with ONLY this JSON:
       items.push({kind:'vital',id:'v'+v.id,ts:v.t,entry:v,emoji:v.k==='bp'?'🩺':'🩸',title:v.k==='bp'?`BP ${bpText(v)} mmHg`:`Sugar ${v.mg} mg/dL`,
         meta:[v.k==='sugar'?sugarWhenName(v.when):null,b.label,v.pulse?`pulse ${v.pulse}`:null,v.note||null].filter(Boolean).join(' · ')});});
     (symptomLog[day]||[]).forEach(e=>{const sx=SYMPTOMS.find(x=>x.id===e.id);
-      const tods=todsOf(e),tod=todStart(e)&&tods.length?todLabel(tods):null;
+      // several times of day ("Morning / After breakfast / …") would squeeze the name to a sliver: the first one, +N
+      const tods=todsOf(e),srt=tods.slice().sort((a,b)=>TOD_AT[a].localeCompare(TOD_AT[b])),tod=todStart(e)&&tods.length?(tods.length>1?`${todLabel([srt[0]])} +${tods.length-1}`:todLabel(tods)):null;
       items.push({kind:'feel',id:'f'+e.ts,ts:tod?new Date(day+'T'+TOD_AT[tods.slice().sort((a,b)=>TOD_AT[a].localeCompare(TOD_AT[b]))[0]]+':00').getTime():e.since&&localDate(new Date(e.since))===day?e.since:e.ts,when:tod,entry:e,emoji:sx?.emoji||'😶',title:sx?.label||e.id,meta:(t=>!t||t===sx?.label?'Feeling':t)(symptomText(e,day).replace((sx?.label||'')+' ',''))});});
     return items.sort((a,b)=>a.ts-b.ts);
   }
@@ -4903,6 +4989,49 @@ Reply with ONLY this JSON:
     try{const r=await window.LMNative.widgets.requestBackground();
       showToast(r&&r.background?'Widgets will keep your steps up to date':'Widgets will update when you open the app',r&&r.background?'var(--ok)':'var(--warn)');}
     catch(_){showToast('Couldn’t open Health Connect','var(--warn)');}
+  }
+  /* Before any of Android's permission questions: what it's for, and exactly what to tap on the next screen.
+     native.js calls window.__lmBeforePerm(kinds) and waits; "Not now" answers false. */
+  const [permAsk,setPermAsk]=useState(null);
+  const askFirst=kinds=>new Promise(res=>setPermAsk({kinds:[].concat(kinds),res}));
+  useEffect(()=>{window.__lmBeforePerm=askFirst;return()=>{window.__lmBeforePerm=null;};},[]);
+  const PERM_TIPS={
+    hc:{icon:'❤️',tone:'pink',title:'Health Connect',why:'Brings in your steps by itself, and shows your meals, water, walks, weight and sleep in Google Health.',
+      taps:[<>Health Connect opens. If it shows an introduction first, tap <b>Get started</b> or <b>Continue</b>.</>,<>Turn on <b>Allow all</b> at the top.</>,<>Tap <b>Allow</b> at the bottom.</>]},
+    notif:{icon:'🔔',tone:'amber',title:'Notifications',why:'Reminders, and the walk you’re recording, show up as notifications.',
+      taps:[<>Android asks “Allow Fitness Tracker to send you notifications?”</>,<>Tap <b>Allow</b>.</>]},
+    location:{icon:'📍',tone:'mint',title:'Location',why:'Your walk’s route and distance come from GPS. Used only while a walk is recording.',
+      taps:[<>Android asks to access this device’s location.</>,<>Keep <b>Precise</b> selected.</>,<>Tap <b>While using the app</b>.</>]},
+    drive:{icon:'☁️',tone:'sky',title:'Google Drive backup',why:'Your backup goes into a hidden folder of your own Google Drive that only this app can see.',
+      taps:[<>Pick your <b>Google account</b>.</>,<>If Google asks about Drive access, tap <b>Allow</b> (or <b>Continue</b>).</>]},
+    activity:{icon:'👟',tone:'violet',title:'Physical activity',why:'Lets the phone’s step counter count your steps on walks and for move reminders.',
+      taps:[<>Android asks to access your physical activity.</>,<>Tap <b>Allow</b>.</>]}};
+  function renderPermAsk(){
+    const ks=permAsk.kinds.filter(k=>PERM_TIPS[k]),one=ks.length===1,answer=ok=>{const r=permAsk.res;setPermAsk(null);r(ok);};
+    let n=0;
+    return(<div role="dialog" aria-label="Before Android asks" data-perm-ask={ks.join(' ')} style={{position:'fixed',inset:0,zIndex:265,background:'var(--bg)',display:'flex',flexDirection:'column',gap:20,overflowY:'auto',
+        padding:'calc(44px + env(safe-area-inset-top,0px)) 20px calc(24px + env(safe-area-inset-bottom,0px))'}}>
+      <Shape kind="flower" size={88} fill={`var(--${one?PERM_TIPS[ks[0]].tone:'pri'}-c)`} font={40}>{one?PERM_TIPS[ks[0]].icon:'📲'}</Shape>
+      <div style={{display:'flex',flexDirection:'column',gap:8}}>
+        <h1 style={{margin:0,fontSize:30,lineHeight:1.08,fontWeight:850,fontStretch:'125%'}}>{one?`Next: ${PERM_TIPS[ks[0]].title}`:'Android will ask a few things'}</h1>
+        <p className="x-sub" style={{margin:0,fontSize:16,lineHeight:1.5}}>Here’s what to tap on the screens that come next.</p>
+      </div>
+      {ks.map(k=>{const t=PERM_TIPS[k];return(
+        <div key={k} className="x-card" style={{display:'flex',flexDirection:'column',gap:10,borderRadius:26,background:'var(--s2)'}}>
+          {!one&&<div style={{display:'flex',gap:10,alignItems:'center'}}><Shape kind="cookie9" size={38} fill={`var(--${t.tone}-c)`} font={18}>{t.icon}</Shape><b style={{fontSize:17}}>{t.title}</b></div>}
+          <div className="x-sub" style={{fontSize:14.5,lineHeight:1.45}}>{t.why}</div>
+          <ol style={{margin:0,padding:0,listStyle:'none',display:'flex',flexDirection:'column',gap:8}}>
+            {t.taps.map((x,i)=><li key={i} style={{display:'flex',gap:10,alignItems:'flex-start',fontSize:15.5,lineHeight:1.45}}>
+              <span style={{flex:'none',width:26,height:26,borderRadius:13,background:'var(--pri)',color:'var(--on-pri)',display:'grid',placeItems:'center',fontWeight:850,fontSize:13}}>{++n}</span><span>{x}</span></li>)}
+          </ol>
+        </div>);})}
+      <div style={{flex:1}}/>
+      <div style={{display:'flex',gap:10}}>
+        <button className="x-btn ghost" onClick={()=>answer(false)}>Not now</button>
+        <span style={{flex:1}}/>
+        <button className="x-btn" style={{height:58,fontSize:17,minWidth:170}} onClick={()=>answer(true)}>OK, show me</button>
+      </div>
+    </div>);
   }
   function renderBgAsk(){
     const row=(r,icon,title,body)=><div style={{display:'flex',gap:14,alignItems:'flex-start',background:'var(--s2)',borderRadius:r,padding:'14px 16px'}}>
@@ -5917,6 +6046,9 @@ Reply with ONLY this JSON:
         </div>
         <div className="x-wrap" style={{marginTop:14}}>
           {isT&&!prefs.goalsSet&&pagePill({id:'goals',tone:'setup',icon:'🎯',text:'Set your own calorie & protein goals',tap:()=>goSettings('goals')})}
+          {isT&&(hcState.read||[]).includes('Steps')&&todaySteps===0&&new Date().getHours()>=11&&pagePill({id:'steps-missing',tone:'setup',icon:'👟',text:'No steps yet? See why',tap:()=>goSettings('health')})}
+          {/* water reminders aren't in the setup any more: offered when the day's water is running behind */}
+          {isT&&window.LMNative?.isNative&&!waterCfg.on&&new Date().getHours()>=14&&waterMl(TODAY)<WATER_GOAL.ml/2&&pagePill({id:'water-remind',tone:'setup',icon:'💧',text:'Get water reminders',tap:()=>goSettings('reminders')})}
           {isT&&isPlay()&&!prefs.proIntro&&<div className="pro-banner" data-pro-home="" role="button" tabIndex={0} onClick={()=>goSettings('pro')}
             onKeyDown={e=>{if(e.key==='Enter')goSettings('pro');}} style={{marginBottom:12,paddingRight:8}}>
             <Shape kind="sunny" size={50} fill="var(--amber)" color="var(--on-bright)"><Sym n="workspace_premium" size={28} fill/></Shape>
@@ -6001,14 +6133,90 @@ Reply with ONLY this JSON:
       </div>);
   }
 
+  // Food history by the week or the month, like Steps: calories and protein for each day against the targets, and averages
+  const [foodPer,setFoodPer]=useState({view:'week',date:null,sel:null});
+  function renderFoodPeriod(){
+    const fp=foodPer,set=f=>setFoodPer(p=>({...p,...f})),a=fp.date||TODAY,v=fp.view;
+    const fmtD=d=>new Date(d+'T00:00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short'});
+    let days,title,prev,next;
+    if(v==='week'){const ws=calStartOfWeek(a);days=Array.from({length:7},(_,i)=>calAddDays(ws,i));
+      title=`${fmtD(days[0])} – ${fmtD(days[6])}`;prev=()=>set({date:calAddDays(ws,-7),sel:null});next=()=>set({date:calAddDays(ws,7),sel:null});}
+    else{const ms=calStartOfMonth(a),n=calDaysInMonth(a),dt=new Date(ms+'T00:00:00');days=Array.from({length:n},(_,i)=>calAddDays(ms,i));
+      title=dt.toLocaleDateString('en-IN',{month:'long',year:'numeric'});const mo=o=>localDate(new Date(dt.getFullYear(),dt.getMonth()+o,1));
+      prev=()=>set({date:mo(-1),sel:null});next=()=>set({date:mo(1),sel:null});}
+    const canNext=days[days.length-1]<TODAY;
+    const rows=days.map(dk=>{const t=macrosOf(dk),r=calRangeOn(dk);return{dk,n:(dietGrouped[dk]||[]).length,cal:t.cal,pro:t.pro,carbs:t.carbs,fat:t.fat,lo:r.calMin,hi:r.calMax};});
+    const logged=rows.filter(r=>r.n&&r.cal>0),done=logged.filter(r=>r.dk<TODAY);   // today isn't over: averages use finished days when there are any
+    const base=done.length?done:logged,avg=k=>base.length?base.reduce((p,r)=>p+r[k],0)/base.length:0;
+    const onTarget=done.filter(r=>r.cal>=r.lo&&r.cal<=r.hi).length,proHit=done.filter(r=>r.pro>=GOALS.protein.target).length;
+    const top=Math.max(...rows.map(r=>Math.max(r.cal,r.hi)),1)*1.08,W=320,H=150,bw=W/rows.length,pro=GOALS.protein.target,ptop=Math.max(...rows.map(r=>r.pro),pro)*1.15||1;
+    const sel=rows.find(r=>r.dk===fp.sel);
+    const col=r=>r.dk>TODAY||!r.n?'var(--s3)':r.dk===TODAY?'var(--pri)':r.cal>r.hi?'var(--amber)':r.cal<r.lo?'var(--sky)':'var(--mint)';
+    const lab=(r,i)=>v==='week'?new Date(r.dk+'T00:00:00').toLocaleDateString('en-IN',{weekday:'narrow'}):[0,7,14,21,28].includes(i)?String(i+1):'';
+    const pk=avg('pro')*4,ck=avg('carbs')*4,fk=avg('fat')*9,sum=pk+ck+fk||1;
+    const tile=(l,val,sub,c)=><div className="x-card" style={{flex:1,minWidth:0,padding:'12px 14px',borderRadius:22,background:'var(--s2)'}}>
+      <div className="x-sub" style={{fontSize:12,fontWeight:750}}>{l}</div><div className="x-num" style={{fontSize:24,color:c||'var(--fg)'}}>{val}</div><div className="x-sub" style={{fontSize:12}}>{sub}</div></div>;
+    return(<div data-food-period={v} style={{display:'flex',flexDirection:'column',gap:12}}>
+      <div style={{display:'flex',alignItems:'center',gap:8}}>
+        <button className="x-ibtn" aria-label="Earlier" onClick={prev}><Ico d={ICON.left} size={22}/></button>
+        <b style={{flex:1,textAlign:'center',fontSize:16}}>{title}</b>
+        <button className="x-ibtn" aria-label="Later" disabled={!canNext} onClick={next}><Ico d={ICON.right} size={22}/></button>
+      </div>
+      <div className="x-card" style={{display:'flex',flexDirection:'column',gap:8,borderRadius:28}}>
+        <div style={{display:'flex',justifyContent:'space-between',alignItems:'baseline'}}><b>Calories</b><span className="x-sub" style={{fontSize:12}}>band = your target</span></div>
+        <svg viewBox={`0 0 ${W} ${H+16}`} width="100%" role="img" aria-label={`Calories each day, ${title}`} style={{display:'block',overflow:'visible'}}>
+          {rows.map((r,i)=>{const x=i*bw,y=r2=>H-(r2/top)*H;return(<g key={r.dk} onClick={()=>set({sel:fp.sel===r.dk?null:r.dk})} style={{cursor:'pointer'}}>
+            <rect x={x} y={0} width={bw} height={H+16} fill="transparent"/>
+            <rect x={x} y={y(r.hi)} width={bw+0.5} height={Math.max(2,y(r.lo)-y(r.hi))} fill="var(--mint)" opacity=".22"/>
+            {r.cal>0?<rect x={x+bw*0.2} y={y(r.cal)} width={bw*0.6} height={H-y(r.cal)} rx={Math.min(6,bw*0.3)} fill={col(r)} opacity={fp.sel&&fp.sel!==r.dk?0.45:1}/>
+              :<rect x={x+bw*0.3} y={H-3} width={bw*0.4} height={3} rx="1.5" fill="var(--s4)"/>}
+            <text x={x+bw/2} y={H+13} textAnchor="middle" fontSize="10" fontWeight="700" fill={r.dk===fp.sel?'var(--fg)':'var(--fg3)'}>{lab(r,i)}</text></g>);})}
+        </svg>
+        <div style={{display:'flex',justifyContent:'space-between',alignItems:'baseline',marginTop:4}}><b>Protein</b><span className="x-sub" style={{fontSize:12}}>line = {pro} g</span></div>
+        <svg viewBox={`0 0 ${W} 60`} width="100%" aria-hidden="true" style={{display:'block'}}>
+          {rows.map((r,i)=>r.pro>0&&<rect key={r.dk} x={i*bw+bw*0.2} y={60-(r.pro/ptop)*60} width={bw*0.6} height={(r.pro/ptop)*60} rx={Math.min(5,bw*0.3)}
+            fill={r.pro>=pro?'var(--violet)':'color-mix(in srgb,var(--violet) 45%,var(--s3))'} opacity={fp.sel&&fp.sel!==r.dk?0.45:1}/>)}
+          <line x1="0" x2={W} y1={60-(pro/ptop)*60} y2={60-(pro/ptop)*60} stroke="var(--violet)" strokeWidth="1.5" strokeDasharray="4 4"/>
+        </svg>
+        <div className="x-chips" style={{gap:6,justifyContent:'center'}}>
+          {[['var(--mint)','On target'],['var(--amber)','Over'],['var(--sky)','Under'],['var(--pri)','Today']].map(([c,l])=><span key={l} className="x-sub" style={{display:'inline-flex',alignItems:'center',gap:5,fontSize:12}}><i style={{width:10,height:10,borderRadius:5,background:c}}/>{l}</span>)}
+        </div>
+        <div className="x-sub" style={{fontSize:12.5,textAlign:'center',minHeight:18}}>{sel?(sel.n?<><b>{dateLong(sel.dk)}</b>: {fmtN(sel.cal)} kcal · {rnd(sel.pro)} g protein · {rnd(sel.carbs)} g carbs · {rnd(sel.fat)} g fat</>
+          :<><b>{dateLong(sel.dk)}</b>: nothing logged</>):'Tap a day for its numbers'}</div>
+        {sel&&sel.dk<=TODAY&&<button className="x-btn tonal sm" style={{alignSelf:'center'}} onClick={()=>sel.n?openDayInList(sel.dk):openFood(sel.dk,'Breakfast')}>{sel.n?'See that day’s meals':'Log food for that day'}</button>}
+      </div>
+      {base.length?<>
+        <div style={{display:'flex',gap:8}}>
+          {tile('Calories a day',fmtN(Math.round(avg('cal'))),'on average','var(--fg)')}
+          {tile('Protein a day',`${rnd(avg('pro'))} g`,`goal ${pro} g`,avg('pro')>=pro?'var(--violet)':'var(--fg)')}
+        </div>
+        <div style={{display:'flex',gap:8}}>
+          {tile('Days logged',`${logged.length}/${rows.filter(r=>r.dk<=TODAY).length}`,v==='week'?'this week':'this month')}
+          {tile('On target',`${onTarget}/${done.length}`,`calories · protein ${proHit}/${done.length}`,onTarget&&onTarget>=done.length/2?'var(--mint)':'var(--fg)')}
+        </div>
+        <div className="x-card" style={{display:'flex',flexDirection:'column',gap:8,borderRadius:24}}>
+          <b>Where the calories came from, on average</b>
+          <div style={{display:'flex',gap:3}} aria-hidden="true">{[[pk,'var(--violet)'],[ck,'var(--amber)'],[fk,'var(--pink)']].map(([x,c],i)=>x>0&&<span key={i} style={{flex:x/sum,height:10,borderRadius:5,background:c}}/>)}</div>
+          <div className="x-sub" style={{fontSize:13}}><b style={{color:'var(--violet)'}}>{Math.round(100*pk/sum)}%</b> protein · <b style={{color:'var(--amber)'}}>{Math.round(100*ck/sum)}%</b> carbs · <b style={{color:'var(--pink)'}}>{Math.round(100*fk/sum)}%</b> fat</div>
+        </div></>
+      :<div className="x-card" style={{color:'var(--fg2)'}}>No food logged this {v}.</div>}
+    </div>);
+  }
+  // from a bar in Week or Month: the full list, scrolled to that day
+  const openDayInList=dk=>{const i=Math.max(0,daysBetween(dk,TODAY));if(i>=histLimit)setHistLimit(i+5);set_foodHist('list');
+    setTimeout(()=>{const el=document.getElementById('fh-'+dk);if(el)el.scrollIntoView({behavior:'smooth',block:'start'});},250);};
+  const [foodHist,set_foodHist]=useState('week');
   function renderFoodHistory(){
+    const seg=<Seg items={[['week','Week'],['month','Month'],['list','Every day']]} value={foodHist} onChange={x=>{set_foodHist(x);if(x!=='list')setFoodPer(p=>({...p,view:x,sel:null}));}}/>;
+    if(foodHist!=='list')return(<div className="x-wrap" data-food-hist={foodHist}>{seg}{renderFoodPeriod()}</div>);
     const firstKey=dietDayKeys.length?dietDayKeys[0]:null;
     const allDays=[];
     if(firstKey){let d=TODAY;while(d>=firstKey){allDays.push(d);d=calAddDays(d,-1);}}
     const weekAgo=calAddDays(TODAY,-7);
     const emptyDays=allDays.filter(dk=>!(dietGrouped[dk]?.length)&&dk>=weekAgo&&dk!==TODAY);
     return(
-      <div className="x-wrap">
+      <div className="x-wrap" data-food-hist="list">
+        {seg}
         <button className="x-btn tonal wide" onClick={()=>openFood(null,'Breakfast')}>📅 Log food for a past day</button>
         {emptyDays.length>0&&(
           <div className="x-card amber sc">
@@ -6032,7 +6240,7 @@ Reply with ONLY this JSON:
           const pk=tot.pro*4,ck=tot.carbs*4,fk=tot.fat*9,sum=pk+ck+fk||1;
           const syms=symptomLog[dk]||[];
           return(
-            <article key={dk} className="x-card" style={{padding:0,borderRadius:32,overflow:'hidden'}}>
+            <article key={dk} id={'fh-'+dk} className="x-card" style={{padding:0,borderRadius:32,overflow:'hidden',scrollMarginTop:70}}>
               <div style={{display:'flex',alignItems:'center',gap:12,padding:'14px 16px 12px'}}>
                 <Shape kind="cookie12" size={52} fill={calOk&&proOk?'var(--mint)':dk===TODAY?'var(--pri)':'var(--s3)'} color={calOk&&proOk||dk===TODAY?'#000':'var(--fg)'} font={19}><b className="x-num">{dt.getDate()}</b></Shape>
                 <div style={{flex:1,minWidth:0}}>
@@ -6116,7 +6324,7 @@ Reply with ONLY this JSON:
           <button className="x-ibtn" aria-label="Previous day" onClick={()=>shift(-1)}><Ico d={ICON.left} size={24}/></button>
           <div style={{flex:1,textAlign:'center',minWidth:0}}>
             <div style={{fontWeight:820,fontSize:16}}>{isT?'Today':dateLong(date)}</div>
-            <div className="x-sub" style={{fontSize:12}}>Week {getWeekNum(date)} of the plan</div>
+            <div className="x-sub" style={{fontSize:12}}>{FIT_GENTLE?`Week ${gentleWeek(date)} of the gentle plan`:`Week ${getWeekNum(date)} of the plan`}</div>
           </div>
           <button className="x-ibtn" aria-label="Next day" onClick={()=>shift(1)}><Ico d={ICON.right} size={24}/></button>
         </div>
@@ -6557,6 +6765,54 @@ Reply with ONLY this JSON:
         <button className="x-btn tonal sm" style={{alignSelf:'flex-start'}} onClick={()=>{setSettingsPage('ai');window.scrollTo(0,0);}}>AI settings</button></div>}
     </div>);
   }
+  /* ── Report for your doctor: every day of a period, what was eaten and burned, activity, sleep and how you felt.
+     A plain printable page (A4); Android's print screen offers "Save as PDF" to keep or share it. ── */
+  function buildDoctorReport(from,to,withMeals){
+    const esc=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+    const days=[];for(let d=from;d<=to;d=calAddDays(d,1))days.push(d);
+    const dn=d=>new Date(d+'T00:00:00').toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short'});
+    const rows=days.map(dk=>{const m=macrosOf(dk),ate=(dietGrouped[dk]||[]).length>0&&m.cal>0,b=burnDay(dk),mv=moveDay(dk),fl=fitLogs[dk]||{},sl=sleepLog[dk];
+      const done=Object.keys(fl).filter(k=>!k.startsWith('_')&&fl[k]?.done).length,info=getDayInfo(dk);
+      const workout=fl._dayComplete?`${info&&info.type!=='rest'?info.label:'Workout'} ✓`:done?`${info?info.label:'Workout'} (part)`:'';
+      const extra=(fl._custom||[]).filter(a=>a&&a.name).map(a=>a.name);
+      const walks=mv.walks||[],wMin=walks.reduce((a,w)=>a+(+w.min||0),0);
+      return{dk,ate,cal:Math.round(m.cal),pro:Math.round(m.pro),carbs:Math.round(m.carbs),fat:Math.round(m.fat),burn:b.total,partial:b.partial,
+        water:waterMl(dk),steps:mv.steps||0,walks:walks.length?`${walks.length} walk${walks.length>1?'s':''}${wMin?`, ${wMin} min`:''}`:'',
+        workout:[workout,...extra].filter(Boolean).join(', '),sleepMin:sleepMin(sl)+napMin(sl),sleep:sleepText(sl),
+        feel:(symptomLog[dk]||[]).map(e=>symptomText(e,dk)).join('; '),
+        meals:(dietGrouped[dk]||[]).slice().sort((a,c)=>mealTime(a).ts-mealTime(c).ts).map(e=>`${e.mealType}: ${e.food} (${fmtN(Math.round(entryMacros(e).cal))} kcal)`)};});
+    const ate=rows.filter(r=>r.ate),av=(a,k)=>a.length?a.reduce((p,r)=>p+r[k],0)/a.length:null,n0=x=>x==null?'—':fmtN(Math.round(x));
+    const withW=rows.filter(r=>r.water>0),withS=rows.filter(r=>r.steps>0),withSl=rows.filter(r=>r.sleepMin>0),G={...DEFAULT_GOALS,...(prefs.goals||{})};
+    const sum=[['Days with food logged',`${ate.length} of ${rows.length}`],['Calories eaten, a day',n0(av(ate,'cal'))+' kcal'],['Calories burned, a day',n0(av(ate,'burn'))+' kcal'],
+      ['Protein, a day',n0(av(ate,'pro'))+' g'],['Carbs, a day',n0(av(ate,'carbs'))+' g'],['Fat, a day',n0(av(ate,'fat'))+' g'],
+      ['Water, a day',withW.length?fmtL(av(withW,'water')):'—'],['Steps, a day',n0(av(withS,'steps'))],['Sleep, a night',withSl.length?(m=>`${Math.floor(m/60)} hrs ${m%60} mins`)(Math.round(av(withSl,'sleepMin'))):'—'],
+      ['Workouts done',String(rows.filter(r=>r.workout).length)]];
+    const bm=bodySaved?bodyMeasure:{},who=[profile.name,profile.age||bm.age?`${profile.age||bm.age} years`:null,profile.gender==='male'?'Man':profile.gender==='female'?'Woman':null,bm.heightCm?`${Math.round(bm.heightCm)} cm`:null].filter(Boolean).join(' · ');
+    const td=x=>`<td>${x===''||x==null?'<span class="na">—</span>':x}</td>`;
+    const t1=rows.map(r=>`<tr${r.ate?'':' class="none"'}><th>${esc(dn(r.dk))}</th>${td(r.ate?fmtN(r.cal):'')}${td(fmtN(r.burn)+(r.partial?'*':''))}${td(r.ate?(r.cal-r.burn>0?'+':r.cal-r.burn<0?'−':'')+fmtN(Math.abs(r.cal-r.burn)):'')}${td(r.ate?r.pro:'')}${td(r.ate?r.carbs:'')}${td(r.ate?r.fat:'')}${td(r.water?(r.water/1000).toFixed(1):'')}</tr>`).join('');
+    const t2=rows.map(r=>`<tr><th>${esc(dn(r.dk))}</th>${td(r.steps?fmtN(r.steps):'')}${td(esc(r.walks))}${td(esc(r.workout))}${td(esc(r.sleep))}${td(esc(r.feel))}</tr>`).join('');
+    const t3=withMeals?rows.filter(r=>r.meals.length).map(r=>`<tr><th>${esc(dn(r.dk))}</th><td class="l">${r.meals.map(esc).join('<br>')}</td></tr>`).join(''):'';
+    const per=`${new Date(from+'T00:00:00').toLocaleDateString('en-IN',{day:'numeric',month:'long',year:'numeric'})} to ${new Date(to+'T00:00:00').toLocaleDateString('en-IN',{day:'numeric',month:'long',year:'numeric'})}`;
+    return`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Daily health log · ${esc(profile.name||'')}</title><style>
+@page{size:A4;margin:13mm 12mm}*{box-sizing:border-box}body{font-family:Roboto,Arial,sans-serif;color:#1b1c1c;font-size:10.5px;margin:0}
+h1{font-size:20px;margin:0 0 2px}h2{font-size:13px;margin:16px 0 6px;color:#00504a}.sub{color:#555;margin:0 0 2px}
+.sum{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:10px}.sum div{border:1px solid #d5dbd9;border-radius:8px;padding:6px 8px}.sum b{display:block;font-size:13px}.sum span{color:#555;font-size:9.5px}
+table{width:100%;border-collapse:collapse;page-break-inside:auto}tr{page-break-inside:avoid}th,td{border:1px solid #d5dbd9;padding:4px 5px;text-align:right;vertical-align:top}
+thead th{background:#e6f2f0;text-align:center;font-size:9.5px}tbody th{text-align:left;white-space:nowrap;font-weight:600}td.l{text-align:left}
+tr.none td{color:#999}.na{color:#aaa}.note{color:#666;font-size:9px;margin-top:10px;line-height:1.45}
+.t2 td{text-align:left}.t2 td:nth-child(2){text-align:right}
+</style></head><body>
+<h1>Daily health log</h1><p class="sub"><b>${esc(who)}</b></p><p class="sub">${esc(per)} · made ${esc(new Date().toLocaleDateString('en-IN',{day:'numeric',month:'long',year:'numeric'}))}</p>
+<p class="sub">Daily targets: ${fmtN(+G.calMin)}–${fmtN(+G.calMax)} kcal · ${esc(GOALS.protein.target)} g protein · ${fmtN(+G.steps)} steps · ${esc(fmtL(WATER_GOAL.ml))} water</p>
+<div class="sum">${sum.map(([l,v])=>`<div><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('')}</div>
+<h2>Food and energy, each day</h2>
+<table><thead><tr><th>Day</th><th>Eaten<br>kcal</th><th>Burned<br>kcal</th><th>In − out<br>kcal</th><th>Protein<br>g</th><th>Carbs<br>g</th><th>Fat<br>g</th><th>Water<br>litres</th></tr></thead><tbody>${t1}</tbody></table>
+<h2>Activity, sleep and how they felt</h2>
+<table class="t2"><thead><tr><th>Day</th><th>Steps</th><th>Walks</th><th>Workout</th><th>Sleep</th><th>How they felt</th></tr></thead><tbody>${t2}</tbody></table>
+${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
+<p class="note">Calories, protein, carbs and fat are estimates worked out from what was logged in the app. Calories burned are estimated from resting burn, steps, walks and workouts${rows.some(r=>r.partial)?'; * today, so far':''}. Days with nothing logged show “—”. Averages count only days with something logged. Made with Fitness Tracker, which isn’t a medical device.</p>
+</body></html>`;
+  }
   function renderDoctorSettings(){
     const h=health,T=h.targets,tr=h.track,native=!!window.LMNative?.isNative;
     const tog=id=>setHealth(x=>({conds:(x.conds||[]).includes(id)?x.conds.filter(c=>c!==id):[...(x.conds||[]),id]}));
@@ -6604,6 +6860,10 @@ Reply with ONLY this JSON:
     return(<div className="x-wrap" style={{paddingTop:0}}>
       <div className="x-sub" style={{lineHeight:1.5,padding:'0 4px'}}>Tell the app about your health and your doctor’s advice. The coach, the meal checks, walk training and water reminders all follow it. Your doctor’s word comes first.</div>
       <div data-med-note="" style={{fontSize:13,lineHeight:1.5,padding:'10px 14px',borderRadius:18,background:'var(--s2)'}}>🩺 {MED_NOTE}</div>
+      <button className="x-item" data-report-open="" onClick={()=>openSheet('report',{},{per:'14',meals:false})} style={{borderRadius:24,background:'var(--pri-c)',color:'var(--on-pri-c)'}}>
+        <Shape kind="cookie9" size={44} fill="rgba(0,0,0,.18)" font={20}>📄</Shape>
+        <span style={{flex:1,minWidth:0}}><span className="t" style={{display:'block'}}>Report for your doctor</span><span className="s" style={{color:'inherit',opacity:.85}}>Every day’s food, energy, activity, sleep and how you felt · print or save as PDF</span></span>
+        <Ico d={ICON.right} size={22}/></button>
       {card('conds','🩺','Health conditions','Pick any you have',<>
         <div className="x-chips">{CONDITIONS.filter(c=>c[0]!=='pcos'||profile.gender!=='male').map(([id,em,l])=><button key={id} className={`x-chip${h.conds.includes(id)?' on':''}`} onClick={()=>tog(id)}>{em} {l}{h.conds.includes(id)?' ✓':''}</button>)}</div>
         <input className="x-field" placeholder="Anything else (e.g. migraine, anaemia, recent surgery)" value={h.other||''} onChange={e=>setHealth({other:e.target.value.slice(0,160)})}/>
@@ -6794,7 +7054,7 @@ Reply with ONLY this JSON:
         <div style={{flex:1,minWidth:0}}><b style={{fontSize:17}}>Google Drive backup</b>
           <div className="x-sub" style={{fontSize:13}}>Saved in a hidden folder of your own Drive. Only this app can see it.</div></div></div>
       {!st.email?<>
-        <button className="x-btn" disabled={driveBusy} onClick={()=>run(async()=>{await D.signIn();await D.schedule('daily',true);try{await D.backupNow();}catch(_){ }return D.status();},'Signed in · first backup done')}>
+        <button className="x-btn" disabled={driveBusy} onClick={async()=>{if(!(await askFirst(['drive'])))return;run(async()=>{await D.signIn();await D.schedule('daily',true);try{await D.backupNow();}catch(_){ }return D.status();},'Signed in · first backup done');}}>
           {driveBusy?'Signing in…':'Sign in with Google'}</button>
         <div className="x-sub" style={{fontSize:12.5}}>Pick your Google account. Backups then happen by themselves every day on Wi-Fi.</div></>
       :<>
@@ -7134,6 +7394,7 @@ Reply with ONLY this JSON:
               <Ico d={ICON.right} size={22} style={{color:'var(--fg3)'}}/></button>)}
             <button className="x-btn ghost" style={{marginTop:6}} onClick={()=>window.LMNative.openUrl(window.LMNative.releasesUrl)}>All releases on GitHub</button>
           </div>}
+      <button className="x-btn tonal" onClick={()=>setTourAt(0)} data-tour-again="">🧭 Take the tour</button>
       <button className="x-btn outline" onClick={()=>startSetup('welcome')}>🔁 Run the setup again</button>
     </div>;
     return(
@@ -7246,6 +7507,9 @@ Reply with ONLY this JSON:
     const s=sheet,d=draft,close=closeSheet;
     const set=f=>setDraft(p=>({...p,...f}));
     let title='',sub=null,lead=null,body=null,foot=null,headAct=null;
+    // Save sits at the top, next to the title, on every sheet you type in: the keyboard can't cover it there.
+    // (mousedown is kept off so a tap while typing saves, instead of only closing the keyboard)
+    const topBtn=(label,onClick,disabled)=><button className="x-btn sm sheet-save" data-sheet-save="" disabled={!!disabled} onMouseDown={e=>e.preventDefault()} onClick={onClick}>{label}</button>;
     const delBtn=(label,fn)=>arm
       ?<button className="x-btn danger" onClick={fn}>Confirm delete</button>
       :<button className="x-btn outline" onClick={()=>setArm(true)}>{label}</button>;
@@ -7269,7 +7533,8 @@ Reply with ONLY this JSON:
       title=s.date?(isT?'Log food':'Add food'):'Log a past day';
       sub=target?dateLong(target):null;
       lead=<Shape kind="cookie9" size={52} fill="var(--pri-c)" color="var(--pri)" font={24}>{MEAL_ICONS[mealType]||'🍽'}</Shape>;
-      const auto=isT?hmOf(Date.now()):MEAL_HOUR[mealType];
+      // logging lunch at 9 PM starts at the usual lunch time, not "now"
+      const nowHm=hmOf(Date.now()),auto=isT?(inTimeWin(mealType,+nowHm.slice(0,2))||MEAL_HOUR[mealType]>nowHm?nowHm:MEAL_HOUR[mealType]):MEAL_HOUR[mealType];
       const tv=d.time||auto;
       const submit=async()=>{if(!d.text?.trim()||busy||!target)return;
         const at=d.time?Math.min(Date.now(),new Date(target+'T'+d.time+':00').getTime()):null;
@@ -7294,16 +7559,16 @@ Reply with ONLY this JSON:
           <Shape kind="cookie12" size={44} fill="var(--violet-c)" color="var(--on-violet-c)" font={20}>🕐</Shape>
           <span style={{flex:1,minWidth:0}}><span className="s" style={{display:'block',margin:0}}>Eaten at</span>
             <span style={{fontFamily:'var(--font-ui)',fontStretch:'120%',fontWeight:850,fontSize:22}}>{fmt12(tv)}</span>
-            <span className="s" style={{marginLeft:8}}>{d.time?'':isT?'now':'usual time'}</span></span>
+            <span className="s" style={{marginLeft:8}}>{d.time?'':isT&&auto===nowHm?'now':'usual time'}</span></span>
           <span className="x-chip" style={{background:'var(--s4)'}}>{d.timeOpen?'Done':'Change'}</span>
         </button>
-        {d.timeOpen&&<TimePicker value={tv} onChange={v=>set({time:v})} max={isT?hmOf(Date.now()):undefined}
+        {d.timeOpen&&<TimePicker kind={mealType} value={tv} onChange={v=>set({time:v})} max={isT?hmOf(Date.now()):undefined}
           quick={isT?[['Now',hmOf(Date.now())],['30 min ago',hmOf(Date.now()-1800000)],['1 h ago',hmOf(Date.now()-3600000)],[`Usual ${mealType.toLowerCase()}`,MEAL_HOUR[mealType]]]
             :[[`Usual ${mealType.toLowerCase()}`,MEAL_HOUR[mealType]]]}/>}
         <div className="x-sub" style={{marginTop:10}}>Write it the way you'd say it. The AI splits it into foods and works out calories, protein, carbs and fat.</div>
       </>;
       // up in the header, which stays on screen, so it's never hidden behind the keyboard or the time picker
-      headAct=<button className="x-btn sm" style={{height:44,padding:'0 18px',fontSize:16}} disabled={!d.text?.trim()||busy||!target} onClick={submit} onMouseDown={keep}>{busy?<><BtnSpinner size={18}/>Working…</>:'Log it'}</button>;
+      headAct=<button className="x-btn sm" style={{height:44,padding:'0 18px',fontSize:16}} disabled={!d.text?.trim()||busy||!target} onClick={submit} onMouseDown={keep}>{busy?<><BtnSpinner size={18}/>Working…</>:'Save'}</button>;
     }
     else if(s.type==='meal'){
       const e=dietEntries.find(x=>x.id===s.id);
@@ -7316,8 +7581,8 @@ Reply with ONLY this JSON:
           <div className="x-chips" style={{marginBottom:12}}>{MEAL_TYPES.map(t=><button key={t} className={`x-chip${editMT===t?' on':''}`} onMouseDown={ev=>ev.preventDefault()} onClick={()=>setEditMT(t)}>{MEAL_ICONS[t]} {t}</button>)}</div>
           <textarea className="x-field" rows={4} autoFocus value={editText} onChange={ev=>setEditText(ev.target.value)} style={{fontSize:17}}/>
           <div className="x-sub" style={{marginTop:8}}>Saving recalculates the macros.</div></>;
-        foot=<><button className="x-btn outline" onClick={()=>set({edit:false})}>Cancel</button>
-          <button className="x-btn" disabled={editLoading||!editText.trim()} onClick={async()=>{await handleDietEdit(e.id);set({edit:false});}}>{editLoading?'Saving…':'Save'}</button></>;
+        headAct=topBtn(editLoading?'Saving…':'Save',async()=>{await handleDietEdit(e.id);set({edit:false});},editLoading||!editText.trim());
+        foot=<button className="x-btn outline" onClick={()=>set({edit:false})}>Cancel</button>;
       } else {
         const rows=(e.items||[]).filter(it=>!/^(total|sub.?total|grand.?total|sum|overall)$/i.test((it.name||'').trim()));
         const topP=Math.max(0,...rows.map(r=>parseFloat(r.protein)||0));
@@ -7330,7 +7595,7 @@ Reply with ONLY this JSON:
               {approx&&<span className="s" style={{marginLeft:8}}>approx.</span>}</span>
             <span className="x-chip" style={{background:'var(--s4)'}}>{d.timeOpen?'Done':'Change'}</span>
           </button>
-          {d.timeOpen&&<div style={{marginBottom:12}}><TimePicker value={hmOf(ts)} onChange={setTime} max={day===TODAY?hmOf(Date.now()):undefined} quick={[[`Usual ${e.mealType.toLowerCase()}`,MEAL_HOUR[e.mealType]||'12:00']]}/></div>}
+          {d.timeOpen&&<div style={{marginBottom:12}}><TimePicker kind={e.mealType} value={hmOf(ts)} onChange={setTime} max={day===TODAY?hmOf(Date.now()):undefined} quick={[[`Usual ${e.mealType.toLowerCase()}`,MEAL_HOUR[e.mealType]||'12:00']]}/></div>}
           <div style={{display:'grid',gridTemplateColumns:'repeat(4,minmax(0,1fr))',gap:6}}>
             {[['kcal',fmtN(m.cal),'var(--pri)'],['Protein',rnd(m.pro)+'g','var(--violet)'],['Carbs',rnd(m.carbs)+'g','var(--amber)'],['Fat',rnd(m.fat)+'g','var(--pink)']].map(([l,v,c])=>(
               <div key={l} className="x-stat" style={{background:'var(--s2)',padding:'10px'}}><small>{l}</small><b style={{color:c,fontSize:20}}>{v}</b></div>))}
@@ -7376,7 +7641,7 @@ Reply with ONLY this JSON:
               <span style={{fontFamily:'var(--font-ui)',fontStretch:'120%',fontWeight:850,fontSize:22}}>{d.from?fmt12(d.from):'Set start time'}</span></span>
             <span className="x-chip" style={{background:'var(--s4)'}}>{d.timeOpen?'Done':d.from?'Change':'Set'}</span>
           </button>
-          {d.timeOpen&&<TimePicker value={d.from||nowHM} onChange={v=>set({from:v})} max={date===TODAY?nowHM:undefined}
+          {d.timeOpen&&<TimePicker kind={d.slot==='morning'?'morning':d.slot==='night'?'evening':undefined} value={d.from||nowHM} onChange={v=>set({from:v})} max={date===TODAY?nowHM:undefined}
             quick={date===TODAY?[['Now',nowHM],['30 min ago',hmOf(Date.now()-1800000)],['1 h ago',hmOf(Date.now()-3600000)]]:[]}/>}
           <div className="x-card" style={{marginTop:10,background:'var(--s2)',display:'flex',flexDirection:'column',gap:12}}>
             <span className="x-sub" style={{margin:0}}>Duration</span>
@@ -7411,7 +7676,7 @@ Reply with ONLY this JSON:
           {mm.km?<span className="x-chip amber">🔥 ≈{Math.round(mm.km*(latestWeight?.w||79)*0.5)} kcal</span>:null}
         </div>:<div className="x-sub" style={{marginTop:12}}>Target per walk: {fmtN(WALK_GOAL.steps)} steps · {WALK_GOAL.km} km · {WALK_GOAL.min} min</div>}
       </>;
-      foot=<>{ex&&delBtn('Delete',()=>{deleteWalk(date,d.slot);close();})}<button className="x-btn" onClick={save}>Save walk</button></>;
+      headAct=topBtn('Save',save);foot=ex?delBtn('Delete',()=>{deleteWalk(date,d.slot);close();}):null;
     }
     else if(s.type==='water'){
       const date=s.date;const list=[...(waterLog[date]||[])].sort((a,b)=>a.ts-b.ts);const tot=waterMl(date),goal=WATER_GOAL.ml;
@@ -7498,7 +7763,7 @@ Reply with ONLY this JSON:
               </div>);})()}
             </React.Fragment>);})}</div></>}
       </>;
-      foot=<button className="x-btn" style={{background:'var(--sky)',color:'var(--bg)'}} onClick={()=>{addWater(date,sel,hm);close();}}>Log {selWord} · {fmt12(shown)}</button>;
+      foot=<button className="x-btn" style={{background:'var(--sky)',color:'var(--bg)'}} onClick={()=>{addWater(date,sel,hm);close();}}>Save {selWord} · {fmt12(shown)}</button>;
     }
     else if(s.type==='sleep'){
       const date=s.date;const has=sleepMin(sleepLog[date])>0;
@@ -7526,9 +7791,9 @@ Reply with ONLY this JSON:
         </div>
         <div style={{display:'flex',flexDirection:'column',gap:8}}>
           {row('bed','Went to bed','🌙')}
-          {d.open==='bed'&&<TimePicker value={d.bed} onChange={v=>set({bed:v})} quick={[['10 PM','22:00'],['10:30 PM','22:30'],['11 PM','23:00'],['11:30 PM','23:30'],['12 AM','00:00']]}/>}
+          {d.open==='bed'&&<TimePicker kind="bed" value={d.bed} onChange={v=>set({bed:v})} quick={[['10 PM','22:00'],['10:30 PM','22:30'],['11 PM','23:00'],['11:30 PM','23:30'],['12 AM','00:00']]}/>}
           {row('wake','Woke up','☀️')}
-          {d.open==='wake'&&<TimePicker value={d.wake} onChange={v=>set({wake:v})} quick={[['5:30 AM','05:30'],['6 AM','06:00'],['6:30 AM','06:30'],['7 AM','07:00'],['7:30 AM','07:30']]}/>}
+          {d.open==='wake'&&<TimePicker kind="wake" value={d.wake} onChange={v=>set({wake:v})} quick={[['5:30 AM','05:30'],['6 AM','06:00'],['6:30 AM','06:30'],['7 AM','07:00'],['7:30 AM','07:30']]}/>}
         </div>
         <div className="x-eyebrow" style={{margin:'18px 2px 8px'}}>How did you sleep?</div>
         <div style={{display:'grid',gridTemplateColumns:'repeat(5,minmax(0,1fr))',gap:6}}>
@@ -7576,9 +7841,9 @@ Reply with ONLY this JSON:
         </div>
         <div style={{display:'flex',flexDirection:'column',gap:8}}>
           {row('from','Fell asleep','💤')}
-          {d.open==='from'&&<TimePicker value={d.from} onChange={v=>set({from:v,to:date===TODAY&&hm2m(v)+Math.max(5,m)>hm2m(hmOf(Date.now()))?hmOf(Date.now()):m2hm((hm2m(v)+Math.max(5,m))%1440)})} max={date===TODAY?hmOf(Date.now()):undefined} quick={[['1 PM','13:00'],['1:30 PM','13:30'],['2 PM','14:00'],['2:30 PM','14:30'],['3 PM','15:00']]}/>}
+          {d.open==='from'&&<TimePicker kind="nap" value={d.from} onChange={v=>set({from:v,to:date===TODAY&&hm2m(v)+Math.max(5,m)>hm2m(hmOf(Date.now()))?hmOf(Date.now()):m2hm((hm2m(v)+Math.max(5,m))%1440)})} max={date===TODAY?hmOf(Date.now()):undefined} quick={[['1 PM','13:00'],['1:30 PM','13:30'],['2 PM','14:00'],['2:30 PM','14:30'],['3 PM','15:00']]}/>}
           {row('to','Woke up','☀️')}
-          {d.open==='to'&&<TimePicker value={d.to} onChange={v=>set({to:v})} max={date===TODAY?hmOf(Date.now()):undefined} quick={[['1:30 PM','13:30'],['2 PM','14:00'],['2:30 PM','14:30'],['3 PM','15:00'],['3:30 PM','15:30']]}/>}
+          {d.open==='to'&&<TimePicker kind="nap" value={d.to} onChange={v=>set({to:v})} max={date===TODAY?hmOf(Date.now()):undefined} quick={[['1:30 PM','13:30'],['2 PM','14:00'],['2:30 PM','14:30'],['3 PM','15:00'],['3:30 PM','15:30']]}/>}
         </div>
         {others.length>0&&<div className="x-sub" style={{marginTop:12}}>Also that day: {others.map(n=>`${fmt12(n.from)} → ${fmt12(n.to)}`).join(', ')}</div>}
       </>;
@@ -7594,7 +7859,7 @@ Reply with ONLY this JSON:
       body=<><input type="text" inputMode="numeric" autoFocus className="x-field" placeholder="e.g. 9500" value={d.v} onChange={e=>set({v:e.target.value.replace(/[^0-9]/g,'')})}
           onKeyDown={e=>{if(e.key==='Enter')save();}} style={{fontSize:28,fontWeight:850,textAlign:'center'}}/>
         <div className="x-sub" style={{marginTop:8,textAlign:'center'}}>From your phone's health app — counts every step, not just the walks</div></>;
-      foot=<>{has&&delBtn('Delete',()=>{deleteWalk(date,null);close();})}<button className="x-btn" disabled={!d.v} onClick={save}>Save</button></>;
+      headAct=topBtn('Save',save,!d.v);foot=has?delBtn('Delete',()=>{deleteWalk(date,null);close();}):null;
     }
     else if(s.type==='weight'){
       const date=s.date;const has=!!weightLog[date];
@@ -7604,11 +7869,11 @@ Reply with ONLY this JSON:
       const v=parseFloat(d.v);
       const save=()=>{if(!(v>20))return;setWeightLog(p=>({...p,[date]:v}));showToast(`${v} kg logged`,'var(--ok)');close();};
       body=<><div style={{display:'flex',alignItems:'center',gap:10,justifyContent:'center'}}>
-          <input type="text" inputMode="decimal" autoFocus className="x-field" placeholder={prevK?String(weightLog[prevK]):'78.5'} value={d.v}
+          <input type="text" inputMode="decimal" autoFocus className="x-field" placeholder={prevK?`last time ${weightLog[prevK]}`:'e.g. 78.5'} value={d.v}
             onChange={e=>set({v:e.target.value.replace(',','.').replace(/[^0-9.]/g,'')})} onKeyDown={e=>{if(e.key==='Enter')save();}}
             style={{fontSize:34,fontWeight:850,textAlign:'center',width:180}}/><b style={{fontSize:20}}>kg</b></div>
         {prevK&&<div className="x-sub" style={{textAlign:'center',marginTop:10}}>Last: {weightLog[prevK]} kg on {dateNice(prevK)}{v>20?` · ${v-weightLog[prevK]>0?'+':''}${(v-weightLog[prevK]).toFixed(1)} kg`:''}</div>}</>;
-      foot=<>{has&&delBtn('Delete',()=>{setWeightLog(p=>{const n={...p};delete n[date];return n;});close();})}<button className="x-btn" disabled={!(v>20)} onClick={save}>Save</button></>;
+      headAct=topBtn('Save',save,!(v>20));foot=has?delBtn('Delete',()=>{setWeightLog(p=>{const n={...p};delete n[date];return n;});close();}):null;
     }
     else if(s.type==='aiconsent'){
       const pv=window.LMNative?.provider?.()||'gemini';
@@ -7651,7 +7916,7 @@ Reply with ONLY this JSON:
         setVitals(p=>{const l=(p[date]||[]).filter(x=>x.id!==rec.id);return{...p,[date]:[...l,rec].sort((a,b)=>a.t-b.t)};});
         showToast(k==='bp'?`BP ${sys}/${dia} saved`:`Sugar ${mg} mg/dL saved`,'var(--ok)');close();};
       const num=(key,ph,w,label)=><label style={{display:'flex',flexDirection:'column',alignItems:'center',gap:4}}>
-        <input type="text" inputMode="numeric" className="x-field" aria-label={label} placeholder={ph} value={d[key]||''} onChange={e=>set({[key]:e.target.value.replace(/[^0-9]/g,'').slice(0,3)})}
+        <input type="text" inputMode="numeric" className="x-field x-big" autoFocus={key==='sys'} aria-label={label} placeholder={ph} value={d[key]||''} onChange={e=>set({[key]:e.target.value.replace(/[^0-9]/g,'').slice(0,3)})}
           onKeyDown={e=>{if(e.key==='Enter')save();}} style={{width:w,fontSize:32,fontWeight:850,textAlign:'center',padding:'10px 4px'}}/>
         <span className="x-sub" style={{fontSize:12}}>{label}</span></label>;
       const recent=Object.keys(vitals).sort().reverse().flatMap(dd=>vitalsOn(dd).reverse()).filter(v=>v.k===k&&v.id!==s.id).slice(0,4);
@@ -7663,7 +7928,7 @@ Reply with ONLY this JSON:
             {num('sys',String(T.bp.sys),104,'Upper (SYS)')}<b style={{fontSize:34,lineHeight:'64px',color:'var(--fg3)'}}>/</b>{num('dia',String(T.bp.dia),104,'Lower (DIA)')}
             <span style={{width:8}}/>{num('pulse','72',84,'Pulse')}</div>
           :<><div style={{display:'flex',alignItems:'center',justifyContent:'center',gap:10,marginTop:4}}>
-              <input type="text" inputMode="numeric" autoFocus className="x-field" aria-label="Blood sugar" placeholder="110" value={d.mg||''} onChange={e=>set({mg:e.target.value.replace(/[^0-9]/g,'').slice(0,3)})}
+              <input type="text" inputMode="numeric" autoFocus className="x-field x-big" aria-label="Blood sugar" placeholder="e.g. 110" value={d.mg||''} onChange={e=>set({mg:e.target.value.replace(/[^0-9]/g,'').slice(0,3)})}
                 onKeyDown={e=>{if(e.key==='Enter')save();}} style={{width:150,fontSize:36,fontWeight:850,textAlign:'center'}}/><b style={{fontSize:18}}>mg/dL</b></div>
             <div className="x-eyebrow" style={{margin:'16px 2px 8px'}}>When</div>
             <div className="x-chips">{SUGAR_WHEN.map(([v,l])=><button key={v} className={`x-chip${d.when===v?' on':''}`} onClick={()=>set({when:v})}>{l}</button>)}</div></>}
@@ -7685,7 +7950,7 @@ Reply with ONLY this JSON:
               <span style={{flex:1,minWidth:0}} className="s">{dateNice(dd)} · {fmtTime(v.t)}{v.k==='sugar'?' · '+sugarWhenName(v.when):''}</span>
               <span className="x-tag" style={{background:`var(--${b.tone}-c)`,color:`var(--on-${b.tone}-c)`}}>{b.label}</span></button>;})}</div></>}
       </>;
-      foot=<>{s.id&&delBtn('Delete',()=>{setVitals(p=>({...p,[date]:(p[date]||[]).filter(x=>x.id!==s.id)}));close();})}<button className="x-btn" disabled={!ok} onClick={save}>Save</button></>;
+      headAct=topBtn('Save',save,!ok);foot=s.id?delBtn('Delete',()=>{setVitals(p=>({...p,[date]:(p[date]||[]).filter(x=>x.id!==s.id)}));close();}):null;
     }
     else if(s.type==='feel'){
       const date=s.date;const list=symptomLog[date]||[];
@@ -7700,7 +7965,7 @@ Reply with ONLY this JSON:
         </div>)}
         {list.length>0&&<><div className="x-eyebrow" style={{margin:'10px 2px 0'}}>Logged — tap to add details</div>{list.map(e=>feelCard(e,date,d.open===e.id))}</>}
       </>;
-      foot=<button className="x-btn" onClick={close}>Done</button>;
+      headAct=topBtn('Done',close);
     }
     else if(s.type==='exercise'){
       const date=s.date;const {sug,info}=daySug(date);const ex=sug?.exercises.find(x=>x.id===s.exId);
@@ -7761,7 +8026,7 @@ Reply with ONLY this JSON:
         <button className="x-btn outline sm" style={{marginTop:10}} onClick={()=>addCustomSet(act.id)}>+ Add set</button>
         {!single&&!hold&&<div className="x-sub" style={{marginTop:10}}>Leave weight empty for bodyweight.</div>}
       </>;
-      foot=<>{delBtn('Delete',()=>{removeCustomActivity(act.id);close();})}<button className="x-btn" onClick={()=>{if(!act.name.trim()&&!act.sets.some(x=>x.reps||x.weight))removeCustomActivity(act.id);close();}}>Done</button></>;
+      headAct=topBtn('Save',()=>{if(!act.name.trim()&&!act.sets.some(x=>x.reps||x.weight))removeCustomActivity(act.id);close();});foot=delBtn('Delete',()=>{removeCustomActivity(act.id);close();});
     }
     else if(s.type==='body'){
       const num=v=>parseFloat(String(v).replace(',','.'));
@@ -7803,9 +8068,37 @@ Reply with ONLY this JSON:
         </div>
         {!profile.gender&&<div className="x-sub" style={{marginTop:10}}>Tip: set whether you’re a man or a woman in Settings → Profile for a more accurate estimate.</div>}
       </>;
-      foot=<><button className="x-btn outline" onClick={close}>Cancel</button><button className="x-btn" disabled={!ok} onClick={()=>{
+      foot=<button className="x-btn outline" onClick={close}>Cancel</button>;
+      headAct=topBtn('Save',()=>{
         setPrevBF(currentBF);setProfile({age:parseInt(d.age)});setBodyMeasure({age:parseInt(d.age),weightKg:+kg.toFixed(2),heightCm:+cm.toFixed(1),neckCm:+neck.toFixed(1),waistCm:+waist.toFixed(1),...(hip>0?{hipCm:+hip.toFixed(1)}:{})});setBodySaved(true);
-        showToast('Measurements saved','var(--ok)');close();}}>Save</button></>;
+        showToast('Measurements saved','var(--ok)');close();},!ok);
+    }
+    else if(s.type==='report'){
+      title='Report for your doctor';sub='Print it or save it as a PDF';
+      lead=<Shape kind="cookie9" size={52} fill="var(--pri-c)" color="var(--pri)" font={24}>📄</Shape>;
+      const n=d.per==='custom'?null:+d.per,from=n?calAddDays(TODAY,1-n):(d.from||calAddDays(TODAY,-13)),to=n?TODAY:(d.to||TODAY);
+      const ok=from<=to&&daysBetween(from,to)<=92,logged=ok?Array.from({length:daysBetween(from,to)+1},(_,i)=>calAddDays(from,i)).filter(k=>(dietGrouped[k]||[]).length).length:0;
+      const go=async()=>{if(!ok)return;try{await window.LMNative.printer.print(buildDoctorReport(from,to,!!d.meals),`Health log ${from} to ${to}`);}
+        catch(e){showToast('Couldn’t open printing: '+((e&&e.message)||''),'var(--warn)');}};
+      headAct=topBtn('Print / PDF',go,!ok);
+      body=<>
+        <div className="x-eyebrow" style={{margin:'4px 2px 8px'}}>Which days</div>
+        <div className="x-chips">{[['7','Last 7 days'],['14','Last 14 days'],['30','Last 30 days'],['custom','Pick dates']].map(([v,l])=>
+          <button key={v} className={`x-chip${d.per===v?' on':''}`} onClick={()=>set({per:v,...(v==='custom'&&!d.from?{from:calAddDays(TODAY,-13),to:TODAY}:{})})}>{l}</button>)}</div>
+        {d.per==='custom'&&<div style={{display:'flex',flexDirection:'column',gap:6,marginTop:10}}>
+          <div className="x-sub">From</div><DatePicker value={from} max={to} onChange={v=>set({from:v})}/>
+          <div className="x-sub" style={{marginTop:6}}>To</div><DatePicker value={to} min={from} max={TODAY} onChange={v=>set({to:v})}/>
+          {!ok&&<div className="x-sub" style={{color:'var(--amber)'}}>Pick up to 3 months, with the start before the end.</div>}</div>}
+        <div className="x-card" data-report-what="" style={{marginTop:14,background:'var(--s2)',display:'flex',flexDirection:'column',gap:6,borderRadius:22}}>
+          <b>In the report, for every day</b>
+          {['🍽️ Calories eaten and burned, protein, carbs, fat and water','👟 Steps, walks and workouts','😴 Sleep','🙂 How you felt (anything you logged)'].map(t=><div key={t} style={{fontSize:14.5}}>{t}</div>)}
+          <div className="x-sub" style={{fontSize:12.5}}>Plus averages for the period. {ok?`${logged} of ${daysBetween(from,to)+1} days have food logged.`:''}</div>
+        </div>
+        <div className="x-item" style={{marginTop:8,borderRadius:22,background:'var(--s2)',cursor:'default'}}>
+          <span style={{flex:1,minWidth:0}}><span className="t" style={{display:'block'}}>Add what was eaten</span><span className="s">Each meal, with its calories</span></span>
+          <Seg items={[['off','Off'],['on','On']]} value={d.meals?'on':'off'} onChange={v=>set({meals:v==='on'})} style={{width:120}}/></div>
+        <div className="x-sub" style={{marginTop:10}}>On the print screen, pick <b>Save as PDF</b> to keep it or send it to your doctor.</div>
+      </>;
     }
     else if(s.type==='accent'){
       title='Your colour';sub='Wheel, RGB, HSV or a hex code';
@@ -7823,7 +8116,7 @@ Reply with ONLY this JSON:
           style={{fontSize:12,fontFamily:'ui-monospace,monospace'}}/>
         <div className="x-sub" style={{marginTop:8}}>Paste the block from “Copy a backup”. It imports as soon as it lands.</div>
       </>;
-      foot=<button className="x-btn" disabled={!importDietText.trim()} onClick={()=>importFromPaste()}>Import & merge</button>;
+      headAct=topBtn('Import',()=>importFromPaste(),!importDietText.trim());
     }
     return(
       <div className="x-sheetpage" onClick={e=>{if(e.target===e.currentTarget)close();}}>
@@ -7856,66 +8149,103 @@ Reply with ONLY this JSON:
     const prot=Math.round(w*({lose:1.6,gain:1.8,maintain:1.4}[d.goal]||1.6)/5)*5;
     return{...out,calMin:r50(target-75),calMax:r50(target+75),protein:Math.min(prot,220)};
   }
-  const SETUP_PAGES=['welcome','you','body','shape','goal','health','targets','ai','phone','done'];
+  // Setup keeps to the basics; body fat, own targets, the AI's use of health data, reminders and the step notification
+  // come up later, when they matter (page pills and the coach's consent sheet)
+  const SETUP_PAGES=['welcome','you','body','goal','health','phone','done'];
   function startSetup(page){
     const lw=latestWeight?.w;const G={...DEFAULT_GOALS,...(prefs.goals||{})};
-    setSetupDraft({name:profile.name||'',gender:profile.gender||null,age:profile.age||'',
-      heightCm:bodySaved?bodyMeasure.heightCm:'',weightKg:lw||(bodySaved?bodyMeasure.weightKg:''),hU:'cm',
-      neckCm:bodySaved?bodyMeasure.neckCm:'',waistCm:bodySaved?bodyMeasure.waistCm:'',hipCm:bodyMeasure.hipCm||'',
+    const hc=bodySaved?+bodyMeasure.heightCm:0,ti=hc?Math.round(hc/2.54):0;
+    setSetupDraft({name:profile.name||'',gender:profile.gender||null,age:profile.age?String(profile.age):'',
+      heightCm:hc||'',hFt:ti?String(Math.floor(ti/12)):'',hIn:ti?String(ti%12):'',weightKg:lw||(bodySaved?bodyMeasure.weightKg:''),hU:'cm',
       goal:profile.goal||'lose',activity:profile.activity||'light',targetKg:profile.targetKg||'',
       calMin:G.calMin,calMax:G.calMax,protein:G.protein,steps:G.steps,water:G.water,touchedTargets:!!prefs.goals?.calMin,
-      provider:window.LMNative?.provider()||'gemini',claudeKey:'',gemKey:'',aiShare:prefs.aiShare===true,liveOn:prefs.liveWidgets!==false,remindOn:!!prefs.water?.on,
-      hConds:health.conds,hOther:health.other||'',foodsMore:health.foodsMore||'',foodsAvoid:health.foodsAvoid||'',foodsBy:health.foodsBy||'doctor'});
+      hConds:health.conds,hOther:health.other||''});
     setSetupStep(Math.max(0,SETUP_PAGES.indexOf(page||'welcome')));setSetupOpen(true);window.scrollTo(0,0);
   }
   function applySetup(d,finish){
-    setProfile({name:(d.name||'').trim(),gender:d.gender,goal:d.goal,activity:d.activity,targetKg:+d.targetKg||null,...(+d.age?{age:+d.age}:{})});
+    const age=+d.age>=12&&+d.age<=110?+d.age:0;
+    setProfile({name:(d.name||'').trim(),gender:d.gender,goal:d.goal,activity:d.activity,targetKg:+d.targetKg||null,...(age?{age}:{})});
     if(+d.heightCm>0&&+d.weightKg>0){
-      setBodyMeasure(b=>({...b,age:+d.age||b.age,heightCm:+d.heightCm,weightKg:+d.weightKg,
-        ...(+d.neckCm>0?{neckCm:+d.neckCm}:{}),...(+d.waistCm>0?{waistCm:+d.waistCm}:{}),...(+d.hipCm>0?{hipCm:+d.hipCm}:{})}));
+      setBodyMeasure(b=>({...b,age:age||b.age,heightCm:+d.heightCm,weightKg:+d.weightKg}));
       setBodySaved(true);
       if(!weightLog[TODAY])setWeightLog(p=>({...p,[TODAY]:+(+d.weightKg).toFixed(1)}));
     }
-    setPrefs(p=>({...p,...(d.touchedTargets?{goalsSet:true,goals:{...DEFAULT_GOALS,...(p.goals||{}),calMin:+d.calMin,calMax:+d.calMax,protein:+d.protein,steps:+d.steps,water:+d.water}}:{}),
-      water:{...(p.water||{}),on:!!d.remindOn},...(finish?{setupDone:true}:{}),liveWidgets:d.liveOn!==false,
-      ...(d.aiShare!==(p.aiShare===true)?{aiShare:!!d.aiShare,aiShareAt:Date.now()}:{}),
-      health:{...(p.health||{}),conds:d.hConds||[],other:d.hOther||'',foodsMore:d.foodsMore||'',foodsAvoid:d.foodsAvoid||'',foodsBy:d.foodsBy||'doctor'}}));
-    if(window.LMNative){window.LMNative.setProvider(d.provider);
-      if(d.provider==='claude'&&/^sk-ant-/.test(d.claudeKey||''))window.LMNative.setKey(d.claudeKey).then(()=>setAiState(a=>({...a,hasKey:true})));
-      if(d.provider==='gemini'&&/^AIza/.test(d.gemKey||'')&&window.LMNative.setGeminiKey)window.LMNative.setGeminiKey(d.gemKey).then(()=>setAiState(a=>({...a,gemKey:true})));}
+    // daily targets: worked out from the answers (Settings → Goals to set your own)
+    const sug=+d.heightCm>0&&+d.weightKg>0&&!d.touchedTargets?suggestTargets({...d,age}):null;
+    setPrefs(p=>({...p,...(sug?{goals:{...DEFAULT_GOALS,...(p.goals||{}),calMin:sug.calMin,calMax:sug.calMax,protein:sug.protein,water:sug.water}}:{}),
+      ...(finish?{setupDone:true,fitStart:p.fitStart||TODAY}:{}),health:{...(p.health||{}),conds:d.hConds||[],other:d.hOther||''}}));
+  }
+  // "more below ↓" while a setup page goes on past the bottom of the screen
+  const [setupMore,setSetupMore]=useState(false);
+  useEffect(()=>{if(!setupOpen){setSetupMore(false);return;}
+    const chk=()=>{const el=document.documentElement;setSetupMore(el.scrollHeight-(window.scrollY+window.innerHeight)>60);};
+    const t=setTimeout(chk,120);window.addEventListener('scroll',chk,{passive:true});window.addEventListener('resize',chk);
+    return()=>{clearTimeout(t);window.removeEventListener('scroll',chk);window.removeEventListener('resize',chk);};
+  },[setupOpen,setupStep,setupDraft]);
+  // A short, friendly tour of where everything is: after setup, and again from Settings → About
+  const [tourAt,setTourAt]=useState(null);
+  const tourX=useRef(null);
+  const TOUR=[
+    {t:'home',emoji:'🏠',tone:'pri',title:'Home: your day at a glance',text:'Food eaten, energy burned, steps and today’s workout, all on one screen. Tap any card to see more.'},
+    {t:'add',emoji:'➕',tone:'amber',title:'The + button logs anything',text:'Meals, water, walks, sleep, weight or how you feel. For food, just type it the way you’d say it, like “2 chapati, dal and a bowl of curd”. The AI does the maths.'},
+    {t:'diet',emoji:'🍽️',tone:'mint',title:'Food: every meal, every gram',text:'Today’s meals with calories, protein, carbs and fat. History shows past days, by the week and the month.'},
+    {t:'fitness',emoji:'🏋️',tone:'violet',title:'Fitness: today’s workout',text:'Your plan for today, one exercise at a time, made to suit your age and goal. Record your walks with GPS here too.'},
+    {t:'progress',emoji:'📈',tone:'sky',title:'Progress: watch it change',text:'Weight, body fat, steps and trends, plus a weekly review from the coach.'},
+    {t:'pills',emoji:'💬',tone:'pink',title:'Little nudges up top',text:'Reminders and tips float at the top of the screen. Tap one to act on it, or ✕ to hide it.'},
+    {t:'settings',emoji:'⚙️',tone:'amber',title:'Settings: make it yours',text:'Goals, reminders, Health Connect, your doctor’s notes and a report to show your doctor. You can replay this tour from Settings → About.'}];
+  function renderTour(){
+    const i=Math.max(0,Math.min(TOUR.length-1,tourAt)),c=TOUR[i],last=i===TOUR.length-1;
+    const done=()=>{setTourAt(null);showToast(`Have fun${profile.name?', '+profile.name.split(' ')[0]:''}! 🎉`,'var(--ok)');};
+    const nav=n=>{const j=i+n;if(j>=TOUR.length)done();else setTourAt(Math.max(0,j));};
+    const tabs=[['home',ICON.home],['diet',ICON.food],['fitness',ICON.fit],['progress',ICON.chart],['settings',ICON.gear]];
+    return(<div role="dialog" aria-label="Quick tour" data-tour={c.t} className="tour"
+      onPointerDown={e=>{tourX.current=e.clientX;}} onPointerUp={e=>{const dx=e.clientX-(tourX.current??e.clientX);tourX.current=null;if(Math.abs(dx)>60)nav(dx<0?1:-1);}}>
+      <div style={{display:'flex',alignItems:'center',gap:8}}>
+        <div style={{display:'flex',gap:6,flex:1}}>{TOUR.map((_,k)=><i key={k} className={`tour-dot${k===i?' on':''}`}/>)}</div>
+        {!last&&<button className="x-btn ghost sm" onClick={done}>Skip</button>}
+      </div>
+      <div key={i} className="tour-card">
+        <Shape kind={['sunny','cookie9','flower','cookie12','cookie6','flower','cookie9'][i]} size={120} fill={`var(--${c.tone}-c)`} color={`var(--on-${c.tone}-c)`} font={56}>{c.emoji}</Shape>
+        <h1 style={{margin:'26px 0 10px',fontSize:30,lineHeight:1.1,fontWeight:850,fontStretch:'125%'}}>{c.title}</h1>
+        <p className="t-reading" style={{margin:0,color:'var(--fg2)'}}>{c.text}</p>
+      </div>
+      {/* where it is: the bottom bar, with this part lit up */}
+      <div className="tour-demo" aria-hidden="true">
+        {c.t==='pills'&&<span className="tour-pill">💧 Time for a glass of water <b>✕</b></span>}
+        <div className="dock" style={{position:'static',height:'auto'}}>
+          <nav className="dock-pill">{tabs.map(([t,ic])=><span key={t} className={`dock-tab${c.t===t?' on tour-hot':''}`}><Ico d={ic} size={26} fill={c.t===t}/></span>)}</nav>
+          <span className={`dock-add${c.t==='add'?' tour-hot':''}`}><Ico d={ICON.add} size={30}/></span>
+        </div>
+      </div>
+      <div style={{display:'flex',gap:10,alignItems:'center'}}>
+        {i>0?<button className="x-btn outline" onClick={()=>nav(-1)}>Back</button>:<span/>}
+        <span style={{flex:1}}/>
+        <button className="x-btn" style={{minWidth:150}} onClick={()=>nav(1)}>{last?'Let’s go 🎉':'Next →'}</button>
+      </div>
+    </div>);
   }
   function renderSetup(){
     const d=setupDraft,set=f=>setSetupDraft(p=>({...p,...f}));
     const pages=SETUP_PAGES.filter(p=>p!=='phone'||window.LMNative?.isNative);
     const step=Math.min(setupStep,pages.length-1),page=pages[step];
-    const go=(n,skip)=>{const dd=page==='targets'&&n>0&&!skip?{...d,touchedTargets:true}:d;if(dd!==d)setSetupDraft(dd);applySetup(dd,false);setSetupStep(Math.max(0,Math.min(pages.length-1,step+n)));window.scrollTo(0,0);};
-    const finish=()=>{applySetup(d,true);setSetupOpen(false);setTab('home');showToast(`Welcome${d.name?', '+d.name.trim():''}! 🎉`,'var(--ok)');};
-    const sug=suggestTargets(d);
-    const useSug=()=>set({calMin:sug.calMin,calMax:sug.calMax,protein:sug.protein,water:sug.water,touchedTargets:true});
+    const go=n=>{applySetup(d,false);setSetupStep(Math.max(0,Math.min(pages.length-1,step+n)));window.scrollTo(0,0);};
+    const finish=tour=>{applySetup(d,true);setSetupOpen(false);setTab('home');window.scrollTo(0,0);
+      if(tour)setTourAt(0);else showToast(`Welcome${d.name?', '+d.name.trim():''}! 🎉`,'var(--ok)');};
+    const sug=suggestTargets(d),tg=d.touchedTargets||!(+d.heightCm>0&&+d.weightKg>0)?d:{...d,...sug};
     const num=(k,v)=>set({[k]:String(v).replace(',','.').replace(/[^0-9.]/g,'')});
-    const bf=calcNavyBF({heightCm:+d.heightCm,neckCm:+d.neckCm,waistCm:+d.waistCm,hipCm:+d.hipCm},d.gender);
-    const lean=bf&&+d.weightKg?(+d.weightKg)*(1-bf/100):null;const BG=d.gender==='female'?[25,31]:[18,24];
-    const sugTarget=lean?Math.round(lean/(1-(BG[0]+BG[1])/200)):(+d.heightCm?Math.round(22*(d.heightCm/100)**2):null);
-    const hero={welcome:['sunny','👋','var(--pri-c)'],you:['cookie9','🙂','var(--violet-c)'],body:['cookie12','📏','var(--mint-c)'],shape:['flower','🧵','var(--pink-c)'],
-      goal:['cookie6','🎯','var(--amber-c)'],health:['flower','🩺','var(--pink-c)'],targets:['cookie9','📊','var(--sky-c)'],ai:['flower','✨','var(--violet-c)'],phone:['cookie12','📱','var(--mint-c)'],done:['sunny','🎉','var(--pri-c)']}[page];
-    const T={welcome:['Hey there!','Let’s make this tracker yours. A few quick steps — about two minutes. Skip anything you like.'],
+    const sugTarget=+d.heightCm?Math.round(22*(d.heightCm/100)**2):null;
+    const hero={welcome:['sunny','👋','var(--pri-c)'],you:['cookie9','🙂','var(--violet-c)'],body:['cookie12','📏','var(--mint-c)'],
+      goal:['cookie6','🎯','var(--amber-c)'],health:['flower','🩺','var(--pink-c)'],phone:['cookie12','📱','var(--mint-c)'],done:['sunny','🎉','var(--pri-c)']}[page];
+    const T={welcome:['Hey there!','Let’s make this tracker yours. Five quick steps, about a minute. Skip anything you like.'],
       you:['What should we call you?','This makes the coach a little friendlier.'],
       body:['Height and weight','Used for calories, protein and body-fat maths.'],
-      shape:['Body fat (optional)','Grab a tape measure for a body-fat estimate — or skip this for now.'],
       goal:['What’s the goal?','Pick what you’re working towards.'],
-      health:['Any health conditions?','So the coach suggests what’s right for you. Skip if none. Your doctor’s word always comes first.'],
-      targets:['Your daily targets','Suggested from your answers. Nudge anything you like.'],
-      ai:['Pick your AI','It reads your meals for macros and coaches you.'],
+      health:['Any health conditions?','So the coach and your workouts suit you. Skip if none. Your doctor’s word always comes first.'],
       phone:['Hook up your phone','Steps from your phone, and your logs in Google Health.'],
-      done:[`You’re all set${d.name?', '+d.name.trim():''}!`,'Here’s what we’ll aim for. You can change any of it in Settings.']}[page];
-    const big=(k,unit,ph,w)=><span style={{display:'flex',alignItems:'baseline',gap:6}}><input type="text" inputMode="decimal" className="x-field" value={d[k]??''} placeholder={ph}
-      onChange={e=>num(k,e.target.value)} style={{width:w||110,fontSize:26,fontWeight:850,textAlign:'center',padding:'10px 6px'}}/><b style={{color:'var(--fg2)'}}>{unit}</b></span>;
-    const stepper=(k,stp,min,max,fmt,dflt)=>(
-      <div style={{display:'flex',alignItems:'center',gap:8,background:'var(--s2)',borderRadius:24,padding:6}}>
-        <button className="x-ibtn" aria-label="Less" onClick={()=>set({[k]:Math.max(min,(+d[k]||dflt||0)-stp),touchedTargets:true})} style={{width:48,height:48,borderRadius:18,background:'var(--s4)',fontSize:22,fontWeight:800}}>−</button>
-        <b className="x-num" style={{flex:1,textAlign:'center',fontSize:24}}>{fmt?fmt(+d[k]):d[k]}</b>
-        <button className="x-ibtn tonal" aria-label="More" onClick={()=>set({[k]:Math.min(max,(+d[k]||dflt||0)+stp),touchedTargets:true})} style={{width:48,height:48,borderRadius:18,fontSize:22,fontWeight:800}}>+</button>
-      </div>);
+      done:[`You’re all set${d.name?', '+d.name.trim():''}!`,'Here’s what we’ll aim for each day, worked out from your answers. Change any of it in Settings → Goals.']}[page];
+    // a big number box: the hint inside is light and starts with "e.g.", so it never looks typed in
+    const big=(k,unit,ph,w,o={})=><span style={{display:'flex',alignItems:'baseline',gap:8}}><input type="text" inputMode={o.int?'numeric':'decimal'} className="x-field x-big" value={d[k]??''} placeholder={ph}
+      aria-label={o.label} autoFocus={!!o.focus} onChange={e=>o.int?set({[k]:e.target.value.replace(/[^0-9]/g,'').slice(0,3)}):num(k,e.target.value)} style={{width:w||120}}/><b style={{color:'var(--fg2)',fontSize:18}}>{unit}</b></span>;
     const choice=(k,v,emoji,title,sub,tone)=>{const on=d[k]===v;return(
       <button key={v} onClick={()=>set({[k]:v})} aria-pressed={on} className="x-card" style={{display:'flex',alignItems:'center',gap:14,textAlign:'left',
         background:on?`var(--${tone}-c)`:'var(--s2)',color:on?`var(--on-${tone}-c)`:'var(--fg)',borderRadius:on?32:20,boxShadow:on?`inset 0 0 0 2px var(--${tone})`:'none',transition:'border-radius .3s var(--spring)'}}>
@@ -7932,36 +8262,30 @@ Reply with ONLY this JSON:
           onChange={e=>{const f=e.target.files&&e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{importFromPaste(String(r.result));setTimeout(()=>startSetup('you'),400);};r.readAsText(f);e.target.value='';}}/></label>
       <button className="x-btn ghost wide" onClick={()=>openSheet('import')}>…or paste a backup</button>
     </>;
-    if(page==='you')body=<>
-      <input className="x-field" autoFocus placeholder="Your name" value={d.name} onChange={e=>set({name:e.target.value.slice(0,30)})} style={{fontSize:22,fontWeight:800}}/>
+    if(page==='you'){const a=+d.age;body=<>
+      <input className="x-field" autoFocus placeholder="e.g. Asha" aria-label="Your name" value={d.name} onChange={e=>set({name:e.target.value.slice(0,30)})} style={{fontSize:22,fontWeight:800}}/>
       {lab('You are')}
       <div style={{display:'flex',flexDirection:'column',gap:8}}>
         {choice('gender','male','👨','A man',null,'sky')}{choice('gender','female','👩','A woman',null,'pink')}{choice('gender','other','🙂','Rather not say','We’ll use averages','violet')}
       </div>
-      {lab('Age')}
-      {stepper('age',1,12,99,v=>v?v+' years':'—',29)}
-    </>;
+      {lab('Your age')}
+      <div data-setup-age="">{big('age','years','e.g. 45',120,{int:true,label:'Your age in years'})}</div>
+      {d.age&&(a<12||a>110)&&<div className="x-sub" style={{marginTop:6,color:'var(--amber)'}}>Type your age in years, e.g. 45</div>}
+    </>;}
     if(page==='body')body=<>
       {lab('Height')}
       <Seg items={[['cm','cm'],['ft','ft · in']]} value={d.hU} onChange={v=>set({hU:v})}/>
-      <div style={{marginTop:10}}>{d.hU==='cm'?big('heightCm','cm','170')
-        :(()=>{const ti=(+d.heightCm||0)/2.54;const ft=Math.floor(ti/12),inch=Math.round(ti%12);
-          const setFI=(f,i)=>set({heightCm:+(((+f||0)*12+(+i||0))*2.54).toFixed(1)});
-          return <span style={{display:'flex',gap:10,alignItems:'baseline'}}>
-            <input type="text" inputMode="numeric" className="x-field" aria-label="Feet" value={d.heightCm?ft:''} placeholder="5" onChange={e=>setFI(e.target.value,inch)} style={{width:70,fontSize:26,fontWeight:850,textAlign:'center'}}/><b>ft</b>
-            <input type="text" inputMode="numeric" className="x-field" aria-label="Inches" value={d.heightCm?inch:''} placeholder="7" onChange={e=>setFI(ft,e.target.value)} style={{width:70,fontSize:26,fontWeight:850,textAlign:'center'}}/><b>in</b></span>;})()}</div>
+      <div style={{marginTop:10}}>{d.hU==='cm'?big('heightCm','cm','e.g. 170',130,{label:'Height in cm',focus:!d.heightCm})
+        :(()=>{// feet and inches are kept as typed; only the cm is worked out from them (no rounding loop)
+          const setFI=(f,i)=>{const ft=String(f).replace(/[^0-9]/g,'').slice(0,1),inch=String(i).replace(/[^0-9]/g,'').slice(0,2);
+            const tot=(+ft||0)*12+Math.min(11,+inch||0);set({hFt:ft,hIn:inch,heightCm:tot?+(tot*2.54).toFixed(1):''});};
+          return <span style={{display:'flex',gap:10,alignItems:'baseline'}} data-setup-ftin="">
+            <input type="text" inputMode="numeric" className="x-field x-big" aria-label="Feet" value={d.hFt||''} placeholder="5" onChange={e=>setFI(e.target.value,d.hIn||'')} style={{width:76}}/><b style={{fontSize:18}}>ft</b>
+            <input type="text" inputMode="numeric" className="x-field x-big" aria-label="Inches" value={d.hIn||''} placeholder="6" onChange={e=>setFI(d.hFt||'',e.target.value)} style={{width:76}}/><b style={{fontSize:18}}>in</b></span>;})()}
+        {d.hU==='ft'&&+d.hIn>11&&<div className="x-sub" style={{marginTop:6,color:'var(--amber)'}}>Inches go up to 11 (12 inches make a foot)</div>}
+        {d.hU==='ft'&&+d.heightCm>0&&<div className="x-sub" style={{marginTop:6}}>= {Math.round(+d.heightCm)} cm</div>}</div>
       {lab('Weight today')}
-      {big('weightKg','kg','75')}
-    </>;
-    if(page==='shape')body=<>
-      <div className="x-card pink sa" style={{display:'flex',alignItems:'baseline',gap:10,marginBottom:6}}>
-        <span className="x-num" style={{fontSize:44,color:'var(--fg)'}}>{bf??'—'}</span><span style={{fontWeight:750}}>% body fat</span>
-        <span className="x-tag" style={{marginLeft:'auto',background:'var(--bg)',color:'var(--pink)'}}>goal {BG[0]}–{BG[1]}%</span>
-      </div>
-      {lab('Neck — just below the Adam’s apple')}{big('neckCm','cm','36')}
-      {lab('Waist — around the navel')}{big('waistCm','cm','90')}
-      {d.gender==='female'&&<>{lab('Hips — widest point')}{big('hipCm','cm','100')}</>}
-      <div className="x-sub" style={{marginTop:12}}>US Navy tape method — usually within 3–4% of a lab scan.</div>
+      {big('weightKg','kg','e.g. 75',130,{label:'Weight in kg'})}
     </>;
     if(page==='goal')body=<>
       <div style={{display:'flex',flexDirection:'column',gap:8}}>
@@ -7972,60 +8296,14 @@ Reply with ONLY this JSON:
       {lab('Day to day, outside workouts')}
       <div className="x-chips">{[['sitting','🪑 Mostly sitting'],['light','🚶 A bit active'],['active','🏃 Very active']].map(([v,l])=><button key={v} className={`x-chip${d.activity===v?' on':''}`} onClick={()=>set({activity:v})}>{l}</button>)}</div>
       {lab('Goal weight (optional)')}
-      <div style={{display:'flex',alignItems:'center',gap:10,flexWrap:'wrap'}}>{big('targetKg','kg',sugTarget?String(sugTarget):'70')}
+      <div style={{display:'flex',alignItems:'center',gap:10,flexWrap:'wrap'}}>{big('targetKg','kg',sugTarget?'e.g. '+sugTarget:'e.g. 70',130,{label:'Goal weight in kg'})}
         {sugTarget&&!d.targetKg&&<button className="x-chip pri" onClick={()=>set({targetKg:sugTarget})}>Use {sugTarget} kg</button>}</div>
     </>;
     if(page==='health')body=<>
       <div className="x-chips" style={{gap:8}}>{CONDITIONS.filter(c=>c[0]!=='pcos'||d.gender!=='male').map(([id,em,l])=>{const on=(d.hConds||[]).includes(id);
         return <button key={id} className={`x-chip${on?' on':''}`} onClick={()=>set({hConds:on?d.hConds.filter(x=>x!==id):[...(d.hConds||[]),id]})}>{em} {l}{on?' ✓':''}</button>;})}</div>
-      <input className="x-field" placeholder="Anything else? (optional)" value={d.hOther||''} onChange={e=>set({hOther:e.target.value.slice(0,160)})} style={{marginTop:12}}/>
-      {lab('Foods your doctor or dietician suggested (optional)')}
-      <Seg items={[['doctor','Doctor'],['dietician','Dietician']]} value={d.foodsBy||'doctor'} onChange={v=>set({foodsBy:v})}/>
-      <textarea className="x-field" rows={2} placeholder="Have more of: e.g. sprouts, salad, jowar roti, buttermilk" value={d.foodsMore||''} onChange={e=>set({foodsMore:e.target.value.slice(0,400)})} style={{marginTop:10}}/>
-      <textarea className="x-field" rows={2} placeholder="Avoid or limit: e.g. sugar, fried snacks, pickles" value={d.foodsAvoid||''} onChange={e=>set({foodsAvoid:e.target.value.slice(0,400)})} style={{marginTop:10}}/>
-      <div className="x-sub" style={{marginTop:12}}>You can add a prescription photo, BP and sugar targets and reminders later in Settings → Health & doctor.</div>
-    </>;
-    if(page==='targets'){
-      const differs=sug.calMin!==+d.calMin||sug.protein!==+d.protein;
-      body=<>
-        {differs&&<button className="x-card pri" onClick={useSug} style={{display:'flex',gap:12,alignItems:'center',textAlign:'left',borderRadius:22,marginBottom:4}}>
-          <Shape kind="sunny" size={40} fill="rgba(0,0,0,.25)" font={18}>💡</Shape>
-          <span style={{flex:1,fontWeight:700,color:'var(--fg)'}}>Suggested for you: {fmtN(sug.calMin)}–{fmtN(sug.calMax)} kcal · {sug.protein} g protein · {fmtL(sug.water)} water</span>
-          <span className="x-chip" style={{background:'var(--bg)'}}>Use</span></button>}
-        {lab('Calories a day')}
-        <div style={{display:'flex',alignItems:'center',gap:8,background:'var(--s2)',borderRadius:24,padding:6}}>
-          <button className="x-ibtn" aria-label="Fewer calories" onClick={()=>set({calMin:+d.calMin-50,calMax:+d.calMax-50,touchedTargets:true})} style={{width:48,height:48,borderRadius:18,background:'var(--s4)',fontSize:22,fontWeight:800}}>−</button>
-          <b className="x-num" style={{flex:1,textAlign:'center',fontSize:24}}>{fmtN(+d.calMin)}–{fmtN(+d.calMax)}</b>
-          <button className="x-ibtn tonal" aria-label="More calories" onClick={()=>set({calMin:+d.calMin+50,calMax:+d.calMax+50,touchedTargets:true})} style={{width:48,height:48,borderRadius:18,fontSize:22,fontWeight:800}}>+</button>
-        </div>
-        {lab('Protein')}{stepper('protein',5,30,250,v=>v+' g')}
-        {lab('Steps a day')}
-        <div className="x-chips">{[6000,8000,10000,12000,15000].map(n=><button key={n} className={`x-chip${+d.steps===n?' on':''}`} onClick={()=>set({steps:n})}>{n/1000}k</button>)}</div>
-        {lab('Water a day')}
-        <div className="x-chips">{[2000,2500,3000,3500,4000].map(n=><button key={n} className={`x-chip${+d.water===n?' on':''}`} onClick={()=>set({water:n})}>{fmtL(n)}</button>)}</div>
-      </>;
-    }
-    if(page==='ai')body=<>
-      <div style={{display:'flex',flexDirection:'column',gap:8}}>
-        {isPlay()?<>
-          {choice('provider','app','✨','The app’s AI','Claude, ready to go · Pro, free during early access','pri')}
-          {choice('provider','claude','🔑','Claude — your own key','Use your own Claude API key instead · you pay Anthropic','violet')}
-        </>:<>
-        {choice('provider','gemini','⚡','Free (Gemini)',window.LMNative?.hasFreeKey?.()?'Works right away · Google may use what’s sent to improve its products':'Free with your own Gemini key from Google (about 2 minutes to get)','mint')}
-        {choice('provider','claude','✨','Claude — your own key','Best advice, private · about $2 a month','violet')}
-        </>}
-      </div>
-      {d.provider==='claude'&&<>{lab('Claude API key')}
-        <input className="x-field" type="password" autoComplete="off" spellCheck={false} placeholder="sk-ant-…" value={d.claudeKey} onChange={e=>set({claudeKey:e.target.value.trim()})} style={{fontFamily:'ui-monospace,monospace'}}/>
-        <div className="x-sub" style={{marginTop:6}}>From platform.claude.com → API Keys. You can add it later in Settings → AI.</div></>}
-      {d.provider==='gemini'&&!window.LMNative?.hasFreeKey?.()&&<>{lab('Your Gemini key')}
-        <input className="x-field" type="password" autoComplete="off" spellCheck={false} placeholder="AIza…" value={d.gemKey||''} onChange={e=>set({gemKey:e.target.value.trim()})} style={{fontFamily:'ui-monospace,monospace'}}/>
-        <button className="x-btn ghost sm" style={{marginTop:6}} onClick={()=>window.LMNative?.openUrl?.('https://aistudio.google.com/apikey')}>Get a free Gemini key ↗</button></>}
-      {lab('Health data for the coach')}
-      <div className="x-card" data-setup-share="" style={{display:'flex',flexDirection:'column',gap:10,borderRadius:22}}>
-        <div style={{fontSize:14,lineHeight:1.5}}>Let the coach, meal suggestions and prescription reading use your health data (steps, sleep, BP and sugar, conditions)? It’s sent to the AI only to answer you; never for ads. Meal reading works either way.</div>
-        <Seg items={[['no','Not now'],['yes','Allow']]} value={d.aiShare?'yes':'no'} onChange={v=>set({aiShare:v==='yes'})}/></div>
-      {lab('What the AI does')}<AiSplit/>
+      <input className="x-field" placeholder="Anything else? e.g. back pain (optional)" value={d.hOther||''} onChange={e=>set({hOther:e.target.value.slice(0,160)})} style={{marginTop:12}}/>
+      <div className="x-sub" style={{marginTop:12}}>Foods your doctor suggested, prescriptions, BP and sugar: add them any time in Settings → Health & doctor.</div>
     </>;
     if(page==='phone')body=<>
       <div className="x-card" style={{display:'flex',flexDirection:'column',gap:10}}>
@@ -8034,26 +8312,17 @@ Reply with ONLY this JSON:
         {hcState.write.length||hcState.read.length?<span className="x-chip mint" style={{alignSelf:'flex-start'}}>Connected ✓</span>
           :<button className="x-btn" onClick={connectHC}>{hcState.available===false?'Not available on this phone':'Connect'}</button>}
       </div>
-      <div className="x-card" style={{display:'flex',flexDirection:'column',gap:10,marginTop:8}}>
-        <div style={{display:'flex',gap:12,alignItems:'center'}}><Shape kind="cookie12" size={48} fill="var(--sky-c)" font={22}>💧</Shape>
-          <div style={{flex:1}}><b style={{fontSize:17}}>Water reminders</b><div className="x-sub">Every 1 h 30, 9 AM–9 PM · change in Settings</div></div></div>
-        <Seg items={[['off','Off'],['on','On']]} value={d.remindOn?'on':'off'} onChange={v=>set({remindOn:v==='on'})}/>
-      </div>
-      <div className="x-card" data-setup-live="" style={{display:'flex',flexDirection:'column',gap:10,marginTop:8}}>
-        <div style={{display:'flex',gap:12,alignItems:'center'}}><Shape kind="sunny" size={48} fill="var(--mint-c)" font={22}>👟</Shape>
-          <div style={{flex:1}}><b style={{fontSize:17}}>Live step count</b><div className="x-sub">A quiet notification with today’s steps that keeps the widgets up to date every minute</div></div></div>
-        <Seg items={[['off','Off'],['on','On']]} value={d.liveOn!==false?'on':'off'} onChange={v=>set({liveOn:v==='on'})}/>
-      </div>
+      <div className="x-sub" style={{marginTop:12}}>Water reminders and more come later, when you need them.</div>
     </>;
     if(page==='done')body=<>
       <div className="x-chips" style={{gap:8}}>
-        {[[`🔥 ${fmtN(+d.calMin)}–${fmtN(+d.calMax)} kcal`,'pri'],[`💪 ${d.protein} g protein`,'violet'],[`👟 ${fmtN(+d.steps)} steps`,'mint'],[`💧 ${fmtL(+d.water)}`,'sky'],
-          ...(d.targetKg?[[`🎯 ${d.targetKg} kg`,'amber']]:[]),[d.provider==='claude'?'✨ Claude':'⚡ Free AI','pink']].map(([t,c])=><span key={t} className={`x-chip ${c==='sky'?'':c}`} style={c==='sky'?{background:'var(--sky-c)',color:'var(--on-sky-c)'}:null}>{t}</span>)}
+        {[[`🔥 ${fmtN(+tg.calMin)}–${fmtN(+tg.calMax)} kcal`,'pri'],[`💪 ${tg.protein} g protein`,'violet'],[`👟 ${fmtN(+tg.steps)} steps`,'mint'],[`💧 ${fmtL(+tg.water)}`,'sky'],
+          ...(d.targetKg?[[`🎯 ${d.targetKg} kg`,'amber']]:[])].map(([t,c])=><span key={t} className={`x-chip ${c==='sky'?'':c}`} style={c==='sky'?{background:'var(--sky-c)',color:'var(--on-sky-c)'}:null}>{t}</span>)}
       </div>
-      <div className="x-card" style={{marginTop:14,background:'var(--s2)'}}><div className="t-reading" style={{color:'var(--fg2)'}}>Tip: tap <b>+</b> at the bottom to log anything — food, water, walks, sleep, weight or how you feel.</div></div>
+      <div className="x-card" style={{marginTop:14,background:'var(--s2)'}}><div className="t-reading" style={{color:'var(--fg2)'}}>New here? A 30-second tour shows where everything is.</div></div>
     </>;
     return(
-      <div style={{minHeight:'100dvh',display:'flex',flexDirection:'column',padding:'calc(env(safe-area-inset-top,0px) + 14px) 18px calc(env(safe-area-inset-bottom,0px) + 18px)'}}>
+      <div data-setup={page} style={{minHeight:'100dvh',display:'flex',flexDirection:'column',padding:'calc(env(safe-area-inset-top,0px) + 14px) 18px 0'}}>
         <div style={{display:'flex',alignItems:'center',gap:12}}>
           {step>0?<button className="x-ibtn" aria-label="Back" onClick={()=>go(-1)}><Ico d={ICON.left} size={24}/></button>:<span style={{width:44}}/>}
           <div style={{flex:1}}><WavyBar value={step+1} max={pages.length} color="var(--pri)" h={12}/></div>
@@ -8065,11 +8334,14 @@ Reply with ONLY this JSON:
           <div className="t-reading" style={{color:'var(--fg2)',marginBottom:18}}>{T[1]}</div>
           {body}
         </div>
-        <div style={{display:'flex',gap:10,marginTop:24}}>
-          {page!=='welcome'&&page!=='done'&&<button className="x-btn ghost" onClick={()=>go(1,true)}>Skip</button>}
-          <span style={{flex:1}}/>
-          {page==='done'?<button className="x-btn" onClick={finish} style={{minWidth:180}}>Start tracking →</button>
-            :<button className="x-btn" onClick={()=>go(1)} style={{minWidth:140}}>{page==='welcome'?'Let’s go →':'Next →'}</button>}
+        {setupMore&&<button className="x-chip setup-more" data-setup-more="" onClick={()=>window.scrollBy({top:Math.round(window.innerHeight*0.6),behavior:'smooth'})}>More below ↓</button>}
+        {/* the buttons stay on screen however long the page is */}
+        <div className="setup-bar">
+          {page==='done'?<><button className="x-btn ghost" onClick={()=>finish(false)}>Skip the tour</button><span style={{flex:1}}/>
+            <button className="x-btn" onClick={()=>finish(true)} style={{minWidth:170}}>Show me around →</button></>
+          :<>{page!=='welcome'&&<button className="x-btn ghost" onClick={()=>go(1)}>Skip</button>}
+            <span style={{flex:1}}/>
+            <button className="x-btn" onClick={()=>go(1)} style={{minWidth:140}}>{page==='welcome'?'Let’s go →':'Next →'}</button></>}
         </div>
       </div>);
   }
@@ -8092,6 +8364,7 @@ Reply with ONLY this JSON:
     const av=await H.available();
     if(!av.available){setHcState(s=>({...s,available:false}));showToast(av.needsUpdate?'Update Health Connect from the Play Store first':'Health Connect isn’t available on this phone','var(--warn)');
       if(av.needsUpdate)window.LMNative.openUrl('https://play.google.com/store/apps/details?id=com.google.android.apps.healthdata');return;}
+    if(!(await askFirst(['hc'])))return;   // what to tap on Health Connect's screen
     try{const g=await H.authorize(hcT.steps?['Steps']:[],Object.entries(HC_WRITE).filter(([k])=>hcT[k]).flatMap(([k,v])=>k==='workouts'?[v,'Steps','Distance','ExerciseRoute']:[v]));
       setHcState(s=>({...s,available:true,...g}));
       if(g.read.length||g.write.length){showToast('Health Connect connected ✓','var(--ok)');setTimeout(()=>syncHC(true),300);}
@@ -8106,8 +8379,9 @@ Reply with ONLY this JSON:
       const av=await H.available();if(!av.available){setHcState(s=>({...s,available:false}));return;}
       const g=await H.granted();setHcState(s=>({...s,available:true,...g}));
       // 1. Steps from the phone → "phone steps" for the last 7 days
+      let hcToday=null;
       if(hcT.steps&&g.read.includes('Steps')){
-        const r=await H.readSteps(7);
+        const r=await H.readSteps(7);hcToday=+((r.days||[]).find(x=>x.date===TODAY)||{}).steps||0;
         try{const rb=await H.readStepBuckets(TODAY,7);mergeBuckets(rb.days);}catch(_){}
         setWalkLog(p=>{let n=p,ch=false;
           for(const x of r.days||[]){const cur=p[x.date]||{};
@@ -8150,7 +8424,8 @@ Reply with ONLY this JSON:
       for(const [t,ids] of Object.entries(gone))await H.remove(t,ids);
       try{localStorage.setItem('lm-hc-synced',JSON.stringify(synced));}catch(_){}
       setHcState(s=>({...s,last:Date.now(),lastCount:put.length}));
-      if(manual)showToast(`Synced with Health Connect · ${put.length} updated`,'var(--ok)');
+      if(manual)showToast(hcToday==null?`Synced with Health Connect · ${put.length} sent`:`Synced · Health Connect has ${fmtN(hcToday)} steps for today`,hcToday===0?'var(--warn)':'var(--ok)');
+      if(manual&&settingsPage==='health')loadStepSources();
     }catch(e){console.warn('HC sync',e);if(manual)showToast('Health Connect: '+e.message,'var(--warn)');}
     finally{hcBusy.current=false;}
   }
@@ -8167,6 +8442,36 @@ Reply with ONLY this JSON:
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[dietEntries,waterLog,walkLog,fitLogs,weightLog,sleepLog]);
 
+  // Which apps today's steps came from (Settings → Health Connect), to show why steps another app counted are missing
+  const [stepSrc,setStepSrc]=useState(null);
+  const STEP_APPS={'com.google.android.apps.fitness':'Google Fit','com.google.android.apps.healthdata':'Health Connect','android':'This phone',
+    'com.sec.android.app.shealth':'Samsung Health','com.mi.health':'Mi Fitness','com.xiaomi.wearable':'Mi Fitness','com.xiaomi.hm.health':'Zepp Life',
+    'com.huawei.health':'Huawei Health','com.fitbit.FitbitMobile':'Fitbit','com.garmin.android.apps.connectmobile':'Garmin Connect',
+    'com.heytap.health':'OPPO / OnePlus Health','com.oneplus.health':'OnePlus Health','com.yashgumaste.fitnesstracker':'This app (recorded walks)'};
+  const loadStepSources=()=>{const H=window.LMNative?.hc;if(!H||!H.sources)return;H.sources().then(x=>setStepSrc(x)).catch(()=>setStepSrc(null));};
+  useEffect(()=>{if(settingsPage==='health'&&(hcState.read||[]).includes('Steps'))loadStepSources();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[settingsPage,hcState.read&&hcState.read.length]);
+  function renderStepHelp(){
+    const H=window.LMNative?.hc;const list=Array.isArray(stepSrc)?stepSrc:null;
+    return(<div className="x-card" data-step-help="" style={{display:'flex',flexDirection:'column',gap:12,borderRadius:26}}>
+      <div style={{display:'flex',gap:12,alignItems:'center'}}><Shape kind="cookie12" size={44} fill="var(--mint-c)" font={20}>👟</Shape>
+        <b style={{fontSize:17,flex:1}}>Where today’s steps come from</b></div>
+      {list&&(list.length?<div className="x-list" style={{margin:0}}>{list.map(x=><div key={x.pkg} className="x-item" style={{cursor:'default'}}>
+          <span style={{flex:1,minWidth:0}}><span className="t" style={{display:'block'}}>{STEP_APPS[x.pkg]||x.name||x.pkg}</span></span><b className="x-num">{fmtN(x.steps)}</b></div>)}</div>
+        :<div className="x-sub">No steps in Health Connect yet today.</div>)}
+      <div>
+        <b style={{fontSize:15.5}}>Steps missing, or fewer than another app shows?</b>
+        <div className="x-sub" style={{fontSize:14,lineHeight:1.5,marginTop:4}}>This app gets steps from Health Connect. Steps counted by another app (Google Fit, Samsung Health, Mi Fitness, a watch) come in only when that app shares them with Health Connect.</div>
+        <ol className="step-help">
+          <li>Open the app that counts your steps, go to its settings and turn on <b>Health Connect</b> (it may say <b>Sync with Health Connect</b>).</li>
+          <li>Or tap <b>Open Health Connect</b> below → <b>App permissions</b> → that app → turn on <b>Steps</b>.</li>
+          <li>Come back and tap <b>Sync now</b>. Steps it already counted today come in too.</li>
+        </ol>
+      </div>
+      {H&&H.openSettings&&<button className="x-btn tonal" onClick={()=>H.openSettings().catch(()=>showToast('Couldn’t open Health Connect','var(--warn)'))}>Open Health Connect</button>}
+    </div>);
+  }
   function renderHealthSettings(){
     const native=window.LMNative?.isNative;const connected=(hcState.read||[]).length||(hcState.write||[]).length;
     const rows=[['steps','👟','Read steps from your phone','Fills “phone steps” automatically'],['meals','🍽️','Meals','Calories, protein, carbs and fat'],['water','💧','Water','Each drink at its time'],
@@ -8182,6 +8487,7 @@ Reply with ONLY this JSON:
           {connected&&<button className="x-btn outline" onClick={()=>syncHC(true)}>Sync now</button>}
         </div>
       </div>}
+      {native&&connected&&renderStepHelp()}
       <div className="x-list">{rows.map(([k,em,t,s])=>{const type=k==='steps'?'Steps':HC_WRITE[k];const ok=k==='steps'?(hcState.read||[]).includes('Steps'):(hcState.write||[]).includes(type);return(
         <div key={k} className="x-item">
           <span style={{fontSize:22,width:30,textAlign:'center'}}>{em}</span>
@@ -8207,12 +8513,19 @@ Reply with ONLY this JSON:
       <label className="x-lab">Name<input className="x-field" value={profile.name||''} placeholder="Your name" onChange={e=>setProfile({name:e.target.value.slice(0,30)})}/></label>
       <div className="x-eyebrow" style={{margin:'6px 2px 0'}}>You are</div>
       <Seg items={[['male','A man'],['female','A woman'],['other','Rather not say']]} value={profile.gender||''} onChange={v=>setProfile({gender:v})}/>
-      <div className="x-item" style={{borderRadius:24,background:'var(--s2)'}}>
+      <div className="x-item" style={{borderRadius:24,background:'var(--s2)'}} data-profile-age="">
         <span style={{flex:1}}><span className="t" style={{display:'block'}}>Age</span></span>
-        <button className="x-ibtn" aria-label="Younger" onClick={()=>{const a=Math.max(12,(profile.age||30)-1);setProfile({age:a});setBodyMeasure(b=>({...b,age:a}));}} style={{width:44,height:44,borderRadius:16,background:'var(--s4)',fontSize:22,fontWeight:800}}>−</button>
-        <b className="x-num" style={{fontSize:24,minWidth:40,textAlign:'center'}}>{profile.age||'—'}</b>
-        <button className="x-ibtn tonal" aria-label="Older" onClick={()=>{const a=Math.min(99,(profile.age||28)+1);setProfile({age:a});setBodyMeasure(b=>({...b,age:a}));}} style={{width:44,height:44,borderRadius:16,fontSize:22,fontWeight:800}}>+</button>
+        {(()=>{const setA=a=>{if(!(a>=12&&a<=110))return;setProfile({age:a});setBodyMeasure(b=>({...b,age:a}));};const a=+profile.age||0;return<>
+          <button className="x-ibtn" aria-label="Younger" disabled={!a} onClick={()=>setA(a-1)} style={{width:44,height:44,borderRadius:16,background:'var(--s4)',fontSize:22,fontWeight:800}}>−</button>
+          <input type="text" inputMode="numeric" className="x-field x-big" aria-label="Age in years" placeholder="e.g. 45" defaultValue={a||''} key={a}
+            onBlur={e=>setA(+e.target.value)} onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur();}} onChange={e=>{e.target.value=e.target.value.replace(/[^0-9]/g,'').slice(0,3);}}
+            style={{width:92,fontSize:22,padding:'8px 4px'}}/>
+          <button className="x-ibtn tonal" aria-label="Older" disabled={!a} onClick={()=>setA(a+1)} style={{width:44,height:44,borderRadius:16,fontSize:22,fontWeight:800}}>+</button></>;})()}
       </div>
+      <div className="x-eyebrow" style={{margin:'6px 2px 0'}}>Workout plan</div>
+      <Seg items={[['auto','By age'],['gentle','Gentle'],['standard','Standard']]} value={prefs.fitLevel||'auto'} onChange={v=>setPrefs(p=>({...p,fitLevel:v}))}/>
+      <div className="x-sub" data-fit-level="">{fitGentle?'Gentle: walking, chair and wall exercises, balance and stretches. No planks, sprints or heavy weights.':'Standard: gym and home workouts with weights, intervals and core work.'}
+        {(prefs.fitLevel||'auto')==='auto'?' Chosen by your age (gentle from 50) and health conditions.':''}</div>
       {renderRaceSection()}
       <button className="x-btn tonal" onClick={()=>startSetup('welcome')}>🔁 Run the setup again</button>
     </div>);
@@ -8480,6 +8793,7 @@ Only facts you actually found; use null when unsure; never guess times, cutoffs 
       {cheerShow&&<Celebrate c={cheerShow} onClose={()=>setCheerShow(null)}/>}
       {toast&&<div className="x-snack" role="status" style={sheet?{top:'calc(12px + env(safe-area-inset-top,0px))',bottom:'auto'}:null}><i style={{background:toast.color}}/>{toast.msg}</div>}
       {setupOpen&&!sheet&&renderSetup()}
+      {tourAt!=null&&!setupOpen&&!sheet&&renderTour()}
       {wnPage&&!setupOpen&&!sheet&&renderWhatsNewPage()}
       {renderBigWater()}
       {racePrev&&renderRaceScreen(racePrev.plan,racePrev.sec||0,racePrev.m||0,null,{preview:true,onPause:()=>setRacePrev(null)})}
@@ -8507,6 +8821,7 @@ Only facts you actually found; use null when unsure; never guess times, cutoffs 
       {renderTopPills(pillsNow)}
       {sheet&&renderSheetX()}
       {bgAsk&&!sheet&&renderBgAsk()}
+      {permAsk&&renderPermAsk()}
       {cd&&renderCountdown()}
     </div>
   );
@@ -9101,7 +9416,7 @@ const AI_FEATURES={
   ai:[['🍽️','Meal calories & macros from what you type'],['🧠','Ask the coach: day review & tomorrow’s plan'],['🥗','What to eat next'],['📈','Weekly coaching'],
     ['📄','Reading prescriptions & reports'],['🩺','Health notes on meals'],['🏁','Finding a race by its name']],
   free:[['👟','Steps, charts & widgets'],['🚶','Walks, hikes & race mode'],['🏋️','Walk training cues & workouts'],['💧','Water, sleep, weight & feelings'],
-    ['🩸','BP, sugar & health conditions'],['🔥','Calories burned, In & out, trends'],['🏆','Celebrations, reminders & backup']]};
+    ['🩸','BP, sugar & health conditions'],['🔥','Calories burned, In & out, trends'],['📄','Report for your doctor'],['🏆','Celebrations, reminders & backup']]};
 function AiSplit(){
   const col=(title,tone,list)=><div style={{flex:'1 1 150px',minWidth:0,display:'flex',flexDirection:'column',gap:6,padding:'12px 14px',borderRadius:22,background:`var(--${tone}-c)`,color:`var(--on-${tone}-c)`}}>
     <b style={{fontSize:14.5,color:'var(--fg)',display:'flex',alignItems:'center',gap:6,flexWrap:'wrap'}}>{title}{tone==='violet'&&<ProChip label="Pro · free now"/>}</b>
@@ -9524,7 +9839,15 @@ function Wheel({items,value,onPick,label,loop,fmt=String,sync}){
 
 /** Material 3 Expressive time picker: hour and minute boxes you scroll, with AM/PM beside them; the button under
  *  them switches to the M3 clock dial and back, and the app remembers which one you like. */
-function TimePicker({value,onChange,quick=[],max}){
+// Which half of the day an hour most likely means for what's being logged: lunch at "1" is 1 PM, bedtime at "11"
+// is 11 PM, waking at "6" is 6 AM. Windows are [from, to) in hours and may run past midnight (to > 24).
+const TIME_WIN={Breakfast:[5,12],Lunch:[11,17],Snack:[10,21],Dinner:[17,24],bed:[19,29],wake:[3,12],nap:[10,20],morning:[4,12],evening:[15,24]};
+const TIME_WORD={Breakfast:'breakfast',Lunch:'lunch',Snack:'a snack',Dinner:'dinner',bed:'bedtime',wake:'waking up',nap:'a nap',morning:'a morning walk',evening:'an evening walk'};
+function inTimeWin(kind,h){const w=TIME_WIN[kind];if(!w)return true;const x=h<w[0]&&w[1]>24?h+24:h;return x>=w[0]&&x<w[1];}
+function smartHour(kind,h){if(!TIME_WIN[kind]||inTimeWin(kind,h))return h;const alt=(h+12)%24;return inTimeWin(kind,alt)?alt:h;}
+function TimePicker({value,onChange,quick=[],max,kind}){
+  // AM/PM follows what's being logged; a note says so (tap AM/PM to change it), or asks when the time looks wrong
+  const [flip,setFlip]=useState(null);
   const parse=v=>{const [h,m]=(v||'12:00').split(':').map(Number);return {h,m};};
   // max ('HH:MM', set when logging for today): a later time snaps back to it, with a short note why
   const [late,setLate]=useState(false),[snap,setSnap]=useState(0),lateT=useRef(null);
@@ -9536,15 +9859,22 @@ function TimePicker({value,onChange,quick=[],max}){
   const drag=useRef(false),dialRef=useRef(null);
   useEffect(()=>{setT(parse(value));},[value]);
   const pm=t.h>=12,h12=t.h%12||12;
+  // an hour picked on the wheel or dial goes to the half of the day that fits (not past "now" when logging today)
+  const smart=n=>{if(!kind)return n;const h=smartHour(kind,n.h);if(h===n.h)return n;
+    const v=String(h).padStart(2,'0')+':'+String(n.m).padStart(2,'0');if(max&&v>max)return n;setFlip(h>=12?'PM':'AM');return{...n,h};};
   const commit=n=>{const v=String(n.h).padStart(2,'0')+':'+String(n.m).padStart(2,'0');
     if(max&&v>max){setT(parse(max));onChange(max);setLate(true);setSnap(x=>x+1);clearTimeout(lateT.current);lateT.current=setTimeout(()=>setLate(false),3500);return;}
     onChange(v);};
   quick=max?quick.filter(([,v])=>v<=max):quick;
-  const lateNote=late&&<div role="status" className="x-sub" style={{margin:0,textAlign:'center',color:'var(--amber)',fontWeight:700}}>Can’t be later than now: set to {fmt12(max)}</div>;
+  const odd=kind&&value&&!inTimeWin(kind,parse(value).h);
+  const lateNote=late?<div role="status" className="x-sub" style={{margin:0,textAlign:'center',color:'var(--amber)',fontWeight:700}}>Can’t be later than now: set to {fmt12(max)}</div>
+    :flip&&!odd?<div role="status" className="x-sub" data-ampm-note="" style={{margin:0,textAlign:'center',fontWeight:700}}>Set to {flip} for {TIME_WORD[kind]} · tap {flip==='PM'?'AM':'PM'} to change</div>
+    :odd?<div role="status" className="x-sub" data-ampm-odd="" style={{margin:0,textAlign:'center',color:'var(--amber)',fontWeight:700}}>{fmt12(value)} for {TIME_WORD[kind]}? Tap {parse(value).h>=12?'AM':'PM'} if that’s not right.</div>:null;
   const S=236,R=S/2,rN=R-30;
   const at=(e,end)=>{const r=dialRef.current.getBoundingClientRect();const x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2;
     let a=Math.atan2(x,-y)*180/Math.PI;if(a<0)a+=360;let n;
     if(part==='h'){const h=Math.round(a/30)%12;n={...t,h:h+(pm?12:0)};}else n={...t,m:Math.round(a/6)%60};
+    if(end&&part==='h')n=smart(n);
     setT(n);if(end){commit(n);if(part==='h')setPart('m');}};
   const ang=(part==='h'?(h12%12)*30:t.m*6)*Math.PI/180;
   const kx=R+Math.sin(ang)*rN,ky=R-Math.cos(ang)*rN;
@@ -9552,20 +9882,20 @@ function TimePicker({value,onChange,quick=[],max}){
   const box=(p,txt)=>(<button onClick={()=>setPart(p)} aria-label={p==='h'?'Hour':'Minutes'} style={{flex:1,height:84,border:'none',
     borderRadius:part===p?30:16,background:part===p?'var(--pri-c)':'var(--s3)',color:part===p?'var(--on-pri-c)':'var(--fg)',
     fontFamily:'var(--font-ui)',fontStretch:'125%',fontWeight:850,fontSize:50,fontVariantNumeric:'tabular-nums',transition:'border-radius .3s var(--spring)'}}>{txt}</button>);
-  const setPM=v=>{if(v===pm)return;const n={...t,h:(t.h+12)%24};commit(n);if(!(max&&n.h*60+n.m>hm2m(max)))setT(n);};
+  const setPM=v=>{if(v===pm)return;setFlip(null);const n={...t,h:(t.h+12)%24};commit(n);if(!(max&&n.h*60+n.m>hm2m(max)))setT(n);};
   const toggle=<button onClick={()=>setMode(mode==='wheel'?'dial':'wheel')} aria-label={mode==='wheel'?'Switch to clock dial':'Switch to scrolling wheel'}
     style={{width:40,height:40,flex:'none',border:'none',borderRadius:20,background:mode==='wheel'?'transparent':'var(--s3)',color:'var(--fg)',display:'flex',alignItems:'center',justifyContent:'center'}}>
     <Ico size={20} d={mode==='wheel'?'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16zm.5-13H11v6l5.2 3.2.8-1.3-4.5-2.7z':'M7 4h10v3H7zm-3 6.5h16v3H4zM7 17h10v3H7z'}/></button>;
   const chips=quick.length>0&&<div className="x-chips" style={{justifyContent:'center',flex:1,margin:0}}>
     {quick.map(([l,v])=><button key={l} className={`x-chip${v===value?' on':''}`} onClick={()=>onChange(v)}>{l}</button>)}</div>;
   if(mode==='wheel'){
-    const pick=(h12n,m,isPM)=>{const n={h:(h12n%12)+(isPM?12:0),m};setT(n);commit(n);};
+    const pick=(h12n,m,isPM,byHour)=>{let n={h:(h12n%12)+(isPM?12:0),m};if(byHour)n=smart(n);setT(n);commit(n);};
     const two=v=>String(v).padStart(2,'0');
     return(
       <div style={{display:'flex',flexDirection:'column',gap:14,padding:12,borderRadius:32,background:'var(--s2)',marginTop:8}}>
         <div style={{display:'flex',alignItems:'center',gap:4}} aria-label="Time wheel">
           <Wheel label="Hour" items={[12,1,2,3,4,5,6,7,8,9,10,11]} value={h12} sync={snap} loop fmt={two}
-            onPick={(v,moved)=>{if(moved){const h=(((t.h+moved)%24)+24)%24;const n={h,m:t.m};setT(n);commit(n);}else pick(v,t.m,pm);}}/>
+            onPick={(v,moved)=>{if(moved){const h=(((t.h+moved)%24)+24)%24;const n=smart({h,m:t.m});setT(n);commit(n);}else pick(v,t.m,pm,true);}}/>
           <b style={{fontSize:44,fontWeight:700,color:'var(--fg)',lineHeight:1}} aria-hidden="true">:</b>
           <Wheel label="Minute" items={Array.from({length:60},(_,i)=>i)} value={t.m} sync={snap} loop fmt={two} onPick={v=>pick(h12,v,pm)}/>
           <div style={{display:'flex',flexDirection:'column',alignItems:'center',gap:6,marginLeft:6}}>
