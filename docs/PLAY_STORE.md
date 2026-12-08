@@ -199,7 +199,9 @@ the 14 days); the script takes another track name if that should change.
   - Collected, optional (the person chooses to use the AI), for **app functionality**, not processed ephemerally
     (Anthropic keeps API requests for a while under its policy):
     **Health info, Fitness info** (the coach, with consent); **Photos, Files and docs** (prescriptions the person
-    chooses to have read); **App activity → Other user-generated content** (the meals typed for the AI to read).
+    chooses to have read); **App activity → Other user-generated content** (the meals typed for the AI to read);
+    **Personal info → Other info** (the coach is told the person's age and whether they're a man or woman; the name
+    is never sent).
   - Collected, for **app functionality and fraud prevention/security**: **Device or other IDs** (the random install
     ID for the daily allowance, and the Play Integrity check).
   - Not collected: name, email, location (routes stay on the phone), contacts, financial info.
