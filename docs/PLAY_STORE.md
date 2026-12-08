@@ -198,7 +198,8 @@ the 14 days); the script takes another track name if that should change.
     to measure a 2 km walk or draw its route. The location button gives location once, but a walk needs a precise
     position every few seconds for as long as it lasts (often 30–90 minutes, screen off), and nothing else.
 - **Foreground services** (each needs a description, the effect of a delay or pause, and a video link; record the
-  screen and upload it to YouTube as *Unlisted*):
+  screen and upload it to YouTube as *Unlisted*). Declared on 8 Dec 2026 with these videos:
+  walk https://www.youtube.com/watch?v=x-dKEKp6Pc4, live steps https://www.youtube.com/watch?v=stJRm3NKxaE
   - *Location* (walk, hike and race recording): use case **User-initiated location sharing** (Google's example
     includes activity tracking). If delayed or paused: part of the walk is missing from the route, and the distance,
     pace and calories come out too low. Video: tap **Start a walk**, walk, the notification shows, tap **Finish**.
