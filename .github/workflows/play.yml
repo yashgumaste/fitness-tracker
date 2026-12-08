@@ -42,8 +42,9 @@ jobs:
       - name: Version number and What's new
         run: |
           LAST=$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || echo v1.0)
-          PLAYV=$(git tag -l 'play-v1.*' --sort=-v:refname | head -1)
-          G=${LAST#v1.}; P=${PLAYV#play-v1.}; [ -n "$PLAYV" ] || P=0
+          # the last Play version: its play-v tag (1.99, the first one, was uploaded by hand on 7 Dec 2026)
+          PLAYV=$(git tag -l 'play-v1.*' --sort=-v:refname | head -1); PLAYV=${PLAYV:-play-v1.99}
+          G=${LAST#v1.}; P=${PLAYV#play-v1.}
           N=$(( (G > P ? G : P) + 1 ))
           echo "BUILD=$N" >> $GITHUB_ENV
           echo "APP_VERSION=1.$N" >> $GITHUB_ENV
