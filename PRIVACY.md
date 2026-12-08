@@ -44,11 +44,16 @@ Reminders, the live step notification and celebrations are made on your phone fr
 The app doesn't share your data with anyone. The only places it goes are the ones you use above: Health Connect, your own Google Drive, and the AI you chose (Anthropic, through the app's server on Google Cloud for the app's own AI), which process it only to answer you.
 
 ## Keeping and deleting your data
-Your data stays on your phone until you delete it:
-- **Settings → Data & backup → Delete all my data** removes everything the app keeps on your phone, including your AI keys and the random ID.
-- Uninstalling the app also removes it.
-- Data you sent to Health Connect or your Drive backup is deleted in those apps.
-- What was sent to an AI service is kept by that service under its own policy (Google, Anthropic); Fitness Tracker keeps no copy anywhere else. The app's server keeps only the daily request counts, deleted after 30 days.
+Fitness Tracker has no accounts. Your data stays on your phone until you delete it. To delete it:
+1. In the app, open **Settings → Data & backup → Delete all my data** and confirm. This removes everything Fitness Tracker keeps on your phone: meals, walks, workouts, floors, water, sleep, weight, readings, feelings, health notes, settings, your AI keys and the random ID.
+2. Or uninstall the app, which removes the same.
+3. Data the app sent to **Health Connect** is deleted in Health Connect (Health Connect → App permissions → Fitness Tracker → Delete app data). Your **Google Drive backup** is deleted in Google Drive (on the web: Settings → Manage apps → Fitness Tracker → Options → Delete hidden app data).
+
+What's kept elsewhere, and for how long:
+- The app's server keeps only the random ID and its daily request counts, and deletes them by itself after 30 days.
+- What was sent to the AI is kept by that service under its own policy (Anthropic, or Google with your own Gemini key). Fitness Tracker keeps no copy of it.
+
+To ask for anything to be deleted sooner, write to the developer at the email on Fitness Tracker's Google Play page.
 
 ## Security
 Data is kept in the app's private storage, which other apps can't read. Everything the app sends (to the app's server, Google, Anthropic, Health Connect or Drive) goes over encrypted connections. The app's server answers only the genuine app from Google Play, and its Claude key never leaves Google's secret store.
