@@ -12,6 +12,7 @@ import androidx.health.connect.client.records.MealType
 import androidx.health.connect.client.records.NutritionRecord
 import androidx.health.connect.client.records.Record
 import androidx.health.connect.client.records.SleepSessionRecord
+import androidx.health.connect.client.records.FloorsClimbedRecord
 import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.records.WeightRecord
 import androidx.health.connect.client.records.metadata.Device
@@ -56,6 +57,7 @@ class HealthConnectPlugin : Plugin() {
 
     private val types: Map<String, KClass<out Record>> = mapOf(
         "Steps" to StepsRecord::class,
+        "FloorsClimbed" to FloorsClimbedRecord::class,
         "Distance" to DistanceRecord::class,
         "Nutrition" to NutritionRecord::class,
         "Hydration" to HydrationRecord::class,
@@ -137,6 +139,25 @@ class HealthConnectPlugin : Plugin() {
                 }
                 val r = JSObject(); r.put("days", out); call.resolve(r)
             } catch (e: Exception) { call.reject(e.message ?: "Could not read steps") }
+        }
+    }
+
+    /** Floors climbed per day for the last N days (counted by a phone with a pressure sensor, a watch, Samsung Health…). */
+    @PluginMethod
+    fun readFloors(call: PluginCall) {
+        val days = (call.getInt("days", 7) ?: 7).coerceIn(1, 31)
+        scope.launch {
+            try {
+                val z = ZoneId.systemDefault(); val today = LocalDate.now(z); val out = JSArray()
+                for (i in 0 until days) {
+                    val d = today.minusDays(i.toLong())
+                    val res = client().aggregate(AggregateRequest(
+                        metrics = setOf(FloorsClimbedRecord.FLOORS_CLIMBED_TOTAL),
+                        timeRangeFilter = TimeRangeFilter.between(d.atStartOfDay(z).toInstant(), d.plusDays(1).atStartOfDay(z).toInstant())))
+                    val o = JSObject(); o.put("date", d.toString()); o.put("floors", Math.round(res[FloorsClimbedRecord.FLOORS_CLIMBED_TOTAL] ?: 0.0)); out.put(o)
+                }
+                val r = JSObject(); r.put("days", out); call.resolve(r)
+            } catch (e: Exception) { call.reject(e.message ?: "Could not read floors") }
         }
     }
 
@@ -258,6 +279,12 @@ class HealthConnectPlugin : Plugin() {
             "SleepSession" -> SleepSessionRecord(
                 startTime = start, startZoneOffset = zone(start), endTime = end, endZoneOffset = zone(end),
                 title = o.optString("title").ifEmpty { null }, metadata = meta(o))
+            // typed in (a day's total), or worked out from a recorded walk's climb ("auto": measured while recording)
+            "FloorsClimbed" -> FloorsClimbedRecord(
+                startTime = start, startZoneOffset = zone(start), endTime = end, endZoneOffset = zone(end),
+                floors = o.optDouble("floors", 0.0),
+                metadata = if (o.optBoolean("auto")) Metadata.activelyRecorded(device = phone, clientRecordId = o.getString("id"),
+                    clientRecordVersion = o.getLong("version")) else meta(o))
             else -> null
         }
     }

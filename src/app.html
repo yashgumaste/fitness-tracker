@@ -1095,7 +1095,7 @@ function sleepText(s){const nm=napMin(s);if(!s||(!sleepMin(s)&&!nm))return '';co
   if(!sleepMin(s))return 'night not logged; '+nt;
   return `${fmtHM(sleepMin(s))} (bed ${t(s.bed)} → up ${t(s.wake)})${q?`, felt ${q[2].toLowerCase()}`:''}${s.wakes?`, woke ${s.wakes}× in the night`:''}${nt?'; '+nt:''}`;}
 const PREFS_KEY='lm-prefs-v1';   // {accent, goals:{calMin,calMax,protein,steps,walkSteps,walkKm,walkMin}}
-const DEFAULT_GOALS={calMin:1700,calMax:1850,protein:100,steps:10000,walkSteps:3400,walkKm:2,walkMin:30,water:3000};
+const DEFAULT_GOALS={calMin:1700,calMax:1850,protein:100,steps:10000,walkSteps:3400,walkKm:2,walkMin:30,water:3000,floors:10};
 const ACCENTS=[['#00FFFF','Cyan'],['#00E5B0','Teal'],['#5CF2A6','Mint'],['#B6F36A','Lime'],['#FFE04A','Lemon'],['#FFC247','Amber'],
   ['#FF8A65','Coral'],['#FF6F91','Rose'],['#FF6FD1','Pink'],['#D78BFF','Orchid'],['#B9A2FF','Violet'],['#7AB8FF','Sky']];
 // colour maths for the custom accent picker (vibrant: saturation stays at 100%)
@@ -2236,6 +2236,12 @@ PROTEIN REFERENCES:
 - 1 banana (medium): 1.3g protein, 27g carbs, 0.3g fat, 110kcal
 
 RULES: Scale by quantity, be consistent, assume standard serving if unclear. Never include a "total" or summary row in items — individual food items only.
+
+FOOD WORDS (Marathi, Hindi, in Latin or Devanagari letters): name each item in plain English with the person's word in brackets, e.g. "Cabbage bhaji (kobi bhaji)".
+- kobi / कोबी / patta gobi / band gobi = CABBAGE (never cauliflower). Cauliflower is flower / फ्लॉवर / phool gobi / फुलकोबी, or gobi / गोभी on its own (Hindi, as in aloo gobi).
+- bhaji / भाजी / sabji = a cooked vegetable dish; bhakri / भाकरी = flatbread (jowar = sorghum, bajri / bajra = pearl millet, nachni / ragi = finger millet); poli / पोळी / chapati / phulka = wheat roti.
+- batata / बटाटा / aloo = potato; kanda / कांदा = onion; vangi / वांगी / baingan = brinjal; bhendi / भेंडी = okra; dudhi / दुधी / lauki = bottle gourd; tondli / तोंडली = ivy gourd; gavar / गवार = cluster beans; shimla mirchi = capsicum; methi = fenugreek leaves; palak = spinach; shepu / शेपू = dill.
+- matki / मटकी = moth beans; chawli / चवळी = black-eyed beans; harbhara / हरभरा / chana = chickpeas; pohe / पोहे = flattened rice; sabudana = tapioca pearls; varan / वरण = plain dal; amti / आमटी = spiced dal; usal / उसळ = sprout curry; thalipeeth = multigrain flatbread; dalia / दलिया = broken wheat.
 
 GAS RISK CHECK — answer this separately and strictly:
 Does this meal contain ANY of these SPECIFIC foods in a real serving (not a trace/garnish)?
@@ -4236,7 +4242,8 @@ Reply with ONLY this JSON:
       }});
     if(tab==='home'&&!stepsPage&&!actPage&&!energyPage&&!coachPage&&cheerDay.rec){const r=stepRecs.find(x=>x[0]===cheerDay.rec);
       out.push({id:'steprec-'+TODAY,tone:'amber',icon:'🏅',text:recName(cheerDay.rec),tap:()=>setCheerShow({steps:todaySteps,goal:WALK_GOAL.day,goalNew:false,rec:r||[cheerDay.rec,0],at:Date.now()})});}
-    if(tab==='home'&&!stepsPage&&!actPage&&!energyPage&&!coachPage&&update&&!updSkipped)out.push({id:'upd',tone:'pri',icon:'🎁',text:`Version ${update.latest} is out`,tap:()=>goSettings('app'),
+    if(tab==='home'&&!stepsPage&&!actPage&&!energyPage&&!coachPage&&update&&!updSkipped)out.push({id:'upd',tone:'pri',icon:'🎁',text:update.play?`Update ${update.latest} on Google Play`:`Version ${update.latest} is out`,
+      tap:()=>update.play?window.LMNative.openStore():goSettings('app'),
       close:()=>{try{localStorage.setItem('lm-update-skip',update.latest);}catch(_){}setUpdate({...update});}});
     pagePills.forEach(p=>out.push({...p,close:p.close||(()=>hidePill(p.id,7*86400000))}));
     return out.filter(p=>!(pillHide[p.id]>now));
@@ -4341,11 +4348,24 @@ Reply with ONLY this JSON:
     (dl._custom||[]).forEach(a=>{sets+=(a.sets||[]).length;});
     return Math.round((sets*1.5/60*(4-1)+cardioMin/60*(6-1))*kg);
   }
+  /* Floors climbed on a day: typed in (always wins), else the most of Health Connect's count (a phone with a pressure
+     sensor, a watch, Samsung Health…) and the climb of walks recorded here (3 m of climbing = a floor). Walk floors are
+     also written to Health Connect, so they can be in its count too: the most of the two, never both added. */
+  const floorGoal=()=>+({...DEFAULT_GOALS,...(prefs.goals||{})}).floors||10;
+  function walkFloors(day){return (moveDay(day).walks||[]).filter(w=>w.src==='gps'&&w.stats&&w.stats.gain>=3).reduce((a,w)=>a+Math.floor(w.stats.gain/3),0);}
+  function floorsDay(day){
+    const w=walkLog[day]||{};
+    if(w.floorsSrc==='manual'&&w.floors!=null&&w.floors!=='')return{n:Math.max(0,Math.round(+w.floors||0)),src:'manual'};
+    const hc=w.floorsSrc==='hc'?Math.round(+w.floors||0):0,wf=walkFloors(day);
+    return hc>=wf?{n:hc,src:hc?'hc':''}:{n:wf,src:'walks'};
+  }
+  // the climbing itself, on top of the steps: about 0.03 kcal per kg of body weight for each floor up
+  function floorKcal(day){const kg=parseFloat(weightLog[day])||latestWeight?.w||+bodyMeasure.weightKg||70;return Math.round(floorsDay(day).n*0.03*kg);}
   function burnDay(day){
     if(day>TODAY)return{total:0,parts:[],partial:false};
-    const mv=moveDay(day),now=new Date(),frac=day===TODAY?(now.getHours()*60+now.getMinutes())/1440:1;
+    const mv=moveDay(day),now=new Date(),frac=day===TODAY?(now.getHours()*60+now.getMinutes())/1440:1,fk=floorKcal(day);
     const parts=[['rest','😴','Resting',Math.round(bmrOf(day)*frac),'var(--violet)'],['walks','🚶','Walks',mv.walkKcal||0,'var(--mint)'],
-      ['steps','🏠','Everyday',mv.otherKcal||0,'var(--sky)'],['workout','💪','Workout',workoutKcal(day),'var(--amber)'],
+      ['steps','🏠','Everyday',mv.otherKcal||0,'var(--sky)'],...(fk>0?[['floors','🪜','Floors',fk,'var(--pri)']]:[]),['workout','💪','Workout',workoutKcal(day),'var(--amber)'],
       ['food','🍽️','Digesting',Math.round(macrosOf(day).cal*0.1),'var(--pink)']];
     return{total:parts.reduce((x,q)=>x+q[3],0),parts,partial:day===TODAY};
   }
@@ -4389,6 +4409,7 @@ Reply with ONLY this JSON:
     const gym=(sug?.exercises||[]).reduce((a,ex)=>{const l=fl[ex.id]||{};return a+(l.done?calcCal(ex.id,l.sets||ex.sets,l.reps||ex.reps).kcal:0);},0);
     out.push(`TOTALS: eaten ${rnd(m.cal)} kcal (goal ${calRangeOn(day).calMin}-${calRangeOn(day).calMax}), ${rnd(m.pro)} g protein (goal ${GOALS.protein.target}), ${rnd(m.carbs)} g carbs, ${rnd(m.fat)} g fat`+
       ` · ${mv.steps?`steps ${fmtN(mv.steps)} of ${fmtN(stepGoalOn(day))}, ${mv.km.toFixed(1)} km${mv.src==='hc'?' (phone count)':''}`:'steps not recorded'}`+
+      `${floorsDay(day).n?` · floors climbed ${floorsDay(day).n} of ${floorGoal()} (~${floorKcal(day)} kcal)`:''}`+
       ` · burned by activity ~${mv.kcal+gym} kcal${mv.kcal+gym?` (walks ${mv.walkKcal}, everyday steps ${mv.otherKcal}${gym?`, gym ${gym}`:''})`:''}`+
       ` · water ${waterMl(day)?`${fmtL(waterMl(day))} of ${fmtL(WATER_GOAL.ml)}`:'not logged'}`);
     return out.join('\n');
@@ -4996,7 +5017,7 @@ Reply with ONLY this JSON:
   const askFirst=kinds=>new Promise(res=>setPermAsk({kinds:[].concat(kinds),res}));
   useEffect(()=>{window.__lmBeforePerm=askFirst;return()=>{window.__lmBeforePerm=null;};},[]);
   const PERM_TIPS={
-    hc:{icon:'❤️',tone:'pink',title:'Health Connect',why:'Brings in your steps by itself, and shows your meals, water, walks, weight and sleep in Google Health.',
+    hc:{icon:'❤️',tone:'pink',title:'Health Connect',why:'Brings in your steps and floors by itself, and shows your meals, water, walks, floors, weight and sleep in Google Health.',
       taps:[<>Health Connect opens. If it shows an introduction first, tap <b>Get started</b> or <b>Continue</b>.</>,<>Turn on <b>Allow all</b> at the top.</>,<>Tap <b>Allow</b> at the bottom.</>]},
     notif:{icon:'🔔',tone:'amber',title:'Notifications',why:'Reminders, and the walk you’re recording, show up as notifications.',
       taps:[<>Android asks “Allow Fitness Tracker to send you notifications?”</>,<>Tap <b>Allow</b>.</>]},
@@ -5061,6 +5082,7 @@ Reply with ONLY this JSON:
   const addMin=(hm,n)=>{const [h,m]=hm.split(':').map(Number);const t=((h*60+m+n)%1440+1440)%1440;return String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0');};
   const openSteps=date=>openSheet('steps',{date},{v:walkLog[date]?.dayTotal||''});
   const openWeight=date=>openSheet('weight',{date},{v:weightLog[date]?String(weightLog[date]):''});
+  const openFloors=date=>{const f=floorsDay(date);openSheet('floors',{date},{v:f.src==='manual'&&f.n?String(f.n):''});};
   // a nap: when you fell asleep and woke; today it defaults to a 30-min nap ending now
   const openNap=(date,idx)=>{const n=idx!=null?napsOf(sleepLog[date])[idx]:null;
     const nowM=Math.round((new Date().getHours()*60+new Date().getMinutes())/5)*5,to=date===TODAY?Math.max(30,nowM):15*60;
@@ -6046,6 +6068,7 @@ Reply with ONLY this JSON:
         </div>
         <div className="x-wrap" style={{marginTop:14}}>
           {isT&&!prefs.goalsSet&&pagePill({id:'goals',tone:'setup',icon:'🎯',text:'Set your own calorie & protein goals',tap:()=>goSettings('goals')})}
+          {isT&&(hcState.read||[]).includes('Steps')&&hcT.floors&&!(hcState.read||[]).includes('FloorsClimbed')&&pagePill({id:'hc-floors',tone:'setup',icon:'🪜',text:'Let Health Connect share floors',tap:()=>connectHC()})}
           {isT&&(hcState.read||[]).includes('Steps')&&todaySteps===0&&new Date().getHours()>=11&&pagePill({id:'steps-missing',tone:'setup',icon:'👟',text:'No steps yet? See why',tap:()=>goSettings('health')})}
           {/* water reminders aren't in the setup any more: offered when the day's water is running behind */}
           {isT&&window.LMNative?.isNative&&!waterCfg.on&&new Date().getHours()>=14&&waterMl(TODAY)<WATER_GOAL.ml/2&&pagePill({id:'water-remind',tone:'setup',icon:'💧',text:'Get water reminders',tap:()=>goSettings('reminders')})}
@@ -6077,6 +6100,17 @@ Reply with ONLY this JSON:
               </>:<span style={{fontSize:13,fontWeight:700}}>Recovery & stretching</span>}
             </button>
           </div>
+          {(()=>{const f=floorsDay(day),g=floorGoal(),fk=floorKcal(day);return(
+            <button className="x-card" data-floors-card="" onClick={()=>openFloors(day)} aria-label="Floors climbed"
+              style={{display:'flex',alignItems:'center',gap:14,padding:'12px 16px',borderRadius:28,background:'var(--amber-c)',color:'var(--on-amber-c)'}}>
+              <WavyRing value={f.n} max={g} size={58} color="var(--amber)" track="rgba(0,0,0,.28)" sw={6}><span aria-hidden="true" style={{fontSize:22}}>🪜</span></WavyRing>
+              <span style={{flex:1,minWidth:0,textAlign:'left'}}>
+                <span className="x-eyebrow" style={{color:'inherit',display:'block'}}>Floors</span>
+                <span><b className="x-num" style={{fontSize:24,color:'var(--fg)'}}>{f.n}</b><span style={{fontWeight:750}}> of {g}</span></span>
+                <span style={{display:'block',fontSize:12.5,fontWeight:650}}>{f.n?`${f.src==='manual'?'Typed in':f.src==='hc'?'From Health Connect':'From your recorded walks'}${fk?` · ${fk} kcal`:''}`:'Tap to add the stairs you climbed'}</span>
+              </span>
+              <Ico d={ICON.right} size={22}/>
+            </button>);})()}
           {renderWaterCard(day)}
           <div className="x-grid2">
             {(()=>{const sl=sleepLog[day];const m=sleepTotal(sl),night=sleepMin(sl);const q=SLEEP_Q.find(x=>x[0]===sl?.q);return(
@@ -6777,7 +6811,7 @@ Reply with ONLY this JSON:
       const extra=(fl._custom||[]).filter(a=>a&&a.name).map(a=>a.name);
       const walks=mv.walks||[],wMin=walks.reduce((a,w)=>a+(+w.min||0),0);
       return{dk,ate,cal:Math.round(m.cal),pro:Math.round(m.pro),carbs:Math.round(m.carbs),fat:Math.round(m.fat),burn:b.total,partial:b.partial,
-        water:waterMl(dk),steps:mv.steps||0,walks:walks.length?`${walks.length} walk${walks.length>1?'s':''}${wMin?`, ${wMin} min`:''}`:'',
+        water:waterMl(dk),steps:mv.steps||0,floors:floorsDay(dk).n,walks:walks.length?`${walks.length} walk${walks.length>1?'s':''}${wMin?`, ${wMin} min`:''}`:'',
         workout:[workout,...extra].filter(Boolean).join(', '),sleepMin:sleepMin(sl)+napMin(sl),sleep:sleepText(sl),
         feel:(symptomLog[dk]||[]).map(e=>symptomText(e,dk)).join('; '),
         meals:(dietGrouped[dk]||[]).slice().sort((a,c)=>mealTime(a).ts-mealTime(c).ts).map(e=>`${e.mealType}: ${e.food} (${fmtN(Math.round(entryMacros(e).cal))} kcal)`)};});
@@ -6785,22 +6819,22 @@ Reply with ONLY this JSON:
     const withW=rows.filter(r=>r.water>0),withS=rows.filter(r=>r.steps>0),withSl=rows.filter(r=>r.sleepMin>0),G={...DEFAULT_GOALS,...(prefs.goals||{})};
     const sum=[['Days with food logged',`${ate.length} of ${rows.length}`],['Calories eaten, a day',n0(av(ate,'cal'))+' kcal'],['Calories burned, a day',n0(av(ate,'burn'))+' kcal'],
       ['Protein, a day',n0(av(ate,'pro'))+' g'],['Carbs, a day',n0(av(ate,'carbs'))+' g'],['Fat, a day',n0(av(ate,'fat'))+' g'],
-      ['Water, a day',withW.length?fmtL(av(withW,'water')):'—'],['Steps, a day',n0(av(withS,'steps'))],['Sleep, a night',withSl.length?(m=>`${Math.floor(m/60)} hrs ${m%60} mins`)(Math.round(av(withSl,'sleepMin'))):'—'],
+      ['Water, a day',withW.length?fmtL(av(withW,'water')):'—'],['Steps, a day',n0(av(withS,'steps'))],['Floors, a day',(f=>f.length?n0(av(f,'floors')):'—')(rows.filter(r=>r.floors>0))],['Sleep, a night',withSl.length?(m=>`${Math.floor(m/60)} hrs ${m%60} mins`)(Math.round(av(withSl,'sleepMin'))):'—'],
       ['Workouts done',String(rows.filter(r=>r.workout).length)]];
     const bm=bodySaved?bodyMeasure:{},who=[profile.name,profile.age||bm.age?`${profile.age||bm.age} years`:null,profile.gender==='male'?'Man':profile.gender==='female'?'Woman':null,bm.heightCm?`${Math.round(bm.heightCm)} cm`:null].filter(Boolean).join(' · ');
     const td=x=>`<td>${x===''||x==null?'<span class="na">—</span>':x}</td>`;
     const t1=rows.map(r=>`<tr${r.ate?'':' class="none"'}><th>${esc(dn(r.dk))}</th>${td(r.ate?fmtN(r.cal):'')}${td(fmtN(r.burn)+(r.partial?'*':''))}${td(r.ate?(r.cal-r.burn>0?'+':r.cal-r.burn<0?'−':'')+fmtN(Math.abs(r.cal-r.burn)):'')}${td(r.ate?r.pro:'')}${td(r.ate?r.carbs:'')}${td(r.ate?r.fat:'')}${td(r.water?(r.water/1000).toFixed(1):'')}</tr>`).join('');
-    const t2=rows.map(r=>`<tr><th>${esc(dn(r.dk))}</th>${td(r.steps?fmtN(r.steps):'')}${td(esc(r.walks))}${td(esc(r.workout))}${td(esc(r.sleep))}${td(esc(r.feel))}</tr>`).join('');
+    const t2=rows.map(r=>`<tr><th>${esc(dn(r.dk))}</th>${td(r.steps?fmtN(r.steps):'')}${td(r.floors||'')}${td(esc(r.walks))}${td(esc(r.workout))}${td(esc(r.sleep))}${td(esc(r.feel))}</tr>`).join('');
     const t3=withMeals?rows.filter(r=>r.meals.length).map(r=>`<tr><th>${esc(dn(r.dk))}</th><td class="l">${r.meals.map(esc).join('<br>')}</td></tr>`).join(''):'';
     const per=`${new Date(from+'T00:00:00').toLocaleDateString('en-IN',{day:'numeric',month:'long',year:'numeric'})} to ${new Date(to+'T00:00:00').toLocaleDateString('en-IN',{day:'numeric',month:'long',year:'numeric'})}`;
     return`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Daily health log · ${esc(profile.name||'')}</title><style>
 @page{size:A4;margin:13mm 12mm}*{box-sizing:border-box}body{font-family:Roboto,Arial,sans-serif;color:#1b1c1c;font-size:10.5px;margin:0}
 h1{font-size:20px;margin:0 0 2px}h2{font-size:13px;margin:16px 0 6px;color:#00504a}.sub{color:#555;margin:0 0 2px}
-.sum{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:10px}.sum div{border:1px solid #d5dbd9;border-radius:8px;padding:6px 8px}.sum b{display:block;font-size:13px}.sum span{color:#555;font-size:9.5px}
+.sum{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px}.sum div{border:1px solid #d5dbd9;border-radius:8px;padding:6px 8px}.sum b{display:block;font-size:13px}.sum span{color:#555;font-size:9.5px}
 table{width:100%;border-collapse:collapse;page-break-inside:auto}tr{page-break-inside:avoid}th,td{border:1px solid #d5dbd9;padding:4px 5px;text-align:right;vertical-align:top}
 thead th{background:#e6f2f0;text-align:center;font-size:9.5px}tbody th{text-align:left;white-space:nowrap;font-weight:600}td.l{text-align:left}
 tr.none td{color:#999}.na{color:#aaa}.note{color:#666;font-size:9px;margin-top:10px;line-height:1.45}
-.t2 td{text-align:left}.t2 td:nth-child(2){text-align:right}
+.t2 td{text-align:left}.t2 td:nth-child(2),.t2 td:nth-child(3){text-align:right}
 </style></head><body>
 <h1>Daily health log</h1><p class="sub"><b>${esc(who)}</b></p><p class="sub">${esc(per)} · made ${esc(new Date().toLocaleDateString('en-IN',{day:'numeric',month:'long',year:'numeric'}))}</p>
 <p class="sub">Daily targets: ${fmtN(+G.calMin)}–${fmtN(+G.calMax)} kcal · ${esc(GOALS.protein.target)} g protein · ${fmtN(+G.steps)} steps · ${esc(fmtL(WATER_GOAL.ml))} water</p>
@@ -6808,7 +6842,7 @@ tr.none td{color:#999}.na{color:#aaa}.note{color:#666;font-size:9px;margin-top:1
 <h2>Food and energy, each day</h2>
 <table><thead><tr><th>Day</th><th>Eaten<br>kcal</th><th>Burned<br>kcal</th><th>In − out<br>kcal</th><th>Protein<br>g</th><th>Carbs<br>g</th><th>Fat<br>g</th><th>Water<br>litres</th></tr></thead><tbody>${t1}</tbody></table>
 <h2>Activity, sleep and how they felt</h2>
-<table class="t2"><thead><tr><th>Day</th><th>Steps</th><th>Walks</th><th>Workout</th><th>Sleep</th><th>How they felt</th></tr></thead><tbody>${t2}</tbody></table>
+<table class="t2"><thead><tr><th>Day</th><th>Steps</th><th>Floors</th><th>Walks</th><th>Workout</th><th>Sleep</th><th>How they felt</th></tr></thead><tbody>${t2}</tbody></table>
 ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
 <p class="note">Calories, protein, carbs and fat are estimates worked out from what was logged in the app. Calories burned are estimated from resting burn, steps, walks and workouts${rows.some(r=>r.partial)?'; * today, so far':''}. Days with nothing logged show “—”. Averages count only days with something logged. Made with Fitness Tracker, which isn’t a medical device.</p>
 </body></html>`;
@@ -7101,7 +7135,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
     const accent=prefs.accent||'#00FFFF';
     const bm=bodyMeasure||{};
     const goalRows=[['🔥','Calories — lowest','calMin','kcal'],['🔥','Calories — highest','calMax','kcal'],['💪','Protein','protein','g'],
-      ['👟','Steps per day','steps','steps'],['🚶','Steps per walk','walkSteps','steps'],['📏','Distance per walk','walkKm','km'],['⏱','Minutes per walk','walkMin','min'],['💧','Water','water','ml']];
+      ['👟','Steps per day','steps','steps'],['🪜','Floors per day','floors','floors'],['🚶','Steps per walk','walkSteps','steps'],['📏','Distance per walk','walkKm','km'],['⏱','Minutes per walk','walkMin','min'],['💧','Water','water','ml']];
     const prov=window.LMNative?.provider?.()||'gemini';
     const hcOn=(hcState.read||[]).length||(hcState.write||[]).length;
     const PAGES=[
@@ -7141,7 +7175,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
           </div>
           <button className="x-item" data-share-app="" onClick={shareApp} style={{minHeight:72,marginTop:12,borderRadius:28}}>
             <Shape kind="sunny" size={46} fill="var(--mint-c)" color="var(--on-mint-c)" font={22}>📤</Shape>
-            <span style={{flex:1,minWidth:0}}><span className="t" style={{display:'block',fontSize:16}}>Share the app</span><span className="s" style={{display:'block'}}>Send a friend the download link</span></span>
+            <span style={{flex:1,minWidth:0}}><span className="t" style={{display:'block',fontSize:16}}>Share the app</span><span className="s" style={{display:'block'}}>Send a friend the Play Store link</span></span>
             <Ico d={ICON.right} size={22} style={{color:'var(--fg3)'}}/>
           </button>
           <div style={{textAlign:'center',padding:'16px 0 6px'}}><MadeInIndia size={15}/></div>
@@ -7323,7 +7357,10 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
               <Shape kind="cookie9" size={52} fill="var(--pri)" color="var(--on-pri)" font={24}>🎁</Shape>
               <div style={{flex:1,minWidth:0}}><div className="x-eyebrow" style={{color:'inherit',opacity:.75}}>Update ready</div><h2 style={{margin:0}}>Version {update.latest}</h2></div>
             </div>
-            {(!dl||dl.state==='failed')&&<>
+            {update.play?<>
+              <div style={{fontWeight:700}}>It’s waiting for you on Google Play. Your data stays.</div>
+              <button className="x-btn" data-play-update="" style={{background:'var(--pri)',color:'var(--on-pri)'}} onClick={()=>window.LMNative.openStore()}>Update on Google Play ↗</button></>
+            :<>{(!dl||dl.state==='failed')&&<>
               {dl&&<div style={{fontWeight:700}}>The download didn’t finish. Check your internet and try again.</div>}
               <button className="x-btn" style={{background:'var(--pri)',color:'var(--on-pri)'}} onClick={()=>getUpdate(update)}>⬇ {dl?'Try again':'Download & install'}</button></>}
             {dl&&dl.state==='downloading'&&<div style={{display:'flex',flexDirection:'column',gap:8}}>
@@ -7332,16 +7369,23 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
             {dl&&dl.state==='done'&&<>
               <div style={{fontWeight:700}}>Downloaded ✓ — tap Install on the next screen. Your data stays.</div>
               <button className="x-btn" style={{background:'var(--pri)',color:'var(--on-pri)'}} onClick={()=>window.LMNative.installUpdate()}>Install now</button></>}
-            {!dl&&<div style={{fontSize:13,opacity:.8}}>The first time, Android may ask you to allow Fitness Tracker to install apps.</div>}
-            <div className="x-eyebrow" style={{color:'inherit',opacity:.75,marginTop:4}}>What’s new in {update.latest}</div>
-            <WnList items={update.items} imgUrl={imgUrl} tone="pri"/>
+            {!dl&&<div style={{fontSize:13,opacity:.8}}>The first time, Android may ask you to allow Fitness Tracker to install apps.</div>}</>}
+            {(update.items||[]).length>0&&<><div className="x-eyebrow" style={{color:'inherit',opacity:.75,marginTop:4}}>What’s new in {update.latest}</div>
+            <WnList items={update.items} imgUrl={imgUrl} tone="pri"/></>}
           </div>}
           <div className="x-card" style={{display:'flex',flexDirection:'column',gap:10}}>
             <div style={{display:'flex',alignItems:'center',gap:14}}>
               {window.LMNative?.logo&&<span style={{width:56,height:56,borderRadius:18,background:isLight?'#fff':'#000',boxShadow:'inset 0 0 0 1px var(--line)',display:'grid',placeItems:'center',flex:'none'}}>
                 <svg viewBox="0 0 24 24" width="36" height="36" aria-label="Fitness Tracker logo"><path fill="var(--pri)" fillRule="evenodd" d={window.LMNative.logo.body}/><path fill="var(--pri)" d={window.LMNative.logo.leaf}/></svg></span>}
               <div style={{flex:1}}><b style={{display:'block',fontSize:18}}>Fitness Tracker</b><span className="x-sub">Version {window.LMNative?.version}</span></div></div>
-{window.LMNative?.store==='play'?<div className="x-sub">Updates come from Google Play.</div>:<>
+{window.LMNative?.store==='play'?<>
+            <div className="x-sub">Updates come from Google Play{update?'':'. Your Play Store updates it by itself, or check here'}.</div>
+            <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
+              <button className="x-btn tonal" data-play-listing="" onClick={()=>window.LMNative.openStore()}>Open in Play Store ↗</button>
+              <button className="x-btn outline" disabled={updChecking} onClick={async()=>{setUpdChecking(true);const u=await window.LMNative.checkUpdate(true);setUpdChecking(false);
+                if(!u)showToast('Couldn’t ask Google Play — check your internet','var(--warn)');
+                else if(u.newer){setUpdate(u);try{localStorage.removeItem('lm-update-skip');}catch(_){}}
+                else{setUpdate(null);showToast('You have the latest version','var(--ok)');}}}>{updChecking?'Checking…':'🔄 Check for updates'}</button></div></>:<>
             <button className="x-btn tonal" disabled={updChecking} onClick={async()=>{
               if(!window.LMNative?.checkUpdate){window.LMNative.openUrl(window.LMNative.releasesUrl);return;}
               setUpdChecking(true);const u=await window.LMNative.checkUpdate(true);setUpdChecking(false);
@@ -7519,7 +7563,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
         ['▶️','Start a walk','Record route, pace and steps','mint',()=>startRecording('walk')],['🥾','Start a hike','Route, climb, height and pace','mint',()=>startRecording('hike')],['🚶','Add a walk','Times, steps, distance','mint',()=>openWalk(TODAY)],['😴','Sleep','Last night','night',()=>openSleep(TODAY)],['💤','Nap','During the day','night',()=>openNap(TODAY)],
         ['⚖️','Weight','Today’s weigh-in','violet',()=>openWeight(TODAY)],['😶','Feeling','Symptoms & energy','pink',()=>openFeel(TODAY)],
         ['🩺','BP','Blood pressure','pink',()=>openVital('bp',TODAY)],['🩸','Sugar','Blood glucose','amber',()=>openVital('sugar',TODAY)],
-        ['🏋️','Workout','Today’s plan','amber',()=>goWorkout(TODAY)],['📱','Phone steps','Whole-day total','',()=>openSteps(TODAY)]];
+        ['🏋️','Workout','Today’s plan','amber',()=>goWorkout(TODAY)],['📱','Phone steps','Whole-day total','',()=>openSteps(TODAY)],['🪜','Floors','Flights of stairs climbed','amber',()=>openFloors(TODAY)]];
       body=<div className="x-grid2">{opts.map(([em,l,sb,c,fn],i)=>(
         <button key={l} className={`x-card ${c==='sky'||c==='night'?'':c}`} onClick={fn} style={{minHeight:108,display:'flex',flexDirection:'column',justifyContent:'space-between',gap:8,
           ...(c==='sky'||c==='night'?{background:`var(--${c}-c)`,color:`var(--on-${c}-c)`}:{}),
@@ -7861,6 +7905,21 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
         <div className="x-sub" style={{marginTop:8,textAlign:'center'}}>From your phone's health app — counts every step, not just the walks</div></>;
       headAct=topBtn('Save',save,!d.v);foot=has?delBtn('Delete',()=>{deleteWalk(date,null);close();}):null;
     }
+    else if(s.type==='floors'){
+      const date=s.date,f=floorsDay(date),hcN=walkLog[date]?.floorsSrc==='hc'?Math.round(+walkLog[date].floors||0):0,wf=walkFloors(date);
+      title='Floors';sub=`Climbed on ${dateNice(date)}`;
+      lead=<Shape kind="cookie12" size={52} fill="var(--amber-c)" font={24}>🪜</Shape>;
+      const v=String(d.v||'').replace(/[^0-9]/g,'');
+      const save=()=>{if(v==='')return;patchWalk(date,null,{floors:String(Math.min(500,+v)),floorsSrc:'manual'});showToast(`${v} floor${+v===1?'':'s'} saved`,'var(--ok)');close();};
+      body=<><div style={{display:'flex',alignItems:'center',gap:10,justifyContent:'center'}}>
+          <input type="text" inputMode="numeric" autoFocus className="x-field x-big" aria-label="Floors climbed" placeholder={f.n?`now ${f.n}`:'e.g. 6'} value={d.v}
+            onChange={e=>set({v:e.target.value.replace(/[^0-9]/g,'').slice(0,3)})} onKeyDown={e=>{if(e.key==='Enter')save();}} style={{fontSize:34,width:150}}/><b style={{fontSize:20}}>floors</b></div>
+        <div className="x-sub" style={{textAlign:'center',marginTop:10,lineHeight:1.5}} data-floors-src="">
+          A floor is one flight of stairs, about 3 m up. Your goal: {floorGoal()} a day.
+          {hcN>0&&<><br/>Health Connect counted {hcN}.</>}{wf>0&&<><br/>Your recorded walks climbed {wf}.</>}
+          {f.src!=='manual'&&(hcN>0||wf>0)&&<><br/>What you type here replaces those for this day.</>}</div></>;
+      headAct=topBtn('Save',save,v==='');foot=f.src==='manual'?<button className="x-btn outline" onClick={()=>{patchWalk(date,null,{floors:'',floorsSrc:''});close();setTimeout(()=>syncHC(false),300);}}>Use the counted floors</button>:null;
+    }
     else if(s.type==='weight'){
       const date=s.date;const has=!!weightLog[date];
       const prevK=Object.keys(weightLog).filter(k=>weightLog[k]&&k<date).sort().pop();
@@ -7882,7 +7941,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
       lead=<Shape kind="flower" size={52} fill="var(--violet-c)" font={24}>🧠</Shape>;
       body=<div data-ai-consent="" style={{display:'flex',flexDirection:'column',gap:12,fontSize:15,lineHeight:1.5}}>
         <div>To coach you, the app sends a summary of your days to the AI you picked, <b>{prov}</b>:</div>
-        <div style={{padding:'10px 14px',borderRadius:18,background:'var(--s2)',fontSize:14}}>meals, steps and walks (including steps from Health Connect), workouts, sleep, water, weight, how you feel, BP and sugar readings, your health conditions, your doctor’s food advice, and any prescriptions you add.</div>
+        <div style={{padding:'10px 14px',borderRadius:18,background:'var(--s2)',fontSize:14}}>meals, steps, floors and walks (including steps and floors from Health Connect), workouts, sleep, water, weight, how you feel, BP and sugar readings, your health conditions, your doctor’s food advice, and any prescriptions you add.</div>
         <div>It’s used only to answer you: never for ads, never sold. {prov==='Google Gemini'&&!aiState.gemKey&&window.LMNative?.hasFreeKey?.()?'On the free Gemini tier, Google may use what’s sent to improve its products. ':''}You can change this any time in Settings → AI.</div>
         <div className="x-sub" style={{fontSize:13}}>Reading a meal’s calories from what you type works either way: only that text is sent.</div>
         <button className="x-btn ghost sm" style={{alignSelf:'flex-start'}} onClick={()=>window.LMNative?.openUrl?.(PRIVACY_URL)}>Privacy policy ↗</button>
@@ -8091,7 +8150,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
           {!ok&&<div className="x-sub" style={{color:'var(--amber)'}}>Pick up to 3 months, with the start before the end.</div>}</div>}
         <div className="x-card" data-report-what="" style={{marginTop:14,background:'var(--s2)',display:'flex',flexDirection:'column',gap:6,borderRadius:22}}>
           <b>In the report, for every day</b>
-          {['🍽️ Calories eaten and burned, protein, carbs, fat and water','👟 Steps, walks and workouts','😴 Sleep','🙂 How you felt (anything you logged)'].map(t=><div key={t} style={{fontSize:14.5}}>{t}</div>)}
+          {['🍽️ Calories eaten and burned, protein, carbs, fat and water','👟 Steps, floors, walks and workouts','😴 Sleep','🙂 How you felt (anything you logged)'].map(t=><div key={t} style={{fontSize:14.5}}>{t}</div>)}
           <div className="x-sub" style={{fontSize:12.5}}>Plus averages for the period. {ok?`${logged} of ${daysBetween(from,to)+1} days have food logged.`:''}</div>
         </div>
         <div className="x-item" style={{marginTop:8,borderRadius:22,background:'var(--s2)',cursor:'default'}}>
@@ -8357,7 +8416,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
   const goSettings=pg=>{setTab('settings');setSettingsPage(pg);window.scrollTo(0,0);};
 
   /* ── Health Connect ── */
-  const hcT={steps:true,meals:true,water:true,workouts:true,weight:true,sleep:true,...(prefs.hc||{})};
+  const hcT={steps:true,floors:true,meals:true,water:true,workouts:true,weight:true,sleep:true,...(prefs.hc||{})};
   const HC_WRITE={meals:'Nutrition',water:'Hydration',workouts:'ExerciseSession',weight:'Weight',sleep:'SleepSession'};
   async function connectHC(){
     const H=window.LMNative?.hc;if(!H)return;
@@ -8365,7 +8424,8 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
     if(!av.available){setHcState(s=>({...s,available:false}));showToast(av.needsUpdate?'Update Health Connect from the Play Store first':'Health Connect isn’t available on this phone','var(--warn)');
       if(av.needsUpdate)window.LMNative.openUrl('https://play.google.com/store/apps/details?id=com.google.android.apps.healthdata');return;}
     if(!(await askFirst(['hc'])))return;   // what to tap on Health Connect's screen
-    try{const g=await H.authorize(hcT.steps?['Steps']:[],Object.entries(HC_WRITE).filter(([k])=>hcT[k]).flatMap(([k,v])=>k==='workouts'?[v,'Steps','Distance','ExerciseRoute']:[v]));
+    try{const g=await H.authorize([...(hcT.steps?['Steps']:[]),...(hcT.floors?['FloorsClimbed']:[])],
+        [...Object.entries(HC_WRITE).filter(([k])=>hcT[k]).flatMap(([k,v])=>k==='workouts'?[v,'Steps','Distance','ExerciseRoute']:[v]),...(hcT.floors?['FloorsClimbed']:[])]);
       setHcState(s=>({...s,available:true,...g}));
       if(g.read.length||g.write.length){showToast('Health Connect connected ✓','var(--ok)');setTimeout(()=>syncHC(true),300);}
       else showToast('No permissions were given','var(--warn)');
@@ -8389,6 +8449,15 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
               if(!ch){n={...p};ch=true;}n[x.date]={...cur,dayTotal:String(x.steps),dayTotalSrc:'hc'};}}
           return n;});
       }
+      // 1b. Floors climbed (a phone with a pressure sensor, a watch, Samsung Health…); what you typed in stays
+      if(hcT.floors&&g.read.includes('FloorsClimbed')){
+        try{const r=await H.readFloors(7);
+          setWalkLog(p=>{let n=p,ch=false;
+            for(const x of r.days||[]){const cur=p[x.date]||{};
+              if(cur.floorsSrc!=='manual'&&(x.floors>0||cur.floorsSrc==='hc')&&String(cur.floors||'')!==String(x.floors)){
+                if(!ch){n={...p};ch=true;}n[x.date]={...cur,floors:String(x.floors),floorsSrc:'hc'};}}
+            return n;});}catch(_){}
+      }
       // 2. Our logs → Health Connect (only what changed since last time)
       const can=t=>g.write.includes(t);
       const since=calAddDays(TODAY,-30),recs=[];
@@ -8409,6 +8478,15 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
           route:(h=>t.pts.map((p,i)=>[t.start+p[0]*1000,p[1],p[2],h[i]]))(t.altSrc==='baro'?t.pts.map(p=>p[3]):gpsHeight(t.pts))});
         if(can('Steps')&&t.steps>0)recs.push({type:'Steps',id:'trsteps-'+t.id,start:t.start,end:t.end,count:t.steps});
         if(can('Distance')&&mv)recs.push({type:'Distance',id:'trdist-'+t.id,start:t.start,end:t.end,meters:Math.round(mv.km*1000)});});
+      // floors: a day you typed in goes as that day's total; otherwise each recorded walk's climb (3 m a floor)
+      if(hcT.floors&&can('FloorsClimbed')){
+        const days=new Set([...Object.keys(walkLog),...Object.values(tracks).filter(Boolean).map(t=>localDate(new Date(t.start)))]);
+        days.forEach(dk=>{if(dk<since||dk>TODAY)return;const w=walkLog[dk]||{};
+          if(w.floorsSrc==='manual'&&+w.floors>0){const a=new Date(dk+'T00:00:00').getTime(),b=dk===TODAY?Math.max(a+60000,Date.now()-60000):a+86399000;
+            recs.push({type:'FloorsClimbed',id:'floors-'+dk,start:a,end:b,floors:Math.round(+w.floors)});return;}
+          (moveDay(dk).walks||[]).forEach(x=>{const t=x.trackId&&tracks[x.trackId];if(!t||x.src!=='gps'||!x.stats||!(x.stats.gain>=3))return;
+            recs.push({type:'FloorsClimbed',id:'trfloors-'+t.id,start:t.start,end:t.end,floors:Math.floor(x.stats.gain/3),auto:true});});});
+      }
       if(hcT.weight&&can('Weight'))Object.entries(weightLog).forEach(([dk,v])=>{if(dk<since||!(+v>0))return;recs.push({type:'Weight',id:'weight-'+dk,time:new Date(dk+'T08:00:00').getTime(),kg:+v});});
       if(hcT.sleep&&can('SleepSession'))Object.entries(sleepLog).forEach(([dk,sl])=>{if(dk<since)return;const mn=sleepMin(sl);if(!mn)return;
         const wake=new Date(dk+'T'+sl.wake+':00').getTime();recs.push({type:'SleepSession',id:'sleep-'+dk,start:wake-mn*60000,end:wake,title:'Sleep'});});
@@ -8474,7 +8552,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
   }
   function renderHealthSettings(){
     const native=window.LMNative?.isNative;const connected=(hcState.read||[]).length||(hcState.write||[]).length;
-    const rows=[['steps','👟','Read steps from your phone','Fills “phone steps” automatically'],['meals','🍽️','Meals','Calories, protein, carbs and fat'],['water','💧','Water','Each drink at its time'],
+    const rows=[['steps','👟','Read steps from your phone','Fills “phone steps” automatically'],['floors','🪜','Floors climbed','Read from your phone or watch, and the floors you add'],['meals','🍽️','Meals','Calories, protein, carbs and fat'],['water','💧','Water','Each drink at its time'],
       ['workouts','🏋️','Walks & workouts','Walk times and completed workouts'],['weight','⚖️','Weight','Each weigh-in'],['sleep','😴','Sleep','Bedtime to wake-up']];
     return(<div className="x-wrap" style={{paddingTop:0}}>
       {!native&&<div className="x-card" style={{background:'var(--s2)'}}>Health Connect works in the Android app.</div>}
@@ -8488,7 +8566,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
         </div>
       </div>}
       {native&&connected&&renderStepHelp()}
-      <div className="x-list">{rows.map(([k,em,t,s])=>{const type=k==='steps'?'Steps':HC_WRITE[k];const ok=k==='steps'?(hcState.read||[]).includes('Steps'):(hcState.write||[]).includes(type);return(
+      <div className="x-list">{rows.map(([k,em,t,s])=>{const type=k==='steps'?'Steps':k==='floors'?'FloorsClimbed':HC_WRITE[k];const ok=k==='steps'||k==='floors'?(hcState.read||[]).includes(type):(hcState.write||[]).includes(type);return(
         <div key={k} className="x-item">
           <span style={{fontSize:22,width:30,textAlign:'center'}}>{em}</span>
           <span style={{flex:1,minWidth:0}}><span className="t" style={{display:'block'}}>{t}</span><span className="s">{s}{connected&&hcT[k]&&!ok?' · not allowed yet':''}</span></span>
@@ -9415,7 +9493,7 @@ const PRIVACY_URL='https://github.com/yashgumaste/fitness-tracker/blob/main/PRIV
 const AI_FEATURES={
   ai:[['🍽️','Meal calories & macros from what you type'],['🧠','Ask the coach: day review & tomorrow’s plan'],['🥗','What to eat next'],['📈','Weekly coaching'],
     ['📄','Reading prescriptions & reports'],['🩺','Health notes on meals'],['🏁','Finding a race by its name']],
-  free:[['👟','Steps, charts & widgets'],['🚶','Walks, hikes & race mode'],['🏋️','Walk training cues & workouts'],['💧','Water, sleep, weight & feelings'],
+  free:[['👟','Steps, floors, charts & widgets'],['🚶','Walks, hikes & race mode'],['🏋️','Walk training cues & workouts'],['💧','Water, sleep, weight & feelings'],
     ['🩸','BP, sugar & health conditions'],['🔥','Calories burned, In & out, trends'],['📄','Report for your doctor'],['🏆','Celebrations, reminders & backup']]};
 function AiSplit(){
   const col=(title,tone,list)=><div style={{flex:'1 1 150px',minWidth:0,display:'flex',flexDirection:'column',gap:6,padding:'12px 14px',borderRadius:22,background:`var(--${tone}-c)`,color:`var(--on-${tone}-c)`}}>

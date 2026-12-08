@@ -178,6 +178,7 @@ the 14 days); the script takes another track name if that should change.
   sugar). Not a medical device.
 - **Health Connect data types** (one reason each; only these are requested):
   - Read steps: show today's and past steps, charts, goal celebrations and home-screen widgets.
+  - Read floors climbed: show the floors a phone or watch counted, towards the daily floors goal and in calories burned.
   - Read health data in the background: keep the step count, widgets and the live step notification up to date
     while the app is closed.
   - Write nutrition: save the meals you log so other health apps see them.
@@ -186,6 +187,7 @@ the 14 days); the script takes another track name if that should change.
   - Write steps and distance: save the steps and distance of walks you record.
   - Write weight: save your weigh-ins.
   - Write sleep: save the sleep you log.
+  - Write floors climbed: save the floors you add, and the climb of walks you record.
 - **Foreground services:**
   - *Location* (walk, hike and race recording): user-initiated activity tracking. Video: tap **Start a walk**,
     walk, the notification shows, tap **Finish**.

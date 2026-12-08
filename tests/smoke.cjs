@@ -113,6 +113,25 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     const g=await p.evaluate(()=>JSON.parse(localStorage.getItem('lm-prefs-v1')||'{}').goals||{});if(!(g.calMin>0&&g.protein>0))throw new Error('targets were not worked out from the answers');});
   await step('Home loads',async()=>{await expect('Fuel');await expect('Timeline');});
   await step('Food today',async()=>{await tab(1);await expect('Breakfast');await expect('Water');});
+  await step('Floors: typed in, a ring on Home, in calories burned; the report for the doctor',async()=>{
+    await tab(0);await p.evaluate(()=>document.querySelector('.dock-add').click());await W();
+    await click('.x-sheet .x-card','Floors');await expect('A floor is one flight of stairs');
+    await p.fill('input[aria-label="Floors climbed"]','7');await click('[data-sheet-save]','Save');await W(500);
+    const t=await p.$eval('[data-floors-card]',e=>e.innerText);if(!/7\s*of 10/.test(t)||!/Typed in/.test(t)||!/kcal/.test(t))throw new Error('floors card: '+t);
+    const bu=await p.evaluate(()=>[...document.querySelectorAll('button')].find(b=>/kcal so far today/.test(b.textContent))?.innerText||'');
+    if(!/Floors/.test(bu))throw new Error('floors should count in calories burned: '+bu);
+    // the report: every day's food, energy, steps and floors, sleep and feelings; printed (here: caught)
+    await tab(4);await click('.x-item','Health & doctor');await click('[data-report-open]','Report for your doctor');await expect('Which days');
+    await p.evaluate(()=>{window.__rep=null;window.LMNative.printer.print=async h=>{window.__rep=h;};});
+    await click('.x-sheet .x-chip','Last 7 days');await click('[data-sheet-save]','Print / PDF');await W(300);
+    const rep=await p.evaluate(()=>window.__rep||'');
+    for(const x of ['Daily health log','Food and energy, each day','Activity, sleep and how they felt','<th>Floors</th>','Tester'])if(!rep.includes(x))throw new Error('report is missing '+x);
+    if(!/<td>7<\/td>/.test(rep))throw new Error('the report should show the 7 floors');
+    await p.evaluate(()=>document.querySelector('.x-sheet [aria-label=Close]')?.click());await W(300);await p.click('[aria-label="Back to settings"]');await W(300);
+    // back to the counted floors
+    await tab(0);await p.click('[data-floors-card]');await W(300);await click('.x-sheet-foot .x-btn','Use the counted floors');await W(400);
+    if(!/0\s*of 10/.test(await p.$eval('[data-floors-card]',e=>e.innerText)))throw new Error('floors should go back to the counted ones');
+    await tab(1);await W(300);});
   await step('Food history',async()=>{await click('.x-seg button','History');
     // opens on the week (like Steps), with Month and the full list
     if(!(await p.$('[data-food-period=week]')))throw new Error('food history should open on the week');await expect('Calories a day');await expect('Protein a day');
@@ -445,6 +464,10 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
   await step('About: made by, powered by, Made with ♥ in India; Share the app; the Claude key stays when on the free AI',async()=>{
     await tab(4);await W(300);
     if(!(await p.$('[data-share-app]')))throw new Error('no Share the app in Settings');
+    // the message that gets shared: the line about the app, and the Play Store link
+    await p.evaluate(()=>{window.__shared=null;navigator.share=async d=>{window.__shared=d.text;};});await click('[data-share-app]','Share the app');await W(300);
+    const sh=await p.evaluate(()=>window.__shared||'');
+    if(sh!=='*Fitness Tracker*: food, steps, walks, water and an AI coach, in one app. Made with ♥ in India by Yash Gumaste\nInstall from Play Store: https://play.google.com/store/apps/details?id=com.yashgumaste.fitnesstracker')throw new Error('shared text is off: '+sh);
     const mw=await p.$eval('[data-mwl]',e=>[e.textContent,e.getAttribute('href'),getComputedStyle(e.querySelector('[aria-label=Love]')).color]);
     if(mw[0]!=='Made with ♥ in India'||mw[1]!=='https://madewithloveinindia.org'||mw[2]!=='rgb(244, 63, 94)')throw new Error('Made in India badge off: '+mw);
     await click('.x-item','About & updates');await expect('Yash Gumaste');await expect('Powered by');
@@ -510,7 +533,10 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     await click('.x-sheet button','Food');await p.fill('.x-sheet textarea','2 boiled eggs');await click('.x-sheet-head button','Save');await W(500);
     if(await p.$('.x-sheet textarea'))throw new Error('the sheet should close at once, not wait for the AI');
     await tab(1);await expect('2 boiled eggs');await expect('Working out macros');
-    await p.evaluate(()=>{window.__slowAI=false;});await W(1500);await expect('140 kcal');});
+    await p.evaluate(()=>{window.__slowAI=false;});await W(1500);await expect('140 kcal');
+    // Marathi food words: kobi is cabbage, not cauliflower
+    const mb=await p.evaluate(()=>(window.__aiBodies||[]).filter(b=>/2 boiled eggs/.test(b)&&/food nutritionist/.test(b)));
+    if(!mb.length)throw new Error('meal prompt not seen');if(!mb.some(b=>/kobi \/ कोबी.*CABBAGE \(never cauliflower\)/.test(b)))throw new Error('the meal prompt should say kobi is cabbage');});
   await step('AI reply in words is handled',async()=>{await tab(0);await p.evaluate(()=>document.querySelector('.dock-add').click());await W();
     await click('.x-sheet button','Food');await p.fill('.x-sheet textarea','1 plate cabbage rice');await click('.x-sheet-head button','Save');await W(1200);
     await tab(1);await expect('420 kcal');if(!(await p.evaluate(()=>window.__jsonMode)))throw new Error('Gemini was not asked for JSON');});
@@ -620,7 +646,8 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
       installer:'com.google.android.packageinstaller',initiator:'dev.imranr.obtainium',initiatorName:'Obtainium'});});
     await tab(4);await p.click('[aria-label="Back to settings"]').catch(()=>{});await W();await click('.x-item','About & updates');
     // the Google Play build has no updater of its own: Play updates it
-    if(await p.evaluate(()=>window.LMNative.store==='play')){await expect('Updates come from Google Play');if(await p.evaluate(()=>[...document.querySelectorAll('button.x-btn')].some(b=>/Check for updates/.test(b.textContent))))throw new Error('the Play build must not have its own updater');
+    if(await p.evaluate(()=>window.LMNative.store==='play')){await expect('Updates come from Google Play');if(await p.evaluate(()=>[...document.querySelectorAll('button.x-btn')].some(b=>/Download & install/.test(b.textContent))))throw new Error('the Play build must not download updates itself');
+        if(!(await p.$('[data-play-listing]')))throw new Error('the Play build should open its Play Store page');
       await p.click('[aria-label="Back to settings"]');await W();return;}
     await click('.x-btn','Check for updates');await W(500);
     await expect('Last updated:');await expect('Obtainium (dev.imranr.obtainium)');await expect('Android’s installer');
@@ -743,6 +770,20 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     await p.click('[aria-label="Back"]').catch(()=>{});await W(600);
     await tab(4);await p.click('[aria-label="Back to settings"]').catch(()=>{});await W();await click('.x-item','Walk training');await W(300);
     await click('.x-seg button','Off');await p.click('[aria-label="Back to settings"]');await W();});
+  await step('Google Play: an update waiting shows as a reminder, and opens the Play Store page',async()=>{
+    await tab(4);await click('.x-item','About & updates');await W(300);
+    if(!PLAY){if(await p.$('[data-play-listing]'))throw new Error('the GitHub version has no Play Store button');await p.click('[aria-label="Back to settings"]');await W(300);await tab(0);return;}
+    await p.evaluate(()=>{window.__store=0;window.__lmOpenStoreStub=async()=>{window.__store++;};window.__lmPlayUpdStub={newer:false,play:true};});
+    await click('[data-play-listing]','Open in Play Store');if(await p.evaluate(()=>window.__store)!==1)throw new Error('Open in Play Store did nothing');
+    await click('.x-btn','Check for updates');await W(400);await expect('You have the latest version');
+    await p.evaluate(()=>{window.__lmPlayUpdStub={newer:true,play:true,latest:'1.150',items:[]};});
+    await click('.x-btn','Check for updates');await W(400);await expect('Version 1.150');await expect('waiting for you on Google Play');
+    await click('[data-play-update]','Update on Google Play');if(await p.evaluate(()=>window.__store)!==2)throw new Error('Update on Google Play did nothing');
+    await p.click('[aria-label="Back to settings"]');await W(300);await tab(0);await W(300);
+    // the reminder on Home goes straight to the Play Store page
+    await click('.top-pill .pill-main','Update 1.150 on Google Play');if(await p.evaluate(()=>window.__store)!==3)throw new Error('the update reminder should open the Play Store page');
+    await p.click('[aria-label="Hide: Update 1.150 on Google Play"]');await W(300);if(await has('Update 1.150 on Google Play'))throw new Error('the reminder should hide');
+    await p.evaluate(()=>{window.__lmPlayUpdStub=null;window.__lmOpenStoreStub=null;localStorage.removeItem('lm-update-skip');});});
   await step('Race: look it up, save it, and the app plans around it',async()=>{
     await p.evaluate(()=>{const f0=window.fetch;window.__geoN=0;
       window.fetch=async(u,o)=>{u=String(u);const body=o&&o.body?String(o.body):'';

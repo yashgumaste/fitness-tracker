@@ -345,10 +345,11 @@
       if(cheerCtx.state==='suspended')await cheerCtx.resume();const s=cheerCtx.createBufferSource();s.buffer=cheerBuf;s.connect(cheerCtx.destination);s.start();return 'web';}
     catch(_){return 'none';}
   }
-  // Share the app: the phone's share sheet with a short line and the download link
-  const APP_LINK='__STORE__'==='play'?'https://play.google.com/store/apps/details?id=com.yashgumaste.fitnesstracker':'https://github.com/yashgumaste/fitness-tracker/releases/latest';
+  // Share the app: the phone's share sheet with a short line and the Play Store link (from both versions: Play is
+  // where new people get it). *…* is bold in WhatsApp.
+  const APP_LINK='https://play.google.com/store/apps/details?id=com.yashgumaste.fitnesstracker';
   async function shareApp(){
-    const text='Fitness Tracker: food, steps, walks, water and an AI coach, in one app. Made with ♥ in India.\nGet it here: '+APP_LINK;
+    const text='*Fitness Tracker*: food, steps, walks, water and an AI coach, in one app. Made with ♥ in India by Yash Gumaste\nInstall from Play Store: '+APP_LINK;
     if(Share){try{await Share.share({title:'Fitness Tracker',text,dialogTitle:'Share Fitness Tracker'});return 'shared';}catch(e){return /cancel/i.test(String(e&&e.message))?'cancel':'failed';}}
     if(navigator.share){try{await navigator.share({title:'Fitness Tracker',text});return 'shared';}catch(_){return 'cancel';}}
     try{await navigator.clipboard.writeText(text);return 'copied';}catch(_){return 'failed';}
@@ -425,8 +426,18 @@
   const newerThan=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);
     for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d>0;}return false;};
   const STORE='__STORE__';   // 'play' in the Google Play build: Play updates the app, so no update checks here
+  // Google Play build: Play's own in-app updates check (PlayUpdatePlugin) says whether a newer version is waiting
+  const PU=plug('PlayUpdate');
+  async function checkPlayUpdate(){
+    if(window.__lmPlayUpdStub)return window.__lmPlayUpdStub;   // the tests
+    if(!PU)return null;
+    try{const r=await PU.check();return r&&r.available?{newer:true,play:true,latest:'1.'+r.versionCode,items:[]}:{newer:false,play:true};}catch(_){return null;}
+  }
+  // the app's page in the Play Store app (Update is one tap there)
+  function openStore(){if(window.__lmOpenStoreStub)return window.__lmOpenStoreStub();if(PU&&PU.openListing)return PU.openListing().catch(()=>openUrl(APP_LINK));openUrl(APP_LINK);return Promise.resolve();}
   async function checkUpdate(force){
-    const cur='__APP_VERSION__';if(!/^\d/.test(cur)||STORE==='play')return null;
+    const cur='__APP_VERSION__';if(!/^\d/.test(cur))return null;
+    if(STORE==='play'){const u=await checkPlayUpdate();return u&&(force||u.newer)?u:null;}
     try{
       if(!force){const c=JSON.parse(localStorage.getItem('lm-update')||'null');if(c&&Date.now()-c.at<6*3600e3)return newerThan(c.latest,cur)?c:null;}
       const r=await fetch(`https://api.github.com/repos/${REPO}/releases/latest`,{headers:{Accept:'application/vnd.github+json'}});
@@ -543,6 +554,7 @@
     async granted(){if(!HCP)return{read:[],write:[]};try{return await HCP.granted();}catch(_){return{read:[],write:[]};}},
     async authorize(read,write){if(!HCP)return{read:[],write:[]};return HCP.authorize({read,write});},
     async readSteps(days){if(!HCP)return{days:[]};return HCP.readSteps({days});},
+    async readFloors(days){if(!HCP||!HCP.readFloors)return{days:[]};return HCP.readFloors({days});},
     async readStepBuckets(end,days){if(!HCP)return{days:[]};return HCP.readStepBuckets({end,days,minutes:10});},
     async readStepMinutes(date){if(!HCP||!HCP.readStepMinutes)return null;return HCP.readStepMinutes({date});},
     async upsert(records){if(!HCP||!records.length)return{written:0};return HCP.upsert({records});},
@@ -565,6 +577,6 @@
     appAI:{on:IS_PLAY,status:appStatus,allowance},
     setGeminiKey:async k=>{gemKeyCache=k||null;await kv.set('gemini_key',k||null);},hasGeminiKey:async()=>!!(await kv.get('gemini_key')),
 isNative,kv,ask,usage,MODELS,setKey:async k=>{keyCache=k||null;await kv.set('anthropic_key',k||null);},hasKey:async()=>!!(await apiKey()),
-    walk,drive,planLogs,testLog,clearLog,planWater,reminderExtras,testNotification,takeLoggedWater,planMove,testMove,shareBackup,openUrl,bars,setIcon,iconFor,logo:LOGO,checkUpdate,downloadUpdate,updateStatus,installUpdate,installSource,rawBase:RAW,version:'__APP_VERSION__',
+    walk,drive,planLogs,testLog,clearLog,planWater,reminderExtras,testNotification,takeLoggedWater,planMove,testMove,shareBackup,openUrl,bars,setIcon,iconFor,logo:LOGO,checkUpdate,openStore,downloadUpdate,updateStatus,installUpdate,installSource,rawBase:RAW,version:'__APP_VERSION__',
     tick,cheer,shareApp,eraseAll,appLink:APP_LINK,store:'__STORE__',releasesUrl:'https://github.com/'+REPO+'/releases/latest'};
 })();

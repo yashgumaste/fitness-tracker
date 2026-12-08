@@ -1,5 +1,36 @@
 {
-  "unreleased": [],
+  "unreleased": [
+    {
+      "icon": "stairs",
+      "title": "Floors climbed",
+      "sub": "Typed in, or counted for you, with a daily goal",
+      "where": "home",
+      "img": "docs/whatsnew/floors.png",
+      "text": "A Floors card on Home, with a ring towards your daily goal (10, or your own in Settings → Goals). Add the stairs you climbed with + → Floors, or let them be counted: Health Connect’s floors (from a phone with a pressure sensor, a watch or Samsung Health) and the climb of walks and hikes you record here (about 3 m a floor). Floors count in calories burned, go to Health Connect, and appear in the report for your doctor and the coach’s day."
+    },
+    {
+      "icon": "restaurant",
+      "title": "Kobi is cabbage",
+      "sub": "Marathi and Hindi food words, read right",
+      "where": "diet",
+      "text": "The AI now knows that kobi (कोबी) is cabbage, and cauliflower is flower or phool gobi, along with other everyday Marathi and Hindi words like bhakri, varan, matki, tondli and shepu. Items show in English with your word in brackets, like “Cabbage bhaji (kobi bhaji)”. To fix a meal already logged, tap it → Edit → Save."
+    },
+    {
+      "icon": "mobile_arrow_down",
+      "title": "Update from Google Play",
+      "sub": "A reminder when a new version is waiting",
+      "where": "settings:app",
+      "store": "play",
+      "text": "When a newer version is waiting on Google Play, a reminder at the top of Home says so, and one tap opens the app’s page in the Play Store. Settings → About & updates has Open in Play Store and Check for updates too."
+    },
+    {
+      "icon": "share",
+      "title": "Share with the Play link",
+      "sub": "Friends install it from the Play Store",
+      "where": "settings",
+      "text": "Settings → Share the app now sends: “Fitness Tracker: food, steps, walks, water and an AI coach, in one app. Made with ♥ in India by Yash Gumaste”, with the link to install it from the Play Store."
+    }
+  ],
   "releases": [
     {
       "version": "1.101",

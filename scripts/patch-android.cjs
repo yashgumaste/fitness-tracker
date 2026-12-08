@@ -40,7 +40,7 @@ const icons=require('./app-icons.cjs');
 m=icons.manifest(m,'com.yashgumaste.fitnesstracker');
 if(/<activity[^>]*MainActivity[\s\S]*?category\.LAUNCHER[\s\S]*?<\/activity>/.test(m))throw new Error('MainActivity still has the launcher filter — icon aliases would duplicate the app icon');
 // Health Connect: permissions, the screens Health Connect opens to explain them, and package visibility
-const HC=['READ_STEPS','READ_HEALTH_DATA_IN_BACKGROUND','WRITE_NUTRITION','WRITE_HYDRATION','WRITE_EXERCISE','WRITE_WEIGHT','WRITE_SLEEP','WRITE_STEPS','WRITE_DISTANCE','WRITE_EXERCISE_ROUTE'];
+const HC=['READ_STEPS','READ_FLOORS_CLIMBED','WRITE_FLOORS_CLIMBED','READ_HEALTH_DATA_IN_BACKGROUND','WRITE_NUTRITION','WRITE_HYDRATION','WRITE_EXERCISE','WRITE_WEIGHT','WRITE_SLEEP','WRITE_STEPS','WRITE_DISTANCE','WRITE_EXERCISE_ROUTE'];
 for(const h of HC){const perm='android.permission.health.'+h;
   if(!m.includes(perm))m=m.replace('</manifest>',`    <uses-permission android:name="${perm}" />\n</manifest>`);}
 if(!m.includes('com.google.android.apps.healthdata'))
@@ -99,6 +99,8 @@ dependencies {
 ${PLAY?`    // the app's AI (Google Play build): App Check with Play Integrity, see native/AiServerPlugin.kt
     implementation platform("com.google.firebase:firebase-bom:35.2.0")
     implementation "com.google.firebase:firebase-appcheck-playintegrity"
+    // "an update is waiting on Google Play", see native/PlayUpdatePlugin.kt
+    implementation "com.google.android.play:app-update:2.1.0"
 `:''}}
 tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
     compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.fromTarget(android.compileOptions.targetCompatibility.toString())) }
@@ -138,6 +140,7 @@ fs.writeFileSync(path.join(javaDir,'StoreKind.kt'),`package com.yashgumaste.fitn
 // (google-services.json). Without the secret the plugin is still there, and says the AI isn't set up.
 if(PLAY){
   fs.copyFileSync(path.join(__dirname,'..','native','AiServerPlugin.kt'),path.join(javaDir,'AiServerPlugin.kt'));
+  fs.copyFileSync(path.join(__dirname,'..','native','PlayUpdatePlugin.kt'),path.join(javaDir,'PlayUpdatePlugin.kt'));
   const sc=serverConfig(),q=v=>{if(!/^[\w:./-]*$/.test(v))throw new Error('Unexpected value in FIREBASE_ANDROID_CONFIG: '+v);return JSON.stringify(v);};
   fs.writeFileSync(path.join(javaDir,'ServerConfig.kt'),`package com.yashgumaste.fitnesstracker
 
@@ -171,7 +174,7 @@ ${PLAY?'':'        registerPlugin(AppUpdatePlugin.class);\n'}        registerPlu
         registerPlugin(LogReminderPlugin.class);
         registerPlugin(WidgetPlugin.class);
         registerPlugin(PrintPlugin.class);
-${PLAY?'        registerPlugin(AiServerPlugin.class);\n':''}        super.onCreate(savedInstanceState);
+${PLAY?'        registerPlugin(AiServerPlugin.class);\n        registerPlugin(PlayUpdatePlugin.class);\n':''}        super.onCreate(savedInstanceState);
         // Android's font size setting enlarges the app's text too. Up to 15% bigger is kept; more than that
         // pushed cards and the dock past the edge of the screen, so the page slid sideways.
         try {
