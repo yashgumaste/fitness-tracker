@@ -29,6 +29,13 @@
       "sub": "Friends install it from the Play Store",
       "where": "settings",
       "text": "Settings → Share the app now sends: “Fitness Tracker: food, steps, walks, water and an AI coach, in one app. Made with ♥ in India by Yash Gumaste”, with the link to install it from the Play Store."
+    },
+    {
+      "icon": "timer",
+      "title": "Live steps, your choice",
+      "sub": "Off until you turn it on",
+      "where": "settings:health",
+      "text": "The live steps notification, which keeps your widgets up to the minute, now starts only when you turn it on: in the setup, from the pill that shows once you add a widget, or in Settings → Health Connect → Live widgets. It asks to show notifications first, so you can see it. If you already had it on, nothing changes."
     }
   ],
   "releases": [

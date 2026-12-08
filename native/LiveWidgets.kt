@@ -28,14 +28,15 @@ import java.util.Locale
  * Live widgets: a quiet, always-there notification ("2,837 steps · 785 kcal deficit") that keeps a small service
  * running, so every minute the widgets and that notification are redrawn from the same numbers as the app: today's
  * steps from Health Connect (when it allows reading in the background) and what the app last sent. No counting of
- * its own. On Android 16 the notification can show as a Live Update in the status bar. On by default; Settings turns
- * it off (or the phone's notification settings can minimise it).
+ * its own. On Android 16 the notification can show as a Live Update in the status bar. Off until the person turns it
+ * on (in the setup, from the pill when a widget is added, or in Settings); installs that already had it keep it, since
+ * the app has always saved the choice here. Google Play expects a health foreground service to be the person's choice.
  */
 object Live {
     private const val PREFS = "lm_live"
     const val CHANNEL = "live"
     const val NOTE_ID = 7800
-    fun on(c: Context) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("on", true)
+    fun on(c: Context) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("on", false)
     fun set(c: Context, on: Boolean) {
         c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("on", on).apply()
         if (on) start(c) else c.stopService(Intent(c, LiveService::class.java))

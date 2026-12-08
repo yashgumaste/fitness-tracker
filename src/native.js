@@ -570,7 +570,10 @@
     update:data=>WG?WG.update({data}).catch(e=>console.warn('widgets',e)):Promise.resolve(),
     status:()=>WG?WG.status():Promise.resolve({count:{}}),
     requestBackground:()=>WG.requestBackground(),
-    live:on=>WG&&WG.live?WG.live(on==null?{}:{on}).catch(()=>({on:false})):Promise.resolve({on:false})
+    live:on=>WG&&WG.live?WG.live(on==null?{}:{on}).catch(()=>({on:false})):Promise.resolve({on:false}),
+    // the person turns the live steps notification on: notifications must be allowed first, or nobody would see it
+    enableLive:async()=>{if(!WG||!WG.live)return{on:false};if(!(await notifOk()))return{on:false,reason:'notifications'};
+      return WG.live({on:true}).catch(()=>({on:false}));}
   };
 
   window.LMNative={hc,widgets,printer,provider,setProvider:p=>{try{localStorage.setItem('lm-ai-provider',p);}catch(_){}},hasFreeKey,

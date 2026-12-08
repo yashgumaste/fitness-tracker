@@ -4988,12 +4988,28 @@ Reply with ONLY this JSON:
   // Steps and burned widgets read steps while the app is closed only if Health Connect allows it in the background:
   // explain why first, then Health Connect asks. Asked again at most once a week (once a day when opened from a widget).
   // "What to eat" / "In & out today" widgets on the home screen keep the rest-of-today suggestions fresh
+  // (and how many widgets there are at all, checked again when the app comes back or Home opens: for the live steps offer)
   useEffect(()=>{const W=window.LMNative&&window.LMNative.widgets;if(!storageReady||!W||!W.available())return;
-    W.status().then(st=>{const c=(st&&st.count)||{},on=(c.eat||0)+(c.today||0)>0;
-      if(on!==!!(prefs.widgets&&prefs.widgets.eat))setPrefs(p=>({...p,widgets:{...(p.widgets||{}),eat:on}}));}).catch(()=>{});},[storageReady,TODAY]);
-  // Live widgets (on unless turned off): the quiet steps notification that keeps widgets up to the minute
-  useEffect(()=>{const W=window.LMNative&&window.LMNative.widgets;if(!storageReady||!W||!W.available()||!W.live)return;
-    W.live(prefs.liveWidgets!==false);},[storageReady,prefs.liveWidgets]);
+    const check=()=>{if(document.hidden)return;W.status().then(st=>{const c=(st&&st.count)||{},on=(c.eat||0)+(c.today||0)>0,
+        n=Object.values(c).reduce((a,b)=>a+(+b||0),0),w=prefs.widgets||{};
+      if(on!==!!w.eat||n!==(w.n||0))setPrefs(p=>({...p,widgets:{...(p.widgets||{}),eat:on,n}}));}).catch(()=>{});};
+    check();document.addEventListener('visibilitychange',check);return()=>document.removeEventListener('visibilitychange',check);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[storageReady,TODAY,tab==='home']);
+  // Live widgets: the quiet steps notification that keeps widgets up to the minute. Off until the person turns it on
+  // (Google Play expects a health foreground service to be their choice); an install that had it already keeps it:
+  // with no choice saved here yet, the phone's own saved state is taken over.
+  const liveAvail=!!(window.LMNative&&window.LMNative.widgets&&window.LMNative.widgets.available()&&window.LMNative.widgets.live);
+  useEffect(()=>{const W=window.LMNative&&window.LMNative.widgets;if(!storageReady||!liveAvail)return;
+    if(prefs.liveWidgets==null){W.live().then(r=>setPrefs(p=>p.liveWidgets==null?{...p,liveWidgets:!!(r&&r.on)}:p));return;}
+    W.live(prefs.liveWidgets===true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[storageReady,prefs.liveWidgets]);
+  async function setLive(on){const W=window.LMNative&&window.LMNative.widgets;if(!W)return;
+    if(!on){setPrefs(p=>({...p,liveWidgets:false,liveAsked:true}));return;}
+    const r=W.enableLive?await W.enableLive():await W.live(true);
+    if(r&&r.on){setPrefs(p=>({...p,liveWidgets:true,liveAsked:true}));showToast('Live steps on: see your notifications','var(--ok)');}
+    else{setPrefs(p=>({...p,liveAsked:true}));showToast(r&&r.reason==='notifications'?'Allow notifications to see live steps':'Couldn’t turn on live steps','var(--warn)');}}
   const [bgAsk,setBgAsk]=useState(false);
   async function widgetBgCheck(fromWidget){
     const W=window.LMNative&&window.LMNative.widgets;if(!W||!W.available())return;
@@ -6069,6 +6085,7 @@ Reply with ONLY this JSON:
         <div className="x-wrap" style={{marginTop:14}}>
           {isT&&!prefs.goalsSet&&pagePill({id:'goals',tone:'setup',icon:'🎯',text:'Set your own calorie & protein goals',tap:()=>goSettings('goals')})}
           {isT&&(hcState.read||[]).includes('Steps')&&hcT.floors&&!(hcState.read||[]).includes('FloorsClimbed')&&pagePill({id:'hc-floors',tone:'setup',icon:'🪜',text:'Let Health Connect share floors',tap:()=>connectHC()})}
+          {isT&&liveAvail&&prefs.liveWidgets!==true&&!prefs.liveAsked&&(prefs.widgets||{}).n>0&&pagePill({id:'live-widgets',tone:'setup',icon:'⏱️',text:'Keep your widgets up to the minute',tap:()=>setLive(true)})}
           {isT&&(hcState.read||[]).includes('Steps')&&todaySteps===0&&new Date().getHours()>=11&&pagePill({id:'steps-missing',tone:'setup',icon:'👟',text:'No steps yet? See why',tap:()=>goSettings('health')})}
           {/* water reminders aren't in the setup any more: offered when the day's water is running behind */}
           {isT&&window.LMNative?.isNative&&!waterCfg.on&&new Date().getHours()>=14&&waterMl(TODAY)<WATER_GOAL.ml/2&&pagePill({id:'water-remind',tone:'setup',icon:'💧',text:'Get water reminders',tap:()=>goSettings('reminders')})}
@@ -8371,6 +8388,11 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
         {hcState.write.length||hcState.read.length?<span className="x-chip mint" style={{alignSelf:'flex-start'}}>Connected ✓</span>
           :<button className="x-btn" onClick={connectHC}>{hcState.available===false?'Not available on this phone':'Connect'}</button>}
       </div>
+      {liveAvail&&<div className="x-card" data-setup-live="" style={{display:'flex',flexDirection:'column',gap:10,marginTop:12}}>
+        <div style={{display:'flex',gap:12,alignItems:'center'}}><Shape kind="cookie9" size={48} fill="var(--mint-c)" font={22}>⏱️</Shape>
+          <div><b style={{fontSize:17}}>Live steps</b><div className="x-sub">A quiet notification with today’s steps and calories, and widgets that update every minute. Change it any time in Settings.</div></div></div>
+        <Seg items={[['off','Off'],['on','On']]} value={prefs.liveWidgets===true?'on':'off'} onChange={v=>setLive(v==='on')}/>
+      </div>}
       <div className="x-sub" style={{marginTop:12}}>Water reminders and more come later, when you need them.</div>
     </>;
     if(page==='done')body=<>
@@ -8580,8 +8602,8 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
       {native&&window.LMNative.widgets&&window.LMNative.widgets.available()&&<div className="x-item" data-live="" style={{cursor:'default'}}>
         <span style={{fontSize:22,width:30,textAlign:'center'}}>⏱️</span>
         <span style={{flex:1,minWidth:0}}><span className="t" style={{display:'block'}}>Live widgets</span>
-          <span className="s">A quiet notification with today’s steps and kcal deficit keeps the widgets up to the minute (instead of every 15 minutes). Turn off if the notification bothers you.</span></span>
-        <Seg items={[['off','Off'],['on','On']]} value={prefs.liveWidgets===false?'off':'on'} onChange={v=>setPrefs(p=>({...p,liveWidgets:v==='on'}))} style={{width:120}}/></div>}
+          <span className="s">A quiet notification with today’s steps and kcal deficit keeps the widgets up to the minute (instead of every 15 minutes). Off unless you turn it on.</span></span>
+        <Seg items={[['off','Off'],['on','On']]} value={prefs.liveWidgets===true?'on':'off'} onChange={v=>setLive(v==='on')} style={{width:120}}/></div>}
       <div className="x-sub">Google Health shows your meals with the calories, protein, carbs and fat worked out here. Turning something off stops new syncing; what’s already shared stays in Health Connect.</div>
     </div>);
   }

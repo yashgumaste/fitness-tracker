@@ -516,15 +516,25 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     const k1=await wk();if(!(k1===k0+2))throw new Error(`two quick taps on + should add 2: ${k0} → ${k1}`);
     await close();
   });
-  await step('Live widgets: on by default, a Settings toggle turns it off',async()=>{
-    const keep=await p.evaluate(()=>{const N=window.LMNative;window.__keepW=N.widgets;window.__keepNat=N.isNative;N.isNative=true;
-      N.widgets={available:()=>true,update:async()=>{},status:async()=>({count:{},hc:true,steps:true,background:true}),requestBackground:async()=>({}),live:async on=>{window.__live=on;return{on};}};return true;});
+  await step('Live widgets: off by default, offered once a widget is on the home screen, a Settings toggle',async()=>{
+    await p.evaluate(()=>{const N=window.LMNative;window.__keepW=N.widgets;window.__keepNat=N.isNative;N.isNative=true;window.__live=undefined;
+      N.widgets={available:()=>true,update:async()=>{},status:async()=>({count:{steps:1},hc:true,steps:true,background:true}),requestBackground:async()=>({}),
+        live:async on=>{if(on!==undefined)window.__live=on;return{on:on===undefined?false:on};},enableLive:async()=>{window.__live=true;window.__enabled=(window.__enabled||0)+1;return{on:true};}};});
     await tab(4);await p.click('[aria-label="Back to settings"]').catch(()=>{});await W(300);await click('.x-item','Health Connect');await W(600);
     if(!(await p.$('[data-live]')))throw new Error('no Live widgets toggle');
+    const sel=()=>p.evaluate(()=>{const b=document.querySelector('[data-live] .x-seg button.on');return b&&b.textContent;});
+    if(await sel()!=='Off')throw new Error('Live widgets should be off by default, shows '+await sel());
+    if(await p.evaluate(()=>window.__live)===true)throw new Error('the live notification started without being asked for');
+    await p.click('[aria-label="Back to settings"]').catch(()=>{});await W(300);
+    await tab(0);await W(900);await click('.top-pill .pill-main','Keep your widgets up to the minute');await W(600);
+    if(await p.evaluate(()=>window.__enabled)!==1)throw new Error('the pill should turn live steps on (asking for notifications first)');
+    if(await has('Keep your widgets up to the minute'))throw new Error('the offer should go once answered');
+    await tab(4);await p.click('[aria-label="Back to settings"]').catch(()=>{});await W(300);await click('.x-item','Health Connect');await W(600);
+    if(await sel()!=='On')throw new Error('Settings should show it on after the pill');
     await p.evaluate(()=>[...document.querySelectorAll('[data-live] .x-seg button')].find(b=>b.textContent==='Off').click());await W(500);
     if(await p.evaluate(()=>window.__live)!==false)throw new Error('turning Live widgets off should stop it: '+await p.evaluate(()=>window.__live));
     await p.evaluate(()=>[...document.querySelectorAll('[data-live] .x-seg button')].find(b=>b.textContent==='On').click());await W(500);
-    if(await p.evaluate(()=>window.__live)!==true)throw new Error('turning it back on should start it');
+    if(await p.evaluate(()=>window.__enabled)!==2)throw new Error('turning it back on should go through the notification check');
     await p.click('[aria-label="Back to settings"]').catch(()=>{});await W(300);
     await p.evaluate(()=>{const N=window.LMNative;N.widgets=window.__keepW;N.isNative=window.__keepNat;});await tab(0);});
   await step('Log food with AI',async()=>{await tab(0);await p.evaluate(()=>document.querySelector('.dock-add').click());await W();

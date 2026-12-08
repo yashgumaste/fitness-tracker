@@ -202,10 +202,12 @@ the 14 days); the script takes another track name if that should change.
   - *Location* (walk, hike and race recording): use case **User-initiated location sharing** (Google's example
     includes activity tracking). If delayed or paused: part of the walk is missing from the route, and the distance,
     pace and calories come out too low. Video: tap **Start a walk**, walk, the notification shows, tap **Finish**.
-  - *Health* (live step count): use case **Health data sync** (a step counter). If delayed or paused: the steps in
-    the notification and the widgets stop moving until the app is opened; no steps are lost (they're in Health
-    Connect). Video: Settings → Health Connect → **Live widgets** On, the notification shows today's steps, walk,
-    the count goes up, turn it Off.
+  - *Health* (live step count): use case **Health data sync** (a step counter). It's off until the person turns it
+    on (the setup's *Live steps*, the pill once a widget is added, or Settings → Health Connect → **Live widgets**),
+    and notifications are asked for first so it's always visible. If delayed or paused: the steps in the notification
+    and the widgets stop moving until the app is opened; no steps are lost (they're in Health Connect). Video:
+    Settings → Health Connect → **Live widgets** On, the notification shows today's steps, walk, the count goes up,
+    turn it Off.
 - **Data safety** (AI requests go through the app's server to Anthropic, which process them for us as service
   providers, so it's *collected*, not *shared*; Health Connect and the person's own Drive aren't the developer
   collecting it):
@@ -232,7 +234,8 @@ the 14 days); the script takes another track name if that should change.
 
 ## Risks to watch
 - **Live step count:** a service that runs all the time is checked closely. It fits "health data sync: step
-  counter", and the person turns it on, but Google may question it. Fallback: make it off by default.
+  counter" and is off until the person turns it on (installs from before 1.103 kept theirs), but Google may still
+  question a service with no end. Fallback: drop it from the Play build and let the widgets refresh every 15 minutes.
 - **Health Connect review** can ask for changes to the reasons; reply in Play Console.
 - **AI content:** the coach isn't a chatbot, so Play's AI-generated content rules mostly don't apply, but the app must
   not produce harmful advice; the prompts already forbid diagnosing or changing medicines, and *Report it* is there.
