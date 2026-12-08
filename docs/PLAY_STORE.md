@@ -188,11 +188,24 @@ the 14 days); the script takes another track name if that should change.
   - Write weight: save your weigh-ins.
   - Write sleep: save the sleep you log.
   - Write floors climbed: save the floors you add, and the climb of walks you record.
-- **Foreground services:**
-  - *Location* (walk, hike and race recording): user-initiated activity tracking. Video: tap **Start a walk**,
-    walk, the notification shows, tap **Finish**.
-  - *Health* (live step count): health data sync, a step counter. Video: turn **Live step count** on in the setup
-    (or **Live widgets** in Settings → Health Connect), the notification shows today's steps, turn it off.
+- **Advertising ID:** No (the app has no ads and no AD_ID permission).
+- **Location permissions** (Play's precise-location declaration, required from January 2027; only walk recording uses
+  location):
+  - *Which features need ACCESS_FINE_LOCATION?* **Live tracking**: recording a walk, hike, run or race. The route is
+    drawn on a map and distance, pace and climb are measured while it records; it starts only when the person taps
+    **Start a walk** and stops at **Finish**, with a notification while it runs. Routes are never sent to us.
+  - *Why isn't coarse location or the location button enough?* Coarse location is only accurate to 1–3 km, too rough
+    to measure a 2 km walk or draw its route. The location button gives location once, but a walk needs a precise
+    position every few seconds for as long as it lasts (often 30–90 minutes, screen off), and nothing else.
+- **Foreground services** (each needs a description, the effect of a delay or pause, and a video link; record the
+  screen and upload it to YouTube as *Unlisted*):
+  - *Location* (walk, hike and race recording): use case **User-initiated location sharing** (Google's example
+    includes activity tracking). If delayed or paused: part of the walk is missing from the route, and the distance,
+    pace and calories come out too low. Video: tap **Start a walk**, walk, the notification shows, tap **Finish**.
+  - *Health* (live step count): use case **Health data sync** (a step counter). If delayed or paused: the steps in
+    the notification and the widgets stop moving until the app is opened; no steps are lost (they're in Health
+    Connect). Video: Settings → Health Connect → **Live widgets** On, the notification shows today's steps, walk,
+    the count goes up, turn it Off.
 - **Data safety** (AI requests go through the app's server to Anthropic, which process them for us as service
   providers, so it's *collected*, not *shared*; Health Connect and the person's own Drive aren't the developer
   collecting it):
