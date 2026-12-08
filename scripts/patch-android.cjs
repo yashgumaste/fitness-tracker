@@ -96,6 +96,8 @@ dependencies {
     implementation "androidx.work:work-runtime-ktx:2.10.1"
     implementation "com.google.android.gms:play-services-auth:21.3.0"
     implementation "com.google.android.gms:play-services-location:21.3.0"
+    // the phone counts steps itself (Recording API, on-device), see native/PhoneStepsPlugin.kt
+    implementation "com.google.android.gms:play-services-fitness:21.3.0"
 ${PLAY?`    // the app's AI (Google Play build): App Check with Play Integrity, see native/AiServerPlugin.kt
     implementation platform("com.google.firebase:firebase-bom:35.2.0")
     implementation "com.google.firebase:firebase-appcheck-playintegrity"
@@ -126,6 +128,7 @@ fs.copyFileSync(path.join(__dirname,'..','native','WalkTrackerPlugin.kt'),path.j
 fs.copyFileSync(path.join(__dirname,'..','native','DriveBackupPlugin.kt'),path.join(javaDir,'DriveBackupPlugin.kt'));
 fs.copyFileSync(path.join(__dirname,'..','native','LogReminderPlugin.kt'),path.join(javaDir,'LogReminderPlugin.kt'));
 fs.copyFileSync(path.join(__dirname,'..','native','PrintPlugin.kt'),path.join(javaDir,'PrintPlugin.kt'));
+fs.copyFileSync(path.join(__dirname,'..','native','PhoneStepsPlugin.kt'),path.join(javaDir,'PhoneStepsPlugin.kt'));
 if(!PLAY)fs.copyFileSync(path.join(__dirname,'..','native','UpdateCheck.kt'),path.join(javaDir,'UpdateCheck.kt'));
 else fs.writeFileSync(path.join(javaDir,'UpdateCheck.kt'),`package com.yashgumaste.fitnesstracker
 
@@ -174,6 +177,7 @@ ${PLAY?'':'        registerPlugin(AppUpdatePlugin.class);\n'}        registerPlu
         registerPlugin(LogReminderPlugin.class);
         registerPlugin(WidgetPlugin.class);
         registerPlugin(PrintPlugin.class);
+        registerPlugin(PhoneStepsPlugin.class);
 ${PLAY?'        registerPlugin(AiServerPlugin.class);\n        registerPlugin(PlayUpdatePlugin.class);\n':''}        super.onCreate(savedInstanceState);
         // Android's font size setting enlarges the app's text too. Up to 15% bigger is kept; more than that
         // pushed cards and the dock past the edge of the screen, so the page slid sideways.

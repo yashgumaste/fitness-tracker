@@ -1,5 +1,13 @@
 {
-  "unreleased": [],
+  "unreleased": [
+    {
+      "icon": "steps",
+      "title": "Your phone counts steps",
+      "sub": "No other app needed",
+      "where": "settings:health",
+      "text": "The app now counts your steps itself, all day, even when it's closed, using the phone's own step counter through Google Play services. It uses almost no battery and the steps stay on your phone. Turn it on in the setup, from the pill on Home, or in Settings → Health Connect → Count steps with this phone. Steps from a watch or another app still come in through Health Connect: for every 10 minutes the higher count is used, so nothing counts twice. The steps it counts are saved to Health Connect too, so Google Health sees them."
+    }
+  ],
   "releases": [
     {
       "version": "1.103",

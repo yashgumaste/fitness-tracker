@@ -553,14 +553,36 @@
     async available(){if(!HCP)return{available:false};try{return await HCP.available();}catch(_){return{available:false};}},
     async granted(){if(!HCP)return{read:[],write:[]};try{return await HCP.granted();}catch(_){return{read:[],write:[]};}},
     async authorize(read,write){if(!HCP)return{read:[],write:[]};return HCP.authorize({read,write});},
-    async readSteps(days){if(!HCP)return{days:[]};return HCP.readSteps({days});},
+    // others: leave this app's own step records out (while the phone counts steps itself, its count has them)
+    async readSteps(days,others){if(!HCP)return{days:[]};return HCP.readSteps({days,others:!!others});},
     async readFloors(days){if(!HCP||!HCP.readFloors)return{days:[]};return HCP.readFloors({days});},
-    async readStepBuckets(end,days){if(!HCP)return{days:[]};return HCP.readStepBuckets({end,days,minutes:10});},
-    async readStepMinutes(date){if(!HCP||!HCP.readStepMinutes)return null;return HCP.readStepMinutes({date});},
+    async readStepBuckets(end,days,others){if(!HCP)return{days:[]};return HCP.readStepBuckets({end,days,minutes:10,others:!!others});},
+    async readStepMinutes(date,others){if(!HCP||!HCP.readStepMinutes)return null;return HCP.readStepMinutes({date,others:!!others});},
     async upsert(records){if(!HCP||!records.length)return{written:0};return HCP.upsert({records});},
     async remove(type,ids){if(!HCP||!ids.length)return;return HCP.remove({type,ids});},
     async sources(){if(!HCP||!HCP.stepSources)return null;try{return (await HCP.stepSources()).sources||[];}catch(_){return null;}},
     openSettings(){return HCP&&HCP.openSettings?HCP.openSettings():Promise.reject(new Error('Health Connect works in the Android app'));}
+  };
+
+  /* ── The phone counts steps itself (Google Play services' Recording API: on-device, all day, no notification) ── */
+  const PS=plug('PhoneSteps');
+  const phoneSteps={
+    available:()=>!!PS,
+    async status(){if(!PS)return{available:false};try{return await PS.status();}catch(_){return{available:false};}},
+    // the person turns it on: say what Android will ask (physical activity), ask, then start counting
+    async enable(){if(!PS)return{active:false,reason:'unavailable'};
+      let st=await this.status();if(!st.available)return{...st,reason:'play-services'};
+      if(!st.permission){const pm=await PS.checkPermissions().catch(()=>null);
+        if(pm&&askable(pm.activity)&&!(await tellFirst(['activity'])))return{...st,reason:'not-now'};
+        const r=await PS.requestPermissions({permissions:['activity']}).catch(()=>null);
+        if(!r||r.activity!=='granted')return{...st,reason:'permission'};}
+      try{return await PS.start();}catch(e){return{...(await this.status()),reason:e&&e.message||'failed'};}},
+    // already allowed (for recording walks, or move reminders): start without asking again
+    async startIfAllowed(){if(!PS)return{active:false};const st=await this.status();if(!st.available||!st.permission)return st;
+      if(st.active)return st;try{return await PS.start();}catch(_){return this.status();}},
+    async stop(){if(!PS)return{active:false};try{return await PS.stop();}catch(_){return this.status();}},
+    async readBuckets(end,days){if(!PS)return{days:[]};return PS.readBuckets({end,days,minutes:10});},
+    async readMinutes(date){if(!PS)return null;return PS.readMinutes({date});}
   };
 
   /* ── Home-screen widgets (Steps, Calories burned, Calories eaten, In & out): native, fed by snapshots ── */
@@ -576,7 +598,7 @@
       return WG.live({on:true}).catch(()=>({on:false}));}
   };
 
-  window.LMNative={hc,widgets,printer,provider,setProvider:p=>{try{localStorage.setItem('lm-ai-provider',p);}catch(_){}},hasFreeKey,
+  window.LMNative={hc,phoneSteps,widgets,printer,provider,setProvider:p=>{try{localStorage.setItem('lm-ai-provider',p);}catch(_){}},hasFreeKey,
     appAI:{on:IS_PLAY,status:appStatus,allowance},
     setGeminiKey:async k=>{gemKeyCache=k||null;await kv.set('gemini_key',k||null);},hasGeminiKey:async()=>!!(await kv.get('gemini_key')),
 isNative,kv,ask,usage,MODELS,setKey:async k=>{keyCache=k||null;await kv.set('anthropic_key',k||null);},hasKey:async()=>!!(await apiKey()),

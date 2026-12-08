@@ -1,6 +1,6 @@
 # Fitness Tracker: privacy policy
 
-_Last updated: 8 December 2026_
+_Last updated: 9 December 2026_
 
 Fitness Tracker is a food, walking, workout, sleep, water and health tracker for Android, made by Yash Gumaste in India. This policy explains what the app keeps, where it goes, and how you remove it.
 
@@ -13,10 +13,18 @@ Fitness Tracker is a food, walking, workout, sleep, water and health tracker for
 
 All of this is stored in the app's private storage on your phone. Android's own backup may copy it to your Google account if you've turned that on for your phone.
 
+## Steps counted by your phone (optional)
+If you turn on **Count steps with this phone** (it asks for the Physical activity permission), the phone counts your
+steps all day using Google Play services' step recording on the phone (the Recording API). It needs no Google
+account; the counts are kept on your phone by Google Play services (the last 10 days) and read by the app from there.
+The app uses them to show your steps, and writes them to Health Connect if you've connected it. They're never sent
+anywhere else, except in the coach's summary if you allow it (see AI features). You can turn it off at any time in
+Settings → Health Connect, which stops the counting.
+
 ## Health Connect (optional)
 Only if you connect it, and only for the types you allow:
 - **Read:** your steps and floors climbed, including in the background, so the step count, charts, widgets, the live step notification and goal celebrations stay up to date when the app isn't open.
-- **Write:** your meals (nutrition), water, walks and workouts (with routes for walks you record), steps, distance, floors climbed, weight and sleep.
+- **Write:** your meals (nutrition), water, walks and workouts (with routes for walks you record), steps (including the steps your phone counted, above), distance, floors climbed, weight and sleep.
 
 Data read from Health Connect is used only to show your activity in the app and, if you allow it, to coach you (see AI features). It is never sold, used for ads, or shared with anyone else. You can remove the app's access at any time in Health Connect.
 

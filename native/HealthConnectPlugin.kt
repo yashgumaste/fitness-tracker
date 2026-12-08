@@ -14,6 +14,7 @@ import androidx.health.connect.client.records.Record
 import androidx.health.connect.client.records.SleepSessionRecord
 import androidx.health.connect.client.records.FloorsClimbedRecord
 import androidx.health.connect.client.records.StepsRecord
+import androidx.health.connect.client.records.metadata.DataOrigin
 import androidx.health.connect.client.records.WeightRecord
 import androidx.health.connect.client.records.metadata.Device
 import androidx.health.connect.client.records.metadata.Metadata
@@ -126,20 +127,30 @@ class HealthConnectPlugin : Plugin() {
     /** Total steps per day for the last N days (Health Connect merges all step sources). */
     @PluginMethod
     fun readSteps(call: PluginCall) {
-        val days = call.getInt("days", 7) ?: 7
+        val days = call.getInt("days", 7) ?: 7; val others = call.getBoolean("others", false) == true
         scope.launch {
             try {
                 val z = ZoneId.systemDefault(); val today = LocalDate.now(z); val out = JSArray()
                 for (i in 0 until days) {
                     val d = today.minusDays(i.toLong())
-                    val res = client().aggregate(AggregateRequest(
-                        metrics = setOf(StepsRecord.COUNT_TOTAL),
-                        timeRangeFilter = TimeRangeFilter.between(d.atStartOfDay(z).toInstant(), d.plusDays(1).atStartOfDay(z).toInstant())))
-                    val o = JSObject(); o.put("date", d.toString()); o.put("steps", res[StepsRecord.COUNT_TOTAL] ?: 0L); out.put(o)
+                    val from = d.atStartOfDay(z).toInstant(); val to = d.plusDays(1).atStartOfDay(z).toInstant()
+                    val f = originFilter(others, from, to)
+                    val n = if (f == null) 0L else client().aggregate(AggregateRequest(
+                        metrics = setOf(StepsRecord.COUNT_TOTAL), timeRangeFilter = TimeRangeFilter.between(from, to),
+                        dataOriginFilter = f))[StepsRecord.COUNT_TOTAL] ?: 0L
+                    val o = JSObject(); o.put("date", d.toString()); o.put("steps", n); out.put(o)
                 }
                 val r = JSObject(); r.put("days", out); call.resolve(r)
             } catch (e: Exception) { call.reject(e.message ?: "Could not read steps") }
         }
+    }
+
+    /** Which sources to count: everything (an empty filter), or with "others" (while the phone counts steps itself)
+     *  every source but this app; null when no other app has steps then, so there is nothing to read. */
+    private suspend fun originFilter(others: Boolean, from: Instant, to: Instant): Set<DataOrigin>? {
+        if (!others) return emptySet()
+        val o = PhoneSteps.otherOrigins(context, client(), from, to)
+        return o.ifEmpty { null }
     }
 
     /** Floors climbed per day for the last N days (counted by a phone with a pressure sensor, a watch, Samsung Health…). */
@@ -165,7 +176,7 @@ class HealthConnectPlugin : Plugin() {
     @PluginMethod
     fun readStepBuckets(call: PluginCall) {
         val days = (call.getInt("days", 1) ?: 1).coerceIn(1, 31)
-        val mins = (call.getInt("minutes", 10) ?: 10).coerceIn(5, 60)
+        val mins = (call.getInt("minutes", 10) ?: 10).coerceIn(5, 60); val others = call.getBoolean("others", false) == true
         val z = ZoneId.systemDefault()
         val end = try { call.getString("end")?.let { LocalDate.parse(it) } } catch (e: Exception) { null } ?: LocalDate.now(z)
         scope.launch {
@@ -174,10 +185,11 @@ class HealthConnectPlugin : Plugin() {
                 for (i in 0 until days) {
                     val d = end.minusDays(i.toLong())
                     val from = d.atStartOfDay(z).toInstant(); val to = d.plusDays(1).atStartOfDay(z).toInstant()
-                    val res = client().aggregateGroupByDuration(AggregateGroupByDurationRequest(
+                    val f = originFilter(others, from, to)
+                    val res = if (f == null) emptyList() else client().aggregateGroupByDuration(AggregateGroupByDurationRequest(
                         metrics = setOf(StepsRecord.COUNT_TOTAL),
                         timeRangeFilter = TimeRangeFilter.between(from, to),
-                        timeRangeSlicer = Duration.ofMinutes(mins.toLong())))
+                        timeRangeSlicer = Duration.ofMinutes(mins.toLong()), dataOriginFilter = f))
                     val slots = LongArray(per)
                     for (g in res) {
                         val idx = (Duration.between(from, g.startTime).toMinutes() / mins).toInt()
@@ -197,17 +209,19 @@ class HealthConnectPlugin : Plugin() {
     fun readStepMinutes(call: PluginCall) {
         val z = ZoneId.systemDefault()
         val d = try { call.getString("date")?.let { LocalDate.parse(it) } } catch (e: Exception) { null } ?: LocalDate.now(z)
+        val others = call.getBoolean("others", false) == true
         scope.launch {
             try {
                 val from = d.atStartOfDay(z).toInstant(); val end = d.plusDays(1).atStartOfDay(z).toInstant()
                 val stop = minOf(end, Instant.now().plusSeconds(60)); val slots = LongArray(1440)
+                val f = originFilter(others, from, end)
                 var a = from
-                while (a.isBefore(stop)) {
+                while (f != null && a.isBefore(stop)) {
                     val b = minOf(a.plus(Duration.ofHours(6)), end)
                     val res = client().aggregateGroupByDuration(AggregateGroupByDurationRequest(
                         metrics = setOf(StepsRecord.COUNT_TOTAL),
                         timeRangeFilter = TimeRangeFilter.between(a, b),
-                        timeRangeSlicer = Duration.ofMinutes(1)))
+                        timeRangeSlicer = Duration.ofMinutes(1), dataOriginFilter = f))
                     for (g in res) {
                         val i = Duration.between(from, g.startTime).toMinutes().toInt()
                         if (i in 0 until 1440) slots[i] += g.result[StepsRecord.COUNT_TOTAL] ?: 0L

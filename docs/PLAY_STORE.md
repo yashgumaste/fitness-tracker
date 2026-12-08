@@ -184,7 +184,10 @@ the 14 days); the script takes another track name if that should change.
   - Write nutrition: save the meals you log so other health apps see them.
   - Write hydration: save the water you log.
   - Write exercise and exercise route: save walks, hikes and runs you record, with their route.
-  - Write steps and distance: save the steps and distance of walks you record.
+  - Write steps and distance: save the steps the phone counts (see below) and the distance of walks you record.
+  - Activity recognition (the console asks for it with the health permissions): counting steps all day with the
+    phone's step counter (Google Play services' Recording API, on the phone), counting a recorded walk's steps and
+    cadence, and noticing long sitting for move reminders (and a vehicle ride, so none comes then).
   - Write weight: save your weigh-ins.
   - Write sleep: save the sleep you log.
   - Write floors climbed: save the floors you add, and the climb of walks you record.

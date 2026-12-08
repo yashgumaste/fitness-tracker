@@ -185,16 +185,30 @@ object Widgets {
         WorkManager.getInstance(c).enqueueUniquePeriodicWork(WORK, if (now) ExistingPeriodicWorkPolicy.UPDATE else ExistingPeriodicWorkPolicy.KEEP, req)
     }
 
-    /** Today's steps, hour by hour, straight from Health Connect. */
+    /** Today's steps, hour by hour: from Health Connect (other apps and watches) and the phone's own count
+     *  (PhoneSteps), the higher of the two for each hour. */
     suspend fun readSteps(c: Context) {
-        val g = granted(c) ?: return
-        if (!g.contains(HealthPermission.getReadPermission(StepsRecord::class)) || !g.contains(HealthPermission.PERMISSION_READ_HEALTH_DATA_IN_BACKGROUND)) return
         val z = ZoneId.systemDefault(); val d = LocalDate.now(z)
         val from = d.atStartOfDay(z).toInstant(); val to = d.plusDays(1).atStartOfDay(z).toInstant()
-        val res = HealthConnectClient.getOrCreate(c).aggregateGroupByDuration(AggregateGroupByDurationRequest(
-            metrics = setOf(StepsRecord.COUNT_TOTAL), timeRangeFilter = TimeRangeFilter.between(from, to), timeRangeSlicer = Duration.ofHours(1)))
-        val hours = LongArray(24)
-        for (r in res) { val i = Duration.between(from, r.startTime).toHours().toInt(); if (i in 0..23) hours[i] += r.result[StepsRecord.COUNT_TOTAL] ?: 0L }
+        val hours = LongArray(24); var any = false; val phone = PhoneSteps.active(c)
+        val g = granted(c)
+        if (g != null && g.contains(HealthPermission.getReadPermission(StepsRecord::class)) && g.contains(HealthPermission.PERMISSION_READ_HEALTH_DATA_IN_BACKGROUND)) try {
+            val hc = HealthConnectClient.getOrCreate(c)
+            val f = if (phone) PhoneSteps.otherOrigins(c, hc, from, to).ifEmpty { null } else emptySet()
+            if (f != null) {
+                val res = hc.aggregateGroupByDuration(AggregateGroupByDurationRequest(
+                    metrics = setOf(StepsRecord.COUNT_TOTAL), timeRangeFilter = TimeRangeFilter.between(from, to),
+                    timeRangeSlicer = Duration.ofHours(1), dataOriginFilter = f))
+                for (r in res) { val i = Duration.between(from, r.startTime).toHours().toInt(); if (i in 0..23) hours[i] += r.result[StepsRecord.COUNT_TOTAL] ?: 0L }
+            }
+            any = true
+        } catch (e: Exception) { }
+        if (phone) try {
+            val p = PhoneSteps.slices(c, from, to, 60)
+            for (i in 0..23) if (i < p.size && p[i] > hours[i]) hours[i] = p[i]
+            any = true
+        } catch (e: Exception) { }
+        if (!any) return
         val o = JSONObject().put("date", d.toString()).put("at", System.currentTimeMillis()).put("steps", hours.sum())
             .put("hours", JSONArray().apply { hours.forEach { put(it) } })
         c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("live", o.toString()).apply()

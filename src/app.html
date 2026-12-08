@@ -3939,39 +3939,85 @@ Reply ONLY with valid JSON (no markdown):
   useEffect(()=>{window.__lmWalkOpen=()=>{setSheet(null);setRecOpen(true);};
     if(window.__lmWalkOpenQueued){window.__lmWalkOpenQueued=false;setRecOpen(true);}
     return()=>{window.__lmWalkOpen=null;};},[]);
-  const mergeBuckets=days=>{if(!days||!days.length)return;
-    setStepsLog(p=>{const n={...p},cut=calAddDays(TODAY,-40);
-      for(const x of days)if(x&&x.date&&Array.isArray(x.b)){const old=p[x.date]||{};const b=x.b.map(v=>+v||0);
-        // minute-by-minute steps read since may already have more for a slice: keep the higher count
-        const mm=minArr(old);if(mm)for(let i=0;i<144;i++){let s=0;for(let k=i*10;k<i*10+10;k++)s+=mm[k];if(s>b[i])b[i]=s;}
-        n[x.date]={...old,b,at:Date.now()};}
-      Object.keys(n).forEach(k=>{if(k<cut)delete n[k];});return n;});};
-  // minute-by-minute steps for one day (kept for two weeks); the day's 10-minute slices take the higher count
-  const mergeMinutes=r=>{if(!r||!r.date||!Array.isArray(r.m))return;
-    setStepsLog(p=>{const old=p[r.date]||{},m=r.m.map(([i,v])=>[+i,+v||0]),mm=minArr({m});
-      const b=Array.isArray(old.b)?old.b.slice():Array(144).fill(0);for(let i=0;i<144;i++){let s=0;for(let k=i*10;k<i*10+10;k++)s+=mm[k];if(s>b[i])b[i]=s;}
-      const n={...p,[r.date]:{...old,b,m,at:Date.now(),mat:Date.now()}},cut=calAddDays(TODAY,-14);
-      Object.keys(n).forEach(k=>{if(k<cut&&n[k].m){const {m:_,mat:__,...rest}=n[k];n[k]=rest;}});return n;});};
+  // A day's steps come from two places: Health Connect (other apps and watches: hb by the 10-minute slice, hm by the
+  // minute) and the phone's own count (pb, pm; while it counts, see PhoneSteps). Each slice (b) and minute (m) takes
+  // the higher of the two, so the same steps never count twice, and a slice never shows less than its minutes.
+  const phoneOnRef=useRef(false);
+  const stepMix=o=>{const ph=phoneOnRef.current;
+    const hm=o.hm||(o.pb||o.pm?null:o.m)||null,pm=ph?o.pm||null:null;   // from before: m was Health Connect's
+    let m=null;if(hm||pm){const a=Array(1440).fill(0);for(const l of [hm,pm])if(l)for(const [i,v] of l)if(i>=0&&i<1440&&+v>a[i])a[i]=+v;
+      m=[];for(let i=0;i<1440;i++)if(a[i]>0)m.push([i,a[i]]);}
+    const hb=o.hb||(o.pb?null:o.b)||null,pb=ph?o.pb||null:null;
+    let b=null;if(hb||pb||m){b=Array(144).fill(0);for(const l of [hb,pb])if(l)for(let i=0;i<144;i++)if(+l[i]>b[i])b[i]=+l[i];
+      if(m){const mm=minArr({m});for(let i=0;i<144;i++){let s=0;for(let k=i*10;k<i*10+10;k++)s+=mm[k];if(s>b[i])b[i]=s;}}}
+    const out={...o};if(b)out.b=b;if(m)out.m=m;return out;};
+  const keepDays=n=>{const cut=calAddDays(TODAY,-40),cutM=calAddDays(TODAY,-14);
+    Object.keys(n).forEach(k=>{if(k<cut)delete n[k];else if(k<cutM&&(n[k].m||n[k].hm||n[k].pm)){const {m:_,mat:__,hm:___,pm:____,...rest}=n[k];n[k]=rest;}});return n;};
+  // slices of 10 minutes for some days, from Health Connect (key 'hb') or the phone (key 'pb')
+  const mergeSlices=(days,key)=>{if(!days||!days.length)return;
+    setStepsLog(p=>{const n={...p};
+      for(const x of days)if(x&&x.date&&Array.isArray(x.b))n[x.date]=stepMix({...(p[x.date]||{}),[key]:x.b.map(v=>+v||0),at:Date.now()});
+      return keepDays(n);});};
+  const mergeBuckets=days=>mergeSlices(days,'hb');
+  const mergePhone=days=>mergeSlices(days,'pb');
+  // minute-by-minute steps for one day (kept for two weeks), from Health Connect ('hm') or the phone ('pm')
+  const mergeMinutesAs=(r,key)=>{if(!r||!r.date||!Array.isArray(r.m))return;
+    setStepsLog(p=>keepDays({...p,[r.date]:stepMix({...(p[r.date]||{}),[key]:r.m.map(([i,v])=>[+i,+v||0]),at:Date.now(),mat:Date.now()})}));};
+  const mergeMinutes=r=>mergeMinutesAs(r,'hm');
+  const mergePhoneMinutes=r=>mergeMinutesAs(r,'pm');
   const stepsHC=()=>{const H=window.LMNative?.hc;return H&&window.LMNative.isNative&&hcState?.read?.includes('Steps')?H:null;};
+  // the phone counting steps itself (Google Play services, on the phone): its status, and the plugin while it counts
+  const [phoneSt,setPhoneSt]=useState(null);const phoneStRef=useRef(null);phoneStRef.current=phoneSt;
+  const phoneOn=!!(phoneSt&&phoneSt.active);phoneOnRef.current=phoneOn;
+  const phoneP=()=>phoneOn&&window.LMNative?.phoneSteps||null;
   // Viewing a day or an hour: fetch its steps (by the minute too) if we don't have them, or today's are a minute old
   useEffect(()=>{
-    if(!stepsPage||!['day','hour'].includes(stepsPage.view))return;const H=stepsHC();if(!H)return;
+    if(!stepsPage||!['day','hour'].includes(stepsPage.view))return;const H=stepsHC(),P=phoneP();if(!H&&!P)return;
     const d=stepsPage.date,have=stepsLog[d];if(d>TODAY||d<calAddDays(TODAY,-29))return;
-    if(H.readStepBuckets&&!(have&&have.b&&(d!==TODAY||Date.now()-have.at<60000)))H.readStepBuckets(d,1).then(r=>mergeBuckets(r.days)).catch(()=>{});
-    if(H.readStepMinutes&&d>=calAddDays(TODAY,-13)&&!(have&&have.m&&(d!==TODAY||Date.now()-(have.mat||0)<60000)))H.readStepMinutes(d).then(mergeMinutes).catch(()=>{});
+    const needB=!(have&&have.b&&(d!==TODAY||Date.now()-have.at<60000)),needM=d>=calAddDays(TODAY,-13)&&!(have&&have.m&&(d!==TODAY||Date.now()-(have.mat||0)<60000));
+    if(H&&H.readStepBuckets&&needB)H.readStepBuckets(d,1,!!P).then(r=>mergeBuckets(r.days)).catch(()=>{});
+    if(H&&H.readStepMinutes&&needM)H.readStepMinutes(d,!!P).then(mergeMinutes).catch(()=>{});
+    if(P&&d>=calAddDays(TODAY,-9)){if(needB)P.readBuckets(d,1).then(r=>mergePhone(r.days)).catch(()=>{});if(needM)P.readMinutes(d).then(mergePhoneMinutes).catch(()=>{});}
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  },[stepsPage&&stepsPage.view,stepsPage&&stepsPage.date,hcState]);
+  },[stepsPage&&stepsPage.view,stepsPage&&stepsPage.date,hcState,phoneOn]);
   // Live steps: while the app is on screen, today's steps (by the slice and by the minute) are read again every
   // minute, so every chart, ring and widget moves as you walk. The clock tick moves "this hour / this minute" along.
   const [nowTick,setNowTick]=useState(0);
   useEffect(()=>{if(!storageReady)return;
-    const run=()=>{if(document.hidden)return;setNowTick(x=>x+1);const H=stepsHC();if(!H)return;
-      if(H.readStepBuckets)H.readStepBuckets(TODAY,1).then(r=>mergeBuckets(r.days)).catch(()=>{});
-      if(H.readStepMinutes)H.readStepMinutes(TODAY).then(mergeMinutes).catch(()=>{});};
+    const run=()=>{if(document.hidden)return;setNowTick(x=>x+1);const H=stepsHC(),P=phoneP();
+      if(H&&H.readStepBuckets)H.readStepBuckets(TODAY,1,!!P).then(r=>mergeBuckets(r.days)).catch(()=>{});
+      if(H&&H.readStepMinutes)H.readStepMinutes(TODAY,!!P).then(mergeMinutes).catch(()=>{});
+      if(P){P.readBuckets(TODAY,1).then(r=>mergePhone(r.days)).catch(()=>{});P.readMinutes(TODAY).then(mergePhoneMinutes).catch(()=>{});}};
     const t=setInterval(run,60000);const v=()=>{if(!document.hidden)run();};document.addEventListener('visibilitychange',v);
     return()=>{clearInterval(t);document.removeEventListener('visibilitychange',v);};
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  },[storageReady,hcState,TODAY]);
+  },[storageReady,hcState,TODAY,phoneOn]);
+  // the phone's own step count: started when the person allows physical activity (in the setup, a pill, Settings),
+  // or by itself when that's already allowed (for recording walks or move reminders); checked again on coming back
+  useEffect(()=>{const P=window.LMNative?.phoneSteps;if(!storageReady||!window.LMNative?.isNative||!P||!P.available())return;let gone=false;
+    const check=async()=>{if(document.hidden)return;let st=await P.status();
+      if(prefs.phoneSteps===false){if(st.on)st=await P.stop();}
+      else if(st.available&&st.permission&&!st.active){st=await P.startIfAllowed();if(st.active&&prefs.phoneSteps==null)setPrefs(p=>({...p,phoneSteps:true}));}
+      if(!gone)setPhoneSt(st);};
+    check();document.addEventListener('visibilitychange',check);return()=>{gone=true;document.removeEventListener('visibilitychange',check);};
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[storageReady,prefs.phoneSteps]);
+  // counting starts or stops: read the last 10 days from the phone, and Health Connect again (with or without the
+  // app's own step records)
+  useEffect(()=>{if(!storageReady||phoneSt===null)return;const P=phoneP();
+    if(P)P.readBuckets(TODAY,10).then(r=>mergePhone(r.days)).catch(()=>{});
+    setStepsLog(p=>{const n={...p};Object.keys(n).forEach(k=>{n[k]=stepMix(n[k]);});return n;});
+    const t=setTimeout(()=>syncHC(false),800);return()=>clearTimeout(t);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[storageReady,phoneOn]);
+  async function enablePhone(){const P=window.LMNative?.phoneSteps;if(!P)return;
+    const st=await P.enable();setPhoneSt(st);
+    if(st.active){setPrefs(p=>({...p,phoneSteps:true}));showToast('Counting your steps on this phone','var(--ok)');return true;}
+    if(st.reason==='play-services')showToast('Update Google Play services to count steps','var(--warn)');
+    else if(st.reason==='permission')showToast('Allow Physical activity for Fitness Tracker in the phone’s Settings → Apps','var(--warn)');
+    else if(st.reason&&st.reason!=='not-now')showToast('Couldn’t start counting steps','var(--warn)');
+    return false;}
+  async function disablePhone(){const P=window.LMNative?.phoneSteps;setPrefs(p=>({...p,phoneSteps:false}));if(P)setPhoneSt(await P.stop());}
   const walkCovers=day=>{const mv=moveDay(day);return mv.walkMin>=10||mv.walks.some(w=>w.steps>=1500);};
   const viaWalk=(day,ex)=>isWalkCardio(ex)&&walkCovers(day)&&!fitLogs[day]?.[ex.id]?.done;
   const exDoneOn=(day,ex)=>!!fitLogs[day]?.[ex.id]?.done||(isWalkCardio(ex)&&walkCovers(day));
@@ -5041,7 +5087,7 @@ Reply with ONLY this JSON:
       taps:[<>Android asks to access this device’s location.</>,<>Keep <b>Precise</b> selected.</>,<>Tap <b>While using the app</b>.</>]},
     drive:{icon:'☁️',tone:'sky',title:'Google Drive backup',why:'Your backup goes into a hidden folder of your own Google Drive that only this app can see.',
       taps:[<>Pick your <b>Google account</b>.</>,<>If Google asks about Drive access, tap <b>Allow</b> (or <b>Continue</b>).</>]},
-    activity:{icon:'👟',tone:'violet',title:'Physical activity',why:'Lets the phone’s step counter count your steps on walks and for move reminders.',
+    activity:{icon:'👟',tone:'violet',title:'Physical activity',why:'Lets this phone count your steps all day, on walks too, and notice long sitting for move reminders.',
       taps:[<>Android asks to access your physical activity.</>,<>Tap <b>Allow</b>.</>]}};
   function renderPermAsk(){
     const ks=permAsk.kinds.filter(k=>PERM_TIPS[k]),one=ks.length===1,answer=ok=>{const r=permAsk.res;setPermAsk(null);r(ok);};
@@ -6085,6 +6131,7 @@ Reply with ONLY this JSON:
         <div className="x-wrap" style={{marginTop:14}}>
           {isT&&!prefs.goalsSet&&pagePill({id:'goals',tone:'setup',icon:'🎯',text:'Set your own calorie & protein goals',tap:()=>goSettings('goals')})}
           {isT&&(hcState.read||[]).includes('Steps')&&hcT.floors&&!(hcState.read||[]).includes('FloorsClimbed')&&pagePill({id:'hc-floors',tone:'setup',icon:'🪜',text:'Let Health Connect share floors',tap:()=>connectHC()})}
+          {isT&&window.LMNative?.isNative&&phoneSt&&phoneSt.available&&!phoneSt.active&&prefs.phoneSteps!==false&&pagePill({id:'phone-steps',tone:'setup',icon:'👟',text:'Count your steps on this phone',tap:enablePhone})}
           {isT&&liveAvail&&prefs.liveWidgets!==true&&!prefs.liveAsked&&(prefs.widgets||{}).n>0&&pagePill({id:'live-widgets',tone:'setup',icon:'⏱️',text:'Keep your widgets up to the minute',tap:()=>setLive(true)})}
           {isT&&(hcState.read||[]).includes('Steps')&&todaySteps===0&&new Date().getHours()>=11&&pagePill({id:'steps-missing',tone:'setup',icon:'👟',text:'No steps yet? See why',tap:()=>goSettings('health')})}
           {/* water reminders aren't in the setup any more: offered when the day's water is running behind */}
@@ -8382,9 +8429,10 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
       <div className="x-sub" style={{marginTop:12}}>Foods your doctor suggested, prescriptions, BP and sugar: add them any time in Settings → Health & doctor.</div>
     </>;
     if(page==='phone')body=<>
+      {renderPhoneSteps(true)}
       <div className="x-card" style={{display:'flex',flexDirection:'column',gap:10}}>
         <div style={{display:'flex',gap:12,alignItems:'center'}}><Shape kind="cookie9" size={48} fill="var(--pink-c)" font={22}>❤️</Shape>
-          <div><b style={{fontSize:17}}>Health Connect</b><div className="x-sub">Reads your phone’s step count · shares meals, water, workouts, weight and sleep with Google Health</div></div></div>
+          <div><b style={{fontSize:17}}>Health Connect</b><div className="x-sub">Steps from a watch or another app · shares meals, water, workouts, weight and sleep with Google Health</div></div></div>
         {hcState.write.length||hcState.read.length?<span className="x-chip mint" style={{alignSelf:'flex-start'}}>Connected ✓</span>
           :<button className="x-btn" onClick={connectHC}>{hcState.available===false?'Not available on this phone':'Connect'}</button>}
       </div>
@@ -8461,10 +8509,11 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
       const av=await H.available();if(!av.available){setHcState(s=>({...s,available:false}));return;}
       const g=await H.granted();setHcState(s=>({...s,available:true,...g}));
       // 1. Steps from the phone → "phone steps" for the last 7 days
-      let hcToday=null;
+      // (while the phone counts steps itself, the app's own step records are left out: the phone's count has them)
+      let hcToday=null;const ph=phoneOnRef.current;
       if(hcT.steps&&g.read.includes('Steps')){
-        const r=await H.readSteps(7);hcToday=+((r.days||[]).find(x=>x.date===TODAY)||{}).steps||0;
-        try{const rb=await H.readStepBuckets(TODAY,7);mergeBuckets(rb.days);}catch(_){}
+        const r=await H.readSteps(7,ph);hcToday=+((r.days||[]).find(x=>x.date===TODAY)||{}).steps||0;
+        try{const rb=await H.readStepBuckets(TODAY,7,ph);mergeBuckets(rb.days);}catch(_){}
         setWalkLog(p=>{let n=p,ch=false;
           for(const x of r.days||[]){const cur=p[x.date]||{};
             if(x.steps>0&&(!cur.dayTotal||cur.dayTotalSrc==='hc')&&String(cur.dayTotal)!==String(x.steps)){
@@ -8483,6 +8532,15 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
       // 2. Our logs → Health Connect (only what changed since last time)
       const can=t=>g.write.includes(t);
       const since=calAddDays(TODAY,-30),recs=[];
+      // steps the phone counted go to Health Connect too (so Google Health and other apps see them), by the 10-minute
+      // slice from when counting started; walks recorded since then don't send their own steps (the phone's have them).
+      // Until the phone's state is known, those records are left as they are.
+      const PS=window.LMNative?.phoneSteps,phKnown=!(PS&&PS.available())||phoneStRef.current!==null;
+      const phSince=phKnown&&ph&&+(phoneStRef.current||{}).since||0;
+      if(phSince&&hcT.steps&&can('Steps')){const now=Date.now();
+        Object.entries(stepsLog).forEach(([dk,e])=>{if(dk<since||dk>TODAY||!e||!Array.isArray(e.pb))return;const a=new Date(dk+'T00:00:00').getTime();
+          e.pb.forEach((n,i)=>{const s0=a+i*600000,e0=Math.min(s0+600000,now-1000);if(!(+n>0)||s0<phSince-600000||e0<=s0)return;
+            recs.push({type:'Steps',id:'ph-'+dk+'-'+i,start:s0,end:e0,count:+n});});});}
       if(hcT.meals&&can('Nutrition'))dietEntries.forEach(e=>{const day=localDate(new Date(e.timestamp));if(day<since)return;const m=entryMacros(e);if(!(m.cal>0))return;
         const {ts}=mealTime(e);recs.push({type:'Nutrition',id:'meal-'+e.id,start:ts,end:ts+60000,name:e.food,mealType:e.mealType,kcal:Math.round(m.cal),protein:+m.pro.toFixed(1),carbs:+m.carbs.toFixed(1),fat:+m.fat.toFixed(1)});});
       if(hcT.water&&can('Hydration'))Object.entries(waterLog).forEach(([dk,ws])=>{if(dk<since)return;(ws||[]).forEach(x=>recs.push({type:'Hydration',id:'water-'+x.ts,start:x.ts,end:x.ts+60000,ml:+x.ml}));});
@@ -8498,7 +8556,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
         const mv=moveDay(localDate(new Date(t.start))).walks.find(w=>w.trackId===t.id);
         recs.push({type:'ExerciseSession',id:'track-'+t.id,start:t.start,end:t.end,exercise:t.kind==='hike'?'hiking':mv&&mv.kind==='run'?'running':'walking',title:mv?mv.name:t.kind==='hike'?'Hike':'Walk',
           route:(h=>t.pts.map((p,i)=>[t.start+p[0]*1000,p[1],p[2],h[i]]))(t.altSrc==='baro'?t.pts.map(p=>p[3]):gpsHeight(t.pts))});
-        if(can('Steps')&&t.steps>0)recs.push({type:'Steps',id:'trsteps-'+t.id,start:t.start,end:t.end,count:t.steps});
+        if(can('Steps')&&t.steps>0&&phKnown&&!(phSince&&t.start>=phSince))recs.push({type:'Steps',id:'trsteps-'+t.id,start:t.start,end:t.end,count:t.steps});
         if(can('Distance')&&mv)recs.push({type:'Distance',id:'trdist-'+t.id,start:t.start,end:t.end,meters:Math.round(mv.km*1000)});});
       // floors: a day you typed in goes as that day's total; otherwise each recorded walk's climb (3 m a floor)
       if(hcT.floors&&can('FloorsClimbed')){
@@ -8518,6 +8576,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
       const ver=Date.now(),want={},put=[];
       const hash=x=>{let h=5381;for(let i=0;i<x.length;i++)h=(h*33^x.charCodeAt(i))>>>0;return h.toString(36)+'.'+x.length;};
       for(const r of recs){const {id,...rest}=r;const h=hash(JSON.stringify(rest));want[id]=1;if(!synced[id]||synced[id].h!==h){put.push({...r,version:ver});synced[id]={h,t:r.type,s:r.start||r.time};}}
+      if(!phKnown)for(const id of Object.keys(synced))if(/^(ph|trsteps)-/.test(id))want[id]=1;
       const gone={};
       for(const [id,v] of Object.entries(synced))if(!want[id]&&v.s>=new Date(since+'T00:00:00').getTime()){(gone[v.t]=gone[v.t]||[]).push(id);delete synced[id];}
       if(put.length)await H.upsert(put);
@@ -8552,17 +8611,35 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
   useEffect(()=>{if(settingsPage==='health'&&(hcState.read||[]).includes('Steps'))loadStepSources();
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[settingsPage,hcState.read&&hcState.read.length]);
+  // The phone counting steps itself: a card in the setup ("Turn on") and in Settings → Health Connect (Off / On)
+  function renderPhoneSteps(inSetup){const P=window.LMNative?.phoneSteps;if(!window.LMNative?.isNative||!P||!P.available())return null;
+    const st=phoneSt||{},on=!!st.active,today=on?(stepsLog[TODAY]?.pb||[]).reduce((a,x)=>a+(+x||0),0):0;
+    const sub=on?`Counting${st.since?` since ${new Date(st.since).toLocaleDateString('en-IN',{day:'numeric',month:'short'})}`:''} · ${fmtN(today)} steps today`
+      :st.available===false?'Needs a newer Google Play services: update it from the Play Store'
+      :'Counts your steps all day, even with the app closed, and uses almost no battery. Steps from a watch still count too.';
+    return(<div className="x-card" data-phone-steps="" style={{display:'flex',flexDirection:'column',gap:10,marginBottom:12}}>
+      <div style={{display:'flex',gap:12,alignItems:'center'}}><Shape kind="cookie9" size={48} fill="var(--mint-c)" font={22}>👟</Shape>
+        <div style={{flex:1,minWidth:0}}><b style={{fontSize:17}}>{inSetup?'Count your steps':'Count steps with this phone'}</b><div className="x-sub">{sub}</div></div></div>
+      {st.available===false?<button className="x-btn tonal" onClick={()=>window.LMNative.openUrl('https://play.google.com/store/apps/details?id=com.google.android.gms')}>Update Google Play services</button>
+        :inSetup?(on?<span className="x-chip mint" style={{alignSelf:'flex-start'}}>Counting ✓</span>:<button className="x-btn" onClick={enablePhone}>Turn on</button>)
+        :<Seg items={[['off','Off'],['on','On']]} value={on?'on':'off'} onChange={v=>v==='on'?enablePhone():disablePhone()}/>}
+    </div>);}
+  const OWN_PKG='com.yashgumaste.fitnesstracker';
   function renderStepHelp(){
-    const H=window.LMNative?.hc;const list=Array.isArray(stepSrc)?stepSrc:null;
+    const H=window.LMNative?.hc;let list=Array.isArray(stepSrc)?stepSrc:null;
+    // while the phone counts, the app's own records in Health Connect are its count: shown once, as this phone
+    if(phoneOn){const n=(stepsLog[TODAY]?.pb||[]).reduce((a,x)=>a+(+x||0),0);
+      list=[{pkg:'phone-here',name:'This phone · counted by this app',steps:n},...(list||[]).filter(x=>x.pkg!==OWN_PKG)];}
     return(<div className="x-card" data-step-help="" style={{display:'flex',flexDirection:'column',gap:12,borderRadius:26}}>
       <div style={{display:'flex',gap:12,alignItems:'center'}}><Shape kind="cookie12" size={44} fill="var(--mint-c)" font={20}>👟</Shape>
         <b style={{fontSize:17,flex:1}}>Where today’s steps come from</b></div>
       {list&&(list.length?<div className="x-list" style={{margin:0}}>{list.map(x=><div key={x.pkg} className="x-item" style={{cursor:'default'}}>
-          <span style={{flex:1,minWidth:0}}><span className="t" style={{display:'block'}}>{STEP_APPS[x.pkg]||x.name||x.pkg}</span></span><b className="x-num">{fmtN(x.steps)}</b></div>)}</div>
+          <span style={{flex:1,minWidth:0}}><span className="t" style={{display:'block'}}>{x.pkg==='phone-here'?x.name:STEP_APPS[x.pkg]||(/^com\.android\.healthconnect\.phone/.test(x.pkg)?'This phone (Health Connect)':x.name||x.pkg)}</span></span><b className="x-num">{fmtN(x.steps)}</b></div>)}</div>
         :<div className="x-sub">No steps in Health Connect yet today.</div>)}
       <div>
         <b style={{fontSize:15.5}}>Steps missing, or fewer than another app shows?</b>
-        <div className="x-sub" style={{fontSize:14,lineHeight:1.5,marginTop:4}}>This app gets steps from Health Connect. Steps counted by another app (Google Fit, Samsung Health, Mi Fitness, a watch) come in only when that app shares them with Health Connect.</div>
+        <div className="x-sub" style={{fontSize:14,lineHeight:1.5,marginTop:4}}>{phoneOn?'This phone counts your steps itself. Steps from a watch or another app (Samsung Health, Mi Fitness…) come in through Health Connect, when that app shares them; for every 10 minutes the higher count is used, so nothing counts twice.'
+          :'Turn on “Count steps with this phone” above, and the app counts your steps itself. Steps counted by another app (Google Fit, Samsung Health, Mi Fitness, a watch) come in only when that app shares them with Health Connect.'}</div>
         <ol className="step-help">
           <li>Open the app that counts your steps, go to its settings and turn on <b>Health Connect</b> (it may say <b>Sync with Health Connect</b>).</li>
           <li>Or tap <b>Open Health Connect</b> below → <b>App permissions</b> → that app → turn on <b>Steps</b>.</li>
@@ -8577,6 +8654,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
     const rows=[['steps','👟','Read steps from your phone','Fills “phone steps” automatically'],['floors','🪜','Floors climbed','Read from your phone or watch, and the floors you add'],['meals','🍽️','Meals','Calories, protein, carbs and fat'],['water','💧','Water','Each drink at its time'],
       ['workouts','🏋️','Walks & workouts','Walk times and completed workouts'],['weight','⚖️','Weight','Each weigh-in'],['sleep','😴','Sleep','Bedtime to wake-up']];
     return(<div className="x-wrap" style={{paddingTop:0}}>
+      {renderPhoneSteps(false)}
       {!native&&<div className="x-card" style={{background:'var(--s2)'}}>Health Connect works in the Android app.</div>}
       {native&&<div className="x-card" style={{display:'flex',flexDirection:'column',gap:10}}>
         <div style={{display:'flex',gap:12,alignItems:'center'}}><Shape kind="cookie9" size={48} fill="var(--pink-c)" font={22}>❤️</Shape>
@@ -8584,10 +8662,10 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
             <div className="x-sub">{hcState.last?`Last sync ${new Date(hcState.last).toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit'})}`:'Syncs every time you open the app'}</div></div></div>
         <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
           <button className={`x-btn${connected?' tonal':''}`} onClick={connectHC}>{connected?'Update permissions':'Connect'}</button>
-          {connected&&<button className="x-btn outline" onClick={()=>syncHC(true)}>Sync now</button>}
+          {!!connected&&<button className="x-btn outline" onClick={()=>syncHC(true)}>Sync now</button>}
         </div>
       </div>}
-      {native&&connected&&renderStepHelp()}
+      {native&&(connected||phoneOn)&&renderStepHelp()}
       <div className="x-list">{rows.map(([k,em,t,s])=>{const type=k==='steps'?'Steps':k==='floors'?'FloorsClimbed':HC_WRITE[k];const ok=k==='steps'||k==='floors'?(hcState.read||[]).includes(type):(hcState.write||[]).includes(type);return(
         <div key={k} className="x-item">
           <span style={{fontSize:22,width:30,textAlign:'center'}}>{em}</span>
@@ -9515,7 +9593,7 @@ const PRIVACY_URL='https://github.com/yashgumaste/fitness-tracker/blob/main/PRIV
 const AI_FEATURES={
   ai:[['🍽️','Meal calories & macros from what you type'],['🧠','Ask the coach: day review & tomorrow’s plan'],['🥗','What to eat next'],['📈','Weekly coaching'],
     ['📄','Reading prescriptions & reports'],['🩺','Health notes on meals'],['🏁','Finding a race by its name']],
-  free:[['👟','Steps, floors, charts & widgets'],['🚶','Walks, hikes & race mode'],['🏋️','Walk training cues & workouts'],['💧','Water, sleep, weight & feelings'],
+  free:[['👟','Steps counted by your phone, floors, charts & widgets'],['🚶','Walks, hikes & race mode'],['🏋️','Walk training cues & workouts'],['💧','Water, sleep, weight & feelings'],
     ['🩸','BP, sugar & health conditions'],['🔥','Calories burned, In & out, trends'],['📄','Report for your doctor'],['🏆','Celebrations, reminders & backup']]};
 function AiSplit(){
   const col=(title,tone,list)=><div style={{flex:'1 1 150px',minWidth:0,display:'flex',flexDirection:'column',gap:6,padding:'12px 14px',borderRadius:22,background:`var(--${tone}-c)`,color:`var(--on-${tone}-c)`}}>

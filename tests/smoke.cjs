@@ -516,6 +516,30 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     const k1=await wk();if(!(k1===k0+2))throw new Error(`two quick taps on + should add 2: ${k0} → ${k1}`);
     await close();
   });
+  await step('Phone counts steps: turned on in Settings, the higher of the phone and Health Connect for each 10 minutes',async()=>{
+    const today=await p.evaluate(()=>new Date().toLocaleDateString('en-CA'));
+    await p.evaluate(()=>{const N=window.LMNative;window.__keepPS=N.phoneSteps;window.__keepNat2=N.isNative;N.isNative=true;
+      window.__ps={available:true,permission:false,on:false,active:false,since:0};
+      const mk=(end,days)=>{const out=[];for(let i=0;i<days;i++){const d=new Date(end+'T12:00:00');d.setDate(d.getDate()-i);const k=d.toLocaleDateString('en-CA');
+        const b=Array(144).fill(0);b[50]=900;b[51]=40;b[60]=300;out.push({date:k,minutes:10,b});}return{days:out};};
+      N.phoneSteps={available:()=>true,status:async()=>({...window.__ps}),startIfAllowed:async()=>({...window.__ps}),
+        enable:async()=>{window.__ps={available:true,permission:true,on:true,active:true,since:Date.now()-86400000};window.__psOn=(window.__psOn||0)+1;return{...window.__ps};},
+        stop:async()=>{window.__ps={...window.__ps,on:false,active:false};window.__psOff=(window.__psOff||0)+1;return{...window.__ps};},
+        readBuckets:async(end,days)=>mk(end,days),readMinutes:async d=>({date:d,m:[]})};});
+    await tab(4);await p.click('[aria-label="Back to settings"]').catch(()=>{});await W(300);await click('.x-item','Health Connect');await W(600);
+    if(!(await p.$('[data-phone-steps]')))throw new Error('no "Count steps with this phone" card');
+    await p.evaluate(()=>[...document.querySelectorAll('[data-phone-steps] .x-seg button')].find(b=>b.textContent==='On').click());await W(1200);
+    if(await p.evaluate(()=>window.__psOn)!==1)throw new Error('On should start counting (asking for physical activity first)');
+    if(!(await p.evaluate(()=>/Counting/.test(document.querySelector('[data-phone-steps]').innerText))))throw new Error('the card should say it is counting');
+    const chk=await p.evaluate(t=>{const s=JSON.parse(localStorage.getItem('lm-steps-v1')||'{}')[t]||{};
+      const pb=s.pb||[],hb=s.hb||[],b=s.b||[];let bad=0;for(let i=0;i<144;i++){if((b[i]||0)<Math.max(pb[i]||0,hb[i]||0))bad++;if(hb.length&&(b[i]||0)>Math.max(pb[i]||0,hb[i]||0)&&!s.m)bad++;}
+      return{pb:pb.reduce((a,x)=>a+x,0),b:b.reduce((a,x)=>a+x,0),bad};},today);
+    if(chk.pb!==1240||chk.bad)throw new Error('each slice should be the higher of the phone and Health Connect: '+JSON.stringify(chk));
+    if(!(await has('This phone · counted by this app')))throw new Error('the sources list should show this phone');
+    await p.evaluate(()=>[...document.querySelectorAll('[data-phone-steps] .x-seg button')].find(b=>b.textContent==='Off').click());await W(600);
+    if(await p.evaluate(()=>window.__psOff)<1)throw new Error('Off should stop counting');
+    await p.click('[aria-label="Back to settings"]').catch(()=>{});await W(300);
+    await p.evaluate(()=>{const N=window.LMNative;N.phoneSteps=window.__keepPS;N.isNative=window.__keepNat2;});await tab(0);});
   await step('Live widgets: off by default, offered once a widget is on the home screen, a Settings toggle',async()=>{
     await p.evaluate(()=>{const N=window.LMNative;window.__keepW=N.widgets;window.__keepNat=N.isNative;N.isNative=true;window.__live=undefined;
       N.widgets={available:()=>true,update:async()=>{},status:async()=>({count:{steps:1},hc:true,steps:true,background:true}),requestBackground:async()=>({}),
