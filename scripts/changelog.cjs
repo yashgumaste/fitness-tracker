@@ -41,17 +41,29 @@ ${notes}
 `);
   console.log(`changelog: ${version} · ${items.length} item(s)`);
 }else if(cmd==='play'){
-  // The Google Play build (not committed): its version is one above the latest GitHub release, and its What's new is
-  // what's waiting in "unreleased" plus the Play-only changes of the latest release (Play users never saw that one)
-  if(!version)throw new Error('usage: changelog.cjs play <version>');
-  const un=(c.unreleased||[]).filter(i=>i&&i.text&&i.store!=='github');
-  const last=(c.releases||[])[0],seen=new Set(un.map(i=>i.title||i.text));
-  const items=[...un,...(last?last.items:[]).filter(i=>i&&i.store==='play'&&!seen.has(i.title||i.text))];
+  // The Google Play build (not committed): node scripts/changelog.cjs play <version> [last Play version]
+  // Play users get every GitHub release since their last Play update in one go, so its What's new is: what's waiting
+  // in "unreleased", plus every release from the last Play version on (all but GitHub-only changes). Those releases
+  // fold into this one, so the app's history doesn't list them twice. Also writes play-notes.txt, the short
+  // "What's new" for the Play Store (500 characters at most).
+  if(!version)throw new Error('usage: changelog.cjs play <version> [last Play version]');
+  const lastPlay=process.argv[4]||'',num=v=>+String(v||'').split('.')[1]||0,ok=i=>i&&i.text&&i.store!=='github';
+  const since=(c.releases||[]).filter(r=>lastPlay?num(r.version)>=num(lastPlay):r===(c.releases||[])[0]);
+  const seen=new Set(),items=[];
+  for(const i of [...(c.unreleased||[]),...since.flatMap(r=>(r.items||[]))]){
+    // without a last Play version, only the latest release's Play-only changes (the first Play build's rule)
+    if(!ok(i)||(!lastPlay&&!(c.unreleased||[]).includes(i)&&i.store!=='play'))continue;
+    const k=i.title||i.text;if(seen.has(k))continue;seen.add(k);items.push(i);
+  }
   if(items.length){
     const date=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'});
-    c.releases=[{version,date,items},...(c.releases||[]).filter(r=>r.version!==version)];
+    c.releases=[{version,date,items},...(c.releases||[]).filter(r=>r.version!==version&&!(lastPlay&&since.includes(r)))];
     c.unreleased=[];
     fs.writeFileSync(file,JSON.stringify(c,null,2)+'\n');
   }
-  console.log(`changelog: Play ${version} · ${items.length} item(s)`);
+  let txt='',more=0;
+  for(const i of items){const line=`• ${i.title||i.text}${i.title&&i.sub?': '+i.sub:''}\n`;if((txt+line).length>440){more++;continue;}txt+=line;}
+  if(more)txt+=`…and ${more} more in the app’s What’s new\n`;
+  fs.writeFileSync(path.join(root,'play-notes.txt'),txt||'Improvements and fixes.\n');
+  console.log(`changelog: Play ${version} · ${items.length} item(s) · since ${lastPlay||'the latest release'}\n${txt}`);
 }else throw new Error('unknown command '+cmd);

@@ -131,6 +131,25 @@ secrets), so both are the same app and testers can move from GitHub to Play keep
 **Settings that need no redeploy** (Firestore → `config/ai`): daily allowance, the ceiling for everyone, pausing the
 AI, and later Pro. See `server/README.md`.
 
+## Updates go to Play by themselves
+
+After each nightly GitHub release, the nightly build starts *Build for Google Play* (`play.yml`), which tests and
+builds the Play version (one above the latest GitHub release, or the last Play version if that's higher) and sends it
+to **internal testing** with the Play Developer API (`scripts/play-upload.cjs`). Internal testing needs no review:
+testers see the update in Play within minutes. Its What's new (in the app and on Play) is everything since the last
+Play version, and a `play-v1.N` tag records that version. Without a service account that may release the app, the
+bundle is kept under the run's Artifacts to upload by hand.
+
+One-time setup (the service account is `github-deploy`, whose key is already the `FIREBASE_DEPLOY_KEY` secret; a
+separate key in a `PLAY_SERVICE_ACCOUNT` secret is used instead if it exists):
+1. Turn on the **Google Play Android Developer API** in the Cloud project `fitness-tracker-b0fb5`.
+2. Play Console → **Users and permissions** → **Invite new users** → the service account's email
+   (`github-deploy@fitness-tracker-b0fb5.iam.gserviceaccount.com`) → **App permissions** → Fitness Tracker →
+   **Release apps to testing tracks** (later, for production: **Release to production…**) → **Invite user**.
+
+Closed testing and production still go through Play Console by hand (the closed test release, then production after
+the 14 days); the script takes another track name if that should change.
+
 ## Play Console answers
 
 ### Store listing

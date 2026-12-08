@@ -8,3 +8,4 @@ signing/
 *.jks
 *.keystore
 secrets*.txt
+play-notes.txt

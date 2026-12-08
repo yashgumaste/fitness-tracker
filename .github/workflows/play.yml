@@ -1,14 +1,25 @@
 name: Build for Google Play
 
-# The Google Play version: an App Bundle (.aab) signed with the upload key, to upload in Play Console.
+# The Google Play version: an App Bundle (.aab) signed with the upload key.
 # Same app as the nightly GitHub build, except Play updates it (no self-updater, no permission to install apps),
 # reminders don't use USE_EXACT_ALARM, and the AI comes from the app's own server (server/, App Check) instead of a
-# built-in key. Run it from the Actions tab (Run workflow); it never publishes anything.
+# built-in key. The nightly build starts it after each GitHub release; it also runs from the Actions tab.
+# With a service account that may release this app (PLAY_SERVICE_ACCOUNT, or else FIREBASE_DEPLOY_KEY; see
+# docs/PLAY_STORE.md) it goes straight to internal testing, and a play-v1.N tag marks the last Play version.
+# Without one, the bundle is kept to upload in Play Console by hand.
 on:
   workflow_dispatch:
+    inputs:
+      upload:
+        description: Send it to Google Play (internal testing)
+        type: boolean
+        default: true
 
 permissions:
-  contents: read
+  contents: write   # the play-v1.N tag
+
+concurrency:
+  group: play-build
 
 jobs:
   bundle:
@@ -26,16 +37,18 @@ jobs:
         with:
           fetch-depth: 0
 
-      # one above the latest GitHub release, so someone with the GitHub version sees Update on Play (same key, data
-      # kept); its What's new is the changes since that release, plus the Play-only ones
+      # one above the latest GitHub release (or the last Play version, if that's higher), so someone with the GitHub
+      # version sees Update on Play (same key, data kept); its What's new is everything since the last Play version
       - name: Version number and What's new
         run: |
           LAST=$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || echo v1.0)
-          N=$(( ${LAST#v1.} + 1 ))
+          PLAYV=$(git tag -l 'play-v1.*' --sort=-v:refname | head -1)
+          G=${LAST#v1.}; P=${PLAYV#play-v1.}; [ -n "$PLAYV" ] || P=0
+          N=$(( (G > P ? G : P) + 1 ))
           echo "BUILD=$N" >> $GITHUB_ENV
           echo "APP_VERSION=1.$N" >> $GITHUB_ENV
-          echo "Building 1.$N for Google Play (latest GitHub release: $LAST)"
-          node scripts/changelog.cjs play "1.$N"
+          echo "Building 1.$N for Google Play (latest GitHub release: $LAST, last Play version: ${PLAYV:-none})"
+          node scripts/changelog.cjs play "1.$N" "${PLAYV#play-v}"
 
       - uses: actions/setup-node@v5
         with:
@@ -110,3 +123,16 @@ jobs:
           name: play-bundle
           path: FitnessTracker-*.aab
           retention-days: 14
+
+      # straight to internal testing (testers get it from Play within minutes; no review for internal testing)
+      - name: Send to Google Play (internal testing)
+        if: github.event_name != 'workflow_dispatch' || inputs.upload
+        env:
+          PLAY_SERVICE_ACCOUNT: ${{ secrets.PLAY_SERVICE_ACCOUNT || secrets.FIREBASE_DEPLOY_KEY }}
+        run: |
+          if [ -z "$PLAY_SERVICE_ACCOUNT" ]; then
+            echo "::notice::No service account for Google Play: upload FitnessTracker-$APP_VERSION.aab (Artifacts) in Play Console"; exit 0; fi
+          node scripts/play-upload.cjs "FitnessTracker-$APP_VERSION.aab" internal play-notes.txt
+          git tag "play-v$APP_VERSION" && git push -q origin "play-v$APP_VERSION" || echo "::warning::Couldn't save the play-v$APP_VERSION tag"
+          echo "### Sent $APP_VERSION to Google Play · internal testing" >> $GITHUB_STEP_SUMMARY
+          cat play-notes.txt >> $GITHUB_STEP_SUMMARY

@@ -14,6 +14,7 @@ on:
 
 permissions:
   contents: write
+  actions: write   # starts the Google Play build after a release
 
 concurrency:
   group: android-build
@@ -185,3 +186,11 @@ jobs:
             git rebase --abort 2>/dev/null; sleep 5
           done
           exit 1
+
+      # the same update for Google Play testers: play.yml builds the Play version and sends it to internal testing
+      - name: Google Play too
+        if: github.event_name != 'workflow_dispatch' || inputs.publish
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST "repos/${{ github.repository }}/actions/workflows/play.yml/dispatches" -f ref=main -f 'inputs[upload]=true' && echo "Started the Google Play build"

@@ -1,0 +1,69 @@
+#!/usr/bin/env node
+// Sends the signed App Bundle to Google Play, straight to a testing track (internal testing by default), with
+// the Play Developer API. No extra packages: signs in as the service account with its key (a JWT, RS256).
+//
+//   PLAY_SERVICE_ACCOUNT='{…json key…}' node scripts/play-upload.cjs FitnessTracker-1.102.aab [track] [notes.txt]
+//
+// The service account must be a user in Play Console (Users and permissions) with "Release apps to testing
+// tracks" for this app, and the Google Play Android Developer API must be on in its Cloud project.
+// Exits 0 without uploading if that version is already on Play.
+const fs=require('fs'),crypto=require('crypto');
+const PKG='com.yashgumaste.fitnesstracker';
+const [aab,track='internal',notesFile]=process.argv.slice(2);
+if(!aab||!fs.existsSync(aab))throw new Error('usage: play-upload.cjs <app.aab> [track] [notes.txt]');
+const sa=JSON.parse(process.env.PLAY_SERVICE_ACCOUNT||'{}');
+if(!sa.client_email||!sa.private_key)throw new Error('PLAY_SERVICE_ACCOUNT is not a service account key');
+const version=(aab.match(/(\d+\.\d+)\.aab$/)||[])[1]||'';
+const notes=(notesFile&&fs.existsSync(notesFile)?fs.readFileSync(notesFile,'utf8'):'Improvements and fixes.').trim().slice(0,500);
+const API=`https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${PKG}`;
+const UP=`https://androidpublisher.googleapis.com/upload/androidpublisher/v3/applications/${PKG}`;
+
+async function signIn(){
+  const now=Math.floor(Date.now()/1000),b64=o=>Buffer.from(JSON.stringify(o)).toString('base64url');
+  const body=b64({alg:'RS256',typ:'JWT'})+'.'+b64({iss:sa.client_email,scope:'https://www.googleapis.com/auth/androidpublisher',
+    aud:'https://oauth2.googleapis.com/token',iat:now,exp:now+3600});
+  const jwt=body+'.'+crypto.createSign('RSA-SHA256').update(body).sign(sa.private_key,'base64url');
+  const r=await fetch('https://oauth2.googleapis.com/token',{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},
+    body:new URLSearchParams({grant_type:'urn:ietf:params:oauth:grant-type:jwt-bearer',assertion:jwt})});
+  const j=await r.json();if(!j.access_token)throw new Error('Google sign-in failed: '+JSON.stringify(j));
+  return j.access_token;
+}
+
+(async()=>{
+  const auth={authorization:'Bearer '+await signIn()};
+  const call=async(method,url,body)=>{
+    const r=await fetch(url,{method,headers:{...auth,...(body?{'content-type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});
+    const t=await r.text();if(!r.ok){const e=new Error(`${method} ${url.replace(API,'')}: ${r.status} ${t.slice(0,600)}`);e.status=r.status;e.body=t;throw e;}
+    return t?JSON.parse(t):{};
+  };
+  let edit;
+  try{edit=await call('POST',`${API}/edits`,{});}
+  catch(e){
+    if(/has not been used|is disabled|SERVICE_DISABLED/.test(e.body||''))
+      console.log('::error::Turn on the Google Play Android Developer API for this service account’s Cloud project (see docs/PLAY_STORE.md)');
+    else if(e.status===401||e.status===403)
+      console.log(`::error::${sa.client_email} can't release this app yet: add it in Play Console → Users and permissions, with “Release apps to testing tracks”`);
+    throw e;
+  }
+  const id=edit.id;
+  // already there? (a second run for the same version)
+  const cur=await call('GET',`${API}/edits/${id}/tracks/${track}`).catch(()=>({releases:[]}));
+  const codes=(cur.releases||[]).flatMap(r=>r.versionCodes||[]);
+  let lang='en-US';try{lang=(await call('GET',`${API}/edits/${id}/details`)).defaultLanguage||lang;}catch(_){}
+  const buf=fs.readFileSync(aab);
+  console.log(`Uploading ${aab} (${(buf.length/1048576).toFixed(1)} MB) to ${track}…`);
+  const up=await fetch(`${UP}/edits/${id}/bundles?uploadType=media`,{method:'POST',headers:{...auth,'content-type':'application/octet-stream'},body:buf});
+  const ut=await up.text();
+  if(!up.ok){
+    if(/apkUpgradeVersionConflict|version code .* has already been used|already been used/i.test(ut)||codes.length&&ut.includes('already')){
+      console.log(`::notice::Version ${version} is already on Google Play; nothing to send`);await call('DELETE',`${API}/edits/${id}`).catch(()=>{});return;}
+    throw new Error('bundle upload: '+up.status+' '+ut.slice(0,600));
+  }
+  const vc=String(JSON.parse(ut).versionCode);
+  await call('PUT',`${API}/edits/${id}/tracks/${track}`,{track,releases:[{name:version||vc,versionCodes:[vc],status:'completed',
+    releaseNotes:[{language:lang,text:notes}]}]});
+  // send it; if Play Console holds other changes that need a review first, this release still goes out on its own
+  try{await call('POST',`${API}/edits/${id}:commit`);}
+  catch(e){if(!/changesNotSentForReview/.test(e.body||''))throw e;await call('POST',`${API}/edits/${id}:commit?changesNotSentForReview=true`);}
+  console.log(`Sent ${version} (version code ${vc}) to Google Play · ${track} testing`);
+})().catch(e=>{console.error(e.message||e);process.exit(1);});
