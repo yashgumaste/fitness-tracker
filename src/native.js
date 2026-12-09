@@ -582,7 +582,9 @@
       if(st.active)return st;try{return await PS.start();}catch(_){return this.status();}},
     async stop(){if(!PS)return{active:false};try{return await PS.stop();}catch(_){return this.status();}},
     async readBuckets(end,days){if(!PS)return{days:[]};return PS.readBuckets({end,days,minutes:10});},
-    async readMinutes(date){if(!PS)return null;return PS.readMinutes({date});}
+    async readMinutes(date){if(!PS)return null;return PS.readMinutes({date});},
+    // floors the phone counted (barometer + steps, while Live steps runs): {days:[{date, n, h:[24]}]}
+    async readFloors(days){if(!PS||!PS.readFloors)return{days:[]};return PS.readFloors({days});}
   };
 
   /* ── Home-screen widgets (Steps, Calories burned, Calories eaten, In & out): native, fed by snapshots ── */

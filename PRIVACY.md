@@ -21,6 +21,10 @@ The app uses them to show your steps, and writes them to Health Connect if you'v
 anywhere else, except in the coach's summary if you allow it (see AI features). You can turn it off at any time in
 Settings → Health Connect, which stops the counting.
 
+While **Live steps** is on, a phone with a barometer (air-pressure sensor) also counts the floors you climb, from the
+change in air pressure while you take steps. Only the number of floors, by the hour, is kept, on your phone, and
+written to Health Connect if you've connected it.
+
 ## Health Connect (optional)
 Only if you connect it, and only for the types you allow:
 - **Read:** your steps and floors climbed, including in the background, so the step count, charts, widgets, the live step notification and goal celebrations stay up to date when the app isn't open.

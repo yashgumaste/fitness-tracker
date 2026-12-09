@@ -206,7 +206,8 @@ the 14 days); the script takes another track name if that should change.
   - *Location* (walk, hike and race recording): use case **User-initiated location sharing** (Google's example
     includes activity tracking). If delayed or paused: part of the walk is missing from the route, and the distance,
     pace and calories come out too low. Video: tap **Start a walk**, walk, the notification shows, tap **Finish**.
-  - *Health* (live step count): use case **Health data sync** (a step counter). It's off until the person turns it
+  - *Health* (live step count): use case **Health data sync** (a step counter; while it runs, a phone with a
+    barometer also counts floors from air pressure and steps). It's off until the person turns it
     on (the setup's *Live steps*, the pill once a widget is added, or Settings → Health Connect → **Live widgets**),
     and notifications are asked for first so it's always visible. If delayed or paused: the steps in the notification
     and the widgets stop moving until the app is opened; no steps are lost (they're in Health Connect). Video:

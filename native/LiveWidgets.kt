@@ -27,8 +27,8 @@ import java.util.Locale
 /**
  * Live widgets: a quiet, always-there notification ("2,837 steps · 785 kcal deficit") that keeps a small service
  * running, so every minute the widgets and that notification are redrawn from the same numbers as the app: today's
- * steps from Health Connect (when it allows reading in the background) and what the app last sent. No counting of
- * its own. On Android 16 the notification can show as a Live Update in the status bar. Off until the person turns it
+ * steps from Health Connect (when it allows reading in the background), the phone's own count, and what the app
+ * last sent. While it runs, the phone also counts floors (FloorCounter: barometer + steps). On Android 16 the notification can show as a Live Update in the status bar. Off until the person turns it
  * on (in the setup, from the pill when a widget is added, or in Settings); installs that already had it keep it, since
  * the app has always saved the choice here. Google Play expects a health foreground service to be the person's choice.
  */
@@ -85,6 +85,7 @@ class LiveService : Service() {
     private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
     private val tick = object : Runnable { override fun run() {
         scope.launch {
+            try { FloorCounter.tick() } catch (e: Exception) { }                       // floors: barometer + steps
             try { Widgets.readSteps(applicationContext) } catch (e: Exception) { }      // Health Connect, as the app reads it
             try { Widgets.refreshAll(applicationContext) } catch (e: Exception) { }
             try { (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).notify(Live.NOTE_ID, Live.note(applicationContext)) } catch (e: Exception) { }
@@ -97,10 +98,11 @@ class LiveService : Service() {
         if (!Live.on(this)) { stopSelf(); return START_NOT_STICKY }
         val type = if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_HEALTH else 0
         try { ServiceCompat.startForeground(this, Live.NOTE_ID, Live.note(this), type) } catch (e: Exception) { stopSelf(); return START_NOT_STICKY }
+        try { FloorCounter.start(applicationContext) } catch (e: Exception) { }
         handler.removeCallbacks(tick); handler.post(tick)
         return START_STICKY
     }
-    override fun onDestroy() { handler.removeCallbacks(tick); scope.cancel(); super.onDestroy() }
+    override fun onDestroy() { try { FloorCounter.stop() } catch (e: Exception) { }; handler.removeCallbacks(tick); scope.cancel(); super.onDestroy() }
 }
 
 /** After a restart or an app update: start the live notification again (if it's on). */

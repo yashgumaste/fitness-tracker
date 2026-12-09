@@ -4010,6 +4010,15 @@ Reply ONLY with valid JSON (no markdown):
     const t=setTimeout(()=>syncHC(false),800);return()=>clearTimeout(t);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[storageReady,phoneOn]);
+  // floors the phone counted (barometer + steps, while Live steps runs), into the day's log
+  function syncPhoneFloors(){const P=window.LMNative?.phoneSteps,st=phoneStRef.current;if(!P||!P.readFloors||!st||!st.barometer)return;
+    P.readFloors(7).then(r=>{const days=(r&&r.days)||[];
+      setWalkLog(p=>{let n=p,ch=false;for(const x of days){const cur=p[x.date]||{},v=Math.max(0,+x.n||0);if((+cur.pfloors||0)===v)continue;
+        if(!ch){n={...p};ch=true;}n[x.date]={...cur,pfloors:v,pfloorsH:Array.isArray(x.h)?x.h.map(y=>+y||0):undefined};}return n;});}).catch(()=>{});}
+  useEffect(()=>{if(!storageReady||!phoneSt||!phoneSt.barometer)return;syncPhoneFloors();
+    const t=setInterval(()=>{if(!document.hidden&&prefs.liveWidgets===true)syncPhoneFloors();},60000);return()=>clearInterval(t);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[storageReady,phoneSt&&phoneSt.barometer,prefs.liveWidgets]);
   async function enablePhone(){const P=window.LMNative?.phoneSteps;if(!P)return;
     const st=await P.enable();setPhoneSt(st);
     if(st.active){setPrefs(p=>({...p,phoneSteps:true}));showToast('Counting your steps on this phone','var(--ok)');return true;}
@@ -4402,7 +4411,9 @@ Reply with ONLY this JSON:
   function floorsDay(day){
     const w=walkLog[day]||{};
     if(w.floorsSrc==='manual'&&w.floors!=null&&w.floors!=='')return{n:Math.max(0,Math.round(+w.floors||0)),src:'manual'};
-    const hc=w.floorsSrc==='hc'?Math.round(+w.floors||0):0,wf=walkFloors(day);
+    // counted three ways (Health Connect, recorded walks, the phone's barometer): the highest, never added up
+    const hc=w.floorsSrc==='hc'?Math.round(+w.floors||0):0,wf=walkFloors(day),pf=Math.round(+w.pfloors||0);
+    if(pf>hc&&pf>wf)return{n:pf,src:'phone'};
     return hc>=wf?{n:hc,src:hc?'hc':''}:{n:wf,src:'walks'};
   }
   // the climbing itself, on top of the steps: about 0.03 kcal per kg of body weight for each floor up
@@ -6171,7 +6182,7 @@ Reply with ONLY this JSON:
               <span style={{flex:1,minWidth:0,textAlign:'left'}}>
                 <span className="x-eyebrow" style={{color:'inherit',display:'block'}}>Floors</span>
                 <span><b className="x-num" style={{fontSize:24,color:'var(--fg)'}}>{f.n}</b><span style={{fontWeight:750}}> of {g}</span></span>
-                <span style={{display:'block',fontSize:12.5,fontWeight:650}}>{f.n?`${f.src==='manual'?'Typed in':f.src==='hc'?'From Health Connect':'From your recorded walks'}${fk?` · ${fk} kcal`:''}`:'Tap to add the stairs you climbed'}</span>
+                <span style={{display:'block',fontSize:12.5,fontWeight:650}}>{f.n?`${f.src==='manual'?'Typed in':f.src==='hc'?'From Health Connect':f.src==='phone'?'Counted by this phone':'From your recorded walks'}${fk?` · ${fk} kcal`:''}`:'Tap to add the stairs you climbed'}</span>
               </span>
               <Ico d={ICON.right} size={22}/>
             </button>);})()}
@@ -7970,7 +7981,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
       headAct=topBtn('Save',save,!d.v);foot=has?delBtn('Delete',()=>{deleteWalk(date,null);close();}):null;
     }
     else if(s.type==='floors'){
-      const date=s.date,f=floorsDay(date),hcN=walkLog[date]?.floorsSrc==='hc'?Math.round(+walkLog[date].floors||0):0,wf=walkFloors(date);
+      const date=s.date,f=floorsDay(date),hcN=walkLog[date]?.floorsSrc==='hc'?Math.round(+walkLog[date].floors||0):0,wf=walkFloors(date),pfN=Math.round(+walkLog[date]?.pfloors||0);
       title='Floors';sub=`Climbed on ${dateNice(date)}`;
       lead=<Shape kind="cookie12" size={52} fill="var(--amber-c)" font={24}>🪜</Shape>;
       const v=String(d.v||'').replace(/[^0-9]/g,'');
@@ -7980,8 +7991,8 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
             onChange={e=>set({v:e.target.value.replace(/[^0-9]/g,'').slice(0,3)})} onKeyDown={e=>{if(e.key==='Enter')save();}} style={{fontSize:34,width:150}}/><b style={{fontSize:20}}>floors</b></div>
         <div className="x-sub" style={{textAlign:'center',marginTop:10,lineHeight:1.5}} data-floors-src="">
           A floor is one flight of stairs, about 3 m up. Your goal: {floorGoal()} a day.
-          {hcN>0&&<><br/>Health Connect counted {hcN}.</>}{wf>0&&<><br/>Your recorded walks climbed {wf}.</>}
-          {f.src!=='manual'&&(hcN>0||wf>0)&&<><br/>What you type here replaces those for this day.</>}</div></>;
+          {pfN>0&&<><br/>This phone counted {pfN}.</>}{hcN>0&&<><br/>Health Connect counted {hcN}.</>}{wf>0&&<><br/>Your recorded walks climbed {wf}.</>}
+          {f.src!=='manual'&&(hcN>0||wf>0||pfN>0)&&<><br/>What you type here replaces those for this day.</>}</div></>;
       headAct=topBtn('Save',save,v==='');foot=f.src==='manual'?<button className="x-btn outline" onClick={()=>{patchWalk(date,null,{floors:'',floorsSrc:''});close();setTimeout(()=>syncHC(false),300);}}>Use the counted floors</button>:null;
     }
     else if(s.type==='weight'){
@@ -8564,7 +8575,10 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
         days.forEach(dk=>{if(dk<since||dk>TODAY)return;const w=walkLog[dk]||{};
           if(w.floorsSrc==='manual'&&+w.floors>0){const a=new Date(dk+'T00:00:00').getTime(),b=dk===TODAY?Math.max(a+60000,Date.now()-60000):a+86399000;
             recs.push({type:'FloorsClimbed',id:'floors-'+dk,start:a,end:b,floors:Math.round(+w.floors)});return;}
+          const ph=Array.isArray(w.pfloorsH)&&+w.pfloors>0?w.pfloorsH:null,a0=new Date(dk+'T00:00:00').getTime();
+          if(ph)ph.forEach((n,h)=>{const s0=a0+h*3600000,e0=Math.min(s0+3600000,Date.now()-1000);if(+n>0&&e0>s0)recs.push({type:'FloorsClimbed',id:'phfl-'+dk+'-'+h,start:s0,end:e0,floors:+n,auto:true});});
           (moveDay(dk).walks||[]).forEach(x=>{const t=x.trackId&&tracks[x.trackId];if(!t||x.src!=='gps'||!x.stats||!(x.stats.gain>=3))return;
+            if(ph){let c=0;for(let h=new Date(t.start).getHours();h<=new Date(t.end).getHours()&&h<24;h++)c+=+ph[h]||0;if(c>0)return;}   // the phone counted these
             recs.push({type:'FloorsClimbed',id:'trfloors-'+t.id,start:t.start,end:t.end,floors:Math.floor(x.stats.gain/3),auto:true});});});
       }
       if(hcT.weight&&can('Weight'))Object.entries(weightLog).forEach(([dk,v])=>{if(dk<since||!(+v>0))return;recs.push({type:'Weight',id:'weight-'+dk,time:new Date(dk+'T08:00:00').getTime(),kg:+v});});
@@ -8623,6 +8637,13 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
       {st.available===false?<button className="x-btn tonal" onClick={()=>window.LMNative.openUrl('https://play.google.com/store/apps/details?id=com.google.android.gms')}>Update Google Play services</button>
         :inSetup?(on?<span className="x-chip mint" style={{alignSelf:'flex-start'}}>Counting ✓</span>:<button className="x-btn" onClick={enablePhone}>Turn on</button>)
         :<Seg items={[['off','Off'],['on','On']]} value={on?'on':'off'} onChange={v=>v==='on'?enablePhone():disablePhone()}/>}
+      {!inSetup&&st.barometer!==undefined&&<div className="x-sub" data-phone-floors="" style={{fontSize:14,lineHeight:1.5,borderTop:'1px solid var(--line)',paddingTop:10}}>
+        {!st.barometer?<>🪜 <b>Floors:</b> this phone has no barometer (air-pressure sensor), so it can’t count floors by itself. Add them with + → Floors, or use a watch that shares floors with Health Connect.</>
+          :!st.permission?<>🪜 <b>Floors:</b> this phone can count floors all day too (barometer + steps). Turn on counting steps above first.</>
+          :prefs.liveWidgets===true?<>🪜 <b>Floors:</b> counted all day from the barometer and your steps · {fmtN(Math.round(+walkLog[TODAY]?.pfloors||0))} today. Lifts don’t count.</>
+          :<>🪜 <b>Floors:</b> this phone can count floors all day (barometer + steps) while Live steps is on.
+            <button className="x-btn tonal" style={{marginTop:8,width:'100%'}} onClick={()=>setLive(true)}>Turn on Live steps</button></>}
+      </div>}
     </div>);}
   const OWN_PKG='com.yashgumaste.fitnesstracker';
   function renderStepHelp(){

@@ -519,13 +519,14 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
   await step('Phone counts steps: turned on in Settings, the higher of the phone and Health Connect for each 10 minutes',async()=>{
     const today=await p.evaluate(()=>new Date().toLocaleDateString('en-CA'));
     await p.evaluate(()=>{const N=window.LMNative;window.__keepPS=N.phoneSteps;window.__keepNat2=N.isNative;N.isNative=true;
-      window.__ps={available:true,permission:false,on:false,active:false,since:0};
+      window.__ps={available:true,permission:false,on:false,active:false,since:0,barometer:true};
       const mk=(end,days)=>{const out=[];for(let i=0;i<days;i++){const d=new Date(end+'T12:00:00');d.setDate(d.getDate()-i);const k=d.toLocaleDateString('en-CA');
         const b=Array(144).fill(0);b[50]=900;b[51]=40;b[60]=300;out.push({date:k,minutes:10,b});}return{days:out};};
       N.phoneSteps={available:()=>true,status:async()=>({...window.__ps}),startIfAllowed:async()=>({...window.__ps}),
-        enable:async()=>{window.__ps={available:true,permission:true,on:true,active:true,since:Date.now()-86400000};window.__psOn=(window.__psOn||0)+1;return{...window.__ps};},
+        enable:async()=>{window.__ps={available:true,permission:true,on:true,active:true,since:Date.now()-86400000,barometer:true};window.__psOn=(window.__psOn||0)+1;return{...window.__ps};},
         stop:async()=>{window.__ps={...window.__ps,on:false,active:false};window.__psOff=(window.__psOff||0)+1;return{...window.__ps};},
-        readBuckets:async(end,days)=>mk(end,days),readMinutes:async d=>({date:d,m:[]})};});
+        readBuckets:async(end,days)=>mk(end,days),readMinutes:async d=>({date:d,m:[]}),
+        readFloors:async n=>({days:[{date:new Date().toLocaleDateString('en-CA'),n:37,h:Array(24).fill(0).map((_,i)=>i===9?37:0)}]})};});
     await tab(4);await p.click('[aria-label="Back to settings"]').catch(()=>{});await W(300);await click('.x-item','Health Connect');await W(600);
     if(!(await p.$('[data-phone-steps]')))throw new Error('no "Count steps with this phone" card');
     await p.evaluate(()=>[...document.querySelectorAll('[data-phone-steps] .x-seg button')].find(b=>b.textContent==='On').click());await W(1200);
@@ -536,6 +537,11 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
       return{pb:pb.reduce((a,x)=>a+x,0),b:b.reduce((a,x)=>a+x,0),bad};},today);
     if(chk.pb!==1240||chk.bad)throw new Error('each slice should be the higher of the phone and Health Connect: '+JSON.stringify(chk));
     if(!(await has('This phone · counted by this app')))throw new Error('the sources list should show this phone');
+    if(!(await p.$('[data-phone-floors]')))throw new Error('Settings should say whether this phone can count floors');
+    await p.click('[aria-label="Back to settings"]').catch(()=>{});await W(300);await tab(0);await W(800);
+    const fl=await p.evaluate(()=>{const e=document.querySelector('[data-floors-card]');return e&&e.innerText;});
+    if(!/37/.test(fl||'')||!/Counted by this phone/.test(fl||''))throw new Error('Home should show the floors the phone counted: '+fl);
+    await tab(4);await p.click('[aria-label="Back to settings"]').catch(()=>{});await W(300);await click('.x-item','Health Connect');await W(600);
     await p.evaluate(()=>[...document.querySelectorAll('[data-phone-steps] .x-seg button')].find(b=>b.textContent==='Off').click());await W(600);
     if(await p.evaluate(()=>window.__psOff)<1)throw new Error('Off should stop counting');
     await p.click('[aria-label="Back to settings"]').catch(()=>{});await W(300);
