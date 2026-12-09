@@ -1,21 +1,26 @@
 {
-  "unreleased": [
-    {
-      "icon": "steps",
-      "title": "Your phone counts steps",
-      "sub": "No other app needed",
-      "where": "settings:health",
-      "text": "The app now counts your steps itself, all day, even when it's closed, using the phone's own step counter through Google Play services. It uses almost no battery and the steps stay on your phone. Turn it on in the setup, from the pill on Home, or in Settings → Health Connect → Count steps with this phone. Steps from a watch or another app still come in through Health Connect: for every 10 minutes the higher count is used, so nothing counts twice. The steps it counts are saved to Health Connect too, so Google Health sees them."
-    },
-    {
-      "icon": "stairs",
-      "title": "Floors counted all day",
-      "sub": "Barometer + steps, while Live steps is on",
-      "where": "settings:health",
-      "text": "If your phone has a barometer (an air-pressure sensor), it now counts the floors you climb all day while Live steps is on: about 3 m up while you're stepping is one floor, so lifts, flat walking and weather changes don't count. Settings → Health Connect shows whether your phone has one. Phones without a barometer can't measure floors by themselves: add them with + → Floors, or use a watch that shares floors. The floors also go to Health Connect. The small floors ring on Home is now a smooth line."
-    }
-  ],
+  "unreleased": [],
   "releases": [
+    {
+      "version": "1.108",
+      "date": "2026-12-10",
+      "items": [
+        {
+          "icon": "steps",
+          "title": "Your phone counts steps",
+          "sub": "No other app needed",
+          "where": "settings:health",
+          "text": "The app now counts your steps itself, all day, even when it's closed, using the phone's own step counter through Google Play services. It uses almost no battery and the steps stay on your phone. Turn it on in the setup, from the pill on Home, or in Settings → Health Connect → Count steps with this phone. Steps from a watch or another app still come in through Health Connect: for every 10 minutes the higher count is used, so nothing counts twice. The steps it counts are saved to Health Connect too, so Google Health sees them."
+        },
+        {
+          "icon": "stairs",
+          "title": "Floors counted all day",
+          "sub": "Barometer + steps, while Live steps is on",
+          "where": "settings:health",
+          "text": "If your phone has a barometer (an air-pressure sensor), it now counts the floors you climb all day while Live steps is on: about 3 m up while you're stepping is one floor, so lifts, flat walking and weather changes don't count. Settings → Health Connect shows whether your phone has one. Phones without a barometer can't measure floors by themselves: add them with + → Floors, or use a watch that shares floors. The floors also go to Health Connect. The small floors ring on Home is now a smooth line."
+        }
+      ]
+    },
     {
       "version": "1.103",
       "date": "2026-12-09",
