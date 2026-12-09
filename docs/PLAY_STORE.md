@@ -155,12 +155,12 @@ the 14 days); the script takes another track name if that should change.
 ### Store listing
 - **App name:** Fitness Tracker
 - **Short description (80 max):** Track food, steps, walks, water, sleep and BP, with an AI coach. Made in India.
-- **Full description** must include, word for word: *"Fitness Tracker is not a medical device and does not diagnose,
+- **Full description:** `docs/play/full-description.txt` (paste as it is). It must include, word for word: *"Fitness Tracker is not a medical device and does not diagnose,
   treat, cure, or prevent any medical condition. Ask your doctor or another healthcare professional for medical
   advice."* Also say: step counts come from Health Connect; walk tracking needs GPS; the AI features (meal reading,
   the coach, prescription reading) use Claude by Anthropic, are part of Pro, and are free during early access, with a
   daily allowance; AI answers can be wrong.
-- **Graphics:** `docs/play/screenshot-1.png` … `screenshot-6.png` (phone screenshots), `docs/play/feature-graphic.png`
+- **Graphics:** `docs/play/screenshot-1.png` … `screenshot-6.png` (phone screenshots, 1080×1920, 9:16 as Play asks), `docs/play/feature-graphic.png`
   (feature graphic), `docs/play/icon-512.png` (app icon, 512×512).
 - **Category:** Health & Fitness. **Contact:** the support email. **Privacy policy URL:**
   https://github.com/yashgumaste/fitness-tracker/blob/main/PRIVACY.md
