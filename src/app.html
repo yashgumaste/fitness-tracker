@@ -6178,7 +6178,7 @@ Reply with ONLY this JSON:
           {(()=>{const f=floorsDay(day),g=floorGoal(),fk=floorKcal(day);return(
             <button className="x-card" data-floors-card="" onClick={()=>openFloors(day)} aria-label="Floors climbed"
               style={{display:'flex',alignItems:'center',gap:14,padding:'12px 16px',borderRadius:28,background:'var(--amber-c)',color:'var(--on-amber-c)'}}>
-              <WavyRing value={f.n} max={g} size={58} color="var(--amber)" track="rgba(0,0,0,.28)" sw={6}><span aria-hidden="true" style={{fontSize:22}}>🪜</span></WavyRing>
+              <WavyRing value={f.n} max={g} size={58} color="var(--amber)" track="rgba(0,0,0,.28)" sw={6} wave={0}><span aria-hidden="true" style={{fontSize:22}}>🪜</span></WavyRing>
               <span style={{flex:1,minWidth:0,textAlign:'left'}}>
                 <span className="x-eyebrow" style={{color:'inherit',display:'block'}}>Floors</span>
                 <span><b className="x-num" style={{fontSize:24,color:'var(--fg)'}}>{f.n}</b><span style={{fontWeight:750}}> of {g}</span></span>
@@ -9778,9 +9778,10 @@ function FlowBar({value,max=1,color='var(--pri)',track='rgba(255,255,255,.12)',h
 }
 
 // Wavy circular progress with content in the middle
-function WavyRing({value=0,max=1,size=132,color='var(--pri)',track='rgba(255,255,255,.12)',sw=9,children}){
-  const c=size/2,r=c-sw-3,p=Math.max(0,Math.min(1,max?value/max:0)),deg=p*360;
-  let d='';for(let i=0;i<=deg;i+=1.5){const t=(i-90)*Math.PI/180;const rr=r+2.6*Math.sin(i*Math.PI/180*14);
+// wave: how far the line swings in and out (0 = a plain arc, for small rings)
+function WavyRing({value=0,max=1,size=132,color='var(--pri)',track='rgba(255,255,255,.12)',sw=9,wave=2.6,children}){
+  const c=size/2,r=c-sw-(wave?3:1),p=Math.max(0,Math.min(1,max?value/max:0)),deg=p*360;
+  let d='';for(let i=0;i<=deg;i+=1.5){const t=(i-90)*Math.PI/180;const rr=r+wave*Math.sin(i*Math.PI/180*14);
     d+=(i?'L':'M')+(c+rr*Math.cos(t)).toFixed(2)+' '+(c+rr*Math.sin(t)).toFixed(2);}
   return(
     <span style={{position:'relative',width:size,height:size,display:'inline-grid',placeItems:'center',flex:'none'}}>

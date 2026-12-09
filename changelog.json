@@ -12,7 +12,7 @@
       "title": "Floors counted all day",
       "sub": "Barometer + steps, while Live steps is on",
       "where": "settings:health",
-      "text": "If your phone has a barometer (an air-pressure sensor), it now counts the floors you climb all day while Live steps is on: about 3 m up while you're stepping is one floor, so lifts, flat walking and weather changes don't count. Settings → Health Connect shows whether your phone has one. Phones without a barometer can't measure floors by themselves: add them with + → Floors, or use a watch that shares floors. The floors also go to Health Connect."
+      "text": "If your phone has a barometer (an air-pressure sensor), it now counts the floors you climb all day while Live steps is on: about 3 m up while you're stepping is one floor, so lifts, flat walking and weather changes don't count. Settings → Health Connect shows whether your phone has one. Phones without a barometer can't measure floors by themselves: add them with + → Floors, or use a watch that shares floors. The floors also go to Health Connect. The small floors ring on Home is now a smooth line."
     }
   ],
   "releases": [
