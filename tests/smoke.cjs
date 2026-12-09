@@ -526,7 +526,7 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
         enable:async()=>{window.__ps={available:true,permission:true,on:true,active:true,since:Date.now()-86400000,barometer:true};window.__psOn=(window.__psOn||0)+1;return{...window.__ps};},
         stop:async()=>{window.__ps={...window.__ps,on:false,active:false};window.__psOff=(window.__psOff||0)+1;return{...window.__ps};},
         readBuckets:async(end,days)=>mk(end,days),readMinutes:async d=>({date:d,m:[]}),
-        readFloors:async n=>({days:[{date:new Date().toLocaleDateString('en-CA'),n:37,h:Array(24).fill(0).map((_,i)=>i===9?37:0)}]})};});
+        readFloors:async n=>({days:[{date:new Date().toLocaleDateString('en-CA'),n:400,h:Array(24).fill(0).map((_,i)=>i===9?400:0)}]})};});
     await tab(4);await p.click('[aria-label="Back to settings"]').catch(()=>{});await W(300);await click('.x-item','Health Connect');await W(600);
     if(!(await p.$('[data-phone-steps]')))throw new Error('no "Count steps with this phone" card');
     await p.evaluate(()=>[...document.querySelectorAll('[data-phone-steps] .x-seg button')].find(b=>b.textContent==='On').click());await W(1200);
@@ -540,7 +540,7 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     if(!(await p.$('[data-phone-floors]')))throw new Error('Settings should say whether this phone can count floors');
     await p.click('[aria-label="Back to settings"]').catch(()=>{});await W(300);await tab(0);await W(800);
     const fl=await p.evaluate(()=>{const e=document.querySelector('[data-floors-card]');return e&&e.innerText;});
-    if(!/37/.test(fl||'')||!/Counted by this phone/.test(fl||''))throw new Error('Home should show the floors the phone counted: '+fl);
+    if(!/400/.test(fl||'')||!/Counted by this phone/.test(fl||''))throw new Error('Home should show the floors the phone counted: '+fl);
     await tab(4);await p.click('[aria-label="Back to settings"]').catch(()=>{});await W(300);await click('.x-item','Health Connect');await W(600);
     await p.evaluate(()=>[...document.querySelectorAll('[data-phone-steps] .x-seg button')].find(b=>b.textContent==='Off').click());await W(600);
     if(await p.evaluate(()=>window.__psOff)<1)throw new Error('Off should stop counting');
