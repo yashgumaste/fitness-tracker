@@ -6664,6 +6664,9 @@ Reply with ONLY this JSON:
     const proS=ser(d=>dietGrouped[d]?.length?rnd(macrosOf(d).pro):null);
     const calS=ser(d=>dietGrouped[d]?.length?rnd(macrosOf(d).cal):null);
     const wS=ser(d=>weightLog[d]?parseFloat(weightLog[d]):null);
+    // weight carries on between weigh-ins: the last one before this period starts the line (not counted in the average)
+    {const before=Object.keys(weightLog).filter(k=>k<span[0]&&parseFloat(weightLog[k])).sort().pop();
+      if(before&&wS.length&&wS[0].y==null)wS[0]={x:span[0],y:parseFloat(weightLog[before]),carry:true};}
     const vAvg=(d,k,f)=>{const a=(vitals[d]||[]).filter(v=>v.k===k&&(!f||f(v)));return a;};
     const bpS=ser(d=>{const a=vAvg(d,'bp');return a.length?Math.round(a.reduce((x,v)=>x+v.sys,0)/a.length):null;});
     const sgS=ser(d=>{const a=vAvg(d,'sugar',v=>v.when==='fasting'||v.when==='before');return a.length?Math.round(a.reduce((x,v)=>x+v.mg,0)/a.length):null;});
@@ -6754,7 +6757,7 @@ Reply with ONLY this JSON:
           ['Weight','kg',wS,'var(--pink)',profile.targetKg||null,!profile.targetKg&&targetWeightAt18&&targetWeightAt24?[targetWeightAt18,targetWeightAt24]:null],['Steps','steps',stS,'var(--mint)',WALK_GOAL.day,null],['Sleep','h',slS,'var(--night)',null,[7,9]],['Water','L',waS,'var(--sky)',WATER_GOAL.ml/1000,null],
           ...(bpS.some(p=>p.y!=null)?[['BP (upper)','mmHg',bpS,'var(--pink)',health.targets.bp.sys,null]]:[]),
           ...(sgS.some(p=>p.y!=null)?[['Fasting sugar','mg/dL',sgS,'var(--amber)',null,[health.targets.sugar.fasting[0],health.targets.sugar.fasting[1]]]]:[])].map(([t,u,s,c,g,b])=>{
-          const vals=s.filter(p=>p.y!=null).map(p=>p.y);const avg=vals.length?vals.reduce((x,y)=>x+y,0)/vals.length:null;
+          const vals=s.filter(p=>p.y!=null&&!p.carry).map(p=>p.y);const avg=vals.length?vals.reduce((x,y)=>x+y,0)/vals.length:null;
           return(<div key={t} className="x-card" style={{display:'flex',flexDirection:'column',gap:10}}>
             <div style={{display:'flex',alignItems:'baseline',gap:8}}><b style={{flex:1,fontSize:16}}>{t}</b>
               <span className="x-num" style={{fontSize:20,color:c}}>{avg!=null?(t==='Weight'||t==='Sleep'||t==='Water'?avg.toFixed(1):fmtN(avg)):'—'}</span><span className="x-sub">{u} avg</span></div>
@@ -9983,7 +9986,12 @@ function Seg({items,value,onChange,style}){
 function LineChart({points,height=150,color='var(--pri)',goal,band,fmt=v=>v,emptyMsg='No data yet'}){
   const [sel,setSel]=useState(null);
   const pts=points.filter(p=>p.y!=null);
-  if(pts.length<2)return <div className="x-sub" style={{height,display:'grid',placeItems:'center',color:'var(--fg3)'}}>{emptyMsg}</div>;
+  if(!pts.length)return <div className="x-sub" style={{height,display:'grid',placeItems:'center',color:'var(--fg3)'}}>{emptyMsg}</div>;
+  // a single day so far: its value as a dot, and when the line will start
+  if(pts.length===1)return(<div data-chart-one="" style={{height,display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',gap:8}}>
+    <span style={{display:'flex',alignItems:'center',gap:10}}><span style={{width:14,height:14,borderRadius:7,background:color}}/>
+      <b className="x-num" style={{fontSize:22,color}}>{fmt(pts[0].y)}</b><span className="x-sub">{/^\d{4}-\d\d-\d\d$/.test(pts[0].x)?new Date(pts[0].x+'T12:00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short'}):pts[0].x}</span></span>
+    <span className="x-sub" style={{color:'var(--fg3)'}}>One day so far: the line starts with the next one</span></div>);
   const W=320,H=height,pad=8;
   const ys=pts.map(p=>p.y).concat(goal!=null?[goal]:[]).concat(band||[]);
   let lo=Math.min(...ys),hi=Math.max(...ys);if(hi-lo<1){hi+=1;lo-=1;}const sp=(hi-lo)*.15;lo-=sp;hi+=sp;

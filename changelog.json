@@ -1,6 +1,13 @@
 {
   "unreleased": [
     {
+      "icon": "monitor_weight",
+      "title": "Weight chart with one weigh-in",
+      "sub": "No more empty chart",
+      "where": "progress",
+      "text": "The Weight chart in Progress no longer says No data yet when there's only one weigh-in in the period: it shows that weigh-in, and your last weigh-in from before the period starts the line."
+    },
+    {
       "icon": "wand_stars",
       "title": "Describe an activity",
       "sub": "The AI picks the right details",
