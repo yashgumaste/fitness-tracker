@@ -65,6 +65,7 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
       if(window.__busyModel&&String(u).includes('/models/'+window.__busyModel+':'))return{ok:false,status:503,
         text:async()=>JSON.stringify({error:{message:'This model is currently experiencing high demand.'}}),json:async()=>({}),clone(){return this;}};
       if(/Split each meal/.test(body))return reply('[]');
+      if(/Which of these places in the app answer it/.test(body))return reply('{"ids":["backup"]}');
       if(/You log exercise for a fitness app/.test(body))return reply(JSON.stringify({activities:[
         {name:'Yoga',emoji:'🧘',kind:'time',minutes:null,effort:null,met:{easy:2.5,moderate:3,hard:4},ask:[{field:'minutes',question:'How long?',options:['15 min','30 min','45 min','1 hr']}]},
         {name:'Suryanamaskar',emoji:'🌞',kind:'count',count:12,countUnit:'rounds',minPerUnit:1,met:{easy:3.5,moderate:4.5,hard:6},ask:[]}]}));
@@ -545,6 +546,18 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     await p.keyboard.press('Escape').catch(()=>{});await p.evaluate(()=>document.querySelector('.x-sheet [aria-label="Close"]')?.click());await W(3200);
     if(await p.$('.net-bar'))throw new Error('the bar should go a few seconds after coming back');
     await tab(0);});
+  await step('Search: by meaning from the round button on Settings, goes there; the AI when nothing fits',async()=>{
+    await tab(4);await p.click('[aria-label="Back to settings"]').catch(()=>{});await W(300);
+    await p.click('.dock-add[aria-label="Search"]');await W(500);
+    await p.fill('[data-search-q]','too many notifications');await W(200);
+    const hits=await p.evaluate(()=>[...document.querySelectorAll('[data-search-hit]')].map(x=>x.dataset.searchHit));
+    if(!hits.length||!/^rem-/.test(hits[0]))throw new Error('"too many notifications" should find the reminders: '+hits);
+    await p.click('[data-search-hit]');await W(900);await expect('Logging');
+    await p.click('.dock-add[aria-label="Search"]');await W(400);await p.fill('[data-search-q]','zzqx blorp');await W(200);
+    if(await p.$('[data-search-hit]'))throw new Error('nonsense should find nothing');
+    await p.click('[data-search-ai]');await W(800);
+    if(!(await p.$('[data-search-hit="backup"]')))throw new Error('the AI suggestion should be listed');
+    await close();await p.click('[aria-label="Back to settings"]').catch(()=>{});await W(300);await tab(0);});
   await step('Phone counts steps: turned on in Settings, the higher of the phone and Health Connect for each 10 minutes',async()=>{
     const today=await p.evaluate(()=>new Date().toLocaleDateString('en-CA'));
     await p.evaluate(()=>{const N=window.LMNative;window.__keepPS=N.phoneSteps;window.__keepNat2=N.isNative;N.isNative=true;

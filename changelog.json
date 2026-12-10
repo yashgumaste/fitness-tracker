@@ -1,6 +1,19 @@
 {
   "unreleased": [
     {
+      "icon": "search",
+      "title": "Search the app",
+      "sub": "Say it your way",
+      "where": "settings",
+      "text": "On the Settings tab, the round button next to the dock is now Search. Type what you're after in your own words, like \"too many notifications\", \"change my calorie target\" or \"paani yaad\", and it finds the right setting or page by meaning, offline, even with a typo. Tap a result to go straight there, with the setting lit up. If nothing fits, Ask the AI where it is (Pro)."
+    },
+    {
+      "icon": "swipe_left",
+      "title": "Predictive back",
+      "sub": "See where back goes before you let go",
+      "text": "On Android 14 and newer, as you swipe back the open page shrinks or the sheet slides away, so you can see it's going back; let go early and it springs back. On Home with nothing open, Android shows a preview of your home screen. Back on Home now leaves the app straight away (no more pressing twice)."
+    },
+    {
       "icon": "monitor_weight",
       "title": "Weight chart with one weigh-in",
       "sub": "No more empty chart",

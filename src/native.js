@@ -502,8 +502,18 @@
     return b.split('\n').filter(l=>/^\s*- /.test(l)).map(l=>({text:l.replace(/^\s*- /,'').trim()}));
   }
 
-  /* ── Back button: close a sheet / go home / leave ── */
-  if(AppP){
+  /* ── Back: with predictive back (PredictiveBack plugin), the app takes the gesture only while it has somewhere to
+     go back to, and follows the swipe (window.__lmBackGesture); otherwise Android previews the home screen. Older
+     builds without the plugin: the App plugin's back button. ── */
+  const PB=plug('PredictiveBack');
+  if(PB){
+    PB.addListener('back',ev=>{
+      try{window.__lmBackGesture&&window.__lmBackGesture(ev);}catch(_){}
+      if(ev&&ev.phase==='done'){const handled=window.__lmBack?window.__lmBack():false;if(!handled)PB.systemBack().catch(()=>{});}
+    });
+  }
+  const backGesture={available:()=>!!PB,setEnabled:on=>PB?PB.setEnabled({on:!!on}).catch(()=>{}):Promise.resolve()};
+  if(AppP&&!PB){
     let lastBack=0;
     AppP.addListener('backButton',()=>{
       const handled=window.__lmBack?window.__lmBack():false;
@@ -623,7 +633,7 @@
       return WG.live({on:true}).catch(()=>({on:false}));}
   };
 
-  window.LMNative={hc,phoneSteps,widgets,printer,provider,setProvider:p=>{try{localStorage.setItem('lm-ai-provider',p);}catch(_){}},hasFreeKey,
+  window.LMNative={hc,phoneSteps,backGesture,widgets,printer,provider,setProvider:p=>{try{localStorage.setItem('lm-ai-provider',p);}catch(_){}},hasFreeKey,
     appAI:{on:IS_PLAY,status:appStatus,allowance},
     setGeminiKey:async k=>{gemKeyCache=k||null;await kv.set('gemini_key',k||null);},hasGeminiKey:async()=>!!(await kv.get('gemini_key')),
 isNative,kv,ask:askChecked,online,usage,MODELS,setKey:async k=>{keyCache=k||null;await kv.set('anthropic_key',k||null);},hasKey:async()=>!!(await apiKey()),

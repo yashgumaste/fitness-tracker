@@ -33,6 +33,8 @@ else{if(!m.includes('android.permission.USE_EXACT_ALARM'))m=m.replace('</manifes
   if(!m.includes('android.permission.SCHEDULE_EXACT_ALARM'))m=m.replace('</manifest>','    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />\n</manifest>');}
 if(!m.includes('android.hardware.sensor.stepcounter'))m=m.replace('</manifest>','    <uses-feature android:name="android.hardware.sensor.stepcounter" android:required="false" />\n</manifest>');
 if(!/windowSoftInputMode/.test(m))m=m.replace(/<activity\b/,'<activity\n            android:windowSoftInputMode="adjustResize"');
+// predictive back (Android 13+): the back gesture previews where it goes (PredictiveBackPlugin)
+if(!/enableOnBackInvokedCallback/.test(m))m=m.replace(/<application\b/,'<application\n        android:enableOnBackInvokedCallback="true"');
 if(!/android:allowBackup/.test(m))m=m.replace(/<application\b/,'<application\n        android:allowBackup="true"');
 else m=m.replace(/android:allowBackup="false"/,'android:allowBackup="true"');
 // Accent-coloured launcher icons (activity aliases)
@@ -129,6 +131,7 @@ fs.copyFileSync(path.join(__dirname,'..','native','DriveBackupPlugin.kt'),path.j
 fs.copyFileSync(path.join(__dirname,'..','native','LogReminderPlugin.kt'),path.join(javaDir,'LogReminderPlugin.kt'));
 fs.copyFileSync(path.join(__dirname,'..','native','PrintPlugin.kt'),path.join(javaDir,'PrintPlugin.kt'));
 fs.copyFileSync(path.join(__dirname,'..','native','PhoneStepsPlugin.kt'),path.join(javaDir,'PhoneStepsPlugin.kt'));
+fs.copyFileSync(path.join(__dirname,'..','native','PredictiveBackPlugin.kt'),path.join(javaDir,'PredictiveBackPlugin.kt'));
 if(!PLAY)fs.copyFileSync(path.join(__dirname,'..','native','UpdateCheck.kt'),path.join(javaDir,'UpdateCheck.kt'));
 else fs.writeFileSync(path.join(javaDir,'UpdateCheck.kt'),`package com.yashgumaste.fitnesstracker
 
@@ -178,6 +181,7 @@ ${PLAY?'':'        registerPlugin(AppUpdatePlugin.class);\n'}        registerPlu
         registerPlugin(WidgetPlugin.class);
         registerPlugin(PrintPlugin.class);
         registerPlugin(PhoneStepsPlugin.class);
+        registerPlugin(PredictiveBackPlugin.class);
 ${PLAY?'        registerPlugin(AiServerPlugin.class);\n        registerPlugin(PlayUpdatePlugin.class);\n':''}        super.onCreate(savedInstanceState);
         // Android's font size setting enlarges the app's text too. Up to 15% bigger is kept; more than that
         // pushed cards and the dock past the edge of the screen, so the page slid sideways.

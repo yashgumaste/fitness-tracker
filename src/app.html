@@ -838,6 +838,10 @@ button.x-item:active{border-radius:14px}
 .rec-dot{width:10px;height:10px;border-radius:5px;background:currentColor;animation:lm-blink 1.2s ease-in-out infinite}
 .rec-dot.paused{animation:none;opacity:.6}
 @keyframes lm-blink{0%,100%{opacity:1}50%{opacity:.25}}
+html.lm-backing,html.lm-backing body{background:var(--s4)!important;}
+html.lm-backing #root{background:var(--bg);box-shadow:0 8px 40px rgba(0,0,0,.25);}
+.x-flash{animation:xflash 2.4s ease-out;border-radius:16px;}
+@keyframes xflash{0%,40%{box-shadow:0 0 0 3px var(--pri);}100%{box-shadow:0 0 0 0 transparent;}}
 .net-bar{position:fixed;left:0;right:0;bottom:0;z-index:125;text-align:center;font-size:13.5px;font-weight:650;
   padding:5px 12px calc(5px + env(safe-area-inset-bottom,0px));animation:netIn .25s ease-out;}
 .net-bar.off{background:var(--s4);color:var(--fg);}
@@ -4357,7 +4361,7 @@ Reply with ONLY this JSON:
        Progress → log weight; Settings has none). Hold it for the full Log menu.
      - on a full-screen page (In & out, Steps, a walk, the coach): Back and that page's own buttons, no tabs. */
   function tabFab(){
-    if(tab==='settings')return null;
+    if(tab==='settings')return{id:'search',icon:ICON.search,label:'Search',act:()=>openSheet('search',{},{q:'',ai:null,busy:false,err:''})};
     if(tab==='diet'&&dietView==='today')return{id:'food',icon:ICON.food,label:'Log food',act:()=>openFood(TODAY,null)};
     if(tab==='fitness'&&fitView==='day'){
       if(rec)return{id:'rec',icon:ICON.rec,label:'Back to the recording',act:()=>setRecOpen(true)};
@@ -4519,6 +4523,19 @@ Reply with ONLY this JSON:
     if(tab==='settings'&&settingsPage){setSettingsPage(null);return true;}
     if(tab!=='home'){setTab('home');setHomeDay(null);return true;}return false;};
   useEffect(()=>{window.__lmBack=()=>backRef.current();window.__lmToast=m=>showToast(m,'var(--fg3)');return()=>{window.__lmBack=null;window.__lmToast=null;};},[]);
+  useEffect(()=>{let el=null;
+    const target=()=>document.querySelector('.x-sheet')||document.getElementById('root');
+    const reset=anim=>{if(!el)return;const e=el;e.style.transition=anim?'transform .22s cubic-bezier(.2,0,0,1), border-radius .22s':'none';
+      e.style.transform='';e.style.borderRadius='';setTimeout(()=>{e.style.transition='';e.style.transformOrigin='';e.style.overflow='';document.documentElement.classList.remove('lm-backing');},anim?240:0);el=null;};
+    window.__lmBackGesture=ev=>{if(!ev)return;
+      if(ev.phase==='start'||ev.phase==='progress'){el=el||target();if(!el)return;const p=Math.max(0,Math.min(1,+ev.progress||0)),sheetOn=el.classList.contains('x-sheet');
+        el.style.transition='none';
+        if(sheetOn)el.style.transform=`translateY(${(p*64).toFixed(1)}px) scale(${(1-p*.05).toFixed(4)})`;
+        else{const dx=(ev.edge==='left'?1:-1)*p*24;el.style.transformOrigin=`50% ${Math.round(window.scrollY+window.innerHeight/2)}px`;el.style.overflow='hidden';document.documentElement.classList.add('lm-backing');
+          el.style.transform=`translateX(${dx.toFixed(1)}px) scale(${(1-p*.1).toFixed(4)})`;el.style.borderRadius=`${Math.round(p*28)}px`;}}
+      else if(ev.phase==='cancel')reset(true);
+      else if(ev.phase==='done')reset(false);};
+    return()=>{window.__lmBackGesture=null;};},[]);
   // "Log 250 ml" on a reminder notification
   const waterActRef=useRef(null);
   const [waterFx,setWaterFx]=useState(null);   // {n, ml, day, bump}: animates the small glass
@@ -5321,6 +5338,19 @@ Reply with ONLY this JSON:
   // at the last review if there is one.
   const [coachPage,setCoachPage_]=useState(null);   // {date}
   const setCoachPage=vtSet('coachPage',setCoachPage_,(a,b)=>!a&&b?'open':a&&!b?'back':null);
+  // Search: go where a result points, and light up the setting there
+  function goSearch(e){const [,,,where,find]=e;closeSheet();
+    const flash=()=>setTimeout(()=>{if(!find)return;const f=find.toLowerCase();
+      const el=[...document.querySelectorAll('.x-wrap b, .x-wrap .t, .x-wrap .x-eyebrow, .x-wrap label, .x-wrap .x-btn, .x-wrap h2')].find(x=>(x.textContent||'').trim().toLowerCase().startsWith(f));
+      if(!el)return;const box=el.closest('.x-card, .x-item')||el;box.scrollIntoView({block:'center',behavior:'smooth'});
+      box.classList.remove('x-flash');void box.offsetWidth;box.classList.add('x-flash');setTimeout(()=>box.classList.remove('x-flash'),2400);},550);
+    const [k,v]=where.split(':');
+    if(k==='s'){if(tab==='settings'){setSettingsPage(v);window.scrollTo(0,0);}else switchTab('settings',()=>{setSettingsPage(v);});flash();return;}
+    if(k==='t'){switchTab(v);flash();return;}
+    const acts={report:()=>openSheet('report',{},{per:'14',meals:false}),pro:()=>{switchTab('settings',()=>setSettingsPage('pro'));},tour:()=>setTourAt(0),
+      share:()=>window.LMNative?.shareApp?.(),food:()=>openFood(TODAY,null),water:()=>openSheet('water',{date:TODAY},{amt:300}),weight:()=>openWeight(TODAY),
+      sleep:()=>openSleep(TODAY),feel:()=>openFeel(TODAY),floors:()=>openFloors(TODAY),steps:()=>openSteps(TODAY),coach:()=>openCoach(TODAY)};
+    setTimeout(()=>acts[v]&&acts[v](),320);}
   function openCoach(day,refresh){
     setCoachPage({date:day});window.scrollTo(0,0);
     const ins=dayInsight[day];if(refresh||!ins||ins.error)fetchDayInsight(day);
@@ -8171,6 +8201,33 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
       </>;
       foot=<><button className="x-btn outline" onClick={close}>Close</button><button className={`x-btn${l.done?' tonal':''}`} onClick={()=>toggleEx(ex.id)}>{l.done?'✓ Done':'Mark done'}</button></>;
     }
+    else if(s.type==='search'){
+      // 🔍 Search the app by meaning; when nothing fits, the AI can point the way (only the question and the list go)
+      title='Search';sub='Settings and the places in the app';
+      lead=<Shape kind="cookie9" size={52} fill="var(--pri-c)" color="var(--on-pri-c)" font={24}><Ico d={ICON.search} size={26}/></Shape>;
+      const hits=searchApp(d.q),q=(d.q||'').trim();
+      const askAI=async()=>{set({busy:true,err:'',ai:null});
+        try{const list=SEARCH_INDEX.map(e=>`${e[0]}: ${e[1]} (${e[2]})`).join('\n');
+          const j=JSON.parse(await callAI(`A user of a fitness app asked: """${q.slice(0,200)}"""\nWhich of these places in the app answer it? Reply ONLY with JSON {"ids":["best id","second id"]} (at most 3, best first; [] if none fits).\n${list}`,200,'fast',true));
+          const ids=(j.ids||[]).filter(x=>SEARCH_INDEX.some(e=>e[0]===x));set({busy:false,ai:ids});}
+        catch(e){set({busy:false,err:(e&&e.message)||'Couldn’t ask the AI — try again'});}};
+      const row=e=><button key={e[0]} className="x-item" data-search-hit={e[0]} onClick={()=>goSearch(e)}>
+        <span style={{flex:1,minWidth:0}}><span className="t" style={{display:'block'}}>{e[1]}</span><span className="s">{e[2]}</span></span>
+        <Ico d={ICON.right} size={22} style={{color:'var(--fg3)'}}/></button>;
+      body=<>
+        <input className="x-field" autoFocus type="search" data-search-q="" value={d.q} placeholder="e.g. too many notifications, change my calorie target"
+          onChange={e=>set({q:e.target.value,ai:null,err:''})} style={{fontSize:17}}/>
+        {q&&hits.length>0&&<div className="x-list" style={{marginTop:12}}>{hits.map(row)}</div>}
+        {q.length>=3&&<div style={{marginTop:12}}>
+          {d.ai?(d.ai.length?<><div className="x-eyebrow" style={{margin:'4px 2px 8px'}}>✨ The AI suggests</div><div className="x-list">{d.ai.map(id=>row(SEARCH_INDEX.find(e=>e[0]===id)))}</div></>
+            :<div className="x-sub">The AI couldn’t find a place for that either. Try saying it another way.</div>)
+          :<button className="x-btn tonal wide" data-search-ai="" disabled={d.busy} onClick={askAI}>{d.busy?'Asking…':hits.length?'✨ Not it? Ask the AI where it is':'✨ Ask the AI where it is'}</button>}
+          {d.err&&<div className="x-sub" role="alert" style={{marginTop:8,fontWeight:650}}>⚠ {d.err}</div>}
+        </div>}
+        {!q&&<div className="x-chips" style={{marginTop:12}}>{['Reminders','Doctor report','Backup','Dark mode','Steps not counting','Calorie goal'].map(t=>
+          <button key={t} className="x-chip" onClick={()=>set({q:t})}>{t}</button>)}</div>}
+      </>;
+    }
     else if(s.type==='actAI'){
       // ✨ Describe an activity: the AI reads it, picks the kind, fills in what was said and asks for what's missing
       const date=s.date,res=d.res,known=prefs.actKinds;
@@ -9110,6 +9167,12 @@ Only facts you actually found; use null when unsure; never guess times, cutoffs 
   if(overlayEl)pagePills.length=nOverlayPills;   // a full-screen page is up: only its own prompts
   const raceScreen=!!racePrev||!!(recOpen&&rec&&rec.train&&rec.train.race&&rec.state!=='idle');
   const pillsNow=sheet||setupOpen||wnPage||raceScreen?[]:allPills(pagePills);   // nothing floats over the race screen
+  // Predictive back: the app takes the back gesture only while back has somewhere to go (as backRef would)…
+  const canBack=!!((bigWater&&bigWater.phase==='pick')||sheet||wnPage||(rec&&rec.confirm)||recOpen||actPage||stepsPage||coachPage||energyPage
+    ||(setupOpen&&setupStep>0)||(tab==='settings'&&settingsPage)||tab!=='home');
+  useEffect(()=>{const B=window.LMNative?.backGesture;if(B&&B.available())B.setEnabled(canBack);},[canBack]);
+  // …and follows the swipe: the open sheet slides down a little, or the whole screen shrinks towards the swipe's
+  // side; let go early and it springs back, lift the finger and back happens.
   const dockSpec=overlayEl?{acts:[{id:'back',icon:ICON.back,label:'Back',act:closeOverlay},...((pageDockSpec&&pageDockSpec.acts)||[]).filter(Boolean)],fab:(pageDockSpec&&pageDockSpec.fab)||null}
     :{fab:tabFab()};
   const dockOn=!kbOpen&&!sheet&&!setupOpen&&!recOpen&&!wnPage;
@@ -9268,6 +9331,87 @@ function actSummary(a,known){const k=actKind(a,known);
 function durMinutes(t){const s=String(t||'').toLowerCase();const h=s.match(/(\d+(?:\.\d+)?)\s*(?:h|hr|hrs|hour|hours)\b/),m=s.match(/(\d+)\s*(?:m|min|mins|minute|minutes)\b/);
   if(h||m)return Math.round((h?+h[1]*60:0)+(m?+m[1]:0));const n=s.match(/\d+(?:\.\d+)?/);return n?+n[0]:null;}
 /** The AI reads what someone did, in their own words: which kind of activity it is, what they said, what's missing. */
+/* ── Search, by meaning: every setting and the main places in the app, each with the ways people ask for it
+   (English, Hinglish, Marathi). [id, title, path, where to go, text to highlight there, words]
+   Where: 's:<settings page>', 't:<tab>', or 'x:<action>' (opens a page or sheet). ── */
+const SEARCH_INDEX=[
+  ['name','Your name','Settings → Profile','s:profile','Name','name naam change my name rename what you call me'],
+  ['gender','Man or woman','Settings → Profile','s:profile','You are','gender sex male female man woman ladka ladki'],
+  ['age','Age','Settings → Profile','s:profile','Age','age umar umra years old birthday vay'],
+  ['plan','Workout plan: gentle or standard','Settings → Profile','s:profile','Workout plan','workout plan gentle easy easier lighter harder exercises too hard old age senior knee pain joints heart standard plank dumbbell vyayam kasrat'],
+  ['race','Upcoming race','Settings → Profile','s:profile','Upcoming race','race marathon 5k 10k half marathon event run competition taper daud'],
+  ['body','Height, weight and measurements','Settings → Body','s:body','','height weight waist hip chest neck arm measurements body fat percent bmi lambai vajan wajan inch cm kg feet'],
+  ['goals','Calorie and protein goals','Settings → Goals','s:goals','Daily goals','goal target calories kcal protein how much eat diet limit lose weight gain muscle maintain kitna khana deficit surplus change target'],
+  ['goal-kind','Lose, build or keep','Settings → Goals','s:goals','Working towards','lose fat weight loss build muscle gain maintain keep goal aim objective patla mota'],
+  ['steps-goal','Step goal','Settings → Goals','s:goals','Steps per day','steps goal 10000 daily steps target kadam chalna'],
+  ['floors-goal','Floors goal','Settings → Goals','s:goals','Floors per day','floors stairs goal climb jine sidhi'],
+  ['water-goal','Water goal','Settings → Goals','s:goals','Water','water goal litres how much water drink paani pani'],
+  ['report','Report for your doctor (print or PDF)','Settings → Health & doctor','x:report','','doctor report print pdf share with doctor dietician checkup summary export history daktar'],
+  ['conditions','Health conditions','Settings → Health & doctor','s:doctor','Health conditions','conditions disease diabetes sugar bp blood pressure thyroid pcos cholesterol heart knee illness bimari'],
+  ['doc-foods','Food advice from your doctor','Settings → Health & doctor','s:doctor','Food advice from your doctor or dietician','doctor said avoid foods eat more of dietician advice restrictions parhez parhej salt sugar'],
+  ['rx','Prescriptions and reports','Settings → Health & doctor','s:doctor','Prescriptions & reports','prescription report blood test lab medicine tablet upload photo pdf read dawai goli'],
+  ['bp','Blood pressure target and reminders','Settings → Health & doctor','s:doctor','Blood pressure','bp blood pressure target check reminder hypertension systolic diastolic'],
+  ['sugar','Blood sugar targets and reminders','Settings → Health & doctor','s:doctor','Blood sugar','sugar glucose diabetes fasting after meal hba1c check reminder madhumeh'],
+  ['train','Walk training and pace cues','Settings → Walk training','s:train','','walk training pace cues jog intervals faster speed voice beeps coach during walk brisk'],
+  ['ai','Which AI the app uses','Settings → AI','s:ai','','ai provider claude gemini model key which ai change ai'],
+  ['ai-consent','Health data for the coach','Settings → AI','s:ai','Health data for the coach','privacy health data coach consent allow ai share data stop sending'],
+  ['ai-list','What needs the AI','Settings → AI','s:ai','What the AI does','what needs ai works without ai offline features list'],
+  ['ai-key','Your own Claude key','Settings → AI','s:ai','Your own Claude key','api key own key claude key anthropic paste key'],
+  ['pro','Pro and the daily AI allowance','Settings → Pro','x:pro','','pro premium subscription pay price allowance requests left limit how many ai'],
+  ['rem-log','Reminders to log meals and sleep','Settings → Reminders','s:reminders','Logging','reminder notification breakfast lunch dinner meal log remind forgot alarm yaad dilana notification band karo too many'],
+  ['rem-coach','Coach’s reminders','Settings → Reminders','s:reminders','Coach','coach reminders plan tips notifications coach messages'],
+  ['rem-move','Move reminders (long sitting)','Settings → Reminders','s:reminders','Movement','move reminder sitting too long stand up walk break sedentary baithe'],
+  ['rem-water','Water reminders','Settings → Reminders','s:reminders','Water','water reminder drink notification paani yaad'],
+  ['rem-celebrate','Celebrations','Settings → Reminders','s:reminders','Celebrations','celebration trophy confetti step goal reached record party'],
+  ['sound','Sounds','Settings → Reminders','s:reminders','Sound','sound tone beep silent mute ringtone awaaz'],
+  ['water-unit','Water in glasses or ml','Settings → Reminders','s:reminders','Log water in','water unit glass ml litre bottle size'],
+  ['hc','Health Connect','Settings → Health Connect','s:health','','health connect google fit samsung health sync connect permissions google health share'],
+  ['phone-steps','Count steps with this phone','Settings → Health Connect','s:health','Count steps with this phone','steps not counting missing pedometer phone count steps wrong kadam nahi gin'],
+  ['steps-src','Where your steps come from','Settings → Health Connect','s:health','Where today','step source watch fitbit samsung mi band steps wrong low'],
+  ['live','Live steps notification and widgets','Settings → Health Connect','s:health','Live widgets','live steps notification widget update every minute always notification remove notification'],
+  ['floors-phone','Floors counted by the phone','Settings → Health Connect','s:health','Floors','floors stairs barometer counting sidhi'],
+  ['theme','Light or dark theme','Settings → Look & feel','s:look','Theme','dark mode light mode theme night black white colour'],
+  ['accent','Accent colour','Settings → Look & feel','s:look','Accent colour','colour color accent green blue pink theme colour rang'],
+  ['icon','App icon colour','Settings → Look & feel','s:look','App icon in accent colour','app icon launcher logo colour'],
+  ['motion','Motion and cloth-like scrolling','Settings → Look & feel','s:look','Motion','animation motion scrolling bounce wobble jelly reduce motion'],
+  ['backup','Google Drive backup','Settings → Data & backup','s:data','Google Drive backup','backup restore drive google drive save data new phone transfer'],
+  ['export','Other ways to save or move your data','Settings → Data & backup','s:data','Other ways','export import copy paste backup file share data'],
+  ['delete','Delete all my data','Settings → Data & backup','s:data','Delete all my data','delete erase reset clear all data start fresh remove everything'],
+  ['update','Updates and version','Settings → About & updates','s:app','','update version new version latest play store check for updates'],
+  ['whatsnew','What’s new','Settings → About & updates','s:app','Previous versions','whats new changes release notes changelog new features'],
+  ['tour','Take the tour','Settings → About & updates','x:tour','','tour help guide how to use show me around explain app tutorial'],
+  ['share','Share the app','Settings','x:share','','share app send to friend invite link'],
+  ['food-log','Log food','Food','x:food','','log food meal add food eat what i ate khana nashta jevan calories macros'],
+  ['food-week','Food by week or month','Food → History','t:diet','','food history week month past meals calories chart'],
+  ['water-log','Log water','Home','x:water','','log water drink glass bottle paani'],
+  ['weight-log','Log weight','Progress','x:weight','','log weight weigh in scale vajan today weight'],
+  ['sleep-log','Log sleep and naps','Home','x:sleep','','sleep nap log bedtime wake up neend jhop'],
+  ['feel','How you feel','Home','x:feel','','feelings mood energy pain tired headache how i feel symptoms'],
+  ['floors-log','Add floors','Home','x:floors','','add floors stairs climbed manually'],
+  ['steps-log','Add steps yourself','Home','x:steps','','add steps manually type steps'],
+  ['walk','Record or add a walk','Fitness','t:fitness','','walk record walk start walk hike run gps route chalna'],
+  ['activity','Add an activity (yoga, sports, gym)','Fitness','t:fitness','Add an activity','activity yoga badminton gym exercise suryanamaskar sports add workout extra'],
+  ['coach','The coach','Home','x:coach','','coach review advice tips ai coach what should i eat'],
+  ['progress','Trends and charts','Progress','t:progress','Trends','charts trends graph progress weight chart calories chart history'],
+];
+const SEARCH_STOP=new Set('a an the to of in on at for and or is are am be it my me i you your how do does can where what which why when kaise kaha kahan kya hai hain ka ki ke ko se me mein mera meri mujhe muje karna karu kare kar please want need there this that with from app setting settings option make get turn show want find go see use change set'.split(' '));
+const SEARCH_SYN={notification:'remind',notifications:'remind',alert:'remind',alerts:'remind',alarm:'remind',popup:'remind',pop:'remind',yaad:'remind',
+  colour:'color',rang:'color',kg:'weight',vajan:'weight',wajan:'weight',paani:'water',pani:'water',kadam:'steps',step:'steps',neend:'sleep',jhop:'sleep',
+  khana:'food',jevan:'food',nashta:'food',meal:'food',meals:'food',daud:'race',sidhi:'floors',stairs:'floors',jine:'floors',bimari:'conditions',
+  dawai:'medicine',goli:'medicine',tablet:'medicine',daktar:'doctor',mode:'theme',dark:'theme',night:'theme',erase:'delete',reset:'delete',
+  restore:'backup',transfer:'backup',premium:'pro',subscription:'pro',kitna:'how much'};
+const searchTok=t=>String(t||'').toLowerCase().replace(/[’']/g,'').split(/[^a-z0-9ऀ-ॿ]+/).filter(Boolean)
+  .flatMap(w=>SEARCH_SYN[w]?[w,SEARCH_SYN[w]]:[w]).map(w=>w.length>4?w.replace(/(ing|ed|es|s)$/,''):w);
+const editNear=(a,b)=>{if(Math.abs(a.length-b.length)>1)return false;let i=0,j=0,e=0;while(i<a.length&&j<b.length){if(a[i]===b[j]){i++;j++;continue;}
+  if(++e>1)return false;if(a.length>b.length)i++;else if(b.length>a.length)j++;else{i++;j++;}}return e+(a.length-i)+(b.length-j)<=1;};
+/** The closest places for what someone typed: each word matched to the entry's words (exact, start of a word, or one
+ *  typo), the title counting double; an entry needs most of the meaningful words to match. */
+function searchApp(q){
+  const qs=searchTok(q).filter(w=>!SEARCH_STOP.has(w));if(!qs.length)return[];
+  return SEARCH_INDEX.map(e=>{const tw=searchTok(e[1]),ww=tw.concat(searchTok(e[5]),searchTok(e[2]));let sc=0,hit=0;
+    for(const w of qs){let b=0;for(const x of ww){const v=x===w?1:(w.length>=3&&x.startsWith(w))||(x.length>=4&&w.startsWith(x))?.75:w.length>=4&&editNear(w,x)?.6:0;if(v>b)b=v;}
+      if(b>0){hit++;sc+=b*(tw.some(x=>x===w||x.startsWith(w))?2:1);}}
+    return{e,sc:sc/qs.length,hit};}).filter(r=>r.hit>=Math.max(1,Math.ceil(qs.length*.5))&&r.sc>=.5).sort((a,b)=>b.sc-a.sc).slice(0,8).map(r=>r.e);}
 function buildActPrompt(text){
   return `You log exercise for a fitness app used in India. The user typed what they did (any language; Hindi or Marathi words are fine):
 """${String(text).slice(0,600)}"""
@@ -9795,7 +9939,7 @@ const PRIVACY_URL='https://github.com/yashgumaste/fitness-tracker/blob/main/PRIV
 // KEEP THIS UP TO DATE: every new feature goes in one of the two lists (see CLAUDE.md).
 const AI_FEATURES={
   ai:[['🍽️','Meal calories & macros from what you type'],['🧠','Ask the coach: day review & tomorrow’s plan'],['🥗','What to eat next'],['📈','Weekly coaching'],
-    ['📄','Reading prescriptions & reports'],['🏃','Describing an activity: the right details and calories'],['🩺','Health notes on meals'],['🏁','Finding a race by its name']],
+    ['📄','Reading prescriptions & reports'],['🏃','Describing an activity: the right details and calories'],['🔍','Search: asking the AI when the app’s own search finds nothing'],['🩺','Health notes on meals'],['🏁','Finding a race by its name']],
   free:[['👟','Steps counted by your phone, floors, charts & widgets'],['🚶','Walks, hikes & race mode'],['🏋️','Walk training cues & workouts'],['💧','Water, sleep, weight & feelings'],
     ['🩸','BP, sugar & health conditions'],['🔥','Calories burned, In & out, trends'],['📄','Report for your doctor'],['🏆','Celebrations, reminders & backup']]};
 function AiSplit(){
@@ -10331,7 +10475,7 @@ function TimePicker({value,onChange,quick=[],max,kind}){
 }
 
 // The app's own icons, by Material Symbols name (scripts/icons.py builds them into icons.woff2)
-const ICON={home:'home',food:'restaurant',fit:'exercise',chart:'bar_chart',gear:'settings',add:'add',left:'arrow_back',right:'chevron_right',
+const ICON={search:'search',home:'home',food:'restaurant',fit:'exercise',chart:'bar_chart',gear:'settings',add:'add',left:'arrow_back',right:'chevron_right',
   back:'arrow_back',play:'play_arrow',refresh:'refresh',today:'today',scale:'monitor_weight',edit:'edit',rec:'fiber_manual_record'};
 const Ico=({d,size=24,style,fill})=><Sym n={d} size={size} style={style} fill={fill}/>;
 
