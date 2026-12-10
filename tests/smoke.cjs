@@ -558,6 +558,26 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     await p.click('[data-search-ai]');await W(800);
     if(!(await p.$('[data-search-hit="backup"]')))throw new Error('the AI suggestion should be listed');
     await close();await p.click('[aria-label="Back to settings"]').catch(()=>{});await W(300);await tab(0);});
+  await step('Predictive back: the screen back leads to shows under the page while you swipe; let go early to stay, swipe through to go',async()=>{
+    await tab(0);await W(300);await p.evaluate(()=>window.scrollTo(0,0));
+    await p.click('button[aria-label="Steps and walks"]');await W(900);
+    const swipe=async(to,done)=>{const r=await p.evaluate(([to,done])=>{const g=window.__lmBackGesture;g({phase:'start',progress:0,edge:'left',y:400});
+        for(let i=1;i<=10;i++)g({phase:'progress',progress:to*i/10,edge:'left',y:400});
+        const pk=document.querySelector('.lm-peek');const out={peek:pk&&pk.dataset.peek,home:!!(pk&&pk.querySelector('button[aria-label="Steps and walks"]'))};
+        if(done){const x=g({phase:'done'});if(x!=='later')window.__lmBack();}else g({phase:'cancel'});return out;},[to,done]);await W(700);return r;};
+    let r=await swipe(.5,false);
+    if(r.peek!=='home:'||!r.home)throw new Error('Home should show under the Steps page: '+JSON.stringify(r));
+    if(await p.$('.lm-peek'))throw new Error('letting go early should take the copy away');
+    if(!(await p.evaluate(()=>document.getElementById('root').textContent.includes('By the hour'))))throw new Error('letting go early should stay on Steps');
+    r=await swipe(1,true);
+    if(await p.$('.lm-peek'))throw new Error('the copy should go once back is done');
+    if(!(await p.$('button[aria-label="Steps and walks"]')))throw new Error('swiping through should go back to Home');
+    if(await p.evaluate(()=>document.getElementById('root').style.transform||document.getElementById('root').style.visibility))throw new Error('the page should be back to normal');
+    // a page with nothing kept for it: the plain backdrop, as before
+    await tab(4);await p.click('[aria-label="Back to settings"]').catch(()=>{});await W(300);
+    await click('.x-item','Reminders');await W(900);
+    r=await swipe(.5,false);if(r.peek!=='s:')throw new Error('Settings should show under its page: '+JSON.stringify(r));
+    await p.click('[aria-label="Back to settings"]').catch(()=>{});await W(300);await tab(0);});
   await step('Phone counts steps: turned on in Settings, the higher of the phone and Health Connect for each 10 minutes',async()=>{
     const today=await p.evaluate(()=>new Date().toLocaleDateString('en-CA'));
     await p.evaluate(()=>{const N=window.LMNative;window.__keepPS=N.phoneSteps;window.__keepNat2=N.isNative;N.isNative=true;

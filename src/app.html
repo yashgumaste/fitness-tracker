@@ -840,6 +840,11 @@ button.x-item:active{border-radius:14px}
 @keyframes lm-blink{0%,100%{opacity:1}50%{opacity:.25}}
 html.lm-backing,html.lm-backing body{background:var(--s4)!important;}
 html.lm-backing #root{background:var(--bg);box-shadow:0 8px 40px rgba(0,0,0,.25);}
+/* predictive back: a still copy of the screen back leads to, under the page being swiped away */
+.lm-peek{position:fixed;inset:0;overflow:hidden;z-index:0;background:var(--bg);pointer-events:none;}
+.lm-peek-root{position:absolute;left:0;right:0;min-height:100dvh;display:flex;flex-direction:column;background:var(--bg);transform-origin:50% 50%;}
+.lm-peek-scrim{position:fixed;inset:0;background:#000;pointer-events:none;}
+html.lm-peeking #root{position:relative;z-index:1;}
 .x-flash{animation:xflash 2.4s ease-out;border-radius:16px;}
 @keyframes xflash{0%,40%{box-shadow:0 0 0 3px var(--pri);}100%{box-shadow:0 0 0 0 transparent;}}
 .net-bar{position:fixed;left:0;right:0;bottom:0;z-index:125;text-align:center;font-size:13.5px;font-weight:650;
@@ -2336,6 +2341,10 @@ function App(){
     setFabTip({id,n:Date.now()});clearTimeout(fabHold.current.tip);fabHold.current.tip=setTimeout(()=>setFabTip(f=>f&&f.id===id?null:f),2800);});
   function vtRun(kind,update){
     const d=document,root=d.documentElement;
+    // after a predictive back swipe you've already seen where you're going: change straight away, no animation
+    if(window.__lmVtSkip){const back=kind==='back'?vtBack.current.pop():null;
+      if(window.ReactDOM&&ReactDOM.flushSync)ReactDOM.flushSync(update);else update();
+      if(back)window.scrollTo(0,back.y);return;}
     if(!d.startViewTransition||!(window.ReactDOM&&ReactDOM.flushSync)||d.hidden||(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)){update();return;}
     // grow out of what was tapped, unless a full-screen page (which already carries the name) is up
     const busy=d.querySelector('[style*="view-transition-name: lm-hero"]');
@@ -2374,7 +2383,25 @@ function App(){
     catch(e){update();}
   }
   function vtSet(name,raw,kindOf){return v=>{const prev=vtCur.current[name],next=typeof v==='function'?v(prev):v;
-    const k=kindOf(prev,next);if(!k){raw(v);return;}vtCur.current={...vtCur.current,[name]:next};vtRun(k,()=>raw(next));};}
+    const k=kindOf(prev,next);if(!k){raw(v);return;}if(k==='open'||k==='tab')peekSnap();
+    vtCur.current={...vtCur.current,[name]:next};vtRun(k,()=>raw(next));};}
+  // Predictive back shows the screen you're going back to under the one you're swiping away. Screens aren't kept
+  // when you leave them, so a still copy of each is kept as you go forward (the latest few, by which screen it is)
+  const peekSnaps=useRef(new Map()),peekShown=useRef(null);   // peekShown: which screen is on screen now
+  const scrKey=s=>{const ov=s.recOpen?'rec':s.coachPage?'coach':s.actPage?'act':s.stepsPage?'steps':s.energyPage?'energy':null;
+    if(ov)return 'o:'+ov;
+    return s.tab==='settings'?'s:'+(s.settingsPage||''):s.tab==='diet'?'diet:'+s.dietView:s.tab==='fitness'?'fit:'+s.fitView
+      :s.tab==='home'?'home:'+(s.homeDay||''):String(s.tab);};
+  function peekSnap(){try{
+    const r=document.getElementById('root'),html=document.documentElement;
+    if(!r||html.classList.contains('lm-backing')||html.classList.contains('lm-peeking'))return;
+    const c=r.cloneNode(true);c.removeAttribute('id');
+    c.querySelectorAll('.x-sheetpage,.x-snack,.net-bar').forEach(e=>e.remove());
+    c.querySelectorAll('[style*="view-transition-name"]').forEach(e=>{e.style.viewTransitionName='';});
+    c.querySelectorAll('[data-cloth]').forEach(e=>{e.style.transform='';});
+    const m=peekSnaps.current,k=peekShown.current;if(!k)return;m.delete(k);
+    m.set(k,{node:c,y:window.scrollY,w:window.innerWidth,t:Date.now()});
+    while(m.size>6)m.delete(m.keys().next().value);}catch(_){}}
   const clothRef=useRef(CLOTH_DEF);
   useEffect(()=>{
     if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)return;
@@ -4522,30 +4549,70 @@ Reply with ONLY this JSON:
     if(setupOpen){if(setupStep>0){setSetupStep(n=>n-1);return true;}return false;}
     if(tab==='settings'&&settingsPage){setSettingsPage(null);return true;}
     if(tab!=='home'){setTab('home');setHomeDay(null);return true;}return false;};
+  // which screen back leads to, as backRef would go (null: no full-screen change, e.g. a sheet closes)
+  const peekKeyRef=useRef(null);
+  peekKeyRef.current=()=>{if((bigWater&&bigWater.phase==='pick')||sheet||wnPage||(rec&&rec.confirm)||setupOpen)return null;
+    const s={tab,settingsPage,dietView,fitView,homeDay,recOpen,actPage,stepsPage,coachPage,energyPage};
+    if(recOpen)s.recOpen=false;else if(actPage)s.actPage=null;else if(stepsPage)s.stepsPage=null;else if(coachPage)s.coachPage=null;
+    else if(energyPage)s.energyPage=null;else if(tab==='settings'&&settingsPage)s.settingsPage=null;
+    else if(tab!=='home'){s.tab='home';s.homeDay=null;return{key:scrKey(s),top:true};}   // a new tab opens at the top
+    else return null;
+    return{key:scrKey(s),top:false};};
   useEffect(()=>{window.__lmBack=()=>backRef.current();window.__lmToast=m=>showToast(m,'var(--fg3)');return()=>{window.__lmBack=null;window.__lmToast=null;};},[]);
   // Predictive back follows the swipe, as Android's guidelines set out for a full-screen surface: it shrinks to 90%,
   // shifts sideways by at most (width/20 − 8) and up or down with the finger by at most (height/20 − 8), on a
   // decelerating curve (motion shows at the start of the swipe). An open sheet shrinks towards its bottom edge. Let go
-  // early and it goes back quickly to full size; lift the finger and back happens.
-  useEffect(()=>{let el=null,y0=null;
+  // early and it goes back quickly to full size; lift the finger and back happens. Under the page you see the screen
+  // you're going back to (a still copy from when you left it); when you let go the page fades off it and the real
+  // screen takes its place without another animation.
+  useEffect(()=>{let el=null,y0=null,pk=null,busy=false;const html=document.documentElement;
     const target=()=>document.querySelector('.x-sheet')||document.getElementById('root');
     const ease=p=>{const t=Math.cbrt(Math.max(0,Math.min(1,p)));return 3*t*t-2*t*t*t;};   // cubic-bezier(0,0,0,1)
-    const reset=anim=>{if(!el)return;const e=el;e.style.transition=anim?'transform .2s cubic-bezier(.1,.1,0,1), border-radius .2s':'none';
+    const unpeek=()=>{if(pk){pk.wrap.remove();pk=null;}html.classList.remove('lm-peeking');};
+    // the screen back leads to, as it was when you left it, laid under the page (see peekSnap)
+    const mountPeek=()=>{const k=peekKeyRef.current&&peekKeyRef.current();if(!k)return null;
+      const sn=peekSnaps.current.get(k.key);if(!sn||Math.abs(sn.w-window.innerWidth)>2)return null;
+      const wrap=document.createElement('div');wrap.className='lm-peek';wrap.setAttribute('aria-hidden','true');wrap.setAttribute('inert','');
+      wrap.dataset.peek=k.key;
+      const inner=sn.node.cloneNode(true);inner.classList.add('lm-peek-root');inner.style.top=(k.top?0:-sn.y)+'px';
+      const scrim=document.createElement('div');scrim.className='lm-peek-scrim';
+      wrap.appendChild(inner);wrap.appendChild(scrim);document.body.appendChild(wrap);html.classList.add('lm-peeking');
+      return{wrap,scrim,top:k.top};};
+    const reset=anim=>{if(!el)return;const e=el,p0=pk;e.style.transition=anim?'transform .2s cubic-bezier(.1,.1,0,1), border-radius .2s':'none';
       e.style.transform='';e.style.borderRadius='';y0=null;
-      setTimeout(()=>{e.style.transition='';e.style.transformOrigin='';e.style.overflow='';document.documentElement.classList.remove('lm-backing');},anim?220:0);el=null;};
-    window.__lmBackGesture=ev=>{if(!ev)return;
-      if(ev.phase==='start'||ev.phase==='progress'){el=el||target();if(!el)return;const p=ease(+ev.progress||0),sheetOn=el.classList.contains('x-sheet');
+      if(p0&&anim){p0.wrap.style.transition='transform .2s cubic-bezier(.1,.1,0,1)';p0.scrim.style.transition='opacity .2s';p0.scrim.style.opacity='.2';}
+      setTimeout(()=>{e.style.transition='';e.style.transformOrigin='';e.style.overflow='';html.classList.remove('lm-backing');if(pk===p0)unpeek();},anim?220:0);el=null;};
+    window.__lmBackGesture=ev=>{if(!ev||busy)return;
+      if(ev.phase==='start'||ev.phase==='progress'){
+        if(!el){el=target();if(!el)return;if(!el.classList.contains('x-sheet'))pk=mountPeek();}
+        const p=ease(+ev.progress||0),sheetOn=el.classList.contains('x-sheet');
         el.style.transition='none';
         // a sheet, like Material's bottom sheets: it shrinks towards its bottom edge (up to 48 wide, 24 high), no slide
         if(sheetOn){const r=el.getBoundingClientRect();el.style.transformOrigin='50% 100%';
           el.style.transform=`scale(${(1-p*48/Math.max(1,r.width)).toFixed(4)},${(1-p*24/Math.max(1,r.height)).toFixed(4)})`;}
         else{const W=window.innerWidth,H=window.innerHeight,mx=Math.max(0,W/20-8),my=Math.max(0,H/20-8);
           if(y0==null&&ev.y!=null)y0=+ev.y;const dy=ev.y!=null&&y0!=null?Math.max(-1,Math.min(1,(ev.y-y0)/(H/2)))*my:0;
-          const dx=(ev.edge==='left'?1:-1)*p*mx;
-          el.style.transformOrigin=`50% ${Math.round(window.scrollY+H/2)}px`;el.style.overflow='hidden';document.documentElement.classList.add('lm-backing');
-          el.style.transform=`translate(${dx.toFixed(1)}px,${(dy*p).toFixed(1)}px) scale(${(1-p*.1).toFixed(4)})`;el.style.borderRadius=`${Math.round(p*28)}px`;}}
+          const dir=ev.edge==='left'?1:-1,dx=dir*p*mx;
+          el.style.transformOrigin=`50% ${Math.round(window.scrollY+H/2)}px`;el.style.overflow='hidden';html.classList.add('lm-backing');
+          el.style.transform=`translate(${dx.toFixed(1)}px,${(dy*p).toFixed(1)}px) scale(${(1-p*.1).toFixed(4)})`;el.style.borderRadius=`${Math.round(p*28)}px`;
+          // the screen underneath comes in from the other side a little and brightens as you swipe
+          if(pk){pk.wrap.style.transition='none';pk.wrap.style.transform=`translateX(${(-dir*(1-p)*mx*2).toFixed(1)}px)`;
+            pk.scrim.style.transition='none';pk.scrim.style.opacity=(.2*(1-p)).toFixed(3);}}}
       else if(ev.phase==='cancel')reset(true);
-      else if(ev.phase==='done')reset(false);};
+      else if(ev.phase==='done'){
+        if(!pk||!el||el.classList.contains('x-sheet')){reset(false);return;}
+        // let go: the page fades away quickly over the screen you were looking at, which then becomes the real one
+        // with no second animation
+        busy=true;const e=el,p0=pk,ez='cubic-bezier(.1,.1,0,1)';
+        e.style.transition=`opacity .15s ${ez}`;e.style.opacity='0';
+        p0.wrap.style.transition=`transform .15s ${ez}`;p0.wrap.style.transform='';p0.scrim.style.transition=`opacity .15s ${ez}`;p0.scrim.style.opacity='0';
+        setTimeout(()=>{e.style.visibility='hidden';e.style.transition='none';e.style.transform='';e.style.borderRadius='';
+          e.style.overflow='';e.style.transformOrigin='';
+          window.__lmVtSkip=true;try{(window.__lmBackCommit||window.__lmBack)();}catch(_){}finally{window.__lmVtSkip=false;}
+          if(p0.top)window.scrollTo(0,0);
+          requestAnimationFrame(()=>{e.style.opacity='';e.style.visibility='';html.classList.remove('lm-backing');if(pk===p0)unpeek();
+            el=null;y0=null;busy=false;requestAnimationFrame(()=>{e.style.transition='';});});},150);
+        return 'later';}};
     return()=>{window.__lmBackGesture=null;};},[]);
   // "Log 250 ml" on a reminder notification
   const waterActRef=useRef(null);
@@ -9158,7 +9225,8 @@ Only facts you actually found; use null when unsure; never guess times, cutoffs 
   const fitTodayInfo=getDayInfo(TODAY);
   const fitTodayDoneCount=fitTodayInfo&&!todayFitDone?(()=>{const sug=getWorkout(fitTodayInfo.type,getWeekNum(TODAY),TODAY,!hasCompletedBefore(TODAY));return sug.exercises.filter(ex=>fitLogs[TODAY]?.[ex.id]?.done).length+'/'+sug.exercises.length;})():null;
 
-  vtCur.current={tab,sheet,settingsPage,dietView,fitView,stepsPage,recOpen,actPage,energyPage,coachPage};
+  vtCur.current={tab,sheet,settingsPage,dietView,fitView,stepsPage,recOpen,actPage,energyPage,coachPage,homeDay};
+  React.useLayoutEffect(()=>{peekShown.current=setupOpen||wnPage?null:scrKey({tab,settingsPage,dietView,fitView,homeDay,recOpen,actPage,stepsPage,coachPage,energyPage});});
   // the page is rendered first: it can add its own prompts as pills (pagePill), shown pinned at the top
   window.__lmAiLimit=info=>{if(!sheet&&!setupOpen)openSheet('ailimit',{kind:info&&info.type,allowance:info&&info.allowance,message:info&&info.message});};
   const pagePills=[];

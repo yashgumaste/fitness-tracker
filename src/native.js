@@ -507,9 +507,11 @@
      builds without the plugin: the App plugin's back button. ── */
   const PB=plug('PredictiveBack');
   if(PB){
+    const commit=()=>{const handled=window.__lmBack?window.__lmBack():false;if(!handled)PB.systemBack().catch(()=>{});return handled;};
+    window.__lmBackCommit=commit;   // the app calls it itself when it finishes the swipe ('later')
     PB.addListener('back',ev=>{
-      try{window.__lmBackGesture&&window.__lmBackGesture(ev);}catch(_){}
-      if(ev&&ev.phase==='done'){const handled=window.__lmBack?window.__lmBack():false;if(!handled)PB.systemBack().catch(()=>{});}
+      let r;try{r=window.__lmBackGesture&&window.__lmBackGesture(ev);}catch(_){}
+      if(ev&&ev.phase==='done'&&r!=='later')commit();
     });
   }
   const backGesture={available:()=>!!PB,setEnabled:on=>PB?PB.setEnabled({on:!!on}).catch(()=>{}):Promise.resolve()};
