@@ -1,5 +1,13 @@
 {
-  "unreleased": [],
+  "unreleased": [
+    {
+      "icon": "snooze",
+      "title": "Change a nap",
+      "sub": "Each nap listed in Sleep",
+      "where": "home",
+      "text": "The Sleep page now lists each nap you added for the day. Tap one to change its times or delete it."
+    }
+  ],
   "releases": [
     {
       "version": "1.108",

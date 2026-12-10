@@ -7929,8 +7929,12 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
         </div>
         <button className="x-item" onClick={()=>openNap(date)} style={{marginTop:8,borderRadius:24,background:'var(--s2)',border:'none',textAlign:'left',color:'var(--fg)',width:'100%'}}>
           <span style={{fontSize:22}}>💤</span><span style={{flex:1}}><span className="t" style={{display:'block'}}>Naps on {dateNice(date)}</span>
-            <span className="s">{napMin(sleepLog[date])?`${fmtHM(napMin(sleepLog[date]))} · ${napsOf(sleepLog[date]).map(n=>fmt12(n.from)).join(', ')}`:'Took a nap? Add it'}</span></span>
+            <span className="s">{napMin(sleepLog[date])?`${fmtHM(napMin(sleepLog[date]))} in all · tap one to change it`:'Took a nap? Add it'}</span></span>
           <span className="x-chip" style={{background:'var(--s4)'}}>+ Nap</span></button>
+        {napsOf(sleepLog[date]).map((n,i)=><button key={i} className="x-item" data-nap-row={i} onClick={()=>openNap(date,i)} aria-label={`Change nap ${fmt12(n.from)} to ${fmt12(n.to)}`}
+          style={{marginTop:6,marginLeft:24,borderRadius:20,background:'var(--s2)',border:'none',textAlign:'left',color:'var(--fg)',width:'calc(100% - 24px)'}}>
+          <span style={{flex:1}}><span className="t" style={{display:'block'}}>{fmt12(n.from)} → {fmt12(n.to)}</span><span className="s">{fmtHM(walkMinutes(n.from,n.to))}</span></span>
+          <span className="x-chip" style={{background:'var(--s4)'}}>Change</span></button>)}
       </>;
       foot=<>{has&&delBtn('Delete',()=>{setSleepLog(p=>{const n={...p},naps=napsOf(p[date]);if(naps.length)n[date]={naps};else delete n[date];return n;});close();})}<button className="x-btn" onClick={save}>Save sleep</button></>;
     }
