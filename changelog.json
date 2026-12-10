@@ -1,54 +1,59 @@
 {
-  "unreleased": [
-    {
-      "icon": "search",
-      "title": "Search the app",
-      "sub": "Say it your way",
-      "where": "settings",
-      "text": "On the Settings tab, the round button next to the dock is now Search. Type what you're after in your own words, like \"too many notifications\", \"change my calorie target\" or \"paani yaad\", and it finds the right setting or page by meaning, offline, even with a typo. Tap a result to go straight there, with the setting lit up. If nothing fits, Ask the AI where it is (Pro)."
-    },
-    {
-      "icon": "swipe_left",
-      "title": "Predictive back",
-      "sub": "See where back goes before you let go",
-      "text": "On Android 14 and newer, as you swipe back the open page shrinks or the sheet slides away, so you can see it's going back; let go early and it springs back. On Home with nothing open, Android shows a preview of your home screen. Back on Home now leaves the app straight away (no more pressing twice)."
-    },
-    {
-      "icon": "monitor_weight",
-      "title": "Weight chart with one weigh-in",
-      "sub": "No more empty chart",
-      "where": "progress",
-      "text": "The Weight chart in Progress no longer says No data yet when there's only one weigh-in in the period: it shows that weigh-in, and your last weigh-in from before the period starts the line."
-    },
-    {
-      "icon": "wand_stars",
-      "title": "Describe an activity",
-      "sub": "The AI picks the right details",
-      "where": "fitness",
-      "text": "In Extra activities, tap ✨ Describe it and type what you did in your own words: \"yoga 30 min\", \"12 suryanamaskar\", \"badminton 1 hr\", \"curls 3×12 with 10 kg\". The AI works out what kind of activity it is, fills in what you said and asks only for what's missing, with ready answers to tap. Weight is asked only for gym exercises. The app then works out the calories from your weight and the time, the same way as walks. It's part of Pro, free during early access. Adding an activity yourself now also lets you log by time, count, sets or hold."
-    },
-    {
-      "icon": "wifi_off",
-      "title": "Clear when you're offline",
-      "sub": "No connection · Back online",
-      "text": "A bar at the bottom now says No connection while your phone has no internet, and Back online when it returns. When an AI feature (like working out a meal's calories) can't run because there's no internet, it says so plainly instead of showing an error."
-    },
-    {
-      "icon": "snooze",
-      "title": "Change a nap",
-      "sub": "Each nap listed in Sleep",
-      "where": "home",
-      "text": "The Sleep page now lists each nap you added for the day. Tap one to change its times or delete it."
-    },
-    {
-      "icon": "schedule",
-      "title": "End time in one tap",
-      "sub": "+ 30 mins and + 1 hr",
-      "where": "home",
-      "text": "When you add a nap, Woke up now has + 30 mins and + 1 hr buttons that fill it in from when you fell asleep. Adding a walk with From and To times has the same buttons."
-    }
-  ],
+  "unreleased": [],
   "releases": [
+    {
+      "version": "1.112",
+      "date": "2026-12-10",
+      "items": [
+        {
+          "icon": "search",
+          "title": "Search the app",
+          "sub": "Say it your way",
+          "where": "settings",
+          "text": "On the Settings tab, the round button next to the dock is now Search. Type what you're after in your own words, like \"too many notifications\", \"change my calorie target\" or \"paani yaad\", and it finds the right setting or page by meaning, offline, even with a typo. Tap a result to go straight there, with the setting lit up. If nothing fits, Ask the AI where it is (Pro)."
+        },
+        {
+          "icon": "swipe_left",
+          "title": "Predictive back",
+          "sub": "See where back goes before you let go",
+          "text": "On Android 14 and newer, as you swipe back the open page shrinks or the sheet slides away, so you can see it's going back; let go early and it springs back. On Home with nothing open, Android shows a preview of your home screen. Back on Home now leaves the app straight away (no more pressing twice)."
+        },
+        {
+          "icon": "monitor_weight",
+          "title": "Weight chart with one weigh-in",
+          "sub": "No more empty chart",
+          "where": "progress",
+          "text": "The Weight chart in Progress no longer says No data yet when there's only one weigh-in in the period: it shows that weigh-in, and your last weigh-in from before the period starts the line."
+        },
+        {
+          "icon": "wand_stars",
+          "title": "Describe an activity",
+          "sub": "The AI picks the right details",
+          "where": "fitness",
+          "text": "In Extra activities, tap ✨ Describe it and type what you did in your own words: \"yoga 30 min\", \"12 suryanamaskar\", \"badminton 1 hr\", \"curls 3×12 with 10 kg\". The AI works out what kind of activity it is, fills in what you said and asks only for what's missing, with ready answers to tap. Weight is asked only for gym exercises. The app then works out the calories from your weight and the time, the same way as walks. It's part of Pro, free during early access. Adding an activity yourself now also lets you log by time, count, sets or hold."
+        },
+        {
+          "icon": "wifi_off",
+          "title": "Clear when you're offline",
+          "sub": "No connection · Back online",
+          "text": "A bar at the bottom now says No connection while your phone has no internet, and Back online when it returns. When an AI feature (like working out a meal's calories) can't run because there's no internet, it says so plainly instead of showing an error."
+        },
+        {
+          "icon": "snooze",
+          "title": "Change a nap",
+          "sub": "Each nap listed in Sleep",
+          "where": "home",
+          "text": "The Sleep page now lists each nap you added for the day. Tap one to change its times or delete it."
+        },
+        {
+          "icon": "schedule",
+          "title": "End time in one tap",
+          "sub": "+ 30 mins and + 1 hr",
+          "where": "home",
+          "text": "When you add a nap, Woke up now has + 30 mins and + 1 hr buttons that fill it in from when you fell asleep. Adding a walk with From and To times has the same buttons."
+        }
+      ]
+    },
     {
       "version": "1.108",
       "date": "2026-12-10",
