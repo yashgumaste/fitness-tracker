@@ -6,6 +6,13 @@
       "sub": "Each nap listed in Sleep",
       "where": "home",
       "text": "The Sleep page now lists each nap you added for the day. Tap one to change its times or delete it."
+    },
+    {
+      "icon": "schedule",
+      "title": "End time in one tap",
+      "sub": "+ 30 mins and + 1 hr",
+      "where": "fitness",
+      "text": "When you add a walk with From and To times, the To time now has + 30 mins and + 1 hr buttons that fill it in from the From time."
     }
   ],
   "releases": [

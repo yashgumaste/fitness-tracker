@@ -7781,6 +7781,8 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
         </>:<div style={{display:'flex',flexDirection:'column',gap:8,marginTop:10}}>
           <PickTime label="From" value={d.from} onChange={v=>set({from:v})}/>
           <PickTime label="To" value={d.to} onChange={v=>set({to:v})}/>
+          {d.from&&<div className="x-chips" data-to-quick="">{[[30,'+ 30 mins'],[60,'+ 1 hr']].map(([n,l])=>{const v=m2hm(hm2m(d.from)+n);
+            return <button key={n} className={`x-chip${d.to===v?' on':''}`} onClick={()=>set({to:v})}>{l} · {fmt12(v)}</button>;})}</div>}
         </div>}
         <div className="x-eyebrow" style={{margin:'16px 2px 8px'}}>Steps & distance</div>
         <div className="x-grid2">
