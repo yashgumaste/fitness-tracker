@@ -1,14 +1,19 @@
 {
-  "unreleased": [
-    {
-      "icon": "swipe_left",
-      "title": "See where back goes",
-      "sub": "The screen you’re going back to shows as you swipe",
-      "text": "Start a back swipe and the page you’re on shrinks away to show the screen you’re going back to underneath, like Home under Steps or Settings under one of its pages. Let go early and you stay where you are. Swipe all the way and you’re there, with no second animation. While the swipe is on, that screen shows as it was when you left it, then updates the moment you let go.",
-      "where": "home"
-    }
-  ],
+  "unreleased": [],
   "releases": [
+    {
+      "version": "1.114",
+      "date": "2026-12-11",
+      "items": [
+        {
+          "icon": "swipe_left",
+          "title": "See where back goes",
+          "sub": "The screen you’re going back to shows as you swipe",
+          "text": "Start a back swipe and the page you’re on shrinks away to show the screen you’re going back to underneath, like Home under Steps or Settings under one of its pages. Let go early and you stay where you are. Swipe all the way and you’re there, with no second animation. While the swipe is on, that screen shows as it was when you left it, then updates the moment you let go.",
+          "where": "home"
+        }
+      ]
+    },
     {
       "version": "1.112",
       "date": "2026-12-10",
