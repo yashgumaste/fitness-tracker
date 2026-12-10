@@ -11,8 +11,8 @@
       "icon": "schedule",
       "title": "End time in one tap",
       "sub": "+ 30 mins and + 1 hr",
-      "where": "fitness",
-      "text": "When you add a walk with From and To times, the To time now has + 30 mins and + 1 hr buttons that fill it in from the From time."
+      "where": "home",
+      "text": "When you add a nap, Woke up now has + 30 mins and + 1 hr buttons that fill it in from when you fell asleep. Adding a walk with From and To times has the same buttons."
     }
   ],
   "releases": [

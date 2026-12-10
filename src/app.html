@@ -7968,7 +7968,11 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
           {row('from','Fell asleep','💤')}
           {d.open==='from'&&<TimePicker kind="nap" value={d.from} onChange={v=>set({from:v,to:date===TODAY&&hm2m(v)+Math.max(5,m)>hm2m(hmOf(Date.now()))?hmOf(Date.now()):m2hm((hm2m(v)+Math.max(5,m))%1440)})} max={date===TODAY?hmOf(Date.now()):undefined} quick={[['1 PM','13:00'],['1:30 PM','13:30'],['2 PM','14:00'],['2:30 PM','14:30'],['3 PM','15:00']]}/>}
           {row('to','Woke up','☀️')}
-          {d.open==='to'&&<TimePicker kind="nap" value={d.to} onChange={v=>set({to:v})} max={date===TODAY?hmOf(Date.now()):undefined} quick={[['1:30 PM','13:30'],['2 PM','14:00'],['2:30 PM','14:30'],['3 PM','15:00'],['3:30 PM','15:30']]}/>}
+          {/* woke up = fell asleep + half an hour or an hour, in one tap (not past now, for today) */}
+          {(()=>{const q=[[30,'+ 30 mins'],[60,'+ 1 hr']].map(([n,l])=>[l,m2hm((hm2m(d.from)+n)%1440),n])
+              .filter(([,v,n])=>!(date===TODAY&&hm2m(d.from)+n>hm2m(hmOf(Date.now()))));
+            return q.length>0&&<div className="x-chips" data-nap-to-quick="">{q.map(([l,v])=><button key={l} className={`x-chip${d.to===v?' on':''}`} onClick={()=>set({to:v,open:null})}>{l} · {fmt12(v)}</button>)}</div>;})()}
+          {d.open==='to'&&<TimePicker kind="nap" value={d.to} onChange={v=>set({to:v})} max={date===TODAY?hmOf(Date.now()):undefined}/>}
         </div>
         {others.length>0&&<div className="x-sub" style={{marginTop:12}}>Also that day: {others.map(n=>`${fmt12(n.from)} → ${fmt12(n.to)}`).join(', ')}</div>}
       </>;
