@@ -1,6 +1,6 @@
 # Fitness Tracker: privacy policy
 
-_Last updated: 9 December 2026_
+_Last updated: 10 December 2026_
 
 Fitness Tracker is a food, walking, workout, sleep, water and health tracker for Android, made by Yash Gumaste in India. This policy explains what the app keeps, where it goes, and how you remove it.
 
@@ -39,6 +39,7 @@ The AI reads meals and coaches you. It runs on the AI you choose in Settings →
 
 Everything is sent over encrypted connections.
 - **Reading a meal:** the text you type for that meal is sent. If you allowed health data for the coach (below), a short list of your health conditions and your doctor's food advice is sent with it.
+- **Describing an activity:** only the text you type ("yoga 30 min") is sent. Your weight isn't: the app works out the calories itself on your phone.
 - **The coach, meal suggestions and prescription reading** send more, so the app asks for your permission first ("Health data for the coach"). With your permission, a summary of your days is sent: meals, steps, floors and walks (including steps and floors from Health Connect), workouts, sleep, water, weight, how you feel, BP and sugar readings, your conditions and doctor's advice, and the prescriptions or reports you choose to have read. You can turn this off any time in Settings → AI.
 - The AI service uses what's sent to answer you. On **Google's free Gemini tier**, Google may use what's sent to improve its products; with a paid Gemini key, or with Claude (your key or the app's), it isn't used that way (see Google's and Anthropic's own policies).
 - AI answers can be wrong. They aren't medical advice.

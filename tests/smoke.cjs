@@ -38,6 +38,7 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     localStorage.setItem('lm-weight-v1',JSON.stringify({'2026-11-06':79.1,'2026-11-09':78.8}));
     localStorage.setItem('kv:anthropic_key','sk-ant-test');
     window.__lmNoCheer=true;   // the step-goal trophy would cover the page; its own step turns it on
+    window.__lmNetStub=true;   // online, without a real look at the internet (one step turns it off)
     // fake AI: answers in Claude's or Gemini's format depending on where the app sends it
     let gem=false,appA=null;
     const reply=t=>({ok:true,status:200,clone(){return this;},text:async()=>'',json:async()=>gem
@@ -64,6 +65,9 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
       if(window.__busyModel&&String(u).includes('/models/'+window.__busyModel+':'))return{ok:false,status:503,
         text:async()=>JSON.stringify({error:{message:'This model is currently experiencing high demand.'}}),json:async()=>({}),clone(){return this;}};
       if(/Split each meal/.test(body))return reply('[]');
+      if(/You log exercise for a fitness app/.test(body))return reply(JSON.stringify({activities:[
+        {name:'Yoga',emoji:'🧘',kind:'time',minutes:null,effort:null,met:{easy:2.5,moderate:3,hard:4},ask:[{field:'minutes',question:'How long?',options:['15 min','30 min','45 min','1 hr']}]},
+        {name:'Suryanamaskar',emoji:'🌞',kind:'count',count:12,countUnit:'rounds',minPerUnit:1,met:{easy:3.5,moderate:4.5,hard:6},ask:[]}]}));
       if(/Read this medical document/.test(body))return reply(JSON.stringify({kind:'prescription',doctor:'Dr. A. Sharma',date:'2026-11-28',conditions:['Type 2 diabetes','Hypertension'],condition_ids:['diabetes','bp'],
         medicines:[{name:'Metformin',dose:'500 mg',when:'after breakfast and dinner'}],tests:[],advice:{diet:'No sugar, less salt',exercise:'Walk 30 min daily'},foods_more:['salad before meals'],foods_avoid:['sugar','sweets'],fluid_limit_ml:null,summary:'For diabetes and BP.',unclear:null}));
       if(/Rest of today plan/.test(body)){window.__rodCalls=(window.__rodCalls||0)+1;if(window.__rodDown)return reply('not json');return reply(JSON.stringify({headline:'Protein-first dinner, light and early',
@@ -516,6 +520,31 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     const k1=await wk();if(!(k1===k0+2))throw new Error(`two quick taps on + should add 2: ${k0} → ${k1}`);
     await close();
   });
+  await step('Describe an activity: the AI picks the kind, asks what is missing; offline says so',async()=>{
+    await tab(2);await W(600);
+    if(!(await p.$('[data-act-ai]'))){await p.evaluate(()=>{const b=[...document.querySelectorAll('.x-seg button')].find(x=>x.innerText.trim()==='Today');b&&b.click();});await W(600);}
+    if(!(await p.$('[data-act-ai]')))throw new Error('no "Describe it" button');
+    await p.click('[data-act-ai]');await W(400);await p.fill('[data-act-ai-text]','yoga and 12 suryanamaskar');
+    await click('.x-sheet .x-btn','Work it out');await W(900);
+    if(!(await has('How long?')))throw new Error('the missing time should be asked');
+    if(await p.evaluate(()=>/kg/.test(document.querySelector('[data-act-ai-res="1"]').innerText)))throw new Error('no weight for suryanamaskar');
+    await p.evaluate(()=>[...document.querySelectorAll('[data-act-ai-res="0"] .x-chip')].find(x=>x.innerText==='30 min').click());await W(300);
+    await click('.x-sheet button','Save');await W(700);
+    const rows=await p.evaluate(()=>[...document.querySelectorAll('.x-item')].map(x=>x.innerText).filter(t=>/Yoga|Suryanamaskar/.test(t)).join(' | '));
+    if(!/30 min/.test(rows)||!/12 rounds/.test(rows)||!/kcal/.test(rows))throw new Error('the activities should be saved with their details and calories: '+rows);
+    // the kind is remembered: a new "yoga" logs by time
+    const kinds=await p.evaluate(()=>JSON.parse(localStorage.getItem('lm-prefs-v1')||'{}').actKinds||{});
+    if(!kinds.yoga||kinds.yoga.kind!=='time')throw new Error('the kind should be remembered: '+JSON.stringify(kinds));
+    // no internet: a plain message and the bar at the bottom
+    await p.evaluate(()=>{window.__lmNetStub=false;});
+    await p.click('[data-act-ai]');await W(400);await p.fill('[data-act-ai-text]','badminton 1 hr');await click('.x-sheet .x-btn','Work it out');await W(600);
+    if(!(await has('No internet connection')))throw new Error('no internet should say so');
+    if(!(await p.$('[data-net="off"]')))throw new Error('the No connection bar should show');
+    await p.evaluate(()=>{window.__lmNetStub=true;window.dispatchEvent(new Event('online'));});await W(400);
+    if(!(await p.$('[data-net="back"]')))throw new Error('Back online should show');
+    await p.keyboard.press('Escape').catch(()=>{});await p.evaluate(()=>document.querySelector('.x-sheet [aria-label="Close"]')?.click());await W(3200);
+    if(await p.$('.net-bar'))throw new Error('the bar should go a few seconds after coming back');
+    await tab(0);});
   await step('Phone counts steps: turned on in Settings, the higher of the phone and Health Connect for each 10 minutes',async()=>{
     const today=await p.evaluate(()=>new Date().toLocaleDateString('en-CA'));
     await p.evaluate(()=>{const N=window.LMNative;window.__keepPS=N.phoneSteps;window.__keepNat2=N.isNative;N.isNative=true;

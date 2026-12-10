@@ -1,6 +1,19 @@
 {
   "unreleased": [
     {
+      "icon": "wand_stars",
+      "title": "Describe an activity",
+      "sub": "The AI picks the right details",
+      "where": "fitness",
+      "text": "In Extra activities, tap ✨ Describe it and type what you did in your own words: \"yoga 30 min\", \"12 suryanamaskar\", \"badminton 1 hr\", \"curls 3×12 with 10 kg\". The AI works out what kind of activity it is, fills in what you said and asks only for what's missing, with ready answers to tap. Weight is asked only for gym exercises. The app then works out the calories from your weight and the time, the same way as walks. It's part of Pro, free during early access. Adding an activity yourself now also lets you log by time, count, sets or hold."
+    },
+    {
+      "icon": "wifi_off",
+      "title": "Clear when you're offline",
+      "sub": "No connection · Back online",
+      "text": "A bar at the bottom now says No connection while your phone has no internet, and Back online when it returns. When an AI feature (like working out a meal's calories) can't run because there's no internet, it says so plainly instead of showing an error."
+    },
+    {
       "icon": "snooze",
       "title": "Change a nap",
       "sub": "Each nap listed in Sleep",

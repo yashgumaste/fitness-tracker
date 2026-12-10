@@ -167,6 +167,29 @@
     return text;
   }
 
+  /* ── Is the phone online? navigator.onLine says when it's plainly off (no data, no Wi-Fi); a quick look at a tiny
+     Google page also catches "connected but no internet". Any AI error is checked against this first, so a dropped
+     connection says so instead of some other error. ── */
+  const OFFLINE_MSG='No internet connection. Check your mobile data or Wi-Fi, then try again.';
+  async function online(){
+    if(typeof navigator!=='undefined'&&navigator.onLine===false)return false;
+    if(window.__lmNetStub!=null)return !!window.__lmNetStub;
+    try{const c=new AbortController(),t=setTimeout(()=>c.abort(),4000);
+      await fetch('https://www.gstatic.com/generate_204',{mode:'no-cors',cache:'no-store',signal:c.signal});clearTimeout(t);return true;}
+    catch(_){return false;}
+  }
+  async function askChecked(prompt,maxTokens,kind,json,opts={}){
+    if(typeof navigator!=='undefined'&&navigator.onLine===false||window.__lmNetStub===false){try{window.__lmNetDown&&window.__lmNetDown();}catch(_){}throw lmErr(OFFLINE_MSG,'offline');}
+    try{return await ask(prompt,maxTokens,kind,json,opts);}
+    catch(e){
+      // the AI's own answers (allowance, Pro…) stand as they are; anything else may really be a dropped connection
+      if(e&&e.lm&&e.code&&e.code!=='offline')throw e;
+      if(!(await online())){try{window.__lmNetDown&&window.__lmNetDown();}catch(_){}throw lmErr(OFFLINE_MSG,'offline');}
+      if(e&&e.code==='offline')throw lmErr('Couldn’t reach the AI just now — try again in a moment','unreachable');
+      throw e;
+    }
+  }
+
   // opts.search: allow a web search first (finding a race's details); opts.files: [{mime, data (base64)}], photos or
   // PDFs for the AI to read (a prescription, a lab report)
   async function ask(prompt,maxTokens,kind,json,opts={}){
@@ -603,7 +626,7 @@
   window.LMNative={hc,phoneSteps,widgets,printer,provider,setProvider:p=>{try{localStorage.setItem('lm-ai-provider',p);}catch(_){}},hasFreeKey,
     appAI:{on:IS_PLAY,status:appStatus,allowance},
     setGeminiKey:async k=>{gemKeyCache=k||null;await kv.set('gemini_key',k||null);},hasGeminiKey:async()=>!!(await kv.get('gemini_key')),
-isNative,kv,ask,usage,MODELS,setKey:async k=>{keyCache=k||null;await kv.set('anthropic_key',k||null);},hasKey:async()=>!!(await apiKey()),
+isNative,kv,ask:askChecked,online,usage,MODELS,setKey:async k=>{keyCache=k||null;await kv.set('anthropic_key',k||null);},hasKey:async()=>!!(await apiKey()),
     walk,drive,planLogs,testLog,clearLog,planWater,reminderExtras,testNotification,takeLoggedWater,planMove,testMove,shareBackup,openUrl,bars,setIcon,iconFor,logo:LOGO,checkUpdate,openStore,downloadUpdate,updateStatus,installUpdate,installSource,rawBase:RAW,version:'__APP_VERSION__',
     tick,cheer,shareApp,eraseAll,appLink:APP_LINK,store:'__STORE__',releasesUrl:'https://github.com/'+REPO+'/releases/latest'};
 })();

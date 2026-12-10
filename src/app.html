@@ -838,6 +838,12 @@ button.x-item:active{border-radius:14px}
 .rec-dot{width:10px;height:10px;border-radius:5px;background:currentColor;animation:lm-blink 1.2s ease-in-out infinite}
 .rec-dot.paused{animation:none;opacity:.6}
 @keyframes lm-blink{0%,100%{opacity:1}50%{opacity:.25}}
+.net-bar{position:fixed;left:0;right:0;bottom:0;z-index:125;text-align:center;font-size:13.5px;font-weight:650;
+  padding:5px 12px calc(5px + env(safe-area-inset-bottom,0px));animation:netIn .25s ease-out;}
+.net-bar.off{background:var(--s4);color:var(--fg);}
+.net-bar.back{background:var(--mint-c);color:var(--on-mint-c);}
+@keyframes netIn{from{transform:translateY(100%)}to{transform:none}}
+body.lm-net .dock{bottom:calc(14px + 28px + env(safe-area-inset-bottom,0px));}
 .dock{position:fixed;left:0;right:0;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:120;pointer-events:none;height:64px;
   display:flex;justify-content:center;align-items:center;gap:10px;}
 .dock>*{pointer-events:auto;}
@@ -3317,7 +3323,8 @@ function App(){
         return `${ex.name} — ${exL.sets||ex.sets} sets × ${exL.reps||ex.reps} ${ex.unit}${exL.weight?` @ ${exL.weight}${exL.weightUnit||'kg'}`:''}${isDone?' ✓':' (not done)'}`;
       }).join('\n')||'No exercises planned';
       const customStr=customActs?.length>0
-        ?customActs.map(a=>`${a.name||'Unnamed'}: ${a.sets.map((s,i)=>`Set${i+1} ${s.reps}reps${s.weight?` @${s.weight}${s.wUnit}`:'(BW)'}`).join(', ')}`).join('\n')
+        ?customActs.map(a=>{const k=actKind(a,prefs.actKinds);return k==='time'||k==='count'?`${a.name||'Unnamed'}: ${actSummary(a,prefs.actKinds)||'not filled in'}`
+          :`${a.name||'Unnamed'}: ${(a.sets||[]).map((s,i)=>`Set${i+1} ${s.reps}${k==='hold'?' sets':'reps'}${s.weight?(k==='hold'?` × ${s.weight}sec`:` @${s.weight}${s.wUnit}`):'(BW)'}`).join(', ')}`;}).join('\n')
         :'None';
       const hasWorkout=!!(sug?.exercises?.length||customActs.length);
 
@@ -3615,6 +3622,20 @@ Reply ONLY with valid JSON (no markdown):
   const bmiH=bodySaved&&+bodyMeasure.heightCm?+bodyMeasure.heightCm:0;   // BMI needs your height
   const latestWeight=(()=>{const e=Object.entries(weightLog).filter(([,v])=>v).sort((a,b)=>a[0].localeCompare(b[0]));return e.length?{date:e[e.length-1][0],w:parseFloat(e[e.length-1][1])}:null;})();
   const bmiNow=bmiH?bmiOf(latestWeight?.w||+bodyMeasure.weightKg,bmiH):null;
+  const kgNow=latestWeight?.w||+bodyMeasure.weightKg||75;
+  /* Internet: a bar at the bottom says "No connection" while the phone is offline (or an AI request found no internet),
+     and "Back online" for a few seconds when it's back. */
+  const [net,setNet]=useState(typeof navigator!=='undefined'&&navigator.onLine===false?'off':'on');
+  useEffect(()=>{let t;
+    const off=()=>{clearTimeout(t);setNet('off');};
+    const on=()=>{clearTimeout(t);setNet(n=>n==='off'?'back':n);t=setTimeout(()=>setNet(n=>n==='back'?'on':n),3000);};
+    window.addEventListener('offline',off);window.addEventListener('online',on);window.__lmNetDown=off;window.__lmNetUp=on;
+    return()=>{clearTimeout(t);window.removeEventListener('offline',off);window.removeEventListener('online',on);};},[]);
+  useEffect(()=>{document.body.classList.toggle('lm-net',net!=='on');if(net!=='off')return;
+    // offline found by an AI request while Android still says connected: look again every few seconds
+    const iv=setInterval(async()=>{if(document.hidden)return;const N=window.LMNative;
+      if(navigator.onLine&&N&&N.online&&await N.online())window.__lmNetUp&&window.__lmNetUp();},8000);
+    return()=>clearInterval(iv);},[net]);   // for calories shown before a day's own weight is known
   // what the coach is told about the race: the facts, and what each phase calls for
   const RACE_GUIDE={
     build:'Build steadily: consistent daily walks, one longer walk a week (no jumps of more than ~10% a week), keep strength work.',
@@ -4400,8 +4421,9 @@ Reply with ONLY this JSON:
     (sug?.exercises||[]).forEach(ex=>{if(isWalkCardio(ex))return;const l=dl[ex.id]||{};
       if(ex.unit==='min'){if(l.done)cardioMin+=+(l.reps||ex.reps)||0;return;}
       if(l.setLog&&l.setLog.length)sets+=l.setLog.length;else if(l.done)sets+=+(l.sets||ex.sets)||3;});
-    (dl._custom||[]).forEach(a=>{sets+=(a.sets||[]).length;});
-    return Math.round((sets*1.5/60*(4-1)+cardioMin/60*(6-1))*kg);
+    // extra activities: each by its own kind (time, rounds, sets, holds)
+    const extra=(dl._custom||[]).reduce((t,a)=>t+actKcal(a,kg,prefs.actKinds),0);
+    return Math.round((sets*1.5/60*(4-1)+cardioMin/60*(6-1))*kg)+extra;
   }
   /* Floors climbed on a day: typed in (always wins), else the most of Health Connect's count (a phone with a pressure
      sensor, a watch, Samsung Health…) and the climb of walks recorded here (3 m of climbing = a floor). Walk floors are
@@ -4429,7 +4451,8 @@ Reply with ONLY this JSON:
   function macrosOf(day){return (dietGrouped[day]||[]).reduce((a,e)=>{const m=entryMacros(e);return{cal:a.cal+m.cal,pro:a.pro+m.pro,carbs:a.carbs+m.carbs,fat:a.fat+m.fat};},{cal:0,pro:0,carbs:0,fat:0});}
   function daySug(day){
     const base=getDayInfo(day);
-    const ad=day===TODAY&&base?getDietAdaptedWorkout(base.type,macrosOf(day),fitLogs,day):null;
+    // the race plan (taper, rest the day before, race day, recovery) isn't swapped for a food-adapted day
+    const ad=day===TODAY&&base&&!base.race?getDietAdaptedWorkout(base.type,macrosOf(day),fitLogs,day):null;
     const info=ad||base;
     const sug=info?getWorkout(info.type,getWeekNum(day),day,!hasCompletedBefore(day)):null;
     return {info,sug,adapted:!!ad?.adapted,reason:ad?.reason||null};
@@ -4454,7 +4477,7 @@ Reply with ONLY this JSON:
           if(sl.length)return `${ex.name} ${sl.map(x=>`${x.reps}${x.weight?`×${x.weight}${x.wUnit||'kg'}`:''}`).join(', ')}${l.done?'':' (unfinished)'}`;
           if(!l.done)return null;
           return `${ex.name} ${l.sets||ex.sets}×${l.reps||ex.reps}${ex.unit&&ex.unit!=='reps'?' '+ex.unit:''}${l.weight?` @ ${l.weight}${l.weightUnit||'kg'}`:''}`;}).filter(Boolean);
-        const cus=(fl._custom||[]).map(a=>`${a.name||'Extra'} ${(a.sets||[]).map(x=>`${x.reps}${x.weight?`×${x.weight}${x.wUnit||'kg'}`:''}`).join(', ')}`);
+        const cus=(fl._custom||[]).map(a=>`${a.name||'Extra'} ${actSummary(a,prefs.actKinds)}`.trim());
         const kcal=(sug?.exercises||[]).reduce((a,ex)=>{const l=fl[ex.id]||{};return a+(l.done?calcCal(ex.id,l.sets||ex.sets,l.reps||ex.reps).kcal:0);},0);
         out.push(`${t} · Workout, ${info?.label||'session'} (${fl._dayComplete?'complete':'in progress'}): ${[...exs,...cus].join('; ')||'nothing ticked yet'}${kcal?`, ~${kcal} kcal`:''}${fl._note?`. Note: "${fl._note}"`:''}`);}
       else if(it.kind==='water')out.push(`${t} · Water ${fmtL(it.ml)}${it.n>1?` (${it.n} drinks)`:''}, ${fmtL(it.run)} so far`);
@@ -6497,13 +6520,15 @@ Reply with ONLY this JSON:
         <div className="x-sec"><h2 className="x-h2">Extra activities</h2></div>
         {hint&&<div className={`x-card ${hint[0]}`} style={{borderRadius:20,padding:'12px 14px',fontSize:13.5,fontWeight:650}}>{hint[1]}</div>}
         {sugs.length>0&&<div className="x-chips">{sugs.map((s,i)=><button key={i} className="x-chip" onClick={()=>{newActivity(s.name,s.sets.map(x=>({...x})));showToast(`${s.emoji} ${s.name} added`,'var(--ok)');}}>{s.emoji} {s.name}</button>)}</div>}
-        {customs.length>0&&<div className="x-list">{customs.map(a=>{const u=detectUnit(a.name);
-          const sum=a.sets.map(s=>[s.reps&&(s.reps+(u==='min'?' min':u==='sec'?' sets':'')),s.weight&&(s.weight+' '+(u==='sec'?'sec':(s.wUnit||'kg')))].filter(Boolean).join(' × ')).filter(Boolean).join(' · ');
+        {customs.length>0&&<div className="x-list">{customs.map(a=>{const sum=actSummary(a,prefs.actKinds),kc=actKcal(a,kgNow,prefs.actKinds);
           return(<button key={a.id} className="x-item" onClick={()=>openSheet('activity',{date,actId:a.id})}>
-            <Shape kind="cookie4" size={40} fill="var(--pri-c)" color="var(--pri)" font={18}>💪</Shape>
-            <span style={{flex:1,minWidth:0}}><span className="t" style={{display:'block'}}>{a.name||'Unnamed activity'}</span><span className="s">{sum||'No sets logged yet'}</span></span>
+            <Shape kind="cookie4" size={40} fill="var(--pri-c)" color="var(--pri)" font={18}>{a.emoji||'💪'}</Shape>
+            <span style={{flex:1,minWidth:0}}><span className="t" style={{display:'block'}}>{a.name||'Unnamed activity'}</span><span className="s">{sum?sum+(kc>0?` · ${kc} kcal`:''):'Nothing logged yet'}</span></span>
             <Ico d={ICON.right} size={22} style={{color:'var(--fg3)'}}/></button>);})}</div>}
-        <button className="x-btn outline wide" onClick={()=>{const id=newActivity('',[{reps:'',weight:'',wUnit:'kg'}]);openSheet('activity',{date,actId:id});}}>+ Add an activity</button>
+        <div style={{display:'flex',gap:8}}>
+          <button className="x-btn outline" style={{flex:1}} onClick={()=>{const id=newActivity('',[{reps:'',weight:'',wUnit:'kg'}]);openSheet('activity',{date,actId:id});}}>+ Add an activity</button>
+          <button className="x-btn tonal" data-act-ai="" style={{flex:1}} onClick={()=>openSheet('actAI',{date},{text:'',busy:false,res:null,err:''})}>✨ Describe it</button>
+        </div>
 
         {renderCoach(date)}
 
@@ -8143,14 +8168,101 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
       </>;
       foot=<><button className="x-btn outline" onClick={close}>Close</button><button className={`x-btn${l.done?' tonal':''}`} onClick={()=>toggleEx(ex.id)}>{l.done?'✓ Done':'Mark done'}</button></>;
     }
+    else if(s.type==='actAI'){
+      // ✨ Describe an activity: the AI reads it, picks the kind, fills in what was said and asks for what's missing
+      const date=s.date,res=d.res,known=prefs.actKinds;
+      title='Describe an activity';sub='The AI picks the right details and works out calories';
+      lead=<Shape kind="cookie4" size={52} fill="var(--pri-c)" color="var(--pri)" font={24}>✨</Shape>;
+      const norm=x=>{const kind=['time','count','sets','hold'].includes(x&&x.kind)?x.kind:'time';
+        const cl=v=>{v=+v;return v>1&&v<20?+v.toFixed(1):null;},m=x&&x.met&&typeof x.met==='object'?x.met:null;
+        const mets=m&&cl(m.moderate)?{easy:cl(m.easy)||cl(m.moderate),moderate:cl(m.moderate),hard:cl(m.hard)||cl(m.moderate)}:null;
+        const rows=Array.isArray(x.sets)?x.sets.slice(0,12).map(r=>({reps:+r.reps>0?String(Math.round(r.reps)):'',weight:+r.weightKg>0?String(+r.weightKg):'',sec:+r.holdSec>0?String(Math.round(r.holdSec)):''})):[];
+        return{name:String(x.name||'Activity').slice(0,40),emoji:/\p{Extended_Pictographic}/u.test(x.emoji||'')?String(x.emoji).slice(0,4):'💪',kind,
+          min:+x.minutes>0?String(Math.round(x.minutes)):'',effort:['easy','moderate','hard'].includes(x.effort)?x.effort:'moderate',
+          count:+x.count>0?String(Math.round(x.count)):'',countUnit:String(x.countUnit||'rounds').slice(0,16),minPer:+x.minPerUnit>0?Math.min(10,+x.minPerUnit):null,rows,mets,
+          ask:(Array.isArray(x.ask)?x.ask:[]).slice(0,4).map(q=>({field:String(q.field||''),question:String(q.question||'').slice(0,90),options:(Array.isArray(q.options)?q.options:[]).slice(0,6).map(o=>String(o).slice(0,24))}))};};
+      const go=async()=>{const t=(d.text||'').trim();if(!t)return;set({busy:true,err:'',res:null});
+        try{const j=JSON.parse(await callAI(buildActPrompt(t),900,'fast',true));const list=(Array.isArray(j)?j:j.activities||[]).slice(0,6).map(norm);
+          if(!list.length)throw new Error('Couldn’t find an activity in that — try saying what you did and for how long');
+          set({busy:false,res:list});}
+        catch(e){set({busy:false,err:(e&&e.message)||'Couldn’t work it out — try again'});}};
+      const put=(i,ch)=>set({res:res.map((x,j)=>j===i?{...x,...ch}:x)});
+      // an answer to one of the AI's questions
+      const answer=(i,q,opt)=>{const x=res[i],f=q.field,o=String(opt),n=/no weight|body ?weight|none|without/i.test(o)?'':String(durMinutes(o)??'');
+        const rows=x.rows.length?x.rows:[{reps:'',weight:'',sec:''}],ch={done:{...(x.done||{}),[f]:true}};
+        if(f==='minutes')ch.min=n;
+        else if(f==='effort')ch.effort=/easy|light|slow|gentle/i.test(o)?'easy':/hard|fast|intense|vigorous/i.test(o)?'hard':'moderate';
+        else if(f==='count')ch.count=n;
+        else if(f==='sets'){const k=Math.max(1,Math.min(12,+n||1));ch.rows=Array.from({length:k},(_,j)=>x.rows[j]||{...rows[0]});}
+        else if(f==='reps')ch.rows=rows.map(r=>({...r,reps:n}));
+        else if(f==='weightKg')ch.rows=rows.map(r=>({...r,weight:n}));
+        else if(f==='holdSec')ch.rows=rows.map(r=>({...r,sec:n}));
+        put(i,ch);};
+      const answered=(x,q)=>!!(x.done&&x.done[q.field]);
+      // as the app stores it
+      const toAct=x=>{const base={name:x.name,emoji:x.emoji,kind:x.kind,...(x.mets?{mets:x.mets}:{})};
+        if(x.kind==='time')return{...base,min:x.min,effort:x.effort,sets:[]};
+        if(x.kind==='count')return{...base,count:x.count,countUnit:x.countUnit,minPer:x.minPer||1,sets:[]};
+        if(x.kind==='hold')return{...base,sets:[{reps:String(x.rows.length||''),weight:(x.rows[0]||{}).sec||'',wUnit:'kg'}]};
+        return{...base,sets:(x.rows.length?x.rows:[{reps:'',weight:''}]).map(r=>({reps:r.reps,weight:r.weight,wUnit:'kg'}))};};
+      const missing=x=>x.kind==='time'?!x.min:x.kind==='count'?!x.count:x.kind==='hold'?!(x.rows.length&&x.rows[0].sec):!(x.rows.length&&x.rows.every(r=>r.reps));
+      const save=()=>{const list=res.map(toAct),id0=Date.now();
+        setFitLogs(p=>{const ex=p[date]?._custom||[];return{...p,[date]:{...(p[date]||{}),_custom:[...ex,...list.map((a,j)=>({...a,id:id0+j,done:false}))]}};});
+        setPrefs(p=>{const k={...(p.actKinds||{})};list.forEach(a=>{k[actKey(a.name)]={kind:a.kind,...(a.mets?{mets:a.mets}:{}),...(a.kind==='count'?{minPer:a.minPer,countUnit:a.countUnit}:{})};});return{...p,actKinds:k};});
+        showToast(list.length>1?`${list.length} activities added`:`${list[0].emoji} ${list[0].name} added`,'var(--ok)');close();};
+      const kindLab={time:'Time',count:'Count',sets:'Sets & reps',hold:'Sets & hold'};
+      body=<>
+        <label className="x-lab">What did you do?<textarea className="x-field" rows={2} autoFocus value={d.text} data-act-ai-text=""
+          placeholder="e.g. yoga 30 min, 12 suryanamaskar, badminton 1 hr, bicep curls 3×12 with 10 kg" onChange={e=>set({text:e.target.value})} style={{fontSize:16}}/></label>
+        {!res&&<button className="x-btn wide" style={{marginTop:12}} disabled={d.busy||!(d.text||'').trim()} onClick={go}>{d.busy?'Working it out…':'✨ Work it out'}</button>}
+        {d.err&&<div className="x-card" role="alert" style={{marginTop:12,background:'var(--err-c, var(--s2))',fontWeight:650}}>⚠ {d.err}</div>}
+        {res&&res.map((x,i)=>{const a=toAct(x),kc=actKcal(a,kgNow,known);
+          return(<div key={i} className="x-card" data-act-ai-res={i} style={{marginTop:12,display:'flex',flexDirection:'column',gap:10}}>
+            <div style={{display:'flex',gap:12,alignItems:'center'}}><Shape kind="cookie9" size={44} fill="var(--pri-c)" font={20}>{x.emoji}</Shape>
+              <span style={{flex:1,minWidth:0}}><b style={{fontSize:17,display:'block'}}>{x.name}</b>
+                <span className="x-sub">{kindLab[x.kind]}{actSummary(a,known)?' · '+actSummary(a,known):''}</span></span>
+              {kc>0&&!missing(x)&&<b className="x-num" style={{fontSize:20,whiteSpace:'nowrap'}}>{kc} kcal</b>}</div>
+            {x.ask.filter(q=>!answered(x,q)||q.field==='effort').map((q,k)=><div key={k}>
+              <div style={{fontWeight:750,marginBottom:6}}>{q.question}</div>
+              <div className="x-chips">{q.options.map(o=>{const on=q.field==='effort'?x.effort===(/easy|light|gentle|slow/i.test(o)?'easy':/hard|fast|intense|vigorous/i.test(o)?'hard':'moderate'):false;
+                return <button key={o} className={`x-chip${on?' on':''}`} onClick={()=>answer(i,q,o)}>{o}</button>;})}</div></div>)}
+            {missing(x)&&x.ask.every(q=>answered(x,q))&&<div className="x-sub">Fill in the rest after saving: tap it in the list.</div>}
+          </div>);})}
+        {res&&<button className="x-btn outline sm" style={{marginTop:10}} onClick={()=>set({res:null})}>Change what I typed</button>}
+      </>;
+      headAct=res?topBtn('Save',save):null;
+    }
     else if(s.type==='activity'){
       const date=s.date;const act=(fitLogs[date]?._custom||[]).find(a=>a.id===s.actId);
       if(!act)return null;
-      const u=detectUnit(act.name);const single=u==='min'||u==='%';const hold=u==='sec';
-      title=act.name||'New activity';sub=single?`Logged in ${u==='%'?'incline %':'minutes'}`:hold?'Sets and hold time':'Reps and weight';
-      lead=<Shape kind="cookie4" size={52} fill="var(--pri-c)" color="var(--pri)" font={24}>💪</Shape>;
+      const known=prefs.actKinds,kind=actKind(act,known);
+      const u=detectUnit(act.name);const single=kind==='single';const hold=kind==='hold';
+      const upd=(f,v)=>updateCustomActivity(act.id,f,v);
+      title=act.name||'New activity';
+      sub=kind==='time'?'Time and how hard':kind==='count'?`Count of ${act.countUnit||'rounds'}`:single?`Logged in ${u==='%'?'incline %':'minutes'}`:hold?'Sets and hold time':'Reps and weight';
+      lead=<Shape kind="cookie4" size={52} fill="var(--pri-c)" color="var(--pri)" font={24}>{act.emoji||'💪'}</Shape>;
+      const kc=actKcal(act,kgNow,known),num=v=>String(v).replace(',','.').replace(/[^0-9.]/g,'');
+      // what the app learned about this activity's name: the kind, and the AI's effort figures, for next time
+      const remember=()=>{const n=actKey(act.name);if(!n)return;const k=actKind(act,known);
+        setPrefs(p=>({...p,actKinds:{...(p.actKinds||{}),[n]:{...((p.actKinds||{})[n]||{}),kind:k,...(act.mets?{mets:act.mets}:{}),...(k==='count'?{minPer:actMinPer(act,known),countUnit:act.countUnit||'rounds'}:{})}}}));};
       body=<>
-        <label className="x-lab">Activity<input className="x-field" value={act.name} autoFocus={!act.name} placeholder="e.g. Treadmill walk, Pushups, Plank" onChange={e=>updateCustomActivity(act.id,'name',e.target.value)}/></label>
+        <label className="x-lab">Activity<input className="x-field" value={act.name} autoFocus={!act.name} placeholder="e.g. Yoga, Suryanamaskar, Pushups, Plank" onChange={e=>upd('name',e.target.value)}/></label>
+        <div className="x-eyebrow" style={{margin:'16px 2px 8px'}}>How it's logged</div>
+        <Seg items={[['time','Time'],['count','Count'],['sets','Sets'],['hold','Hold']]} value={single?'sets':kind} onChange={v=>upd('kind',v)}/>
+        {kind==='time'&&<div data-act-time="">
+          <div className="x-eyebrow" style={{margin:'16px 2px 8px'}}>How long</div>
+          <span style={{display:'flex',gap:6,alignItems:'center'}}><input type="text" inputMode="numeric" className="x-field" aria-label="Minutes" value={act.min||''} placeholder="30" onChange={e=>upd('min',num(e.target.value))} style={{maxWidth:140}}/><b>min</b></span>
+          <div className="x-chips" style={{marginTop:8}}>{[10,15,20,30,45,60,90].map(n=><button key={n} className={`x-chip${+act.min===n?' on':''}`} onClick={()=>upd('min',String(n))}>{fmtHM(n)}</button>)}</div>
+          <div className="x-eyebrow" style={{margin:'16px 2px 8px'}}>How hard</div>
+          <Seg items={[['easy','Easy'],['moderate','Moderate'],['hard','Hard']]} value={act.effort||'moderate'} onChange={v=>upd('effort',v)}/>
+        </div>}
+        {kind==='count'&&<div data-act-count="">
+          <div className="x-eyebrow" style={{margin:'16px 2px 8px'}}>How many</div>
+          <span style={{display:'flex',gap:6,alignItems:'center'}}><input type="text" inputMode="numeric" className="x-field" aria-label="How many" value={act.count||''} placeholder="12" onChange={e=>upd('count',num(e.target.value))} style={{maxWidth:140}}/><b>{act.countUnit||'rounds'}</b></span>
+          <div className="x-chips" style={{marginTop:8}}>{[5,10,12,20,30,50].map(n=><button key={n} className={`x-chip${+act.count===n?' on':''}`} onClick={()=>upd('count',String(n))}>{n}</button>)}</div>
+          <label className="x-lab" style={{marginTop:12}}>Minutes each (about)<input type="text" inputMode="decimal" className="x-field" value={act.minPer??actMinPer(act,known)} onChange={e=>upd('minPer',num(e.target.value))} style={{maxWidth:140}}/></label>
+        </div>}
+        {(kind==='sets'||hold||single)&&<>
         <div className="x-eyebrow" style={{margin:'16px 2px 8px'}}>Sets</div>
         <div className="x-sets">
           {act.sets.map((st,i)=>(
@@ -8169,8 +8281,11 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
         </div>
         <button className="x-btn outline sm" style={{marginTop:10}} onClick={()=>addCustomSet(act.id)}>+ Add set</button>
         {!single&&!hold&&<div className="x-sub" style={{marginTop:10}}>Leave weight empty for bodyweight.</div>}
+        </>}
+        {kc>0&&<div className="x-sub" data-act-kcal="" style={{marginTop:14,fontWeight:700}}>≈ {kc} kcal{(kind==='time'||kind==='count')?` · ${Math.round(actMinutes(act,known))} min at ${actMet(act,known).toFixed(1)} MET, for ${Math.round(kgNow)} kg`:''}</div>}
       </>;
-      headAct=topBtn('Save',()=>{if(!act.name.trim()&&!act.sets.some(x=>x.reps||x.weight))removeCustomActivity(act.id);close();});foot=delBtn('Delete',()=>{removeCustomActivity(act.id);close();});
+      const empty=!act.name.trim()&&!act.min&&!act.count&&!act.sets.some(x=>x.reps||x.weight);
+      headAct=topBtn('Save',()=>{if(empty)removeCustomActivity(act.id);else remember();close();});foot=delBtn('Delete',()=>{removeCustomActivity(act.id);close();});
     }
     else if(s.type==='body'){
       const num=v=>parseFloat(String(v).replace(',','.'));
@@ -9000,6 +9115,7 @@ Only facts you actually found; use null when unsure; never guess times, cutoffs 
   return(
     <div style={{minHeight:'100dvh',background:'var(--bg)',color:'var(--text-primary)',display:'flex',flexDirection:'column',position:'relative'}}>
       {cheerShow&&<Celebrate c={cheerShow} onClose={()=>setCheerShow(null)}/>}
+      {net!=='on'&&<div className={`net-bar ${net}`} role="status" data-net={net}>{net==='off'?'No connection':'Back online'}</div>}
       {toast&&<div className="x-snack" role="status" style={sheet?{top:'calc(12px + env(safe-area-inset-top,0px))',bottom:'auto'}:null}><i style={{background:toast.color}}/>{toast.msg}</div>}
       {setupOpen&&!sheet&&renderSetup()}
       {tourAt!=null&&!setupOpen&&!sheet&&renderTour()}
@@ -9117,6 +9233,59 @@ function detectUnit(name){
   // Everything else (pushups, curls, squats, etc.) = weight in kg
   return 'kg';
 }
+
+/* ── Extra activities, each logged the way it's done (portable: plain JSON per activity, small pure functions) ──
+   kind: 'time' (minutes + how hard: yoga, sports, dancing), 'count' (rounds or reps, each about minPer minutes:
+   suryanamaskar, skipping), 'sets' (reps × weight: gym), 'hold' (sets × seconds: plank, stretches), 'single'
+   (older entries: minutes or incline % per row). An activity without a kind gets one from its name, or from what the
+   app learned about that name before (prefs.actKinds). Calories: (MET − 1) × kg × hours, like walks; sets count
+   about 1.5 minutes each at MET 4, as before. */
+const ACT_EFFORT_MET={easy:3,moderate:4.5,hard:7};
+const ACT_TIME_RX=/yoga|योग|badminton|tennis|cricket|football|volleyball|basketball|kabaddi|kho[ -]?kho|danc|zumba|garba|aerobic|pilates|tai ?chi|swim|cycl|bike|sport|game|playing|gardening|cleaning|mopping|sweeping|housework/i;
+const ACT_COUNT_RX=/surya ?namaskar|सूर्य ?नमस्कार|skipping|jump ?rope|burpee/i;
+const actKey=n=>String(n||'').trim().toLowerCase();
+function actKind(a,known){
+  if(a&&a.kind)return a.kind;const k=known&&known[actKey(a&&a.name)];if(k&&k.kind)return k.kind;
+  const n=(a&&a.name)||'';if(ACT_COUNT_RX.test(n))return'count';if(ACT_TIME_RX.test(n))return'time';
+  const u=detectUnit(n);return u==='min'||u==='%'?'single':u==='sec'?'hold':'sets';}
+function actMet(a,known){const k=(known&&known[actKey(a.name)])||{},m=a.mets||k.mets,e=a.effort||'moderate';
+  const v=+(m&&m[e]);return v>1&&v<20?v:ACT_EFFORT_MET[e]||4.5;}
+const actMinPer=(a,known)=>+a.minPer||+(((known&&known[actKey(a.name)])||{}).minPer)||1;
+function actMinutes(a,known){const k=actKind(a,known);return k==='time'?(+a.min||0):k==='count'?(+a.count||0)*actMinPer(a,known):0;}
+function actKcal(a,kg,known){const k=actKind(a,known);
+  if(k==='time'||k==='count')return Math.round(Math.max(0,actMet(a,known)-1)*kg*actMinutes(a,known)/60);
+  const sets=k==='hold'?(a.sets||[]).reduce((t,r)=>t+(parseInt(r.reps)||1),0):(a.sets||[]).length;
+  return Math.round(sets*1.5/60*(4-1)*kg);}
+function actSummary(a,known){const k=actKind(a,known);
+  if(k==='time')return a.min?`${a.min} min${a.effort&&a.effort!=='moderate'?' · '+a.effort:''}`:'';
+  if(k==='count')return a.count?`${a.count} ${a.countUnit||'rounds'}`:'';
+  const u=k==='single'?detectUnit(a.name):k==='hold'?'sec':'';
+  return (a.sets||[]).map(s=>[s.reps&&(s.reps+(u==='min'?' min':u==='%'?' %':k==='hold'?' sets':'')),s.weight&&(s.weight+' '+(k==='hold'?'sec':(s.wUnit||'kg')))].filter(Boolean).join(' × ')).filter(Boolean).join(' · ');}
+// "1 hr 30 min", "45 mins", "2 h" → minutes; any other number as it is
+function durMinutes(t){const s=String(t||'').toLowerCase();const h=s.match(/(\d+(?:\.\d+)?)\s*(?:h|hr|hrs|hour|hours)\b/),m=s.match(/(\d+)\s*(?:m|min|mins|minute|minutes)\b/);
+  if(h||m)return Math.round((h?+h[1]*60:0)+(m?+m[1]:0));const n=s.match(/\d+(?:\.\d+)?/);return n?+n[0]:null;}
+/** The AI reads what someone did, in their own words: which kind of activity it is, what they said, what's missing. */
+function buildActPrompt(text){
+  return `You log exercise for a fitness app used in India. The user typed what they did (any language; Hindi or Marathi words are fine):
+"""${String(text).slice(0,600)}"""
+Split it into separate activities. For each one, decide how it is best logged:
+- "time": done for a length of time (yoga, badminton, cricket, cycling, dancing, garba, swimming, sports, housework, gardening)
+- "count": counted in rounds or reps without weights, where each takes about a fixed time (suryanamaskar rounds, skipping, burpees)
+- "sets": gym or bodyweight exercises done in sets of reps, maybe with a weight (curls, squats, pushups, bench press)
+- "hold": positions held for seconds, in sets (plank, wall sit, stretches)
+A weight (kg) only matters for "sets" done with equipment (dumbbells, barbell, machine, kettlebell). Never ask for a weight for yoga, sports, suryanamaskar, walking or bodyweight exercises.
+Reply ONLY with JSON:
+{"activities":[{"name":"short name in the user's own words, Title Case (keep Devanagari if they wrote it)","emoji":"one emoji","kind":"time|count|sets|hold",
+"minutes":number or null,"effort":"easy|moderate|hard" or null,"count":number or null,"countUnit":"rounds|reps|skips…" or null,"minPerUnit":number or null,
+"sets":[{"reps":number or null,"weightKg":number or null,"holdSec":number or null}] or null,
+"met":{"easy":number,"moderate":number,"hard":number},
+"ask":[{"field":"minutes|effort|count|sets|reps|weightKg|holdSec","question":"short question","options":["4 short answers"]}]}]}
+Rules:
+- Fill in only what the text says. "sets" has one entry per set ("3x12 with 10 kg" = three entries of 12 reps and 10 kg).
+- Put each detail that is missing and needed for calories in "ask": minutes for "time"; count for "count"; sets and reps for "sets" (and weightKg only if it uses equipment); sets and holdSec for "hold". Don't ask for effort unless the activity can be done very gently or very hard; otherwise use "moderate". Ask nothing that is already given.
+- "options" are ready-made answers, like ["15 min","30 min","45 min","1 hr"] or ["Easy","Moderate","Hard"] or ["No weight","5 kg","10 kg","15 kg"].
+- "met": the Compendium of Physical Activities MET value for this activity done easily, moderately and hard.
+- "minPerUnit" (for "count"): about how many minutes one round or rep takes (for example one suryanamaskar round about 1 minute at a normal pace).`;}
 
 function isConvertible(unit){ return unit==='kg'||unit==='lbs'; }
 
@@ -9623,7 +9792,7 @@ const PRIVACY_URL='https://github.com/yashgumaste/fitness-tracker/blob/main/PRIV
 // KEEP THIS UP TO DATE: every new feature goes in one of the two lists (see CLAUDE.md).
 const AI_FEATURES={
   ai:[['🍽️','Meal calories & macros from what you type'],['🧠','Ask the coach: day review & tomorrow’s plan'],['🥗','What to eat next'],['📈','Weekly coaching'],
-    ['📄','Reading prescriptions & reports'],['🩺','Health notes on meals'],['🏁','Finding a race by its name']],
+    ['📄','Reading prescriptions & reports'],['🏃','Describing an activity: the right details and calories'],['🩺','Health notes on meals'],['🏁','Finding a race by its name']],
   free:[['👟','Steps counted by your phone, floors, charts & widgets'],['🚶','Walks, hikes & race mode'],['🏋️','Walk training cues & workouts'],['💧','Water, sleep, weight & feelings'],
     ['🩸','BP, sugar & health conditions'],['🔥','Calories burned, In & out, trends'],['📄','Report for your doctor'],['🏆','Celebrations, reminders & backup']]};
 function AiSplit(){
