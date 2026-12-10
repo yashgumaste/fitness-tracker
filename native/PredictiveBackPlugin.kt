@@ -21,7 +21,10 @@ class PredictiveBackPlugin : Plugin() {
 
     private fun send(phase: String, e: BackEventCompat? = null) {
         val o = JSObject(); o.put("phase", phase)
-        if (e != null) { o.put("progress", e.progress.toDouble()); o.put("edge", if (e.swipeEdge == BackEventCompat.EDGE_LEFT) "left" else "right") }
+        if (e != null) {
+            o.put("progress", e.progress.toDouble()); o.put("edge", if (e.swipeEdge == BackEventCompat.EDGE_LEFT) "left" else "right")
+            o.put("y", (e.touchY / activity.resources.displayMetrics.density).toDouble())   // in dp, like the page's px
+        }
         notifyListeners("back", o)
     }
 

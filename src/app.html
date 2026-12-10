@@ -4523,16 +4523,27 @@ Reply with ONLY this JSON:
     if(tab==='settings'&&settingsPage){setSettingsPage(null);return true;}
     if(tab!=='home'){setTab('home');setHomeDay(null);return true;}return false;};
   useEffect(()=>{window.__lmBack=()=>backRef.current();window.__lmToast=m=>showToast(m,'var(--fg3)');return()=>{window.__lmBack=null;window.__lmToast=null;};},[]);
-  useEffect(()=>{let el=null;
+  // Predictive back follows the swipe, as Android's guidelines set out for a full-screen surface: it shrinks to 90%,
+  // shifts sideways by at most (width/20 − 8) and up or down with the finger by at most (height/20 − 8), on a
+  // decelerating curve (motion shows at the start of the swipe). An open sheet shrinks towards its bottom edge. Let go
+  // early and it goes back quickly to full size; lift the finger and back happens.
+  useEffect(()=>{let el=null,y0=null;
     const target=()=>document.querySelector('.x-sheet')||document.getElementById('root');
-    const reset=anim=>{if(!el)return;const e=el;e.style.transition=anim?'transform .22s cubic-bezier(.2,0,0,1), border-radius .22s':'none';
-      e.style.transform='';e.style.borderRadius='';setTimeout(()=>{e.style.transition='';e.style.transformOrigin='';e.style.overflow='';document.documentElement.classList.remove('lm-backing');},anim?240:0);el=null;};
+    const ease=p=>{const t=Math.cbrt(Math.max(0,Math.min(1,p)));return 3*t*t-2*t*t*t;};   // cubic-bezier(0,0,0,1)
+    const reset=anim=>{if(!el)return;const e=el;e.style.transition=anim?'transform .2s cubic-bezier(.1,.1,0,1), border-radius .2s':'none';
+      e.style.transform='';e.style.borderRadius='';y0=null;
+      setTimeout(()=>{e.style.transition='';e.style.transformOrigin='';e.style.overflow='';document.documentElement.classList.remove('lm-backing');},anim?220:0);el=null;};
     window.__lmBackGesture=ev=>{if(!ev)return;
-      if(ev.phase==='start'||ev.phase==='progress'){el=el||target();if(!el)return;const p=Math.max(0,Math.min(1,+ev.progress||0)),sheetOn=el.classList.contains('x-sheet');
+      if(ev.phase==='start'||ev.phase==='progress'){el=el||target();if(!el)return;const p=ease(+ev.progress||0),sheetOn=el.classList.contains('x-sheet');
         el.style.transition='none';
-        if(sheetOn)el.style.transform=`translateY(${(p*64).toFixed(1)}px) scale(${(1-p*.05).toFixed(4)})`;
-        else{const dx=(ev.edge==='left'?1:-1)*p*24;el.style.transformOrigin=`50% ${Math.round(window.scrollY+window.innerHeight/2)}px`;el.style.overflow='hidden';document.documentElement.classList.add('lm-backing');
-          el.style.transform=`translateX(${dx.toFixed(1)}px) scale(${(1-p*.1).toFixed(4)})`;el.style.borderRadius=`${Math.round(p*28)}px`;}}
+        // a sheet, like Material's bottom sheets: it shrinks towards its bottom edge (up to 48 wide, 24 high), no slide
+        if(sheetOn){const r=el.getBoundingClientRect();el.style.transformOrigin='50% 100%';
+          el.style.transform=`scale(${(1-p*48/Math.max(1,r.width)).toFixed(4)},${(1-p*24/Math.max(1,r.height)).toFixed(4)})`;}
+        else{const W=window.innerWidth,H=window.innerHeight,mx=Math.max(0,W/20-8),my=Math.max(0,H/20-8);
+          if(y0==null&&ev.y!=null)y0=+ev.y;const dy=ev.y!=null&&y0!=null?Math.max(-1,Math.min(1,(ev.y-y0)/(H/2)))*my:0;
+          const dx=(ev.edge==='left'?1:-1)*p*mx;
+          el.style.transformOrigin=`50% ${Math.round(window.scrollY+H/2)}px`;el.style.overflow='hidden';document.documentElement.classList.add('lm-backing');
+          el.style.transform=`translate(${dx.toFixed(1)}px,${(dy*p).toFixed(1)}px) scale(${(1-p*.1).toFixed(4)})`;el.style.borderRadius=`${Math.round(p*28)}px`;}}
       else if(ev.phase==='cancel')reset(true);
       else if(ev.phase==='done')reset(false);};
     return()=>{window.__lmBackGesture=null;};},[]);
@@ -9171,8 +9182,6 @@ Only facts you actually found; use null when unsure; never guess times, cutoffs 
   const canBack=!!((bigWater&&bigWater.phase==='pick')||sheet||wnPage||(rec&&rec.confirm)||recOpen||actPage||stepsPage||coachPage||energyPage
     ||(setupOpen&&setupStep>0)||(tab==='settings'&&settingsPage)||tab!=='home');
   useEffect(()=>{const B=window.LMNative?.backGesture;if(B&&B.available())B.setEnabled(canBack);},[canBack]);
-  // …and follows the swipe: the open sheet slides down a little, or the whole screen shrinks towards the swipe's
-  // side; let go early and it springs back, lift the finger and back happens.
   const dockSpec=overlayEl?{acts:[{id:'back',icon:ICON.back,label:'Back',act:closeOverlay},...((pageDockSpec&&pageDockSpec.acts)||[]).filter(Boolean)],fab:(pageDockSpec&&pageDockSpec.fab)||null}
     :{fab:tabFab()};
   const dockOn=!kbOpen&&!sheet&&!setupOpen&&!recOpen&&!wnPage;
