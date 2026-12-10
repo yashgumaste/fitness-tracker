@@ -347,7 +347,7 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     await tab(1);if(await fab()!=='Log food')throw new Error('Food + should log food, got '+await fab());
     await p.evaluate(()=>document.querySelector('.dock-add').click());await W();await expect('Log food');if(!(await p.$('.x-sheet textarea')))throw new Error('+ on Food should open the food sheet');await close();
     await tab(3);if(await fab()!=='Log weight')throw new Error('Progress + should log weight, got '+await fab());
-    await tab(4);if(await fab()!==null)throw new Error('Settings should have no +');
+    await tab(4);if(await fab()!=='Search')throw new Error('Settings should have the round Search button, got '+await fab());
     await tab(0);await p.click('[aria-label^="Calories burned"]');await W(600);
     if(await p.$('nav.dock-pill'))throw new Error('tabs should give way to the page’s own buttons');
     const acts=await p.evaluate(()=>[...document.querySelectorAll('.dock-pill.bar button')].map(b=>b.getAttribute('aria-label')).join('|'));

@@ -4358,7 +4358,7 @@ Reply with ONLY this JSON:
   }
   /* The island changes with the screen (Material 3 Expressive floating toolbar + FAB):
      - on a tab: the five tabs, and the + becomes that page's main action (Food → log food, Fitness → start a walk,
-       Progress → log weight; Settings has none). Hold it for the full Log menu.
+       Progress → log weight; Settings → search). Hold it for the full Log menu.
      - on a full-screen page (In & out, Steps, a walk, the coach): Back and that page's own buttons, no tabs. */
   function tabFab(){
     if(tab==='settings')return{id:'search',icon:ICON.search,label:'Search',act:()=>openSheet('search',{},{q:'',ai:null,busy:false,err:''})};
