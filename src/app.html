@@ -1564,7 +1564,11 @@ function symptomText(e,dayKey){
   return t;
 }
 // Meal times. Meals added to past days have no real time → typical time for the meal type, flagged approximate.
-const MEAL_HOUR={Breakfast:'09:00',Lunch:'13:30',Snack:'17:00',Dinner:'20:30'};
+const MEAL_HOUR={Breakfast:'09:00',Lunch:'13:30',Snack:'17:00',Dinner:'20:30'};   // for a day that starts at 7 AM
+// a meal's usual time after the day starts (MEAL_HOUR is for a 7 AM start); and which meal a time is, by the day's start:
+// breakfast up to 4 h after waking, lunch up to 9 h, a snack up to 12 h, then dinner; before the day starts, a snack
+const MEAL_AFTER_START=Object.fromEntries(Object.entries(MEAL_HOUR).map(([k,v])=>[k,hm2m(v)-7*60]));
+const mealAtMin=(min,start)=>{const m=min-start;return m<0?'Snack':m<240?'Breakfast':m<540?'Lunch':m<720?'Snack':'Dinner';};
 function pastMealTs(dayKey,meal){return new Date(dayKey+'T'+(MEAL_HOUR[meal]||'12:00')+':00').toISOString();}
 function mealTime(e){ // {ts, approx}
   const d=new Date(e.timestamp);
@@ -2610,6 +2614,9 @@ function App(){
   }
   /* ─── PERSISTENT STORAGE via artifact db ─── */
   const [storageReady,setStorageReady]=useState(false);
+  // Dec 2026: the scrolling effect is now off by default, and switched off once for everyone who had it (they can turn it
+  // back on in Settings → Look & feel)
+  useEffect(()=>{if(storageReady&&!prefs.clothOffOnce)setPrefs(p=>({...p,clothOffOnce:true,cloth:{...CLOTH_DEF,...(p.cloth||{}),on:false}}));},[storageReady]);
   // the coach's plan for a day: made when the day before was reviewed
   // each reminder's own timing (Settings → Logging reminders, under each switch), in minutes
   const REM_OPTS={sleep:[[15,30,60,90],'after you usually wake'],Breakfast:[[30,45,60,90],'after your usual time'],Lunch:[[30,45,60,90],'after your usual time'],
@@ -4581,7 +4588,8 @@ Reply with ONLY this JSON:
     return `${fmtDate(day)}: ${(dietGrouped[day]||[]).length?`${rnd(m.cal)} kcal, ${rnd(m.pro)} g protein`:'no meals logged'} · ${mv.steps?fmtN(mv.steps)+' steps':'steps not recorded'}${mv.walks.length?` (${mv.walks.map(w=>`${w.name} ${w.min||'?'} min`).join(', ')})`:''}`+
       `${fl&&(fl._dayComplete||Object.keys(fl).some(k=>!k.startsWith('_')&&fl[k]?.done)||(fl._custom||[]).length)?` · workout ${fl._dayComplete?'done':'partly done'}`:''}`+
       `${sleepMin(sl)?` · slept ${sleepText(sl)}`:''}${waterMl(day)?` · water ${fmtL(waterMl(day))}`:''}${weightLog[day]?` · ${weightLog[day]} kg`:''}${sy.length?` · felt: ${sy.map(s=>symptomText(s,day)).join(', ')}`:''}`;}
-  const defaultMeal=()=>{const h=new Date().getHours();return h<11?'Breakfast':h<16?'Lunch':h<19?'Snack':'Dinner';};
+  // the meal for now, by when today started (see dayStart)
+  const defaultMeal=()=>{const d=new Date();return mealAtMin(d.getHours()*60+d.getMinutes(),dayStart(TODAY).min);};
   function openSheet(type,params={},d={}){if(!sheet)sheetBack.current={y:window.scrollY,k:tab+dietView+fitView};setSheet({type,...params});setDraft(d);setArm(false);}
   // the sheet and its contents go together inside the transition, so it never draws once with its contents cleared
   function closeSheet(){if(!sheet){setDraft({});setArm(false);return;}vtCur.current={...vtCur.current,sheet:null};
@@ -4755,13 +4763,14 @@ Reply with ONLY this JSON:
     if(q.length)setTimeout(()=>q.forEach(ml=>waterActRef.current(ml)),400);
     return()=>{window.__lmWater=null;};},[storageReady]);
   // Re-plan water reminders when settings change, when you drink, and when the app comes back
-  const waterCfg={on:false,start:'09:00',end:'21:00',every:90,...(prefs.water||{})};
+  const r30=m=>m2hm(Math.round(Math.max(0,Math.min(1439,m))/30)*30);   // reminder windows from your day's start, on the half hour
+  const waterCfg={on:false,start:r30(dayStartSet()+120),end:r30(dayStartSet()+14*60),every:90,...(prefs.water||{})};
   const lastDrink=Math.max(0,...Object.values(waterLog).flat().map(x=>x.ts||0));
   const lastDrinkRef=useRef(0);lastDrinkRef.current=lastDrink;
   const waterTodayRef=useRef(0);waterTodayRef.current=waterMl(TODAY);
   const [waterPlan,setWaterPlan]=useState(null);
   // Move reminders (sitting too long)
-  const moveCfg={on:false,mins:60,start:'09:00',end:'21:00',...(prefs.move||{})};
+  const moveCfg={on:false,mins:60,start:r30(dayStartSet()+120),end:r30(dayStartSet()+14*60),...(prefs.move||{})};
   const [movePlan,setMovePlan]=useState(null);
   useEffect(()=>{
     if(!storageReady||!window.LMNative?.planMove)return;
@@ -4815,6 +4824,17 @@ Reply with ONLY this JSON:
     const hike=mv.walks.find(w=>w.kind==='hike'),hard=!!(hike||mv.steps>=stepGoalOn(night)*1.2||(fl&&fl._dayComplete));
     return {base,need:Math.min(570,base+debt+(hard?15:0)),debt,last,nightM:sleepMin(sleepLog[night]),napM:napMin(sleepLog[night]),hard,hike,steps:mv.steps,gym:!!(fl&&fl._dayComplete)};
   }
+  // When your day starts: the time you set in the setup (Settings → Reminders), 7 AM if not set
+  function dayStartSet(){return hm2m(prefs.dayStart||'07:00');}
+  // When a day starts: woke up that day (sleep log) → the same weekday last week → your usual (weekdays and weekends
+  // apart) once there are a few → the time you set. Meals and reminders go by it
+  function dayStart(day){
+    const ok=s=>s&&s.wake&&sleepMin(s),wk=calAddDays(day,-7);
+    if(ok(sleepLog[day]))return{min:hm2m(sleepLog[day].wake),src:'today'};
+    if(ok(sleepLog[wk]))return{min:hm2m(sleepLog[wk].wake),src:'lastweek'};
+    const U=usualTimes();if(U.sleep.n>=3)return{min:isWeekend(day)?U.sleep.we:U.sleep.wd,src:'usual'};
+    return{min:dayStartSet(),src:'set'};
+  }
   // Tomorrow's wake-up time: same weekday last week → this morning (if tomorrow is the same kind of day) → usual → default
   function wakePlan(night){
     const wd=calAddDays(night,1),lastWk=calAddDays(wd,-7),dayName=new Date(wd+'T12:00:00').toLocaleDateString('en-IN',{weekday:'long'});
@@ -4833,15 +4853,16 @@ Reply with ONLY this JSON:
   // Your usual time for each meal and for waking up, from the last 4 weeks (weekdays and weekends apart when there's enough)
   function usualTimes(){
     const med=a=>{const s=[...a].sort((x,y)=>x-y);return s.length?s[Math.floor(s.length/2)]:null;};
-    const from=calAddDays(TODAY,-28),out={};
+    const from=calAddDays(TODAY,-28),out={},DS=dayStartSet();
     const pick=(wk,we,def,defWe)=>({wd:wk.length>=3?med(wk):wk.length+we.length>=3?med([...wk,...we]):def,
       we:we.length>=2?med(we):wk.length+we.length>=3?med([...wk,...we])+(we.length?0:30):defWe,n:wk.length+we.length});
     MEAL_TYPES.forEach(mt=>{const wk=[],we=[];
       dietEntries.forEach(e=>{if(e.mealType!==mt)return;const {ts,approx}=mealTime(e);if(approx)return;const d=new Date(ts),k=localDate(d);if(k<from||k>TODAY)return;
         (isWeekend(k)?we:wk).push(d.getHours()*60+d.getMinutes());});
-      const def=hm2m(MEAL_HOUR[mt]);out[mt]=pick(wk,we,def,def+(mt==='Breakfast'?60:30));});
+      const def=DS+MEAL_AFTER_START[mt];out[mt]=pick(wk,we,def,def+(mt==='Breakfast'?60:30));});
     {const wk=[],we=[];Object.entries(sleepLog).forEach(([k,s])=>{if(k<from||!s||!s.wake||!sleepMin(s))return;(isWeekend(k)?we:wk).push(hm2m(s.wake));});
-      out.sleep=pick(wk,we,6*60+30,7*60+30);}
+      // wake-up: the day start you set (weekends an hour later); not set: 6:30 on weekdays, 7:30 at weekends, as before
+      out.sleep=pick(wk,we,prefs.dayStart?DS:390,prefs.dayStart?DS+60:450);}
     return out;
   }
   // The message for each reminder: playful, and about your day when the app knows something worth saying
@@ -7545,6 +7566,13 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
     if(settingsPage==='pro')content=renderProPage();
     // every reminder on one page: logging, the coach's, movement and water
     if(settingsPage==='reminders')content=<div className="x-wrap" style={{paddingTop:0}}>
+      {(()=>{const ds=dayStart(TODAY),why={today:'you woke up then today',lastweek:'like last '+new Date(TODAY+'T12:00:00').toLocaleDateString('en-IN',{weekday:'long'}),usual:'your usual, from your sleep log',set:'the time you set'}[ds.src];
+        return <div className="x-card" data-day-start="" style={{display:'flex',flexDirection:'column',gap:10,marginBottom:14}}>
+          <div><b style={{fontSize:17}}>Your day starts around {fmt12(m2hm(ds.min))}</b><div className="x-sub" style={{marginTop:2}}>Today: {why}. Meal times and reminders follow it.</div></div>
+          <PickTime label="Usually" emoji="🌅" value={prefs.dayStart||'07:00'} onChange={v=>setPrefs(p=>({...p,dayStart:v}))}
+            quick={[['5:30 AM','05:30'],['6 AM','06:00'],['6:30 AM','06:30'],['7 AM','07:00'],['8 AM','08:00']]}/>
+          <div className="x-sub" style={{fontSize:12.5}}>Once your sleep log has a few mornings, it goes by when you actually wake up: today, the same day last week, or your usual.</div>
+        </div>;})()}
       {renderLogSettings()}
       {remHead('🚶','Movement','When you’ve been still too long')}{renderMoveSettings()}
       {remHead('💧','Water','Sips through the day')}{renderWaterSettings()}
@@ -8649,11 +8677,11 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
   }
   // Setup keeps to the basics; body fat, own targets, the AI's use of health data, reminders and the step notification
   // come up later, when they matter (page pills and the coach's consent sheet)
-  const SETUP_PAGES=['welcome','you','body','goal','health','phone','done'];
+  const SETUP_PAGES=['welcome','you','body','goal','day','health','phone','done'];
   function startSetup(page){
     const lw=latestWeight?.w;const G={...DEFAULT_GOALS,...(prefs.goals||{})};
     const hc=bodySaved?+bodyMeasure.heightCm:0,ti=hc?Math.round(hc/2.54):0;
-    setSetupDraft({name:profile.name||'',gender:profile.gender||null,age:profile.age?String(profile.age):'',
+    setSetupDraft({dayStart:prefs.dayStart||'07:00',name:profile.name||'',gender:profile.gender||null,age:profile.age?String(profile.age):'',
       heightCm:hc||'',hFt:ti?String(Math.floor(ti/12)):'',hIn:ti?String(ti%12):'',weightKg:lw||(bodySaved?bodyMeasure.weightKg:''),hU:'cm',
       goal:profile.goal||'lose',activity:profile.activity||'light',targetKg:profile.targetKg||'',
       calMin:G.calMin,calMax:G.calMax,protein:G.protein,steps:G.steps,water:G.water,touchedTargets:!!prefs.goals?.calMin,
@@ -8671,7 +8699,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
     // daily targets: worked out from the answers (Settings → Goals to set your own)
     const sug=+d.heightCm>0&&+d.weightKg>0&&!d.touchedTargets?suggestTargets({...d,age}):null;
     setPrefs(p=>({...p,...(sug?{goals:{...DEFAULT_GOALS,...(p.goals||{}),calMin:sug.calMin,calMax:sug.calMax,protein:sug.protein,water:sug.water}}:{}),
-      ...(finish?{setupDone:true,fitStart:p.fitStart||TODAY}:{}),health:{...(p.health||{}),conds:d.hConds||[],other:d.hOther||''}}));
+      ...(finish?{setupDone:true,fitStart:p.fitStart||TODAY}:{}),...(d.dayStart?{dayStart:d.dayStart}:{}),health:{...(p.health||{}),conds:d.hConds||[],other:d.hOther||''}}));
   }
   // "more below ↓" while a setup page goes on past the bottom of the screen
   const [setupMore,setSetupMore]=useState(false);
@@ -8733,11 +8761,12 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
     const num=(k,v)=>set({[k]:String(v).replace(',','.').replace(/[^0-9.]/g,'')});
     const sugTarget=+d.heightCm?Math.round(22*(d.heightCm/100)**2):null;
     const hero={welcome:['sunny','👋','var(--pri-c)'],you:['cookie9','🙂','var(--violet-c)'],body:['cookie12','📏','var(--mint-c)'],
-      goal:['cookie6','🎯','var(--amber-c)'],health:['flower','🩺','var(--pink-c)'],phone:['cookie12','📱','var(--mint-c)'],done:['sunny','🎉','var(--pri-c)']}[page];
-    const T={welcome:['Hey there!','Let’s make this tracker yours. Five quick steps, about a minute. Skip anything you like.'],
+      goal:['cookie6','🎯','var(--amber-c)'],day:['cookie9','🌅','var(--violet-c)'],health:['flower','🩺','var(--pink-c)'],phone:['cookie12','📱','var(--mint-c)'],done:['sunny','🎉','var(--pri-c)']}[page];
+    const T={welcome:['Hey there!','Let’s make this tracker yours. A few quick steps, about a minute. Skip anything you like.'],
       you:['What should we call you?','This makes the coach a little friendlier.'],
       body:['Height and weight','Used for calories, protein and body-fat maths.'],
       goal:['What’s the goal?','Pick what you’re working towards.'],
+      day:['When does your day start?','Meal times and reminders follow it. After this, the app learns it from your sleep log.'],
       health:['Any health conditions?','So the coach and your workouts suit you. Skip if none. Your doctor’s word always comes first.'],
       phone:['Hook up your phone','Steps from your phone, and your logs in Google Health.'],
       done:[`You’re all set${d.name?', '+d.name.trim():''}!`,'Here’s what we’ll aim for each day, worked out from your answers. Change any of it in Settings → Goals.']}[page];
@@ -8796,6 +8825,14 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
       {lab('Goal weight (optional)')}
       <div style={{display:'flex',alignItems:'center',gap:10,flexWrap:'wrap'}}>{big('targetKg','kg',sugTarget?'e.g. '+sugTarget:'e.g. 70',130,{label:'Goal weight in kg'})}
         {sugTarget&&!d.targetKg&&<button className="x-chip pri" onClick={()=>set({targetKg:sugTarget})}>Use {sugTarget} kg</button>}</div>
+    </>;
+    if(page==='day')body=<>
+      {(()=>{const Q=[['5 AM','05:00'],['5:30 AM','05:30'],['6 AM','06:00'],['6:30 AM','06:30'],['7 AM','07:00'],['7:30 AM','07:30'],['8 AM','08:00'],['9 AM','09:00']],v=d.dayStart||'07:00',other=!Q.some(q=>q[1]===v);
+        return <><div className="x-chips" style={{gap:8}} data-setup-day="">{Q.map(([l,t])=>
+          <button key={t} className={`x-chip${v===t&&!d.dayPick?' on':''}`} onClick={()=>set({dayStart:t,dayPick:false})}>{l}</button>)}
+          <button className={`x-chip${d.dayPick||other?' on':''}`} onClick={()=>set({dayPick:!d.dayPick})}>{other?fmt12(v):'Another time'}</button></div>
+          {/* the wheel only when asked for: shown beside the chips it set the time again as it scrolled into place */}
+          {d.dayPick&&<div style={{marginTop:12}}><TimePicker kind="wake" value={v} onChange={t=>set({dayStart:t})}/></div>}</>;})()}
     </>;
     if(page==='health')body=<>
       <div className="x-chips" style={{gap:8}}>{CONDITIONS.filter(c=>c[0]!=='pcos'||d.gender!=='male').map(([id,em,l])=>{const on=(d.hConds||[]).includes(id);
@@ -9757,7 +9794,7 @@ function RecClock({ms,at,running,size}){
 const TILE_TXT={fontSize:13.5,fontWeight:750,color:'var(--fg2)',lineHeight:1.3};
 let _jogging=false;
 // cloth-like scrolling: the most it tilts (degrees), how much scrolling tilts it, how quickly it follows, how much it swings
-const CLOTH_DEF={on:true,amt:2.7,sens:3.3,spring:0.25,wobble:0};
+const CLOTH_DEF={on:false,amt:2.7,sens:3.3,spring:0.25,wobble:0};   // off by default (testers found the tilt made them queasy); Settings → Look & feel
 // Shows children while `show`; when it turns off, keeps the last ones on screen while they shrink away
 function Presence({show,children,ms=380}){
   const last=useRef(null),[gone,setGone]=useState(!show);

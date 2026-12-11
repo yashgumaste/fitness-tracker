@@ -105,6 +105,11 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     const fi=await p.evaluate(()=>[...document.querySelectorAll('[data-setup-ftin] input')].map(i=>i.value).join(' '));if(fi!=='4 11')throw new Error('feet and inches changed while typing: '+fi);
     await click('.x-seg button','cm');await p.fill('input[aria-label="Height in cm"]','165');await p.fill('input[aria-label="Weight in kg"]','62');await click('.x-btn','Next');
     await click('.x-card','Lose fat');await click('.x-btn','Next');
+    // when the day starts: meals and reminders follow it
+    // (6:30 picked, then 7 AM: the tests that follow are timed for a 7 AM day)
+    await expect('When does your day start?');await click('[data-setup-day] .x-chip','6:30 AM');await W(200);
+    if(!(await p.evaluate(()=>[...document.querySelectorAll('[data-setup-day] .x-chip.on')].map(e=>e.textContent).join()==='6:30 AM')))throw new Error('6:30 AM should be picked');
+    await click('[data-setup-day] .x-chip','7 AM');await W(200);await click('.x-btn','Next');
     // health conditions: the GitHub version only (the Play version has no medical features)
     if(!(await p.evaluate(()=>window.LMNative.store==='play'))){await expect('Any health conditions?');await click('.x-btn','Next');}
     else if(await has('Any health conditions?'))throw new Error('the Play version should not ask about health conditions');
@@ -117,7 +122,16 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     await expect('make it yours');await click('.tour .x-btn','Let’s go');await W(500);
     if(await p.$('.tour'))throw new Error('the tour should close');
     await expect('Tester');await W(1200);
-    const g=await p.evaluate(()=>JSON.parse(localStorage.getItem('lm-prefs-v1')||'{}').goals||{});if(!(g.calMin>0&&g.protein>0))throw new Error('targets were not worked out from the answers');});
+    const g=await p.evaluate(()=>JSON.parse(localStorage.getItem('lm-prefs-v1')||'{}').goals||{});if(!(g.calMin>0&&g.protein>0))throw new Error('targets were not worked out from the answers');
+    const pr=await p.evaluate(()=>JSON.parse(localStorage.getItem('lm-prefs-v1')||'{}'));
+    if(pr.dayStart!=='07:00')throw new Error('the day start from the setup was not saved: '+pr.dayStart);
+    if(pr.cloth&&pr.cloth.on)throw new Error('the scrolling effect should be off');});
+  await step('Day start: meals go by it, and it shows in Settings → Reminders',async()=>{
+    // 6:30 AM start: 10:00 is breakfast (3.5 h in), 10:45 lunch (4.25 h in)
+    const r=await p.evaluate(()=>[mealAtMin(600,390),mealAtMin(645,390),mealAtMin(60,390),mealAtMin(20*60,390)]);
+    if(r.join()!=='Breakfast,Lunch,Snack,Dinner')throw new Error('meals by the day start: '+r);
+    await tab(4);await click('.x-item','Reminders');await W(400);await expect('Your day starts around');
+    await p.click('[aria-label="Back to settings"]');await W(300);await tab(0);});
   await step('Home loads',async()=>{await expect('Fuel');await expect('Timeline');});
   await step('Food today',async()=>{await tab(1);await expect('Breakfast');await expect('Water');});
   await step('Floors: typed in, a ring on Home, in calories burned; the report for the doctor',async()=>{
@@ -405,7 +419,8 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     await p.evaluate(()=>window.__lmLogSymptom('throat',true));await p.click('.dock-pill.bar [aria-label=Back]');await W();});
   await step('Due reminders show as pills',async()=>{try{
     // late evening, dinner not logged: a "Log dinner" pill and a bedtime pill, even with no notification tapped
-    await p.clock.setFixedTime(new Date('2026-11-09T23:05:00+05:30'));await p.evaluate(()=>{try{localStorage.removeItem('lm-pill-hide')}catch(_){}});
+    // (the day starts at 7 AM, so bedtime is 11:45 PM)
+    await p.clock.setFixedTime(new Date('2026-11-09T23:55:00+05:30'));await p.evaluate(()=>{try{localStorage.removeItem('lm-pill-hide')}catch(_){}});
     await tab(1);await tab(0);await W(800);
     const pills=await p.evaluate(()=>[...document.querySelectorAll('.top-pill')].map(e=>e.innerText));
     if(!pills.some(t=>/Log dinner/.test(t)))throw new Error('no Log dinner pill: '+pills.join(' | '));
