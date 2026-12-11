@@ -5666,13 +5666,13 @@ Reply with ONLY this JSON:
   }
   function renderRecPage(){
     const r=rec||{state:'idle',pts:[]};
-    if(r.train&&r.train.race&&r.state!=='idle'){const W=window.LMNative?.walk,d=recDist(r),n0=recNow(r.pts,r.spm);
+    if(r.train&&r.train.race&&r.state!=='idle'){const W=window.LMNative?.walk,d=recDist(r),n0=recNow(r.pts,r.spm,r.sspm);
       return renderRaceScreen({...r.train,shift:+r.planShift||0},(r.movingMs||0)/1000+(+r.planShift||0),d.m,n0,{paused:r.state==='paused',
         onPause:async()=>{try{const st=r.state==='paused'?await W.resume():await W.pause();setRec(p=>({...p,state:st.state,_at:Date.now()}));}catch(_){}},
         onFinish:()=>finishRecording(true)});}const paused=r.state==='paused',running=r.state==='recording';
     const dist=recDist(r),est=dist.est&&(r.steps||0)>0;
     const sec=(r.movingMs||0)/1000,km=dist.m/1000,pace=km>=0.02?sec/km:NaN,min=sec/60;
-    const cadAvg=r.steps&&min>=0.5?Math.round(r.steps/min):null,now0=recNow(r.pts,r.spm);
+    const cadAvg=r.steps&&min>=0.5?Math.round(r.steps/min):null,now0=recNow(r.pts,r.spm,r.sspm);
     // no GPS yet: "now" speed is your cadence × step length
     const now=est&&now0.cad!=null?{...now0,kmh:now0.cad*kmPerStep()*60}:now0;
     const sats=r.sats&&r.sats[1]?` · ${r.sats[0]}/${r.sats[1]} satellites`:'';
@@ -9840,16 +9840,17 @@ function trainNow(plan,sec,now){
   if(!plan||!plan.blocks.length)return null;
   let i=0;for(let k=0;k<plan.blocks.length;k++)if(plan.blocks[k].from<=sec)i=k;
   const b=plan.blocks[i],next=plan.blocks[i+1]||null,left=next?next.from-sec:null,into=sec-b.from;
-  const cad=now&&now.cad,kmh=now&&now.kmh,stride=cad>=40&&kmh>0.5?kmh/3.6*60/cad:null;
+  // "pick up the pace" goes by the steadier reading (the last ~15 s of steps), so a moment's dip isn't flagged
+  const cad=now&&now.cad,scad=now&&now.scad!=null?now.scad:cad,kmh=now&&now.kmh,stride=cad>=40&&kmh>0.5?kmh/3.6*60/cad:null;
   let cue='good',msg='On target';
   if(b.jog){if(into>=12&&!(cad>=135||now&&now.jogging)){cue='jog';msg='Jog now: light, quick steps';}else msg='Jogging: nice and easy';}
   else if(i>0&&plan.blocks[i-1].jog&&into<40&&(cad>=140||now&&now.jogging)){cue='walk';msg='Walk now: back to brisk walking';}
   else if(b.cadMax&&cad>b.cadMax+4){cue='easy';msg='Ease off: keep it easy today';}
   else if(into<10)msg=b.kind==='warm'||b.kind==='cool'?'Easy pace':'Settle in';
-  else if(b.cadMin&&cad!=null&&cad<b.cadMin-3){cue='faster';msg=`Pick up the pace: ${b.cadMin}+ steps a minute`;}
+  else if(b.cadMin&&cad!=null&&scad!=null&&scad<b.cadMin-3&&cad<b.cadMin){cue='faster';msg=`Pick up the pace: ${b.cadMin}+ steps a minute`;}
   else if(b.strideMin&&stride!=null&&stride<b.strideMin*0.97){cue='longer';msg='Longer steps: push off from your back foot';}
   // quick enough steps but not enough speed: the steps are short, so lengthen them rather than "go faster"
-  else if(b.kmhMin&&kmh!=null&&kmh>0.5&&kmh<b.kmhMin*0.97){if(b.cadMin&&cad!=null&&cad>=b.cadMin-3){cue='longer';msg=`Good rhythm: now longer steps for ${b.kmhMin}+ km/h`;}else{cue='faster';msg=`A bit faster: ${b.kmhMin}+ km/h`;}}
+  else if(b.kmhMin&&kmh!=null&&kmh>0.5&&kmh<b.kmhMin*0.97){if(b.cadMin&&scad!=null&&scad>=b.cadMin-3){cue='longer';msg=`Good rhythm: now longer steps for ${b.kmhMin}+ km/h`;}else{cue='faster';msg=`A bit faster: ${b.kmhMin}+ km/h`;}}
   else if(b.kind==='warm'||b.kind==='cool')msg='Easy pace';
   return{i,b,next,left,cue,msg};
 }
@@ -9891,8 +9892,8 @@ function trainNow(plan,sec,now){
   },true);
 })();
 if(typeof window!=='undefined'){window.__lmTrainPlan=c=>trainPlan(c);window.__lmTrainNow=(p,s,n)=>trainNow(p,s,n);window.__lmLiveAbove=(b,n,a)=>liveAbove(b,n,a);window.__lmRacePlan=(r,o)=>racePlan(r,o);window.__lmRaceView=(p,s,m,n)=>raceView(p,s,m,n);}   // for the tests
-function recNow(pts,spm){
-  let cad=spm!=null?Math.round(spm):null,kmh=null;
+function recNow(pts,spm,sspm){
+  let cad=spm!=null?Math.round(spm):null,kmh=null;const scad=sspm!=null?Math.round(sspm):null;
   if(pts&&pts.length>=2){
     const L=pts[pts.length-1];
     if(Date.now()-L[0]>6000)kmh=0;    // no new fix for a while: standing still
@@ -9911,7 +9912,7 @@ function recNow(pts,spm){
   _jogging=_jogging
     ?(cad!=null?cad>=125:kmh!=null&&kmh>=6.8)
     :(cad!=null&&cad>=140)||(kmh!=null&&kmh>=7.5&&(cad==null||cad>=115));
-  return{kmh,cad,jogging:_jogging};
+  return{kmh,cad,scad:scad!=null&&scad>0?scad:cad,jogging:_jogging};
 }
 // The route on an OpenStreetMap map. Drag to move it, pinch (or scroll) to zoom, double-tap to zoom in; 2 s after
 // you let go it glides back to fit the whole route (or, while recording, to where you are).

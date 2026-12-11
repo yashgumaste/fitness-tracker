@@ -344,6 +344,20 @@ object WalkState {
         val w = det.filter { now - it <= 10000 }
         return if (w.size >= 8 && w.last() > w.first()) (w.size - 1) * 60000.0 / (w.last() - w.first()) else null
     }
+    /** Steps a minute over the last ~15 s of steps, from the step sensors (timed by when the steps happened, so a
+     *  late batch doesn't make it look slow): what "pick up the pace" is judged on, so a moment's dip isn't nagged. */
+    @Synchronized fun steadySpm(): Double? {
+        val now = SystemClock.elapsedRealtime()
+        if (cnt.size >= 2 && now - cntRise <= 12000) {
+            val last = cnt.last(); val first = cnt.firstOrNull { last[0] - it[0] <= 16000 && last[0] - it[0] >= 8000 }
+            if (first != null && last[1] > first[1]) return (last[1] - first[1]) * 60000.0 / (last[0] - first[0])
+        }
+        if (det.isNotEmpty() && now - det.last() <= 4000) {
+            val w = det.filter { det.last() - it <= 15000 }
+            if (w.size >= 10 && w.last() > w.first()) return (w.size - 1) * 60000.0 / (w.last() - w.first())
+        }
+        return liveSpm()
+    }
     /** Steps a minute right now; 0 once steps stop; null if it can't tell yet. */
     @Synchronized fun liveSpm(): Double? {
         val now = SystemClock.elapsedRealtime()
@@ -352,7 +366,10 @@ object WalkState {
         beatSpm(now)?.let { b ->
             val ref = sensorSpm(now)
             if (ref == null) { if (accOn) return b }
-            else { val v = if (ref / b in 1.6..2.4) b * 2 else b; if (Math.abs(v / ref - 1) <= 0.3) return v }
+            else { val v = if (ref / b in 1.6..2.4) b * 2 else b
+                // close to the step sensors' count: the quick reading. Further off, it's missing steps (or counting
+                // arm swings), so the step sensors' own count, which is the right size, is shown instead
+                if (Math.abs(v / ref - 1) <= 0.1) return v; return ref }
         }
         // 1. step detector, while it's keeping up: the typical gap between the last few steps (one missed step doesn't halve it)
         if (det.isNotEmpty() && now - det.last() <= 2500) {
@@ -372,12 +389,14 @@ object WalkState {
         return if (det.isNotEmpty() || cntRise > 0) 0.0 else null
     }
 
-    @Synchronized fun onSteps(v: Long) {
-        val t = SystemClock.elapsedRealtime()
-        if (state == "recording" && v != stepsNow) lastHw = t
+    @Synchronized fun onSteps(v: Long, tEv: Long = SystemClock.elapsedRealtime()) {
+        val now = SystemClock.elapsedRealtime()
+        if (state == "recording" && v != stepsNow) lastHw = now
         if (state == "recording") {
-            if (cnt.isNotEmpty() && v > cnt.last()[1]) cntRise = t
-            cnt.addLast(longArrayOf(t, v)); while (cnt.isNotEmpty() && t - cnt.first()[0] > 20000) cnt.removeFirst()
+            // timed by when the steps happened (the event's own time): a batch handed over late isn't a burst of speed
+            val t = if (cnt.isNotEmpty()) maxOf(tEv, cnt.last()[0]) else tEv
+            if (cnt.isNotEmpty() && v > cnt.last()[1]) cntRise = now
+            cnt.addLast(longArrayOf(t, v)); while (cnt.isNotEmpty() && t - cnt.first()[0] > 30000) cnt.removeFirst()
         }
         if (stepsBase < 0) stepsBase = v
         if (state == "paused" && stepsNow >= 0) stepsPaused += maxOf(0, v - stepsNow)
@@ -432,6 +451,7 @@ object WalkState {
         o.put("alt", if (points.isEmpty() || points[points.size - 1][3].isNaN()) JSONObject.NULL else points[points.size - 1][3])
         o.put("baro", !baro.isNaN())
         o.put("spm", liveSpm() ?: JSONObject.NULL)
+        o.put("sspm", steadySpm() ?: JSONObject.NULL)   // steadier, for the on-screen "pick up the pace"
         o.put("stepSrc", stepSrc())
         o.put("train", trainJson?.let { try { JSObject(it) } catch (e: Exception) { null } } ?: JSONObject.NULL)
         o.put("planShift", planShift)
@@ -572,6 +592,7 @@ class WalkService : Service(), LocationListener, SensorEventListener {
     }
     private fun sayDur(s: Long): String { val m = s / 60; val x = s % 60
         return listOfNotNull(if (m > 0) "$m minute" + (if (m != 1L) "s" else "") else null, if (x > 0) "$x seconds" else null).joinToString(" ").ifEmpty { "a minute" } }
+    private var onTicks = 0; private var lastGood = 0L; private var blockAt = 0L
     private var trainIdx = -1; private var offTicks = 0; private var lastCue = 0L; private var lastKind = ""; private var soonIdx = -1; private var lastTired = 0L
     private fun trainBlock(): Pair<Int, Long>? {
         val bl = WalkState.blocks ?: return null; if (bl.isEmpty()) return null
@@ -586,7 +607,7 @@ class WalkService : Service(), LocationListener, SensorEventListener {
         val b = bl[i]; val now = SystemClock.elapsedRealtime()
         if (i != trainIdx) {
             val prevJog = trainIdx >= 0 && trainIdx < bl.size && bl[trainIdx].jog
-            val first = trainIdx < 0; trainIdx = i; offTicks = 0
+            val first = trainIdx < 0; trainIdx = i; offTicks = 0; onTicks = 0; blockAt = now
             if (!first || sec > 5) cue(if (b.kind == "drink") "drink" else if (b.jog) "jog" else if (prevJog) "walk" else if (b.kind == "push" || b.kind == "race") "faster" else if (b.kind == "cool" || b.kind == "easy") "easy" else "block")
             say(b.say); if (WalkState.race) WalkState.logCue("say", b.say)
             return
@@ -610,18 +631,31 @@ class WalkService : Service(), LocationListener, SensorEventListener {
             else offTicks = 0
             return
         }
+        val sspm = WalkState.steadySpm() ?: spm
         val stride = if (spm != null && spm >= 40 && kmh != null && kmh > 0.5) kmh / 3.6 * 60 / spm else null
         val c: String? = when {
             b.jog -> if (into >= 15 && (spm == null || spm < 135)) "jog" else null
             i > 0 && bl[i - 1].jog && into in 15L..45L && spm != null && spm >= 140 -> "walk"
             b.cadMax > 0 && spm != null && spm > b.cadMax + 4 -> "easy"
             into < 20 -> null
-            b.cadMin > 0 && spm != null && spm < b.cadMin - 3 -> "faster"
+            b.cadMin > 0 && sspm != null && spm != null && sspm < b.cadMin - 3 && spm < b.cadMin -> "faster"
             b.strideMin > 0 && stride != null && stride < b.strideMin * 0.97 -> "longer"
             // steps quick enough but speed low: the steps are short, so it's "longer steps", not "faster"
-            b.kmhMin > 0 && kmh != null && kmh > 0.5 && kmh < b.kmhMin * 0.97 -> if (b.cadMin > 0 && spm != null && spm >= b.cadMin - 3) "longer" else "faster"
+            b.kmhMin > 0 && kmh != null && kmh > 0.5 && kmh < b.kmhMin * 0.97 -> if (b.cadMin > 0 && sspm != null && sspm >= b.cadMin - 3) "longer" else "faster"
             else -> null
         }
+        // on target: a word of praise once you're back on it after a nudge (10 s), and every 4 minutes you keep it
+        val aimed = !b.jog && (b.cadMin > 0 || b.kmhMin > 0 || b.strideMin > 0) && b.kind != "cool" && b.kind != "warm"
+        if (c == null && aimed && into >= 20 && sspm != null && sspm >= 40) {
+            onTicks++
+            val back = lastKind in setOf("faster", "longer") && onTicks >= 10 && lastGood < lastCue
+            if (back || (onTicks >= 60 && now - maxOf(lastGood, lastCue, blockAt) >= 240_000)) {
+                lastGood = now; onTicks = 0; if (WalkState.trainVib) Cues.buzz(this, "good")
+                val n = Math.round(sspm).toInt()
+                say(if (back) "That's it. Good pace${if (b.cadMin > 0) ", $n steps a minute" else ""}. Keep it there."
+                    else "Good pace${if (b.cadMin > 0) ", $n steps a minute" else ""}. Keep it up.")
+            }
+        } else if (c != null) onTicks = 0
         if (c == null) { offTicks = 0; return }
         if (++offTicks >= 15 && now - lastCue > 60_000) { cue(c, b); offTicks = 0 }   // off target for 15 s (1 tick a second)
     }
@@ -734,7 +768,7 @@ class WalkService : Service(), LocationListener, SensorEventListener {
             Sensor.TYPE_PRESSURE -> WalkState.onPressure(e.values[0])
             Sensor.TYPE_STEP_DETECTOR -> WalkState.onStepDetected(WalkState.eventMs(e.timestamp))
             Sensor.TYPE_ACCELEROMETER -> WalkState.onAccel(e.values[0], e.values[1], e.values[2], e.timestamp)
-            Sensor.TYPE_STEP_COUNTER -> WalkState.onSteps(e.values[0].toLong())
+            Sensor.TYPE_STEP_COUNTER -> WalkState.onSteps(e.values[0].toLong(), WalkState.eventMs(e.timestamp))
             else -> {}
         }
     }
@@ -761,6 +795,7 @@ object Cues {
         "longer" to longArrayOf(0, 120, 150, 500),             // short + long: longer steps
         "easy" to longArrayOf(0, 500, 300, 500),               // 2 medium: ease off
         "block" to longArrayOf(0, 200),
+        "good" to longArrayOf(0, 60, 90, 60),                  // 2 light taps: good pace
         "soon" to longArrayOf(0, 80, 120, 80, 120, 80),        // 3 very short: a change in 10 s
         "drink" to longArrayOf(0, 150, 100, 150, 100, 700),    // 2 short + long: drink
         "tired" to longArrayOf(0, 500, 300, 500))              // 2 medium: ease off, walk a bit                        // a new block starts
