@@ -1,71 +1,76 @@
 {
-  "unreleased": [
-    {
-      "icon": "label",
-      "title": "Now called Yash Fit",
-      "sub": "A new name, the same app",
-      "text": "Fitness Tracker is now Yash Fit: that’s the name under its icon, in Health Connect, in notifications and on Google Play (Yash Fit - AI Fitness Tracker). Nothing else changes: your data, settings and widgets stay as they are.",
-      "where": "settings:app"
-    },
-    {
-      "icon": "healing",
-      "title": "Back to normal walks",
-      "sub": "Say when a sore leg is better",
-      "text": "If you logged a sore leg, hip or back, or a limp, walk training goes easy for a few days. From the next day the app asks “Still sore?” at the top of the screen: tap Walking fine now and your next walk has its pace targets and jogs again, or Still hurts to keep it easy a few days more. Your newest entry decides, so a later “Walking fine” ends an earlier limp. The walk’s training card also says why a walk is easy.",
-      "where": "fitness"
-    },
-    {
-      "icon": "directions_walk",
-      "title": "Steps a minute, more exact",
-      "sub": "Fewer wrong “pick up the pace” cues",
-      "text": "During a walk, steps a minute now go by your phone’s own step counter, timed by when each step happened, so a phone that hands over steps late no longer makes you look slower. The quick reading from the phone’s motion is used only while it agrees with the step counter. “Pick up the pace” now goes by your last 15 seconds of steps, so a moment’s slow-down (a crossing, a turn) isn’t nagged.",
-      "where": "fitness"
-    },
-    {
-      "icon": "record_voice_over",
-      "title": "“Good pace”, out loud",
-      "sub": "The voice tells you when you’re on target",
-      "text": "Walk training now tells you when you’ve got it right. After a “pick up the pace” or “longer steps” nudge, once you’re on target for 10 seconds you hear “That’s it. Good pace” with two light taps. And while you keep the pace, every 4 minutes or so it says so, with your steps a minute.",
-      "where": "fitness"
-    },
-    {
-      "icon": "notifications_off",
-      "title": "No walk reminder mid-walk",
-      "sub": "Reminders that have done their job go away",
-      "text": "Once you start recording a walk, the “Walk time” reminder (at the top of the app and in your notifications) goes away, as it does once you’ve logged a meal or your sleep. The BP and sugar reminders at the top of the app now say “Check your BP” or “Check your sugar” with a Log it button, and race-day reminders say what they’re about, instead of “Keep it going”.",
-      "where": "home"
-    },
-    {
-      "icon": "stairs",
-      "title": "Log floors one climb at a time",
-      "sub": "Each with its time, and the total",
-      "text": "Floors are now logged like naps: each climb is its own entry with the time you did it (one time, no finish time). The Floors sheet lists them with the total you’ve logged, and you can tap any entry to change its number or time, or delete it. They also show in the day’s timeline. If your phone counted floors too, the day total adds what it counted at other times, and stairs in the same hour as one you logged are counted once.",
-      "where": "home"
-    },
-    {
-      "icon": "health_and_safety",
-      "title": "A fitness app on Google Play",
-      "sub": "No medical features in the Play version",
-      "text": "Google Play lets only registered companies publish medical apps, so the Google Play version of Yash Fit is now a fitness, food and sleep app: it no longer has health conditions, BP and sugar readings, prescriptions and reports, the report for your doctor, or illness symptoms. Food, steps, walks, workouts, floors, water, sleep, weight, how you feel and the AI coach are all still there. The GitHub version keeps everything.",
-      "store": "play",
-      "where": "settings"
-    },
-    {
-      "icon": "pinch_zoom_out",
-      "title": "No accidental zoom",
-      "sub": "Or text selected by a long press",
-      "text": "The app no longer zooms in when you pinch or double-tap, so it can’t get stuck zoomed in. A long press no longer selects the text on the page with Copy · Share · Select all. Text boxes still let you select, copy and paste, and the walk map still zooms with two fingers.",
-      "where": "home"
-    },
-    {
-      "icon": "swipe_left",
-      "title": "Smoother back swipe",
-      "sub": "No more jitter while you swipe",
-      "text": "The back swipe follows your finger smoothly now: the page is drawn once and then only moved and shrunk, and it glides between your finger’s movements instead of jumping as Android hands them over.",
-      "where": "home"
-    }
-  ],
+  "unreleased": [],
   "releases": [
+    {
+      "version": "1.117",
+      "date": "2026-12-11",
+      "items": [
+        {
+          "icon": "label",
+          "title": "Now called Yash Fit",
+          "sub": "A new name, the same app",
+          "text": "Fitness Tracker is now Yash Fit: that’s the name under its icon, in Health Connect, in notifications and on Google Play (Yash Fit - AI Fitness Tracker). Nothing else changes: your data, settings and widgets stay as they are.",
+          "where": "settings:app"
+        },
+        {
+          "icon": "healing",
+          "title": "Back to normal walks",
+          "sub": "Say when a sore leg is better",
+          "text": "If you logged a sore leg, hip or back, or a limp, walk training goes easy for a few days. From the next day the app asks “Still sore?” at the top of the screen: tap Walking fine now and your next walk has its pace targets and jogs again, or Still hurts to keep it easy a few days more. Your newest entry decides, so a later “Walking fine” ends an earlier limp. The walk’s training card also says why a walk is easy.",
+          "where": "fitness"
+        },
+        {
+          "icon": "directions_walk",
+          "title": "Steps a minute, more exact",
+          "sub": "Fewer wrong “pick up the pace” cues",
+          "text": "During a walk, steps a minute now go by your phone’s own step counter, timed by when each step happened, so a phone that hands over steps late no longer makes you look slower. The quick reading from the phone’s motion is used only while it agrees with the step counter. “Pick up the pace” now goes by your last 15 seconds of steps, so a moment’s slow-down (a crossing, a turn) isn’t nagged.",
+          "where": "fitness"
+        },
+        {
+          "icon": "record_voice_over",
+          "title": "“Good pace”, out loud",
+          "sub": "The voice tells you when you’re on target",
+          "text": "Walk training now tells you when you’ve got it right. After a “pick up the pace” or “longer steps” nudge, once you’re on target for 10 seconds you hear “That’s it. Good pace” with two light taps. And while you keep the pace, every 4 minutes or so it says so, with your steps a minute.",
+          "where": "fitness"
+        },
+        {
+          "icon": "notifications_off",
+          "title": "No walk reminder mid-walk",
+          "sub": "Reminders that have done their job go away",
+          "text": "Once you start recording a walk, the “Walk time” reminder (at the top of the app and in your notifications) goes away, as it does once you’ve logged a meal or your sleep. The BP and sugar reminders at the top of the app now say “Check your BP” or “Check your sugar” with a Log it button, and race-day reminders say what they’re about, instead of “Keep it going”.",
+          "where": "home"
+        },
+        {
+          "icon": "stairs",
+          "title": "Log floors one climb at a time",
+          "sub": "Each with its time, and the total",
+          "text": "Floors are now logged like naps: each climb is its own entry with the time you did it (one time, no finish time). The Floors sheet lists them with the total you’ve logged, and you can tap any entry to change its number or time, or delete it. They also show in the day’s timeline. If your phone counted floors too, the day total adds what it counted at other times, and stairs in the same hour as one you logged are counted once.",
+          "where": "home"
+        },
+        {
+          "icon": "health_and_safety",
+          "title": "A fitness app on Google Play",
+          "sub": "No medical features in the Play version",
+          "text": "Google Play lets only registered companies publish medical apps, so the Google Play version of Yash Fit is now a fitness, food and sleep app: it no longer has health conditions, BP and sugar readings, prescriptions and reports, the report for your doctor, or illness symptoms. Food, steps, walks, workouts, floors, water, sleep, weight, how you feel and the AI coach are all still there. The GitHub version keeps everything.",
+          "store": "play",
+          "where": "settings"
+        },
+        {
+          "icon": "pinch_zoom_out",
+          "title": "No accidental zoom",
+          "sub": "Or text selected by a long press",
+          "text": "The app no longer zooms in when you pinch or double-tap, so it can’t get stuck zoomed in. A long press no longer selects the text on the page with Copy · Share · Select all. Text boxes still let you select, copy and paste, and the walk map still zooms with two fingers.",
+          "where": "home"
+        },
+        {
+          "icon": "swipe_left",
+          "title": "Smoother back swipe",
+          "sub": "No more jitter while you swipe",
+          "text": "The back swipe follows your finger smoothly now: the page is drawn once and then only moved and shrunk, and it glides between your finger’s movements instead of jumping as Android hands them over.",
+          "where": "home"
+        }
+      ]
+    },
     {
       "version": "1.114",
       "date": "2026-12-11",
