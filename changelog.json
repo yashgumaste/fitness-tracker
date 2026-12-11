@@ -27,6 +27,13 @@
       "sub": "Reminders that have done their job go away",
       "text": "Once you start recording a walk, the “Walk time” reminder (at the top of the app and in your notifications) goes away, as it does once you’ve logged a meal or your sleep. The BP and sugar reminders at the top of the app now say “Check your BP” or “Check your sugar” with a Log it button, and race-day reminders say what they’re about, instead of “Keep it going”.",
       "where": "home"
+    },
+    {
+      "icon": "stairs",
+      "title": "Log floors one climb at a time",
+      "sub": "Each with its time, and the total",
+      "text": "Floors are now logged like naps: each climb is its own entry with the time you did it (one time, no finish time). The Floors sheet lists them with the total you’ve logged, and you can tap any entry to change its number or time, or delete it. They also show in the day’s timeline. If your phone counted floors too, the day total adds what it counted at other times, and stairs in the same hour as one you logged are counted once.",
+      "where": "home"
     }
   ],
   "releases": [

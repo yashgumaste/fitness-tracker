@@ -1458,6 +1458,9 @@ function hurtText(e){
   return[parts.length?(side&&side!=='both'?side+' ':'')+parts.join(', ')+(side==='both'?' (both sides)':''):null,HURT_HOW.find(x=>x[0]===e.how)?.[1].toLowerCase(),
     e.walk&&e.walk!=='ok'?HURT_WALK.find(x=>x[0]===e.walk)?.[1].toLowerCase():null].filter(Boolean).join(' · ');
 }
+// the floors you logged on a day: [{at:'HH:MM', n}] by time (an older single number for the day has no time)
+function floorLogsOf(w){w=w||{};if(Array.isArray(w.floorLogs))return w.floorLogs.filter(e=>e&&+e.n>0).map(e=>({at:e.at||null,n:Math.round(+e.n)}));
+  return w.floorsSrc==='manual'&&+w.floors>0?[{at:null,n:Math.round(+w.floors)}]:[];}
 // a day as "Mon 7 Dec"
 const dayShort=d=>new Date(d+'T12:00:00').toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short'}).replace(',','');
 // an Injury / hurt entry that's about walking: it says how walking is, or it's in the legs, hips or back
@@ -3696,7 +3699,7 @@ Reply ONLY with valid JSON (no markdown):
   };
   const fmtN=n=>Math.round(n||0).toLocaleString('en-IN');
   const dayLabel=k=>k===TODAY?'Today':k===calAddDays(TODAY,-1)?'Yesterday':new Date(k+'T00:00:00').toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short'});
-  const KIND={meal:['var(--amber-c)','var(--amber)'],walk:['var(--mint-c)','var(--mint)'],rec:['var(--mint)','var(--bg)'],workout:['var(--pri-c)','var(--pri)'],weight:['var(--violet-c)','var(--violet)'],feel:['var(--pink-c)','var(--pink)'],sleep:['var(--night-c)','var(--night)'],nap:['var(--night-c)','var(--night)'],water:['var(--sky-c)','var(--sky)'],vital:['var(--pink-c)','var(--pink)']};
+  const KIND={meal:['var(--amber-c)','var(--amber)'],walk:['var(--mint-c)','var(--mint)'],rec:['var(--mint)','var(--bg)'],workout:['var(--pri-c)','var(--pri)'],weight:['var(--violet-c)','var(--violet)'],feel:['var(--pink-c)','var(--pink)'],sleep:['var(--night-c)','var(--night)'],nap:['var(--night-c)','var(--night)'],water:['var(--sky-c)','var(--sky)'],floors:['var(--amber-c)','var(--amber)'],vital:['var(--pink-c)','var(--pink)']};
 
   // Everything about a day's movement: walks found in the phone's steps + walks you added, all steps, distance and calories
   const moveCache=useRef({});
@@ -4296,6 +4299,7 @@ Reply with ONLY this JSON:
     }
     {const sl=sleepLog[day];const m=sleepMin(sl);if(m){const q=SLEEP_Q.find(x=>x[0]===sl.q);
       items.push({kind:'sleep',id:'sl',ts:at(sl.wake),emoji:'😴',title:`Slept ${fmtHM(m)}`,meta:`${fmt12(sl.bed)} → ${fmt12(sl.wake)}${q?` · ${q[1]} ${q[2]}`:''}${sl.wakes?` · woke ${sl.wakes}×`:''}`});}}
+    floorLogsOf(walkLog[day]).forEach((e,i)=>{if(e.at)items.push({kind:'floors',id:'fl'+i,idx:i,ts:at(e.at),emoji:'🪜',title:`${e.n} floor${e.n===1?'':'s'}`,meta:fmt12(e.at)});});
     napsOf(sleepLog[day]).forEach((n,i)=>items.push({kind:'nap',id:'nap'+i,idx:i,ts:at(n.from),emoji:'💤',title:`Nap · ${fmtHM(walkMinutes(n.from,n.to))}`,meta:`${fmt12(n.from)} → ${fmt12(n.to)}`}));
     {// each drink sits at the time it was logged; drinks within 45 min of each other share one row
       const ws=[...(waterLog[day]||[])].sort((a,b)=>a.ts-b.ts);let run=0,grp=null;
@@ -4492,12 +4496,19 @@ Reply with ONLY this JSON:
   const floorGoal=()=>+({...DEFAULT_GOALS,...(prefs.goals||{})}).floors||10;
   function walkFloors(day){return (moveDay(day).walks||[]).filter(w=>w.src==='gps'&&w.stats&&w.stats.gain>=3).reduce((a,w)=>a+Math.floor(w.stats.gain/3),0);}
   function floorsDay(day){
-    const w=walkLog[day]||{};
-    if(w.floorsSrc==='manual'&&w.floors!=null&&w.floors!=='')return{n:Math.max(0,Math.round(+w.floors||0)),src:'manual'};
+    const w=walkLog[day]||{},logs=floorLogsOf(w);
     // counted three ways (Health Connect, recorded walks, the phone's barometer): the highest, never added up
     const hc=w.floorsSrc==='hc'?Math.round(+w.floors||0):0,wf=walkFloors(day),pf=Math.round(+w.pfloors||0);
-    if(pf>hc&&pf>wf)return{n:pf,src:'phone'};
-    return hc>=wf?{n:hc,src:hc?'hc':''}:{n:wf,src:'walks'};
+    const auto=pf>hc&&pf>wf?{n:pf,src:'phone'}:hc>=wf?{n:hc,src:hc?'hc':''}:{n:wf,src:'walks'};
+    if(!logs.length)return auto;
+    // floors you logged, each with its time. The same stairs aren't counted twice: in an hour when the phone also
+    // counted floors, the higher of the two; for the day, never less than what was counted
+    const logged=logs.reduce((a,e)=>a+e.n,0),ph=pf>0&&Array.isArray(w.pfloorsH)?w.pfloorsH:null;
+    let n=logged;
+    if(ph){const lh=Array(24).fill(0);let untimed=0;logs.forEach(e=>{if(e.at)lh[+e.at.slice(0,2)]+=e.n;else untimed+=e.n;});
+      n=lh.reduce((a,v,h)=>a+Math.max(v,+ph[h]||0),0)+untimed;}
+    n=Math.max(n,auto.n);
+    return{n,src:n===auto.n&&auto.n>logged?auto.src:'manual',logged,logs};
   }
   // the climbing itself, on top of the steps: about 0.03 kcal per kg of body weight for each floor up
   function floorKcal(day){const kg=parseFloat(weightLog[day])||latestWeight?.w||+bodyMeasure.weightKg||70;return Math.round(floorsDay(day).n*0.03*kg);}
@@ -5308,7 +5319,7 @@ Reply with ONLY this JSON:
   const addMin=(hm,n)=>{const [h,m]=hm.split(':').map(Number);const t=((h*60+m+n)%1440+1440)%1440;return String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0');};
   const openSteps=date=>openSheet('steps',{date},{v:walkLog[date]?.dayTotal||''});
   const openWeight=date=>openSheet('weight',{date},{v:weightLog[date]?String(weightLog[date]):''});
-  const openFloors=date=>{const f=floorsDay(date);openSheet('floors',{date},{v:f.src==='manual'&&f.n?String(f.n):''});};
+  const openFloors=(date,i)=>{const l=floorLogsOf(walkLog[date]);openSheet('floors',{date},i!=null&&l[i]?{i,v:String(l[i].n),at:l[i].at||hmOf(Date.now())}:{v:'',at:date===TODAY?hmOf(Date.now()):'12:00'});};
   // a nap: when you fell asleep and woke; today it defaults to a 30-min nap ending now
   const openNap=(date,idx)=>{const n=idx!=null?napsOf(sleepLog[date])[idx]:null;
     const nowM=Math.round((new Date().getHours()*60+new Date().getMinutes())/5)*5,to=date===TODAY?Math.max(30,nowM):15*60;
@@ -5336,6 +5347,7 @@ Reply with ONLY this JSON:
     else if(it.kind==='feel')openFeel(day,it.entry.id);
     else if(it.kind==='sleep')openSleep(day);
     else if(it.kind==='nap')openNap(day,it.idx);
+    else if(it.kind==='floors')openFloors(day,it.idx);
     else if(it.kind==='water')openSheet('water',{date:day},{amt:300});
     else if(it.kind==='vital')openVital(it.entry.k,day,it.entry.id);
     else goWorkout(day);
@@ -6348,7 +6360,7 @@ Reply with ONLY this JSON:
               <span style={{flex:1,minWidth:0,textAlign:'left'}}>
                 <span className="x-eyebrow" style={{color:'inherit',display:'block'}}>Floors</span>
                 <span><b className="x-num" style={{fontSize:24,color:'var(--fg)'}}>{f.n}</b><span style={{fontWeight:750}}> of {g}</span></span>
-                <span style={{display:'block',fontSize:12.5,fontWeight:650}}>{f.n?`${f.src==='manual'?'Typed in':f.src==='hc'?'From Health Connect':f.src==='phone'?'Counted by this phone':'From your recorded walks'}${fk?` · ${fk} kcal`:''}`:'Tap to add the stairs you climbed'}</span>
+                <span style={{display:'block',fontSize:12.5,fontWeight:650}}>{f.n?`${f.src==='manual'?(f.logs&&f.logs.length>1?`Logged ${f.logs.length} times`:'Logged by you'):f.src==='hc'?'From Health Connect':f.src==='phone'?'Counted by this phone':'From your recorded walks'}${fk?` · ${fk} kcal`:''}`:'Tap to add the stairs you climbed'}</span>
               </span>
               <Ico d={ICON.right} size={22}/>
             </button>);})()}
@@ -8162,19 +8174,47 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
       headAct=topBtn('Save',save,!d.v);foot=has?delBtn('Delete',()=>{deleteWalk(date,null);close();}):null;
     }
     else if(s.type==='floors'){
-      const date=s.date,f=floorsDay(date),hcN=walkLog[date]?.floorsSrc==='hc'?Math.round(+walkLog[date].floors||0):0,wf=walkFloors(date),pfN=Math.round(+walkLog[date]?.pfloors||0);
-      title='Floors';sub=`Climbed on ${dateNice(date)}`;
+      // each time you climb, its own entry with one time (no finish time: it doesn't take long); the list and the day's
+      // total sit above, like naps. Tap an entry to change or delete it
+      const date=s.date,w0=walkLog[date]||{},logs=floorLogsOf(w0),f=floorsDay(date),idx=d.i;
+      const hcN=w0.floorsSrc==='hc'?Math.round(+w0.floors||0):0,wf=walkFloors(date),pfN=Math.round(+w0.pfloors||0);
+      title=idx!=null?'Change floors':'Floors';sub=`Climbed on ${dateNice(date)}`;
       lead=<Shape kind="cookie12" size={52} fill="var(--amber-c)" font={24}>🪜</Shape>;
-      const v=String(d.v||'').replace(/[^0-9]/g,'');
-      const save=()=>{if(v==='')return;patchWalk(date,null,{floors:String(Math.min(500,+v)),floorsSrc:'manual'});showToast(`${v} floor${+v===1?'':'s'} saved`,'var(--ok)');close();};
-      body=<><div style={{display:'flex',alignItems:'center',gap:10,justifyContent:'center'}}>
-          <input type="text" inputMode="numeric" autoFocus className="x-field x-big" aria-label="Floors climbed" placeholder={f.n?`now ${f.n}`:'e.g. 6'} value={d.v}
+      const v=String(d.v||'').replace(/[^0-9]/g,''),at=d.at||hmOf(Date.now());
+      const nowMax=date===TODAY?hmOf(Date.now()):undefined;
+      const store=list=>patchWalk(date,null,{floorLogs:list.sort((x,y)=>(x.at||'').localeCompare(y.at||'')),...(w0.floorsSrc==='manual'?{floors:'',floorsSrc:''}:{})});
+      const save=()=>{if(!(+v>0))return;const e={at,n:Math.min(200,+v)},list=logs.map(x=>({...x}));
+        if(idx!=null)list[idx]={...e,at:list[idx].at||at};else list.push(e);
+        store(list);showToast(`${e.n} floor${e.n===1?'':'s'} logged at ${fmt12(e.at)}`,'var(--ok)');close();};
+      const edit=i=>set({i,v:String(logs[i].n),at:logs[i].at||at,open:null});
+      const total=logs.reduce((a,e)=>a+e.n,0);
+      body=<>
+        {logs.length>0&&<div data-floor-logs="" style={{marginBottom:14}}>
+          <div className="x-card sa" style={{background:'var(--amber-c)',color:'var(--on-amber-c)',display:'flex',alignItems:'baseline',gap:8,flexWrap:'wrap',marginBottom:8}}>
+            <span className="x-num" style={{fontSize:40,color:'var(--fg)'}} data-floor-total="">{total}</span><b>floor{total===1?'':'s'} logged</b>
+            {f.n>total&&<span className="x-tag" style={{marginLeft:'auto',background:'var(--bg)',color:'var(--fg2)'}}>Day total {f.n}</span>}</div>
+          {logs.map((e,i)=><button key={i} className="x-item" data-floor-row={i} onClick={()=>edit(i)} aria-label={`Change ${e.n} floors${e.at?' at '+fmt12(e.at):''}`}
+              style={{marginTop:6,borderRadius:20,background:idx===i?'var(--s3)':'var(--s2)',border:'none',textAlign:'left',color:'var(--fg)',width:'100%'}}>
+            <span style={{flex:1}}><span className="t" style={{display:'block'}}>{e.n} floor{e.n===1?'':'s'}</span><span className="s">{e.at?fmt12(e.at):'No time (logged before times were kept)'}</span></span>
+            <span className="x-chip" style={{background:'var(--s4)'}}>{idx===i?'Changing':'Change'}</span></button>)}
+        </div>}
+        <div className="x-eyebrow" style={{margin:'2px 2px 8px'}}>{idx!=null?'Change this entry':logs.length?'Add more':'How many'}</div>
+        <div style={{display:'flex',alignItems:'center',gap:10,justifyContent:'center'}}>
+          <input type="text" inputMode="numeric" autoFocus={!logs.length} className="x-field x-big" aria-label="Floors climbed" placeholder="e.g. 4" value={d.v||''} data-floor-n=""
             onChange={e=>set({v:e.target.value.replace(/[^0-9]/g,'').slice(0,3)})} onKeyDown={e=>{if(e.key==='Enter')save();}} style={{fontSize:34,width:150}}/><b style={{fontSize:20}}>floors</b></div>
-        <div className="x-sub" style={{textAlign:'center',marginTop:10,lineHeight:1.5}} data-floors-src="">
+        <button className="x-item" data-floor-at="" onClick={()=>set({open:d.open==='at'?null:'at'})} style={{marginTop:12,borderRadius:24,background:d.open==='at'?'var(--s3)':'var(--s2)',width:'100%'}}>
+          <Shape kind="cookie12" size={44} fill="var(--amber-c)" font={20}>🕒</Shape>
+          <span style={{flex:1,minWidth:0,textAlign:'left'}}><span className="s" style={{display:'block',margin:0}}>When</span>
+            <span style={{fontFamily:'var(--font-ui)',fontStretch:'120%',fontWeight:850,fontSize:22}}>{fmt12(at)}</span></span>
+          <span className="x-chip" style={{background:'var(--s4)'}}>{d.open==='at'?'Done':'Change'}</span></button>
+        {d.open==='at'&&<div style={{marginTop:8}}><TimePicker value={at} onChange={t=>set({at:t})} max={nowMax}/></div>}
+        <div className="x-sub" style={{textAlign:'center',marginTop:12,lineHeight:1.5}} data-floors-src="">
           A floor is one flight of stairs, about 3 m up. Your goal: {floorGoal()} a day.
           {pfN>0&&<><br/>This phone counted {pfN}.</>}{hcN>0&&<><br/>Health Connect counted {hcN}.</>}{wf>0&&<><br/>Your recorded walks climbed {wf}.</>}
-          {f.src!=='manual'&&(hcN>0||wf>0||pfN>0)&&<><br/>What you type here replaces those for this day.</>}</div></>;
-      headAct=topBtn('Save',save,v==='');foot=f.src==='manual'?<button className="x-btn outline" onClick={()=>{patchWalk(date,null,{floors:'',floorsSrc:''});close();setTimeout(()=>syncHC(false),300);}}>Use the counted floors</button>:null;
+          {(hcN>0||wf>0||pfN>0)&&<><br/>{logs.length?'The day total adds what was counted at other times. ':''}Stairs counted in the same hour as one you logged are counted once.</>}</div></>;
+      headAct=topBtn('Save',save,!(+v>0));
+      foot=idx!=null?<>{delBtn('Delete',()=>{store(logs.filter((_,j)=>j!==idx));close();setTimeout(()=>syncHC(false),300);})}
+          <button className="x-btn outline" onClick={()=>set({i:null,v:'',at:hmOf(Date.now()),open:null})}>Add new instead</button></>:null;
     }
     else if(s.type==='weight'){
       const date=s.date;const has=!!weightLog[date];
@@ -8871,10 +8911,16 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
       if(hcT.floors&&can('FloorsClimbed')){
         const days=new Set([...Object.keys(walkLog),...Object.values(tracks).filter(Boolean).map(t=>localDate(new Date(t.start)))]);
         days.forEach(dk=>{if(dk<since||dk>TODAY)return;const w=walkLog[dk]||{};
-          if(w.floorsSrc==='manual'&&+w.floors>0){const a=new Date(dk+'T00:00:00').getTime(),b=dk===TODAY?Math.max(a+60000,Date.now()-60000):a+86399000;
-            recs.push({type:'FloorsClimbed',id:'floors-'+dk,start:a,end:b,floors:Math.round(+w.floors)});return;}
+          // floors you logged: each entry at its own time (one minute long); one with no time (logged before times were
+          // kept) covers the day, as before
+          floorLogsOf(w).forEach((e,i)=>{const a0=new Date(dk+'T00:00:00').getTime();
+            if(!e.at){const b=dk===TODAY?Math.max(a0+60000,Date.now()-60000):a0+86399000;recs.push({type:'FloorsClimbed',id:'floors-'+dk,start:a0,end:b,floors:e.n});return;}
+            const a=new Date(dk+'T'+e.at+':00').getTime();recs.push({type:'FloorsClimbed',id:'flog-'+dk+'-'+i,start:a,end:a+60000,floors:e.n});});
+          if(w.floorsSrc==='manual'&&!Array.isArray(w.floorLogs))return;
           const ph=Array.isArray(w.pfloorsH)&&+w.pfloors>0?w.pfloorsH:null,a0=new Date(dk+'T00:00:00').getTime();
-          if(ph)ph.forEach((n,h)=>{const s0=a0+h*3600000,e0=Math.min(s0+3600000,Date.now()-1000);if(+n>0&&e0>s0)recs.push({type:'FloorsClimbed',id:'phfl-'+dk+'-'+h,start:s0,end:e0,floors:+n,auto:true});});
+          // the phone's count for each hour, less what you logged in that hour (the same stairs), so nothing is added twice
+          const lh=Array(24).fill(0);floorLogsOf(w).forEach(e=>{if(e.at)lh[+e.at.slice(0,2)]+=e.n;});
+          if(ph)ph.forEach((n,h)=>{const s0=a0+h*3600000,e0=Math.min(s0+3600000,Date.now()-1000),k=(+n||0)-lh[h];if(k>0&&e0>s0)recs.push({type:'FloorsClimbed',id:'phfl-'+dk+'-'+h,start:s0,end:e0,floors:k,auto:true});});
           (moveDay(dk).walks||[]).forEach(x=>{const t=x.trackId&&tracks[x.trackId];if(!t||x.src!=='gps'||!x.stats||!(x.stats.gain>=3))return;
             if(ph){let c=0;for(let h=new Date(t.start).getHours();h<=new Date(t.end).getHours()&&h<24;h++)c+=+ph[h]||0;if(c>0)return;}   // the phone counted these
             recs.push({type:'FloorsClimbed',id:'trfloors-'+t.id,start:t.start,end:t.end,floors:Math.floor(x.stats.gain/3),auto:true});});});
