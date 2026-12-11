@@ -4617,6 +4617,10 @@ Reply with ONLY this JSON:
   // you're going back to (a still copy from when you left it); when you let go the page fades off it and the real
   // screen takes its place without another animation.
   useEffect(()=>{let el=null,y0=null,pk=null,busy=false;const html=document.documentElement;
+    // smooth: Android hands over the swipe in uneven bursts, so the page follows a target that's eased towards once a
+    // frame (not jumped to on each event); and the page is drawn once at the start and then only moved and scaled
+    // (will-change, corners set once), not redrawn on every movement
+    let goal=null,cur=null,raf=0,sheetBox=null;
     const target=()=>document.querySelector('.x-sheet')||document.getElementById('root');
     const ease=p=>{const t=Math.cbrt(Math.max(0,Math.min(1,p)));return 3*t*t-2*t*t*t;};   // cubic-bezier(0,0,0,1)
     const unpeek=()=>{if(pk){pk.wrap.remove();pk=null;}html.classList.remove('lm-peeking');};
@@ -4624,41 +4628,52 @@ Reply with ONLY this JSON:
     const mountPeek=()=>{const k=peekKeyRef.current&&peekKeyRef.current();if(!k)return null;
       const sn=peekSnaps.current.get(k.key);if(!sn||Math.abs(sn.w-window.innerWidth)>2)return null;
       const wrap=document.createElement('div');wrap.className='lm-peek';wrap.setAttribute('aria-hidden','true');wrap.setAttribute('inert','');
-      wrap.dataset.peek=k.key;
+      wrap.dataset.peek=k.key;wrap.style.willChange='transform';
       const inner=sn.node.cloneNode(true);inner.classList.add('lm-peek-root');inner.style.top=(k.top?0:-sn.y)+'px';
-      const scrim=document.createElement('div');scrim.className='lm-peek-scrim';
+      const scrim=document.createElement('div');scrim.className='lm-peek-scrim';scrim.style.willChange='opacity';
       wrap.appendChild(inner);wrap.appendChild(scrim);document.body.appendChild(wrap);html.classList.add('lm-peeking');
       return{wrap,scrim,top:k.top};};
-    const reset=anim=>{if(!el)return;const e=el,p0=pk;e.style.transition=anim?'transform .2s cubic-bezier(.1,.1,0,1), border-radius .2s':'none';
-      e.style.transform='';e.style.borderRadius='';y0=null;
+    const stopRaf=()=>{if(raf)cancelAnimationFrame(raf);raf=0;goal=null;cur=null;};
+    // one frame of the swipe: where the page is for progress p (0–1, already eased), finger y and edge
+    const draw=()=>{if(!el||!cur)return;const p=cur.p,sheetOn=el.classList.contains('x-sheet');
+      if(sheetOn){const r=sheetBox||{width:1,height:1};
+        el.style.transform=`scale(${(1-p*48/Math.max(1,r.width)).toFixed(4)},${(1-p*24/Math.max(1,r.height)).toFixed(4)})`;return;}
+      const W=window.innerWidth,H=window.innerHeight,mx=Math.max(0,W/20-8),my=Math.max(0,H/20-8);
+      const dy=cur.y!=null&&y0!=null?Math.max(-1,Math.min(1,(cur.y-y0)/(H/2)))*my:0,dir=cur.edge==='left'?1:-1,dx=dir*p*mx;
+      el.style.transform=`translate3d(${dx.toFixed(1)}px,${(dy*p).toFixed(1)}px,0) scale(${(1-p*.1).toFixed(4)})`;
+      // the screen underneath comes in from the other side a little and brightens as you swipe
+      if(pk){pk.wrap.style.transform=`translate3d(${(-dir*(1-p)*mx*2).toFixed(1)}px,0,0)`;pk.scrim.style.opacity=(.2*(1-p)).toFixed(3);}};
+    const tick=()=>{raf=0;if(!goal||!el)return;
+      if(!cur)cur={...goal};else{const k=.55;cur.p+=(goal.p-cur.p)*k;if(goal.y!=null)cur.y=cur.y==null?goal.y:cur.y+(goal.y-cur.y)*k;cur.edge=goal.edge;}
+      draw();if(Math.abs(goal.p-cur.p)>.002||(goal.y!=null&&Math.abs(goal.y-cur.y)>.5))raf=requestAnimationFrame(tick);
+      else{cur={...goal};draw();}};
+    const reset=anim=>{if(!el)return;stopRaf();const e=el,p0=pk;e.style.transition=anim?'transform .2s cubic-bezier(.1,.1,0,1)':'none';
+      e.style.transform='';y0=null;
       if(p0&&anim){p0.wrap.style.transition='transform .2s cubic-bezier(.1,.1,0,1)';p0.scrim.style.transition='opacity .2s';p0.scrim.style.opacity='.2';}
-      setTimeout(()=>{e.style.transition='';e.style.transformOrigin='';e.style.overflow='';html.classList.remove('lm-backing');if(pk===p0)unpeek();},anim?220:0);el=null;};
+      setTimeout(()=>{e.style.transition='';e.style.transformOrigin='';e.style.overflow='';e.style.borderRadius='';e.style.willChange='';
+        html.classList.remove('lm-backing');if(pk===p0)unpeek();},anim?220:0);el=null;};
     window.__lmBackGesture=ev=>{if(!ev||busy)return;
       if(ev.phase==='start'||ev.phase==='progress'){
-        if(!el){el=target();if(!el)return;if(!el.classList.contains('x-sheet'))pk=mountPeek();}
-        const p=ease(+ev.progress||0),sheetOn=el.classList.contains('x-sheet');
-        el.style.transition='none';
-        // a sheet, like Material's bottom sheets: it shrinks towards its bottom edge (up to 48 wide, 24 high), no slide
-        if(sheetOn){const r=el.getBoundingClientRect();el.style.transformOrigin='50% 100%';
-          el.style.transform=`scale(${(1-p*48/Math.max(1,r.width)).toFixed(4)},${(1-p*24/Math.max(1,r.height)).toFixed(4)})`;}
-        else{const W=window.innerWidth,H=window.innerHeight,mx=Math.max(0,W/20-8),my=Math.max(0,H/20-8);
-          if(y0==null&&ev.y!=null)y0=+ev.y;const dy=ev.y!=null&&y0!=null?Math.max(-1,Math.min(1,(ev.y-y0)/(H/2)))*my:0;
-          const dir=ev.edge==='left'?1:-1,dx=dir*p*mx;
-          el.style.transformOrigin=`50% ${Math.round(window.scrollY+H/2)}px`;el.style.overflow='hidden';html.classList.add('lm-backing');
-          el.style.transform=`translate(${dx.toFixed(1)}px,${(dy*p).toFixed(1)}px) scale(${(1-p*.1).toFixed(4)})`;el.style.borderRadius=`${Math.round(p*28)}px`;
-          // the screen underneath comes in from the other side a little and brightens as you swipe
-          if(pk){pk.wrap.style.transition='none';pk.wrap.style.transform=`translateX(${(-dir*(1-p)*mx*2).toFixed(1)}px)`;
-            pk.scrim.style.transition='none';pk.scrim.style.opacity=(.2*(1-p)).toFixed(3);}}}
+        if(!el){el=target();if(!el)return;
+          // set once per swipe: what doesn't change while the finger moves
+          el.style.transition='none';el.style.willChange='transform';
+          if(el.classList.contains('x-sheet')){sheetBox=el.getBoundingClientRect();el.style.transformOrigin='50% 100%';}   // shrinks towards its bottom edge
+          else{sheetBox=null;el.style.transformOrigin=`50% ${Math.round(window.scrollY+window.innerHeight/2)}px`;el.style.overflow='hidden';
+            el.style.borderRadius='28px';html.classList.add('lm-backing');pk=mountPeek();
+            if(pk){pk.wrap.style.transition='none';pk.scrim.style.transition='none';}}}
+        if(y0==null&&ev.y!=null)y0=+ev.y;
+        goal={p:ease(+ev.progress||0),y:ev.y!=null?+ev.y:null,edge:ev.edge};
+        if(!raf)raf=requestAnimationFrame(tick);}
       else if(ev.phase==='cancel')reset(true);
       else if(ev.phase==='done'){
         if(!pk||!el||el.classList.contains('x-sheet')){reset(false);return;}
         // let go: the page fades away quickly over the screen you were looking at, which then becomes the real one
         // with no second animation
-        busy=true;const e=el,p0=pk,ez='cubic-bezier(.1,.1,0,1)';
+        stopRaf();busy=true;const e=el,p0=pk,ez='cubic-bezier(.1,.1,0,1)';
         e.style.transition=`opacity .15s ${ez}`;e.style.opacity='0';
         p0.wrap.style.transition=`transform .15s ${ez}`;p0.wrap.style.transform='';p0.scrim.style.transition=`opacity .15s ${ez}`;p0.scrim.style.opacity='0';
         setTimeout(()=>{e.style.visibility='hidden';e.style.transition='none';e.style.transform='';e.style.borderRadius='';
-          e.style.overflow='';e.style.transformOrigin='';
+          e.style.overflow='';e.style.transformOrigin='';e.style.willChange='';
           window.__lmVtSkip=true;try{(window.__lmBackCommit||window.__lmBack)();}catch(_){}finally{window.__lmVtSkip=false;}
           if(p0.top)window.scrollTo(0,0);
           requestAnimationFrame(()=>{e.style.opacity='';e.style.visibility='';html.classList.remove('lm-backing');if(pk===p0)unpeek();
