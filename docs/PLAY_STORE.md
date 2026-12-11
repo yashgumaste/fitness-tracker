@@ -164,8 +164,9 @@ the 14 days); the script takes another track name if that should change.
   same Google account. Someone already in **internal** testing must leave it first (a user in the internal test can't
   join a closed one).
 - **The 14 days** start when the 12th tester has opted in; Dashboard → *Apply for production* unlocks after that.
-- Once the first review is through, the nightly can send each version to the closed track as well (not before: a new
-  release while one is in review would replace it).
+- **Approved and published 11 Dec 2026, 12:46** (resubmitted at 12:37 with the declarations fixed, still on 1.115).
+  From then on the nightly sends each Play version to internal testing **and** the closed track (`internal,alpha` in
+  *Build for Google Play*); every closed release goes through Google's review first.
 - Play warns that there's no deobfuscation file and no native debug symbols: warnings only, for readable crash
   reports; to add to *Build for Google Play* later.
 

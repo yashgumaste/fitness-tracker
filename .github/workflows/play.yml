@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       upload:
-        description: Send it to Google Play (internal testing)
+        description: Send it to Google Play (internal testing and the closed test)
         type: boolean
         default: true
 
@@ -125,15 +125,16 @@ jobs:
           path: FitnessTracker-*.aab
           retention-days: 14
 
-      # straight to internal testing (testers get it from Play within minutes; no review for internal testing)
-      - name: Send to Google Play (internal testing)
+      # to internal testing (testers get it from Play within minutes; no review) and to the closed test, Alpha (the
+      # Google Group's testers; each version goes through Google's review first, usually within hours)
+      - name: Send to Google Play (internal testing and the closed test)
         if: github.event_name != 'workflow_dispatch' || inputs.upload
         env:
           PLAY_SERVICE_ACCOUNT: ${{ secrets.PLAY_SERVICE_ACCOUNT || secrets.FIREBASE_DEPLOY_KEY }}
         run: |
           if [ -z "$PLAY_SERVICE_ACCOUNT" ]; then
             echo "::notice::No service account for Google Play: upload FitnessTracker-$APP_VERSION.aab (Artifacts) in Play Console"; exit 0; fi
-          node scripts/play-upload.cjs "FitnessTracker-$APP_VERSION.aab" internal play-notes.txt
+          node scripts/play-upload.cjs "FitnessTracker-$APP_VERSION.aab" internal,alpha play-notes.txt
           git tag "play-v$APP_VERSION" && git push -q origin "play-v$APP_VERSION" || echo "::warning::Couldn't save the play-v$APP_VERSION tag"
-          echo "### Sent $APP_VERSION to Google Play · internal testing" >> $GITHUB_STEP_SUMMARY
+          echo "### Sent $APP_VERSION to Google Play · internal testing and the closed test" >> $GITHUB_STEP_SUMMARY
           cat play-notes.txt >> $GITHUB_STEP_SUMMARY

@@ -2,14 +2,17 @@
 // Sends the signed App Bundle to Google Play, straight to a testing track (internal testing by default), with
 // the Play Developer API. No extra packages: signs in as the service account with its key (a JWT, RS256).
 //
-//   PLAY_SERVICE_ACCOUNT='{…json key…}' node scripts/play-upload.cjs FitnessTracker-1.102.aab [track] [notes.txt]
+//   PLAY_SERVICE_ACCOUNT='{…json key…}' node scripts/play-upload.cjs FitnessTracker-1.102.aab [track[,track…]] [notes.txt]
+//
+// Several tracks (internal,alpha): one upload, released on each. A closed track (alpha) goes to Google's review first.
 //
 // The service account must be a user in Play Console (Users and permissions) with "Release apps to testing
 // tracks" for this app, and the Google Play Android Developer API must be on in its Cloud project.
 // Exits 0 without uploading if that version is already on Play.
 const fs=require('fs'),crypto=require('crypto');
 const PKG='com.yashgumaste.fitnesstracker';
-const [aab,track='internal',notesFile]=process.argv.slice(2);
+const [aab,trackArg='internal',notesFile]=process.argv.slice(2);
+const tracks=trackArg.split(',').map(t=>t.trim()).filter(Boolean),track=tracks[0];
 if(!aab||!fs.existsSync(aab))throw new Error('usage: play-upload.cjs <app.aab> [track] [notes.txt]');
 const sa=JSON.parse(process.env.PLAY_SERVICE_ACCOUNT||'{}');
 if(!sa.client_email||!sa.private_key)throw new Error('PLAY_SERVICE_ACCOUNT is not a service account key');
@@ -51,7 +54,7 @@ async function signIn(){
   const codes=(cur.releases||[]).flatMap(r=>r.versionCodes||[]);
   let lang='en-US';try{lang=(await call('GET',`${API}/edits/${id}/details`)).defaultLanguage||lang;}catch(_){}
   const buf=fs.readFileSync(aab);
-  console.log(`Uploading ${aab} (${(buf.length/1048576).toFixed(1)} MB) to ${track}…`);
+  console.log(`Uploading ${aab} (${(buf.length/1048576).toFixed(1)} MB) to ${tracks.join(' and ')}…`);
   const up=await fetch(`${UP}/edits/${id}/bundles?uploadType=media`,{method:'POST',headers:{...auth,'content-type':'application/octet-stream'},body:buf});
   const ut=await up.text();
   if(!up.ok){
@@ -60,10 +63,10 @@ async function signIn(){
     throw new Error('bundle upload: '+up.status+' '+ut.slice(0,600));
   }
   const vc=String(JSON.parse(ut).versionCode);
-  await call('PUT',`${API}/edits/${id}/tracks/${track}`,{track,releases:[{name:version||vc,versionCodes:[vc],status:'completed',
+  for(const t of tracks)await call('PUT',`${API}/edits/${id}/tracks/${t}`,{track:t,releases:[{name:version||vc,versionCodes:[vc],status:'completed',
     releaseNotes:[{language:lang,text:notes}]}]});
   // send it; if Play Console holds other changes that need a review first, this release still goes out on its own
   try{await call('POST',`${API}/edits/${id}:commit`);}
   catch(e){if(!/changesNotSentForReview/.test(e.body||''))throw e;await call('POST',`${API}/edits/${id}:commit?changesNotSentForReview=true`);}
-  console.log(`Sent ${version} (version code ${vc}) to Google Play · ${track} testing`);
+  console.log(`Sent ${version} (version code ${vc}) to Google Play · ${tracks.join(' and ')}`);
 })().catch(e=>{console.error(e.message||e);process.exit(1);});
