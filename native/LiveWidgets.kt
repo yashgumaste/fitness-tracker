@@ -57,7 +57,7 @@ object Live {
                 .apply { description = "Today's steps and calories, kept up to date along with the home-screen widgets"; setShowBadge(false) })
         val m = try { Widgets.model(c) } catch (e: Exception) { null }
         val title: String; val text: String; var chip = ""
-        if (m == null || !m.ok) { title = "Fitness Tracker"; text = "Open the app once to start" }
+        if (m == null || !m.ok) { title = "Yash Fit"; text = "Open the app once to start" }
         else {
             val gap = m.eat - m.out
             title = "${fmt(m.steps)} steps · ${fmt(kotlin.math.abs(gap))} kcal ${if (gap <= 0) "deficit" else "surplus"}"

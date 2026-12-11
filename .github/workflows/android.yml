@@ -167,7 +167,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ env.APP_VERSION }}
-          name: Fitness Tracker ${{ env.APP_VERSION }} (nightly beta)
+          name: Yash Fit ${{ env.APP_VERSION }} (nightly beta)
           make_latest: true
           files: FitnessTracker-${{ env.APP_VERSION }}.apk
           body_path: release-notes.md

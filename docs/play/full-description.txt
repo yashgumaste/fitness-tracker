@@ -1,4 +1,4 @@
-Fitness Tracker brings your food, steps, walks, water, sleep and health readings together in one app, with an AI coach that looks at your whole day. Made in India, with Indian food in mind.
+Yash Fit brings your food, steps, walks, water, sleep and health readings together in one app, with an AI coach that looks at your whole day. Made in India, with Indian food in mind.
 
 FOOD
 • Type what you ate in your own words ("2 chapati, dal, kobi sabji") and the AI works out calories, protein, carbs and fat
@@ -38,4 +38,4 @@ Connect Health Connect to bring in steps and floors from other apps and watches,
 YOUR DATA
 Everything you log stays on your phone. There's no account to create. You can back up to your own Google Drive, and delete all your data from the app at any time. Walk tracking needs GPS, used only while you record.
 
-Fitness Tracker is not a medical device and does not diagnose, treat, cure, or prevent any medical condition. Ask your doctor or another healthcare professional for medical advice.
+Yash Fit is not a medical device and does not diagnose, treat, cure, or prevent any medical condition. Ask your doctor or another healthcare professional for medical advice.

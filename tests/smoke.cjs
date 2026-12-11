@@ -480,7 +480,7 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     // the message that gets shared: the line about the app, and the Play Store link
     await p.evaluate(()=>{window.__shared=null;navigator.share=async d=>{window.__shared=d.text;};});await click('[data-share-app]','Share the app');await W(300);
     const sh=await p.evaluate(()=>window.__shared||'');
-    if(sh!=='*Fitness Tracker*: food, steps, walks, water and an AI coach, in one app. Made with ♥ in India by Yash Gumaste\nInstall from Play Store: https://play.google.com/store/apps/details?id=com.yashgumaste.fitnesstracker')throw new Error('shared text is off: '+sh);
+    if(sh!=='*Yash Fit*: food, steps, walks, water and an AI coach, in one app. Made with ♥ in India by Yash Gumaste\nInstall from Play Store: https://play.google.com/store/apps/details?id=com.yashgumaste.fitnesstracker')throw new Error('shared text is off: '+sh);
     const mw=await p.$eval('[data-mwl]',e=>[e.textContent,e.getAttribute('href'),getComputedStyle(e.querySelector('[aria-label=Love]')).color]);
     if(mw[0]!=='Made with ♥ in India'||mw[1]!=='https://madewithloveinindia.org'||mw[2]!=='rgb(244, 63, 94)')throw new Error('Made in India badge off: '+mw);
     await click('.x-item','About & updates');await expect('Yash Gumaste');await expect('Powered by');
@@ -737,7 +737,7 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     await tab(4);await p.click('[aria-label="Back to settings"]').catch(()=>{});await W(300);
     if(!(await p.$('[data-pro-banner]')))throw new Error('no Pro banner in Settings');
     await p.click('[data-pro-banner]');await W(600);
-    await expect('Fitness Tracker Pro');await expect('Free during early access');await expect('What’s in Pro');await expect('Always free, Pro or not');
+    await expect('Yash Fit Pro');await expect('Free during early access');await expect('What’s in Pro');await expect('Always free, Pro or not');
     await expect('There’s nothing to buy');await expect('bought through Google Play');
     if(!(await p.$('[data-allowance]')))throw new Error('no allowance on the Pro page');
     await expect('of 40 AI requests left');
@@ -1064,7 +1064,7 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
         {icon:'not_an_icon',title:'Brighter charts',sub:'Easier to read',text:'Charts are brighter.'},
         {text:'An old-style change with no title.'}]});
       window.__lmWhatsNew(V,true);},V);await W(600);
-    await expect('Fitness Tracker v'+V);await expect('Mark what’s new for a day');await expect('Let me in already');
+    await expect('Yash Fit v'+V);await expect('Mark what’s new for a day');await expect('Let me in already');
     if(await p.evaluate(()=>document.querySelectorAll('[data-wn-card]').length)!==3)throw new Error('expected 3 cards');
     if(await p.evaluate(()=>!!document.querySelector('.dock')))throw new Error('the island shows over the What’s new page');
     // an unknown icon still draws (a sparkle); the untitled item shows its text
@@ -1101,9 +1101,9 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     await tab(4);await click('.x-item','About & updates');await W(500);
     await expect('What’s new in this version');if(!(await p.evaluate(()=>document.querySelectorAll('[data-about-whatsnew] [data-wn-card]').length===3)))throw new Error('About has no cards');
     await p.evaluate(()=>[...document.querySelectorAll('.wn-ver')].find(e=>/1\.12/.test(e.textContent)).click());await W(600);
-    await expect('Fitness Tracker v1.12');await expect('Gemini or Claude');await expect('Done');if(await has('Mark what’s new for a day'))throw new Error('an old version offers the switch');
+    await expect('Yash Fit v1.12');await expect('Gemini or Claude');await expect('Done');if(await has('Mark what’s new for a day'))throw new Error('an old version offers the switch');
     // Back closes the page
-    await p.evaluate(()=>window.__lmBack());await W(500);if(await has('Fitness Tracker v1.12'))throw new Error('Back did not close the page');
+    await p.evaluate(()=>window.__lmBack());await W(500);if(await has('Yash Fit v1.12'))throw new Error('Back did not close the page');
     await p.click('[aria-label="Back to settings"]').catch(()=>{});await W(300);
     await p.evaluate(V=>{const C=window.LM_CHANGELOG;C.releases=C.releases.filter(r=>r.version!==V);if(window.__wnKeep)C.releases.unshift(window.__wnKeep);},V);});
   await step('A finished race shows its course distance; the GPS distance is kept',async()=>{

@@ -1,4 +1,4 @@
-# Fitness Tracker (Android)
+# Yash Fit (Android)
 
 A personal diet, walking, workout, sleep and water tracker with an AI coach, built in Material 3 Expressive and packaged as an Android app with [Capacitor](https://capacitorjs.com).
 

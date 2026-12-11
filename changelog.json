@@ -1,6 +1,13 @@
 {
   "unreleased": [
     {
+      "icon": "label",
+      "title": "Now called Yash Fit",
+      "sub": "A new name, the same app",
+      "text": "Fitness Tracker is now Yash Fit: that’s the name under its icon, in Health Connect, in notifications and on Google Play (Yash Fit - AI Fitness Tracker). Nothing else changes: your data, settings and widgets stay as they are.",
+      "where": "settings:app"
+    },
+    {
       "icon": "healing",
       "title": "Back to normal walks",
       "sub": "Say when a sore leg is better",

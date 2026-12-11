@@ -222,7 +222,7 @@ object Drive {
         val token = token(c)
         val (_, b) = http("GET", "$API/files/" + URLEncoder.encode(id, "UTF-8") + "?alt=media", token)
         val doc = JSONObject(String(b))
-        if (doc.optString("format") != "lm-store-1") throw Exception("That file isn't a Fitness Tracker backup")
+        if (doc.optString("format") != "lm-store-1") throw Exception("That file isn't a Yash Fit backup")
         val files = doc.getJSONObject("files")
         val dir = File(c.filesDir, "store"); dir.mkdirs()
         val keep = File(c.filesDir, "store-before-restore"); keep.deleteRecursively(); keep.mkdirs()

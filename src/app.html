@@ -4,7 +4,7 @@
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content"/>
 <meta name="theme-color" content="#000000"/>
-<title>Fitness Tracker</title>
+<title>Yash Fit</title>
 <!-- Instant dark background — painted before ANY script or style loads -->
 <style>html,body{background:#000;margin:0;padding:0;}/* ═══════════════════════════════════════════════════════════════
    EXPRESSIVE KIT — every screen is built from these
@@ -963,7 +963,7 @@ body.lm-net .dock{bottom:calc(14px + 28px + env(safe-area-inset-bottom,0px));}
      place and colour), then a wavy Material Expressive progress line fades in if loading takes a moment.
      Colours come from the last run (localStorage 'lm-boot'), since the app's settings aren't loaded yet. -->
 <div id="splash" style="position:fixed;inset:0;z-index:9999;transition:opacity .3s ease">
-  <svg id="splash-logo" viewBox="0 0 24 24" aria-label="Fitness Tracker"><path fill-rule="evenodd" d="__LOGO_BODY__"/><path d="__LOGO_LEAF__"/></svg>
+  <svg id="splash-logo" viewBox="0 0 24 24" aria-label="Yash Fit"><path fill-rule="evenodd" d="__LOGO_BODY__"/><path d="__LOGO_LEAF__"/></svg>
   <div id="splash-mwl">Made with <span aria-label="Love">&hearts;</span> in India</div>
   <div id="splash-wave" aria-hidden="true"><div class="seg"><svg viewBox="0 0 96 12" width="96" height="12"><path d="M2 6q3-5 6 0t6 0t6 0t6 0t6 0t6 0t6 0t6 0t6 0t6 0t6 0t6 0t6 0t6 0t6 0t6 0"/></svg></div></div>
   <style>
@@ -4091,7 +4091,7 @@ Reply ONLY with valid JSON (no markdown):
     const st=await P.enable();setPhoneSt(st);
     if(st.active){setPrefs(p=>({...p,phoneSteps:true}));showToast('Counting your steps on this phone','var(--ok)');return true;}
     if(st.reason==='play-services')showToast('Update Google Play services to count steps','var(--warn)');
-    else if(st.reason==='permission')showToast('Allow Physical activity for Fitness Tracker in the phone’s Settings → Apps','var(--warn)');
+    else if(st.reason==='permission')showToast('Allow Physical activity for Yash Fit in the phone’s Settings → Apps','var(--warn)');
     else if(st.reason&&st.reason!=='not-now')showToast('Couldn’t start counting steps','var(--warn)');
     return false;}
   async function disablePhone(){const P=window.LMNative?.phoneSteps;setPrefs(p=>({...p,phoneSteps:false}));if(P)setPhoneSt(await P.stop());}
@@ -5257,7 +5257,7 @@ Reply with ONLY this JSON:
     hc:{icon:'❤️',tone:'pink',title:'Health Connect',why:'Brings in your steps and floors by itself, and shows your meals, water, walks, floors, weight and sleep in Google Health.',
       taps:[<>Health Connect opens. If it shows an introduction first, tap <b>Get started</b> or <b>Continue</b>.</>,<>Turn on <b>Allow all</b> at the top.</>,<>Tap <b>Allow</b> at the bottom.</>]},
     notif:{icon:'🔔',tone:'amber',title:'Notifications',why:'Reminders, and the walk you’re recording, show up as notifications.',
-      taps:[<>Android asks “Allow Fitness Tracker to send you notifications?”</>,<>Tap <b>Allow</b>.</>]},
+      taps:[<>Android asks “Allow Yash Fit to send you notifications?”</>,<>Tap <b>Allow</b>.</>]},
     location:{icon:'📍',tone:'mint',title:'Location',why:'Your walk’s route and distance come from GPS. Used only while a walk is recording.',
       taps:[<>Android asks to access this device’s location.</>,<>Keep <b>Precise</b> selected.</>,<>Tap <b>While using the app</b>.</>]},
     drive:{icon:'☁️',tone:'sky',title:'Google Drive backup',why:'Your backup goes into a hidden folder of your own Google Drive that only this app can see.',
@@ -7028,7 +7028,7 @@ Reply with ONLY this JSON:
     return(<div className="x-wrap" data-pro-page="" style={{paddingTop:0}}>
       <div className="pro-hero">
         <Shape kind="sunny" size={92} fill="var(--amber)" color="var(--on-bright)"><Sym n="workspace_premium" size={54} fill/></Shape>
-        <h2>Fitness Tracker Pro</h2>
+        <h2>Yash Fit Pro</h2>
         <span className="pro-chip" style={{height:30,fontSize:13.5,padding:'0 13px 0 9px',gap:5}}><Sym n="celebration" size={18}/>Free during early access</span>
         <div style={{fontSize:15,lineHeight:1.5,color:'var(--fg2)',maxWidth:340}}>The AI features with nothing to set up: Claude reads your meals and prescriptions, and coaches you every day.</div>
       </div>
@@ -7102,7 +7102,7 @@ tr.none td{color:#999}.na{color:#aaa}.note{color:#666;font-size:9px;margin-top:1
 <h2>Activity, sleep and how they felt</h2>
 <table class="t2"><thead><tr><th>Day</th><th>Steps</th><th>Floors</th><th>Walks</th><th>Workout</th><th>Sleep</th><th>How they felt</th></tr></thead><tbody>${t2}</tbody></table>
 ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
-<p class="note">Calories, protein, carbs and fat are estimates worked out from what was logged in the app. Calories burned are estimated from resting burn, steps, walks and workouts${rows.some(r=>r.partial)?'; * today, so far':''}. Days with nothing logged show “—”. Averages count only days with something logged. Made with Fitness Tracker, which isn’t a medical device.</p>
+<p class="note">Calories, protein, carbs and fat are estimates worked out from what was logged in the app. Calories burned are estimated from resting burn, steps, walks and workouts${rows.some(r=>r.partial)?'; * today, so far':''}. Days with nothing logged show “—”. Averages count only days with something logged. Made with Yash Fit, which isn’t a medical device.</p>
 </body></html>`;
   }
   function renderDoctorSettings(){
@@ -7228,7 +7228,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
           <div className="x-chips">{[[60,'1 h'],[90,'1 h 30'],[120,'2 h'],[150,'2 h 30'],[180,'3 h']].map(([m,l])=><button key={m} className={`x-chip${+c.every===m?' on':''}`} onClick={()=>setW({every:m})}>{l}</button>)}</div>
           <div className="x-sub">Reminders skip a slot if you've just logged a drink. Tap <b>{natWater?'1 glass':'250 ml'}</b> on the notification to add it without opening the app.
             {waterPlan&&waterPlan.ok&&waterPlan.next?` Next: ${new Date(waterPlan.next).toLocaleString('en-IN',{weekday:'short',hour:'numeric',minute:'2-digit'})}.`:''}
-            {waterPlan&&waterPlan.reason==='denied'?' Notifications are blocked — allow them in Android Settings → Apps → Fitness Tracker.':''}</div>
+            {waterPlan&&waterPlan.reason==='denied'?' Notifications are blocked — allow them in Android Settings → Apps → Yash Fit.':''}</div>
           {native&&<button className="x-btn outline" onClick={()=>window.LMNative.testNotification().then(ok=>showToast(ok?'Test reminder in 3 seconds':'Notifications are blocked','var(--ok)'))}>Send a test reminder</button>}
         </>}
       </div>
@@ -7418,7 +7418,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
         <div className="x-wrap">
           {isPlay()&&<button className="pro-banner" data-pro-banner="" onClick={()=>{setSettingsPage('pro');window.scrollTo(0,0);}} style={{marginBottom:12}}>
             <Shape kind="sunny" size={54} fill="var(--amber)" color="var(--on-bright)"><Sym n="workspace_premium" size={30} fill/></Shape>
-            <span style={{flex:1,minWidth:0}}><span className="t">Fitness Tracker Pro</span>
+            <span style={{flex:1,minWidth:0}}><span className="t">Yash Fit Pro</span>
               <span className="s">{prov==='claude'?'Free during early access · you’re using your own key':`Free during early access${proLeft!=null?` · ${proLeft} of ${aiAllow.limit} AI requests left today`:' · the AI, with nothing to set up'}`}</span></span>
             <Ico d={ICON.right} size={24} style={{color:'var(--fg2)'}}/>
           </button>}
@@ -7437,7 +7437,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
             <Ico d={ICON.right} size={22} style={{color:'var(--fg3)'}}/>
           </button>
           <div style={{textAlign:'center',padding:'16px 0 6px'}}><MadeInIndia size={15}/></div>
-          <div className="x-sub" style={{textAlign:'center',paddingBottom:10,fontSize:12.5}}>Fitness Tracker · by Yash Gumaste</div>
+          <div className="x-sub" style={{textAlign:'center',paddingBottom:10,fontSize:12.5}}>Yash Fit · by Yash Gumaste</div>
         </div>
       </div>);
     const pg=PAGES.find(x=>x[0]===settingsPage)||PAGES[0];
@@ -7627,15 +7627,15 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
             {dl&&dl.state==='done'&&<>
               <div style={{fontWeight:700}}>Downloaded ✓ — tap Install on the next screen. Your data stays.</div>
               <button className="x-btn" style={{background:'var(--pri)',color:'var(--on-pri)'}} onClick={()=>window.LMNative.installUpdate()}>Install now</button></>}
-            {!dl&&<div style={{fontSize:13,opacity:.8}}>The first time, Android may ask you to allow Fitness Tracker to install apps.</div>}</>}
+            {!dl&&<div style={{fontSize:13,opacity:.8}}>The first time, Android may ask you to allow Yash Fit to install apps.</div>}</>}
             {(update.items||[]).length>0&&<><div className="x-eyebrow" style={{color:'inherit',opacity:.75,marginTop:4}}>What’s new in {update.latest}</div>
             <WnList items={update.items} imgUrl={imgUrl} tone="pri"/></>}
           </div>}
           <div className="x-card" style={{display:'flex',flexDirection:'column',gap:10}}>
             <div style={{display:'flex',alignItems:'center',gap:14}}>
               {window.LMNative?.logo&&<span style={{width:56,height:56,borderRadius:18,background:isLight?'#fff':'#000',boxShadow:'inset 0 0 0 1px var(--line)',display:'grid',placeItems:'center',flex:'none'}}>
-                <svg viewBox="0 0 24 24" width="36" height="36" aria-label="Fitness Tracker logo"><path fill="var(--pri)" fillRule="evenodd" d={window.LMNative.logo.body}/><path fill="var(--pri)" d={window.LMNative.logo.leaf}/></svg></span>}
-              <div style={{flex:1}}><b style={{display:'block',fontSize:18}}>Fitness Tracker</b><span className="x-sub">Version {window.LMNative?.version}</span></div></div>
+                <svg viewBox="0 0 24 24" width="36" height="36" aria-label="Yash Fit logo"><path fill="var(--pri)" fillRule="evenodd" d={window.LMNative.logo.body}/><path fill="var(--pri)" d={window.LMNative.logo.leaf}/></svg></span>}
+              <div style={{flex:1}}><b style={{display:'block',fontSize:18}}>Yash Fit</b><span className="x-sub">Version {window.LMNative?.version}</span></div></div>
 {window.LMNative?.store==='play'?<>
             <div className="x-sub">Updates come from Google Play{update?'':'. Your Play Store updates it by itself, or check here'}.</div>
             <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
@@ -9273,7 +9273,7 @@ Only facts you actually found; use null when unsure; never guess times, cutoffs 
     const fresh=wnPage.fresh,markOn=prefs.wnMark!==false;
     return(<div className="wn-page" data-wn-page="">
       <div className="wn-scroll">
-        <h1 className="wn-h">Fitness Tracker v{rel.version}</h1>
+        <h1 className="wn-h">Yash Fit v{rel.version}</h1>
         <div className="x-sub" style={{textAlign:'center',marginBottom:26}}>{fresh?'What’s new · ':''}{fmtRelDate(rel.date)}</div>
         <WnList items={rel.items} imgUrl={imgUrl} onGo={goWhere}/>
       </div>
@@ -10093,7 +10093,7 @@ function MadeInIndia({size=15,link=true,style}){
     :<span data-mwl="" style={{fontWeight:800,fontSize:size,...style}}>{t}</span>;
 }
 // Google Play's health-app rules: say plainly that it isn't a medical device, and to ask a professional
-const MED_NOTE='Fitness Tracker isn’t a medical device and doesn’t diagnose, treat, cure or prevent any condition. Ask your doctor or another healthcare professional for medical advice.';
+const MED_NOTE='Yash Fit isn’t a medical device and doesn’t diagnose, treat, cure or prevent any condition. Ask your doctor or another healthcare professional for medical advice.';
 const PRIVACY_URL='https://github.com/yashgumaste/fitness-tracker/blob/main/PRIVACY.md';
 // What needs the AI and what works without it: shown in the setup and in Settings → AI.
 // KEEP THIS UP TO DATE: every new feature goes in one of the two lists (see CLAUDE.md).

@@ -352,7 +352,7 @@
     if(!FS||!Share){
       const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([json],{type:'application/json'}));a.download=name;a.click();return true;}
     const w=await FS.writeFile({path:name,data:json,directory:'CACHE',encoding:'utf8'});
-    await Share.share({title:'Fitness Tracker backup',text:'Fitness Tracker backup '+name.slice(15,25),files:[w.uri],dialogTitle:'Save backup to…'});
+    await Share.share({title:'Yash Fit backup',text:'Yash Fit backup '+name.slice(15,25),files:[w.uri],dialogTitle:'Save backup to…'});
     return true;
   }
 
@@ -372,9 +372,9 @@
   // where new people get it). *…* is bold in WhatsApp.
   const APP_LINK='https://play.google.com/store/apps/details?id=com.yashgumaste.fitnesstracker';
   async function shareApp(){
-    const text='*Fitness Tracker*: food, steps, walks, water and an AI coach, in one app. Made with ♥ in India by Yash Gumaste\nInstall from Play Store: '+APP_LINK;
-    if(Share){try{await Share.share({title:'Fitness Tracker',text,dialogTitle:'Share Fitness Tracker'});return 'shared';}catch(e){return /cancel/i.test(String(e&&e.message))?'cancel':'failed';}}
-    if(navigator.share){try{await navigator.share({title:'Fitness Tracker',text});return 'shared';}catch(_){return 'cancel';}}
+    const text='*Yash Fit*: food, steps, walks, water and an AI coach, in one app. Made with ♥ in India by Yash Gumaste\nInstall from Play Store: '+APP_LINK;
+    if(Share){try{await Share.share({title:'Yash Fit',text,dialogTitle:'Share Yash Fit'});return 'shared';}catch(e){return /cancel/i.test(String(e&&e.message))?'cancel':'failed';}}
+    if(navigator.share){try{await navigator.share({title:'Yash Fit',text});return 'shared';}catch(_){return 'cancel';}}
     try{await navigator.clipboard.writeText(text);return 'copied';}catch(_){return 'failed';}
   }
   function openUrl(url){if(Browser)Browser.open({url});else window.open(url,'_blank');}
@@ -575,7 +575,7 @@
   const printer={
     available:()=>!!PR,
     async print(html,name){
-      if(PR)return PR.print({html,name:name||'Fitness Tracker report'});
+      if(PR)return PR.print({html,name:name||'Yash Fit report'});
       // in a browser: a hidden frame with the page, and the browser's own print
       const f=document.createElement('iframe');f.style.cssText='position:fixed;width:0;height:0;border:0;right:0;bottom:0';document.body.appendChild(f);
       f.srcdoc=html;await new Promise(r=>{f.onload=r;});f.contentWindow.focus();f.contentWindow.print();setTimeout(()=>f.remove(),60000);

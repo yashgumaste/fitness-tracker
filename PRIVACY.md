@@ -1,10 +1,10 @@
-# Fitness Tracker: privacy policy
+# Yash Fit: privacy policy
 
-_Last updated: 10 December 2026_
+_Last updated: 11 December 2026_
 
-Fitness Tracker is a food, walking, workout, sleep, water and health tracker for Android, made by Yash Gumaste in India. This policy explains what the app keeps, where it goes, and how you remove it.
+Yash Fit is a food, walking, workout, sleep, water and health tracker for Android, made by Yash Gumaste in India. This policy explains what the app keeps, where it goes, and how you remove it.
 
-**In short:** everything you log stays on your phone. There's no Fitness Tracker account. Data leaves your phone only for the things you use: Health Connect, a Google Drive backup, and the AI features. The Google Play version has one small server, used only to pass AI requests on to Anthropic; it keeps no copy of what you send, only a count of requests. Nothing is ever sold, used for ads, or used to decide credit or insurance.
+**In short:** everything you log stays on your phone. There's no Yash Fit account. Data leaves your phone only for the things you use: Health Connect, a Google Drive backup, and the AI features. The Google Play version has one small server, used only to pass AI requests on to Anthropic; it keeps no copy of what you send, only a count of requests. Nothing is ever sold, used for ads, or used to decide credit or insurance.
 
 ## What the app keeps on your phone
 - What you log: meals, water, walks and recorded routes, workouts, weight and body measurements, sleep and naps, how you feel (symptoms, injuries).
@@ -57,25 +57,25 @@ Reminders, the live step notification and celebrations are made on your phone fr
 The app doesn't share your data with anyone. The only places it goes are the ones you use above: Health Connect, your own Google Drive, and the AI you chose (Anthropic, through the app's server on Google Cloud for the app's own AI), which process it only to answer you.
 
 ## Keeping and deleting your data
-Fitness Tracker has no accounts. Your data stays on your phone until you delete it. To delete it:
-1. In the app, open **Settings → Data & backup → Delete all my data** and confirm. This removes everything Fitness Tracker keeps on your phone: meals, walks, workouts, floors, water, sleep, weight, readings, feelings, health notes, settings, your AI keys and the random ID.
+Yash Fit has no accounts. Your data stays on your phone until you delete it. To delete it:
+1. In the app, open **Settings → Data & backup → Delete all my data** and confirm. This removes everything Yash Fit keeps on your phone: meals, walks, workouts, floors, water, sleep, weight, readings, feelings, health notes, settings, your AI keys and the random ID.
 2. Or uninstall the app, which removes the same.
-3. Data the app sent to **Health Connect** is deleted in Health Connect (Health Connect → App permissions → Fitness Tracker → Delete app data). Your **Google Drive backup** is deleted in Google Drive (on the web: Settings → Manage apps → Fitness Tracker → Options → Delete hidden app data).
+3. Data the app sent to **Health Connect** is deleted in Health Connect (Health Connect → App permissions → Yash Fit → Delete app data). Your **Google Drive backup** is deleted in Google Drive (on the web: Settings → Manage apps → Yash Fit → Options → Delete hidden app data).
 
 What's kept elsewhere, and for how long:
 - The app's server keeps only the random ID and its daily request counts, and deletes them by itself after 30 days.
-- What was sent to the AI is kept by that service under its own policy (Anthropic, or Google with your own Gemini key). Fitness Tracker keeps no copy of it.
+- What was sent to the AI is kept by that service under its own policy (Anthropic, or Google with your own Gemini key). Yash Fit keeps no copy of it.
 
-To ask for anything to be deleted sooner, write to the developer at the email on Fitness Tracker's Google Play page.
+To ask for anything to be deleted sooner, write to the developer at the email on Yash Fit's Google Play page.
 
 ## Security
 Data is kept in the app's private storage, which other apps can't read. Everything the app sends (to the app's server, Google, Anthropic, Health Connect or Drive) goes over encrypted connections. The app's server answers only the genuine app from Google Play, and its Claude key never leaves Google's secret store.
 
 ## Children
-Fitness Tracker is meant for adults, 18 and over. It isn't directed at children.
+Yash Fit is meant for adults, 18 and over. It isn't directed at children.
 
 ## Health
-Fitness Tracker isn't a medical device and doesn't diagnose, treat, cure or prevent any condition. Ask your doctor or another healthcare professional for medical advice.
+Yash Fit isn't a medical device and doesn't diagnose, treat, cure or prevent any condition. Ask your doctor or another healthcare professional for medical advice.
 
 ## Pro
 In the Google Play version, the AI features are part of **Pro**, which is free while the app is in early access: nothing is sold and no payment details are asked for. If Pro becomes paid, it will be bought through Google Play, and this policy and the app will say so first.

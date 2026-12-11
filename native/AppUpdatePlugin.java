@@ -47,7 +47,7 @@ public class AppUpdatePlugin extends Plugin {
             File dir = ctx.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
             if (dir != null) { File old = new File(dir, name); if (old.exists()) old.delete(); }
             DownloadManager.Request req = new DownloadManager.Request(Uri.parse(url))
-                    .setTitle("Fitness Tracker update")
+                    .setTitle("Yash Fit update")
                     .setDescription(name)
                     .setMimeType(APK)
                     .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)

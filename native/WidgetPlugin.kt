@@ -439,8 +439,8 @@ class Draw(private val cv: Canvas, private val m: Widgets.Model, private val W0:
     }
 
     fun widget(kind: String): String {
-        if (!m.ok) { card(); text("Open Fitness Tracker", W / 2, H / 2 - 2, 13f, C.FG, 820, Paint.Align.CENTER, W - 20)
-            text("once to set up", W / 2, H / 2 + 16, 12f, C.FG2, 720, Paint.Align.CENTER, W - 20); return "Open Fitness Tracker once to set up this widget" }
+        if (!m.ok) { card(); text("Open Yash Fit", W / 2, H / 2 - 2, 13f, C.FG, 820, Paint.Align.CENTER, W - 20)
+            text("once to set up", W / 2, H / 2 + 16, 12f, C.FG2, 720, Paint.Align.CENTER, W - 20); return "Open Yash Fit once to set up this widget" }
         val size = when { W0 < 150 && H0 < 150 -> "1"; H0 < 130 -> "w"; W0 < 260 -> "s"; H0 < 270 -> "m"; else -> "l" }
         return when (kind) { "steps" -> steps(size); "burn" -> burn(size); "food" -> food(size); "today" -> today(size); "eat" -> eat(size); else -> io(if (size == "1" || size == "w") "s" else size) }
     }

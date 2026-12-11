@@ -1,6 +1,6 @@
 # Google Play launch guide
 
-Everything needed to put Fitness Tracker on Google Play, checked against Google's current rules (December 2026).
+Everything needed to put Yash Fit on Google Play, checked against Google's current rules (December 2026).
 The app side is done; what's left is in Play Console. Answers to paste are below.
 
 ## Already done in the app
@@ -81,7 +81,7 @@ secrets), so both are the same app and testers can move from GitHub to Play keep
 ## Setup, step by step (Play, Claude, Firebase, GitHub)
 **1. Play Console** (start first: ID verification takes time)
 1. play.google.com/console → sign up as **Yourself** (personal), pay $25, verify phone and email, upload ID.
-2. **Create app**: Fitness Tracker, App, Free, tick the declarations.
+2. **Create app**: Yash Fit - AI Fitness Tracker (created as "Fitness Tracker", renamed), App, Free, tick the declarations.
 3. **Store listing** and **App content**: the answers are below.
 4. **App signing** on the first release: *Use a different key → Export and upload a key from Java keystore*, then the
    **Play signing key** workflow (above).
@@ -144,7 +144,7 @@ One-time setup (the service account is `github-deploy`, whose key is already the
 separate key in a `PLAY_SERVICE_ACCOUNT` secret is used instead if it exists):
 1. Turn on the **Google Play Android Developer API** in the Cloud project `fitness-tracker-b0fb5`.
 2. Play Console → **Users and permissions** → **Invite new users** → the service account's email
-   (`github-deploy@fitness-tracker-b0fb5.iam.gserviceaccount.com`) → **App permissions** → Fitness Tracker →
+   (`github-deploy@fitness-tracker-b0fb5.iam.gserviceaccount.com`) → **App permissions** → Yash Fit - AI Fitness Tracker →
    **Release apps to testing tracks** (later, for production: **Release to production…**) → **Invite user**.
 
 Closed testing and production still go through Play Console by hand (the closed test release, then production after
@@ -153,9 +153,9 @@ the 14 days); the script takes another track name if that should change.
 ## Play Console answers
 
 ### Store listing
-- **App name:** Fitness Tracker
+- **App name:** Yash Fit - AI Fitness Tracker (29 of 30). On the phone (app drawer, Health Connect, notifications) the app is called **Yash Fit**.
 - **Short description (80 max):** Track food, steps, walks, water, sleep and BP, with an AI coach. Made in India.
-- **Full description:** `docs/play/full-description.txt` (paste as it is). It must include, word for word: *"Fitness Tracker is not a medical device and does not diagnose,
+- **Full description:** `docs/play/full-description.txt` (paste as it is). It must include, word for word: *"Yash Fit is not a medical device and does not diagnose,
   treat, cure, or prevent any medical condition. Ask your doctor or another healthcare professional for medical
   advice."* Also say: step counts come from Health Connect; walk tracking needs GPS; the AI features (meal reading,
   the coach, prescription reading) use Claude by Anthropic, are part of Pro, and are free during early access, with a

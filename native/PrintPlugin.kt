@@ -23,7 +23,7 @@ class PrintPlugin : Plugin() {
     fun print(call: PluginCall) {
         val html = call.getString("html")
         if (html.isNullOrEmpty()) { call.reject("Nothing to print"); return }
-        val name = call.getString("name") ?: "Fitness Tracker report"
+        val name = call.getString("name") ?: "Yash Fit report"
         activity.runOnUiThread {
             try {
                 val w = WebView(activity)
