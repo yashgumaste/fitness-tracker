@@ -1,21 +1,26 @@
 {
-  "unreleased": [
-    {
-      "icon": "wb_twilight",
-      "title": "Your day, your times",
-      "sub": "Meals and reminders follow when your day starts",
-      "text": "The setup now asks when your day usually starts. Breakfast, lunch, snack and dinner are picked by how long you’ve been up rather than by fixed clock times, and the water and movement reminders start and end around your day. After that the app learns it by itself: when you woke up today (from your sleep log), the same day last week, or your usual. See it, or change it, at the top of Settings → Reminders.",
-      "where": "settings:reminders"
-    },
-    {
-      "icon": "motion_photos_off",
-      "title": "Calmer scrolling",
-      "sub": "The tilt effect is off",
-      "text": "The tilt that cards did while you scrolled made some people feel queasy, so it’s now off, for everyone. If you liked it, turn it back on in Settings → Look & feel.",
-      "where": "settings:look"
-    }
-  ],
+  "unreleased": [],
   "releases": [
+    {
+      "version": "1.118",
+      "date": "2026-12-12",
+      "items": [
+        {
+          "icon": "wb_twilight",
+          "title": "Your day, your times",
+          "sub": "Meals and reminders follow when your day starts",
+          "text": "The setup now asks when your day usually starts. Breakfast, lunch, snack and dinner are picked by how long you’ve been up rather than by fixed clock times, and the water and movement reminders start and end around your day. After that the app learns it by itself: when you woke up today (from your sleep log), the same day last week, or your usual. See it, or change it, at the top of Settings → Reminders.",
+          "where": "settings:reminders"
+        },
+        {
+          "icon": "motion_photos_off",
+          "title": "Calmer scrolling",
+          "sub": "The tilt effect is off",
+          "text": "The tilt that cards did while you scrolled made some people feel queasy, so it’s now off, for everyone. If you liked it, turn it back on in Settings → Look & feel.",
+          "where": "settings:look"
+        }
+      ]
+    },
     {
       "version": "1.117",
       "date": "2026-12-11",
