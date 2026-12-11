@@ -826,7 +826,13 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     await close();
     const pl=await p.evaluate(()=>window.__lmTrainPlan({slot:'morning',indoor:false,ateMin:null,base:{cad:108,kmh:5.2,stride:0.75,min:30},prog:{reps:4,jogSec:90},hurt:{walk:'limp',parts:['knee']}}));
     if(pl.mode!=='easy'||pl.canJog||pl.blocks.some(b=>b.jog||b.kmhMin||b.cadMin))throw new Error('hurt: walk training should be easy only: '+JSON.stringify(pl).slice(0,300));
-    await p.evaluate(()=>window.__lmLogSymptom('injury',true));await W(300);});
+    await p.evaluate(()=>window.__lmLogSymptom('injury',true));await W(300);
+    // the newest entry about walking decides; 5 days, longer if you say it still hurts, over once you say it's fine
+    const r=await p.evaluate(()=>{const L={'2026-12-07':[{id:'injury',ts:1,parts:['knee'],walk:'limp'}]},e=L['2026-12-07'][0];
+      return[!!walkHurt(L,'2026-12-11'),!walkHurt(L,'2026-12-12'),!walkHurt({...L,'2026-12-10':[{id:'injury',ts:2,walk:'ok'}]},'2026-12-11'),
+        !!walkHurt({...L,'2026-12-10':[{id:'injury',ts:2,parts:['arm']}]},'2026-12-11'),!!walkHurt({'2026-12-07':[{...e,still:'2026-12-11'}]},'2026-12-15'),
+        !walkHurt({'2026-12-07':[{...e,healed:'2026-12-10'}]},'2026-12-11')];});
+    if(r.some(x=>!x))throw new Error('walkHurt rules: '+r);});
   await step('Walk training: plans and cues',async()=>{
     const r=await p.evaluate(()=>{const P=window.__lmTrainPlan,N=window.__lmTrainNow,base={cad:108,kmh:5.2,stride:0.75,min:30};
       const jog=P({slot:'morning',indoor:false,ateMin:null,base,prog:{reps:4,jogSec:90}});

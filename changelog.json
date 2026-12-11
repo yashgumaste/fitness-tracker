@@ -1,5 +1,13 @@
 {
-  "unreleased": [],
+  "unreleased": [
+    {
+      "icon": "healing",
+      "title": "Back to normal walks",
+      "sub": "Say when a sore leg is better",
+      "text": "If you logged a sore leg, hip or back, or a limp, walk training goes easy for a few days. From the next day the app asks “Still sore?” at the top of the screen: tap Walking fine now and your next walk has its pace targets and jogs again, or Still hurts to keep it easy a few days more. Your newest entry decides, so a later “Walking fine” ends an earlier limp. The walk’s training card also says why a walk is easy.",
+      "where": "fitness"
+    }
+  ],
   "releases": [
     {
       "version": "1.114",

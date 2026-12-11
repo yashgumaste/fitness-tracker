@@ -1458,10 +1458,21 @@ function hurtText(e){
   return[parts.length?(side&&side!=='both'?side+' ':'')+parts.join(', ')+(side==='both'?' (both sides)':''):null,HURT_HOW.find(x=>x[0]===e.how)?.[1].toLowerCase(),
     e.walk&&e.walk!=='ok'?HURT_WALK.find(x=>x[0]===e.walk)?.[1].toLowerCase():null].filter(Boolean).join(' · ');
 }
-/** The newest injury from the last 5 days that still affects walking (legs, hips or back, a limp, or can't walk) */
+// a day as "Mon 7 Dec"
+const dayShort=d=>new Date(d+'T12:00:00').toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short'}).replace(',','');
+// an Injury / hurt entry that's about walking: it says how walking is, or it's in the legs, hips or back
+const hurtAboutWalk=e=>!!e&&e.id==='injury'&&(!!e.walk||(e.parts||[]).some(p=>LEG_PARTS.includes(p)));
+/** The injury that still makes walks easy, or null. The newest entry about walking decides: a later "Walking fine" ends
+ *  an earlier limp. It lasts 5 days from when you logged it, or from the last day you said it still hurts, unless you
+ *  say it's fine (healed). */
 function walkHurt(log,today){
-  for(let i=0;i<5;i++){const d=calAddDays(today,-i),e=(log[d]||[]).find(x=>x.id==='injury');
-    if(e&&(e.walk==='limp'||e.walk==='cant'||(e.walk!=='ok'&&(e.parts||[]).some(p=>LEG_PARTS.includes(p)))))return{...e,day:d};}
+  for(let i=0;i<21;i++){const d=calAddDays(today,-i);
+    const es=(log[d]||[]).filter(hurtAboutWalk).sort((x,y)=>(x.ts||0)-(y.ts||0));if(!es.length)continue;
+    const e=es[es.length-1];
+    if(e.walk==='ok'||(e.healed&&e.healed<=today))return null;
+    const from=e.still&&e.still>d?e.still:d;
+    if(daysBetween(from,today)>=5)return null;
+    return{...e,day:d};}
   return null;
 }
 
@@ -1522,6 +1533,8 @@ function symptomText(e,dayKey){
   let t=sx?.label||e.id;
   if(COUNT_IDS.includes(e.id)&&(e.count||1)>1)t+=' ×'+e.count;
   if(e.id==='injury'&&hurtText(e))t+=': '+hurtText(e);
+  if(e.id==='injury'&&e.healed)t+=` (walking fine again from ${dayShort(e.healed)})`;
+  else if(e.id==='injury'&&e.still&&e.still!==dayKey)t+=` (still hurting on ${dayShort(e.still)})`;
   if(e.id!=='pain'&&(e.level||e.temp||e.since)){
     const parts=[];
     if(e.temp)parts.push(e.temp+' °F');
@@ -4320,6 +4333,9 @@ Reply with ONLY this JSON:
   let pageDock=()=>null;   // a full-screen page's own island buttons: pageDock({acts:[{id,icon,label,act,off}],fab})
   const [pillOpen,setPillOpen]=useState(null);
   const [pillHide,setPillHide]=useState(()=>{try{return JSON.parse(localStorage.getItem('lm-pill-hide')||'{}')||{};}catch(_){return{};}});
+  // the answer to "Still sore?": fine now ends easy walks; still hurts keeps them easy 5 more days
+  const hurtAnswer=(h,fine)=>{setSymptomLog(p=>({...p,[h.day]:(p[h.day]||[]).map(e=>e.id==='injury'&&(e.ts||0)===(h.ts||0)?{...e,...(fine?{healed:TODAY}:{still:TODAY})}:e)}));
+    showToast(fine?'Good to hear: walks are back to normal':'Walks stay easy. Look after it',fine?'var(--ok)':'var(--fg3)');};
   const hidePill=(id,ms)=>setPillHide(p=>{const n={...p,[id]:Date.now()+ms};Object.keys(n).forEach(k=>{if(n[k]<Date.now())delete n[k];});
     try{localStorage.setItem('lm-pill-hide',JSON.stringify(n));}catch(_){}return n;});
   const [,setMinuteTick]=useState(0);   // due reminders appear on time while the app is open
@@ -4347,6 +4363,12 @@ Reply with ONLY this JSON:
         else if(it.icon==='star')out.push({id,tone:'pink',icon:'⭐',text:'Keep it going',detail:d,snooze:true});
         else{const mt=MEAL_TYPES.find(m=>it.tag.endsWith('-'+m));out.push({id,tone:'sky',icon:mt?EM[mt]:'🧠',text:`Coach’s ${mt?mt.toLowerCase()+' ':''}tip`,detail:d,snooze:true});}
       }});
+    // an injury from an earlier day still keeps walks easy: ask how it is today (one tap)
+    {const h=walkHurt(symptomLog,TODAY);
+      if(h&&h.day<TODAY&&h.still!==TODAY){const where=hurtText({...h,how:null,walk:null}),id='hurt-'+h.day+'-'+(h.ts||0);
+        out.push({id,tone:'pink',icon:'🩹',text:`Still sore from ${dayShort(h.day).split(' ')[0]}?`,snooze:true,
+          detail:{title:`How’s your ${where||'injury'} today?`,body:`You logged it on ${dayShort(h.day)}, so walk training is going easy: no jogs or pace targets.`},
+          btns:[['Still hurts',()=>hurtAnswer(h,false)],['Walking fine now',()=>hurtAnswer(h,true)]]});}}
     if(tab==='home'&&!stepsPage&&!actPage&&!energyPage&&!coachPage&&cheerDay.rec){const r=stepRecs.find(x=>x[0]===cheerDay.rec);
       out.push({id:'steprec-'+TODAY,tone:'amber',icon:'🏅',text:recName(cheerDay.rec),tap:()=>setCheerShow({steps:todaySteps,goal:WALK_GOAL.day,goalNew:false,rec:r||[cheerDay.rec,0],at:Date.now()})});}
     if(tab==='home'&&!stepsPage&&!actPage&&!energyPage&&!coachPage&&update&&!updSkipped)out.push({id:'upd',tone:'pri',icon:'🎁',text:update.play?`Update ${update.latest} on Google Play`:`Version ${update.latest} is out`,
@@ -4377,7 +4399,9 @@ Reply with ONLY this JSON:
           </div>
           <div style={{display:'flex',gap:8,justifyContent:'flex-end',flexWrap:'wrap',marginTop:12}}>
             <button className="x-btn tonal sm" onClick={()=>{hidePill(open.id,30*60000);setPillOpen(null);}}>⏰ Later</button>
-            <button className="x-btn tonal sm" onClick={()=>{hidePill(open.id,20*3600000);setPillOpen(null);}}>👍 Got it</button>
+            {open.btns?open.btns.map(([l,f],i)=><button key={l} className={`x-btn${i<open.btns.length-1?' tonal':''} sm`} data-pill-btn={l}
+                style={i<open.btns.length-1?null:{background:bg,color:fg}} onClick={()=>{setPillOpen(null);f();}}>{l}</button>)
+              :<button className="x-btn tonal sm" onClick={()=>{hidePill(open.id,20*3600000);setPillOpen(null);}}>👍 Got it</button>}
             {open.act&&<button className="x-btn sm" style={{background:bg,color:fg}} onClick={()=>{setPillOpen(null);open.act[1]();}}>{open.act[0]}</button>}
           </div>
         </div>);})()}
@@ -7704,7 +7728,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
             {lab('How it happened')}
             <div className="x-chips">{HURT_HOW.map(([id,l])=><button key={id} className={`x-chip${e.how===id?' on':''}`} onClick={()=>patch({how:e.how===id?null:id})}>{l}</button>)}</div>
             {lab('Walking')}
-            <div className="x-chips">{HURT_WALK.map(([id,l])=><button key={id} className={`x-chip${e.walk===id?' on':''}`} onClick={()=>patch({walk:e.walk===id?null:id})}>{l}</button>)}</div>
+            <div className="x-chips">{HURT_WALK.map(([id,l])=><button key={id} className={`x-chip${e.walk===id?' on':''}`} onClick={()=>patch({walk:e.walk===id?null:id,healed:null,still:null})}>{l}</button>)}</div>
             {(e.walk==='cant'||e.level==='severe')&&<div className="x-card" style={{marginTop:10,background:'var(--err-c)',color:'var(--on-err-c)',padding:'10px 14px',fontSize:13.5,lineHeight:1.45}}>
               If you can’t put weight on it, it’s swelling or bruising badly, or it’s no better in a day or two, get it checked by a doctor: a fall can hide a small fracture.</div>}
             {(e.walk==='limp'||e.walk==='cant')&&<div className="x-sub" style={{marginTop:8}}>Walk training goes easy (no jogs, no pace targets) until it’s better. Log “Walking fine” when it is.</div>}
@@ -9701,7 +9725,8 @@ function trainPlan(ctx){
   // hurt (a leg, hip or back, or walking with a limp): an easy walk only, whatever the coach or a race says
   if(ctx.hurt&&ctx.hurt.walk!=='ok'){
     add(Math.min(len,20)*60,'easy',ctx.hurt.walk==='cant'?'Rest it: only walk if it doesn’t hurt':'Easy walk: go gently on it',{cadMax:cad});
-    return{mode:'easy',why:'You’re hurt'+(hurtText(ctx.hurt)?' ('+hurtText(ctx.hurt)+')':'')+': no jogs or pace targets until it’s better.',blocks:withSay(out,ctx),canJog:false};}
+    const hd=ctx.hurt.day,where=hurtText({...ctx.hurt,how:null,walk:null});
+    return{mode:'easy',why:`Easy because of ${where?'your '+where:'the injury'} (logged ${!hd?'recently':hd===today?'today':'on '+dayShort(hd)}): no jogs or pace targets until it’s better. Tell the app when you’re walking fine.`,blocks:withSay(out,ctx),canJog:false};}
   // the days around a race: easy, nothing to push
   if(ph==='load'||ph==='eve'||ph==='race'||ph==='recover'){
     add(len*60,'easy',ph==='recover'?'Easy recovery walk':'Easy walk: save it for the race',{cadMax:cad+4});
