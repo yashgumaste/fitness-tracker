@@ -150,6 +150,21 @@ separate key in a `PLAY_SERVICE_ACCOUNT` secret is used instead if it exists):
 Closed testing and production still go through Play Console by hand (the closed test release, then production after
 the 14 days); the script takes another track name if that should change.
 
+### The closed test (sent for review 11 Dec 2026)
+- **Track:** Closed testing – *Alpha*, India. **Testers:** the Google Group **Yash Fit Testers**
+  (`yashfit-testers@googlegroups.com`, anyone can join, only owners see members and post). Feedback: Yash's email.
+- **First release:** 1.115 (built before the rename, so it still says "Fitness Tracker" on the phone), sent for review
+  with the store listing (*Yash Fit - AI Fitness Tracker*), content rating and all App content answers on 11 Dec.
+- **How testers join:** join the group (groups.google.com/g/yashfit-testers), then open
+  https://play.google.com/apps/testing/com.yashgumaste.fitnesstracker, tap *Become a tester* and install, with the
+  same Google account. Someone already in **internal** testing must leave it first (a user in the internal test can't
+  join a closed one).
+- **The 14 days** start when the 12th tester has opted in; Dashboard → *Apply for production* unlocks after that.
+- Once the first review is through, the nightly can send each version to the closed track as well (not before: a new
+  release while one is in review would replace it).
+- Play warns that there's no deobfuscation file and no native debug symbols: warnings only, for readable crash
+  reports; to add to *Build for Google Play* later.
+
 ## Play Console answers
 
 ### Store listing
