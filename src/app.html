@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8"/>
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content"/>
 <meta name="theme-color" content="#000000"/>
 <title>Yash Fit</title>
 <!-- Instant dark background — painted before ANY script or style loads -->
@@ -308,6 +308,12 @@ body{
 /* nothing may make the page wider than the screen: on Android, anything that sticks out (even the fixed dock)
    lets the whole page slide sideways */
 html{overflow-x:hidden;}
+/* an app, not a web page: no pinch or double-tap zoom (a tester got Home stuck zoomed in), and a long press doesn't
+   select text (Copy · Share · Select all over the page). Text boxes still select, copy and paste. The map still
+   pinches: it handles its own touches. */
+html{touch-action:pan-x pan-y;}
+body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}
+input,textarea,select,[contenteditable],[contenteditable] *{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default;}
 /* The page itself scrolls — no inner scroll boxes (they drew black/stale patches on Android WebView) */
 #root{min-height:100dvh;display:flex;flex-direction:column;}
 .lm-scroller{overflow:visible!important;flex:none!important;min-height:auto!important;}

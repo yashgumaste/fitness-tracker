@@ -599,6 +599,13 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     if(r[0]==='faster')throw new Error('a dip while the last 15 s were on pace should not say faster: '+r);
     if(r[1]!=='faster')throw new Error('slow for 15 s should say faster: '+r);
     if(r[2]==='faster')throw new Error('on pace right now should not say faster: '+r);});
+  await step('No zooming, and a long press does not select the page’s text (text boxes still do)',async()=>{
+    const r=await p.evaluate(()=>{const m=document.querySelector('meta[name=viewport]').content,i=document.createElement('input');document.body.appendChild(i);
+      const o={m,body:getComputedStyle(document.body).userSelect||getComputedStyle(document.body).webkitUserSelect,input:getComputedStyle(i).userSelect||getComputedStyle(i).webkitUserSelect,
+        ta:getComputedStyle(document.documentElement).touchAction};i.remove();return o;});
+    if(!/user-scalable=no/.test(r.m)||!/maximum-scale=1/.test(r.m))throw new Error('the page can still be zoomed: '+r.m);
+    if(r.body!=='none'||r.input==='none')throw new Error('text selection: page '+r.body+', text boxes '+r.input);
+    if(!/pan-x pan-y/.test(r.ta))throw new Error('pinch zoom not blocked: '+r.ta);});
   await step('Phone counts steps: turned on in Settings, the higher of the phone and Health Connect for each 10 minutes',async()=>{
     const today=await p.evaluate(()=>new Date().toLocaleDateString('en-CA'));
     await p.evaluate(()=>{const N=window.LMNative;window.__keepPS=N.phoneSteps;window.__keepNat2=N.isNative;N.isNative=true;

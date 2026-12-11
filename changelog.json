@@ -49,6 +49,13 @@
       "text": "Google Play lets only registered companies publish medical apps, so the Google Play version of Yash Fit is now a fitness, food and sleep app: it no longer has health conditions, BP and sugar readings, prescriptions and reports, the report for your doctor, or illness symptoms. Food, steps, walks, workouts, floors, water, sleep, weight, how you feel and the AI coach are all still there. The GitHub version keeps everything.",
       "store": "play",
       "where": "settings"
+    },
+    {
+      "icon": "pinch_zoom_out",
+      "title": "No accidental zoom",
+      "sub": "Or text selected by a long press",
+      "text": "The app no longer zooms in when you pinch or double-tap, so it can’t get stuck zoomed in. A long press no longer selects the text on the page with Copy · Share · Select all. Text boxes still let you select, copy and paste, and the walk map still zooms with two fingers.",
+      "where": "home"
     }
   ],
   "releases": [

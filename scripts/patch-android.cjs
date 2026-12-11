@@ -189,6 +189,11 @@ ${PLAY?'        registerPlugin(AiServerPlugin.class);\n        registerPlugin(Pl
             float scale = getResources().getConfiguration().fontScale;
             getBridge().getWebView().getSettings().setTextZoom(Math.round(Math.min(Math.max(scale, 1f), 1.15f) * 100));
         } catch (Exception e) { }
+        // no pinch or double-tap zoom: the page is laid out for the phone's screen (see the viewport in app.html)
+        try {
+            android.webkit.WebSettings ws = getBridge().getWebView().getSettings();
+            ws.setSupportZoom(false); ws.setBuiltInZoomControls(false); ws.setDisplayZoomControls(false);
+        } catch (Exception e) { }
     }
 }`);
   if(!j.includes('AppIconPlugin'))throw new Error('Could not register AppIconPlugin in MainActivity:\n'+j);
