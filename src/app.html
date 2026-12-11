@@ -2583,7 +2583,9 @@ function App(){
   const prevDietLen=useRef(0);
   const TODAY=todayKey();
 
-  const [symptomLog,setSymptomLog]=useState({});
+  const [symptomRaw,setSymptomLog]=useState({});
+  // on Google Play, illness symptoms (from a GitHub backup) are kept but not shown or sent (see medOK)
+  const symptomLog=useMemo(()=>medOK()?symptomRaw:Object.fromEntries(Object.entries(symptomRaw).map(([d,l])=>[d,(l||[]).filter(e=>feelOK(e.id))])),[symptomRaw]);
   const [sleepLog,setSleepLog]=useState({}); // see SLEEP_KEY
   const [waterLog,setWaterLog]=useState({}); // see WATER_KEY
   const [vitals,setVitals]=useState({});     // see VITALS_KEY
@@ -2742,7 +2744,7 @@ function App(){
   useEffect(()=>{if(storageReady)scheduleSave(DIET_KEY,dietEntries);},[dietEntries,storageReady]);
   useEffect(()=>{if(storageReady)scheduleSave(FIT_KEY,fitLogs);},[fitLogs,storageReady]);
   useEffect(()=>{if(storageReady)scheduleSave(WEIGHT_KEY,weightLog);},[weightLog,storageReady]);
-  useEffect(()=>{if(storageReady)scheduleSave(SYMPTOM_KEY,symptomLog);},[symptomLog,storageReady]);
+  useEffect(()=>{if(storageReady)scheduleSave(SYMPTOM_KEY,symptomRaw);},[symptomRaw,storageReady]);
   useEffect(()=>{if(storageReady)scheduleSave(WALK_KEY,walkLog);},[walkLog,storageReady]);
   useEffect(()=>{if(storageReady)scheduleSave(STEPS_KEY,stepsLog);},[stepsLog,storageReady]);
   useEffect(()=>{if(storageReady)scheduleSave(TRACKS_KEY,tracks);},[tracks,storageReady]);
@@ -3239,7 +3241,7 @@ function App(){
   // One export containing everything: meals, workouts, weight, feelings, body measurements
   function buildExport(){
     return JSON.stringify({version:3,exportedAt:new Date().toISOString(),
-      dietEntries,fitLogs,weightLog,symptomLog,bodyMeasure,walkLog,sleepLog,waterLog,vitals,rx:rxList,prefs});
+      dietEntries,fitLogs,weightLog,symptomLog:symptomRaw,bodyMeasure,walkLog,sleepLog,waterLog,vitals,rx:rxList,prefs});
   }
   // Copy text: modern clipboard API first, then the older execCommand fallback
   function legacyCopy(t){
@@ -4199,13 +4201,15 @@ Reply ONLY with valid JSON (no markdown):
   function addWaterAt(ts,ml){const day=localDate(new Date(ts));setWaterLog(p=>{const ex=p[day]||[];if(ex.some(x=>x.ts===ts))return p;return {...p,[day]:[...ex,{ts,ml}]};});}
   // Everything logged on a day, in time order (meal times from logging; batch-logged meals use typical times)
   // ── Health: conditions, the doctor's advice and prescriptions, BP and sugar readings ──
-  const health={...HEALTH_DEF,...(prefs.health||{}),targets:{...HEALTH_DEF.targets,...((prefs.health||{}).targets||{})},track:{...HEALTH_DEF.track,...((prefs.health||{}).track||{})}};
+  const MED=medOK();
+  const health=MED?{...HEALTH_DEF,...(prefs.health||{}),targets:{...HEALTH_DEF.targets,...((prefs.health||{}).targets||{})},track:{...HEALTH_DEF.track,...((prefs.health||{}).track||{})}}
+    :{...HEALTH_DEF,targets:{...HEALTH_DEF.targets},track:{...HEALTH_DEF.track}};   // Google Play: no medical features (see medOK)
   const setHealth=f=>setPrefs(p=>({...p,health:{...(p.health||{}),...(typeof f==='function'?f({...HEALTH_DEF,...(p.health||{})}):f)}}));
   const HG=healthGuide(health);
-  const rxUsed=rxList.filter(r=>r.use!==false&&r.sum);
+  const rxUsed=MED?rxList.filter(r=>r.use!==false&&r.sum):[];
   HEALTH_BRIEF.text=prefs.aiShare!==true?'':[health.conds.length&&health.conds.map(condName).join(', '),(health.other||'').trim(),
     health.foodsAvoid.trim()&&`advice to avoid or limit: ${health.foodsAvoid.trim()}`,health.foodsMore.trim()&&`advice to have more: ${health.foodsMore.trim()}`].filter(Boolean).join('; ');
-  const vitalsOn=d=>(vitals[d]||[]).slice().sort((a,b)=>a.t-b.t);
+  const vitalsOn=d=>MED?(vitals[d]||[]).slice().sort((a,b)=>a.t-b.t):[];
   const vitalsSince=days=>{const out=[];for(let i=days-1;i>=0;i--)out.push(...vitalsOn(calAddDays(TODAY,-i)));return out;};
   const bpText=v=>`${v.sys}/${v.dia}`;
   const healthCtx=()=>{
@@ -4902,6 +4906,7 @@ Reply with ONLY this JSON:
   // and whose thing still isn't done. These show as pills at the top of the app.
   // BP / sugar reminders: at the times set in Health & doctor; skipped once that reading is in
   function vitalItems(due){
+    if(!MED)return [];
     const now=Date.now(),out=[];
     for(const k of ['bp','sugar']){const tr=health.track[k]||{};if(!tr.freq||tr.freq==='off')continue;
       const times=(tr.times||[]).slice(0,tr.freq==='twice'?2:1);
@@ -6822,7 +6827,7 @@ Reply with ONLY this JSON:
     // weight carries on between weigh-ins: the last one before this period starts the line (not counted in the average)
     {const before=Object.keys(weightLog).filter(k=>k<span[0]&&parseFloat(weightLog[k])).sort().pop();
       if(before&&wS.length&&wS[0].y==null)wS[0]={x:span[0],y:parseFloat(weightLog[before]),carry:true};}
-    const vAvg=(d,k,f)=>{const a=(vitals[d]||[]).filter(v=>v.k===k&&(!f||f(v)));return a;};
+    const vAvg=(d,k,f)=>vitalsOn(d).filter(v=>v.k===k&&(!f||f(v)));   // none on Google Play (see medOK)
     const bpS=ser(d=>{const a=vAvg(d,'bp');return a.length?Math.round(a.reduce((x,v)=>x+v.sys,0)/a.length):null;});
     const sgS=ser(d=>{const a=vAvg(d,'sugar',v=>v.when==='fasting'||v.when==='before');return a.length?Math.round(a.reduce((x,v)=>x+v.mg,0)/a.length):null;});
     const stS=ser(d=>moveDay(d).steps||null);
@@ -6940,7 +6945,7 @@ Reply with ONLY this JSON:
       :<Seg items={[['gemini','⚡ Free (Gemini)'],['claude','✨ Claude']]} value={prov} onChange={setProv}/>;
     const shareCard=(<div className="x-card" data-ai-share="" style={{display:'flex',flexDirection:'column',gap:10,marginTop:12}}>
         <b>Health data for the coach</b>
-        <div className="x-sub" style={{lineHeight:1.5}}>The coach, meal suggestions and prescription reading send a summary of your health data (steps, sleep, readings, conditions) to the AI. Meal reading alone works without it.</div>
+        <div className="x-sub" style={{lineHeight:1.5}}>{medOK()?'The coach, meal suggestions and prescription reading send a summary of your health data (steps, sleep, readings, conditions) to the AI.':'The coach and meal suggestions send a summary of your health data (steps, sleep, weight, how you feel) to the AI.'} Meal reading alone works without it.</div>
         <Seg items={[['no','Not allowed'],['yes','Allowed']]} value={aiShare?'yes':'no'} onChange={v=>setAiShare(v==='yes')}/>
         <button className="x-btn ghost sm" style={{alignSelf:'flex-start'}} onClick={()=>window.LMNative?.openUrl?.(PRIVACY_URL)}>Privacy policy ↗</button></div>);
     // the Google Play version's own AI: Claude through the app's server, part of Pro (free during early access)
@@ -6951,7 +6956,7 @@ Reply with ONLY this JSON:
           <Shape kind="cookie9" size={46} fill="var(--pri-c)" font={22}>✨</Shape>
           <span style={{flex:1,minWidth:0}}><b style={{display:'block',fontSize:16}}>The app’s AI</b><span className="x-sub" style={{fontSize:13}}>Claude by Anthropic · nothing to set up</span></span>
           <ProChip label="Free now"/></div>
-        <div className="x-sub" style={{lineHeight:1.5}}>Claude Haiku reads your meals; Claude Sonnet writes the coach’s reviews and reads prescriptions. It’s part of Pro, which is free during early access.</div>
+        <div className="x-sub" style={{lineHeight:1.5}}>Claude Haiku reads your meals; Claude Sonnet writes the coach’s reviews{medOK()?' and reads prescriptions':''}. It’s part of Pro, which is free during early access.</div>
         <AllowanceMeter a={aiAllow}/>
         <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
           <button className="x-btn tonal" disabled={ai.testing} onClick={testAI}>{ai.testing?'Testing…':'Test AI'}</button>
@@ -6981,7 +6986,7 @@ Reply with ONLY this JSON:
       
       <div className="x-card" data-ai-share="" style={{display:'flex',flexDirection:'column',gap:10,marginTop:12}}>
         <b>Health data for the coach</b>
-        <div className="x-sub" style={{lineHeight:1.5}}>The coach, meal suggestions and prescription reading send a summary of your health data (steps, sleep, readings, conditions) to the AI. Meal reading alone works without it.</div>
+        <div className="x-sub" style={{lineHeight:1.5}}>{medOK()?'The coach, meal suggestions and prescription reading send a summary of your health data (steps, sleep, readings, conditions) to the AI.':'The coach and meal suggestions send a summary of your health data (steps, sleep, weight, how you feel) to the AI.'} Meal reading alone works without it.</div>
         <Seg items={[['no','Not allowed'],['yes','Allowed']]} value={aiShare?'yes':'no'} onChange={v=>setAiShare(v==='yes')}/>
         <button className="x-btn ghost sm" style={{alignSelf:'flex-start'}} onClick={()=>window.LMNative?.openUrl?.(PRIVACY_URL)}>Privacy policy ↗</button></div>
       <div className="x-eyebrow" style={{margin:'18px 4px 8px'}}>What the AI does</div><AiSplit/></>);
@@ -7014,7 +7019,7 @@ Reply with ONLY this JSON:
       
       <div className="x-card" data-ai-share="" style={{display:'flex',flexDirection:'column',gap:10,marginTop:12}}>
         <b>Health data for the coach</b>
-        <div className="x-sub" style={{lineHeight:1.5}}>The coach, meal suggestions and prescription reading send a summary of your health data (steps, sleep, readings, conditions) to the AI. Meal reading alone works without it.</div>
+        <div className="x-sub" style={{lineHeight:1.5}}>{medOK()?'The coach, meal suggestions and prescription reading send a summary of your health data (steps, sleep, readings, conditions) to the AI.':'The coach and meal suggestions send a summary of your health data (steps, sleep, weight, how you feel) to the AI.'} Meal reading alone works without it.</div>
         <Seg items={[['no','Not allowed'],['yes','Allowed']]} value={aiShare?'yes':'no'} onChange={v=>setAiShare(v==='yes')}/>
         <button className="x-btn ghost sm" style={{alignSelf:'flex-start'}} onClick={()=>window.LMNative?.openUrl?.(PRIVACY_URL)}>Privacy policy ↗</button></div>
       <div className="x-eyebrow" style={{margin:'18px 4px 8px'}}>What the AI does</div><AiSplit/>
@@ -7030,7 +7035,7 @@ Reply with ONLY this JSON:
         <Shape kind="sunny" size={92} fill="var(--amber)" color="var(--on-bright)"><Sym n="workspace_premium" size={54} fill/></Shape>
         <h2>Yash Fit Pro</h2>
         <span className="pro-chip" style={{height:30,fontSize:13.5,padding:'0 13px 0 9px',gap:5}}><Sym n="celebration" size={18}/>Free during early access</span>
-        <div style={{fontSize:15,lineHeight:1.5,color:'var(--fg2)',maxWidth:340}}>The AI features with nothing to set up: Claude reads your meals and prescriptions, and coaches you every day.</div>
+        <div style={{fontSize:15,lineHeight:1.5,color:'var(--fg2)',maxWidth:340}}>The AI features with nothing to set up: Claude reads your meals{medOK()?' and prescriptions':''}, and coaches you every day.</div>
       </div>
       {own?<div className="x-card" data-pro-own="" style={{display:'flex',flexDirection:'column',gap:10}}>
           <div style={{fontSize:14.5,lineHeight:1.5}}>🔑 You’re using your own Claude key, so the app’s AI and its daily allowance aren’t used.</div>
@@ -7038,13 +7043,13 @@ Reply with ONLY this JSON:
         :<AllowanceMeter a={aiAllow}/>}
       <div className="x-card" style={{display:'flex',flexDirection:'column',gap:12}}>
         <div className="x-eyebrow">What’s in Pro</div>
-        {AI_FEATURES.ai.map(([e,t])=>row(e,t))}
+        {AI_FEATURES.ai.filter(([e])=>medOK()||!['📄','🩺','🩸'].includes(e)).map(([e,t])=>row(e,t))}
         {row('🔁',`${(aiAllow&&aiAllow.limit)||40} AI requests a day, back every midnight`)}
         {row('✨','Claude by Anthropic: Haiku reads meals, Sonnet coaches')}
       </div>
       <div className="x-card" style={{display:'flex',flexDirection:'column',gap:12}}>
         <div className="x-eyebrow">Always free, Pro or not</div>
-        {AI_FEATURES.free.map(([e,t])=>row(e,t))}
+        {AI_FEATURES.free.filter(([e])=>medOK()||!['📄','🩺','🩸'].includes(e)).map(([e,t])=>row(e,t))}
       </div>
       <div className="x-card" data-pro-free="" style={{display:'flex',flexDirection:'column',gap:10,background:'var(--amber-c)',color:'var(--on-amber-c)'}}>
         <b style={{fontSize:17,color:'var(--fg)'}}>Free while in early access</b>
@@ -7401,7 +7406,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
         RACE&&daysBetween(TODAY,RACE.date)>=0&&`🏁 ${RACE.name||raceKmLabel(RACE.km)} in ${daysBetween(TODAY,RACE.date)} days`].filter(Boolean).join(' · '),'violet'],
       ['body','📏','Body',currentBF?`${currentBF}% body fat`:'Height, weight, measurements','pink'],
       ['goals','🎯','Goals',`${fmtN(G.calMin)}–${fmtN(G.calMax)} kcal · ${G.protein} g protein · ${G.steps/1000}k steps`,'amber'],
-      ['doctor','🩺','Health & doctor',health.conds.length||rxList.length?[health.conds.map(condName).join(', '),rxList.length&&`${rxList.length} document${rxList.length>1?'s':''}`].filter(Boolean).join(' · '):'Conditions, prescriptions, BP, sugar','pink'],
+      MED&&['doctor','🩺','Health & doctor',health.conds.length||rxList.length?[health.conds.map(condName).join(', '),rxList.length&&`${rxList.length} document${rxList.length>1?'s':''}`].filter(Boolean).join(' · '):'Conditions, prescriptions, BP, sugar','pink'],
       ['train','🏋️','Walk training',trainCfg.on?`On · ${RACE&&daysBetween(TODAY,RACE.date)>=0?'for '+(RACE.name||'your race'):'aiming a little above your usual'}`:'Off · cues to pace up, jog and ease off','mint'],
       ['ai','✨','AI',prov==='claude'?'Claude (your key)':prov==='app'?`The app’s AI · ${aiAllow?`${Math.max(0,aiAllow.limit-aiAllow.used)} requests left today`:'Pro, free now'}`:'Free (Gemini)','pri'],
       ['reminders','🔔','Reminders',[logCfg.on&&'Logging',logCfg.on&&(logCfg.coach||logCfg.walk)&&'Coach',moveCfg.on&&'Movement',waterCfg.on&&'Water'].filter(Boolean).join(' · ')||'All off','violet'],
@@ -7423,7 +7428,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
             <Ico d={ICON.right} size={24} style={{color:'var(--fg2)'}}/>
           </button>}
           <div className="x-list">
-            {PAGES.filter(p=>p[0]!=='pro').map(([id,em,t,sub,c],i)=>(
+            {PAGES.filter(p=>p&&p[0]!=='pro').map(([id,em,t,sub,c],i)=>(
               <button key={id} className="x-item" onClick={()=>{setSettingsPage(id);window.scrollTo(0,0);}} style={{minHeight:72}}>
                 <Shape kind={['cookie9','cookie12','flower','sunny','cookie6'][i%5]} size={46} fill={`var(--${c}-c)`} color={`var(--on-${c}-c)`} font={22}>{em}</Shape>
                 <span style={{flex:1,minWidth:0}}><span className="t" style={{display:'block',fontSize:16}}>{t}</span><span className="s" style={{display:'block',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>{sub}</span></span>
@@ -7440,11 +7445,11 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
           <div className="x-sub" style={{textAlign:'center',paddingBottom:10,fontSize:12.5}}>Yash Fit · by Yash Gumaste</div>
         </div>
       </div>);
-    const pg=PAGES.find(x=>x[0]===settingsPage)||PAGES[0];
+    const pg=PAGES.find(x=>x&&x[0]===settingsPage)||PAGES[0];
     let content=null;
     if(settingsPage==='profile')content=renderProfileSettings();
     if(settingsPage==='train')content=renderTrainSettings();
-    if(settingsPage==='doctor')content=renderDoctorSettings();
+    if(settingsPage==='doctor'&&MED)content=renderDoctorSettings();
     if(settingsPage==='body')content=<div className="x-wrap" style={{paddingTop:0}}>
       {!bodySaved&&pagePill({id:'measure',tone:'setup',icon:'📏',text:'Add your measurements',tap:openBody})}
           <button className="x-card sa" onClick={openBody} style={{display:'flex',flexDirection:'column',gap:12}}>
@@ -7603,7 +7608,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
           </div>
           <div className="x-card" data-erase="" style={{display:'flex',flexDirection:'column',gap:10}}>
             <b>Delete all my data</b>
-            <div className="x-sub" style={{lineHeight:1.5}}>Removes everything the app keeps on this phone: your logs, settings, health details, prescriptions and AI keys. Back up first if you might want it again. What’s already in Health Connect or your Drive backup stays there; delete it in those apps.</div>
+            <div className="x-sub" style={{lineHeight:1.5}}>Removes everything the app keeps on this phone: your logs, settings, {medOK()?'health details, prescriptions':'health details'} and AI keys. Back up first if you might want it again. What’s already in Health Connect or your Drive backup stays there; delete it in those apps.</div>
             {eraseArm?<div style={{display:'flex',gap:8,flexWrap:'wrap'}}><button className="x-btn danger" onClick={eraseAll}>Yes, delete everything</button>
                 <button className="x-btn ghost" onClick={()=>setEraseArm(false)}>Cancel</button></div>
               :<button className="x-btn outline" style={{color:'var(--err)'}} onClick={()=>setEraseArm(true)}>Delete all my data…</button>}
@@ -7819,9 +7824,9 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
       title='Log';sub='What would you like to add?';
       const opts=[['🍽️','Food','AI works out the macros','pri',()=>openFood(TODAY,null)],['💧','Water','Glass, bottle or custom','sky',()=>openSheet('water',{date:TODAY},{amt:300})],
         ['▶️','Start a walk','Record route, pace and steps','mint',()=>startRecording('walk')],['🥾','Start a hike','Route, climb, height and pace','mint',()=>startRecording('hike')],['🚶','Add a walk','Times, steps, distance','mint',()=>openWalk(TODAY)],['😴','Sleep','Last night','night',()=>openSleep(TODAY)],['💤','Nap','During the day','night',()=>openNap(TODAY)],
-        ['⚖️','Weight','Today’s weigh-in','violet',()=>openWeight(TODAY)],['😶','Feeling','Symptoms & energy','pink',()=>openFeel(TODAY)],
-        ['🩺','BP','Blood pressure','pink',()=>openVital('bp',TODAY)],['🩸','Sugar','Blood glucose','amber',()=>openVital('sugar',TODAY)],
-        ['🏋️','Workout','Today’s plan','amber',()=>goWorkout(TODAY)],['📱','Phone steps','Whole-day total','',()=>openSteps(TODAY)],['🪜','Floors','Flights of stairs climbed','amber',()=>openFloors(TODAY)]];
+        ['⚖️','Weight','Today’s weigh-in','violet',()=>openWeight(TODAY)],['😶','Feeling',MED?'Symptoms & energy':'Energy, mood & tummy','pink',()=>openFeel(TODAY)],
+        MED&&['🩺','BP','Blood pressure','pink',()=>openVital('bp',TODAY)],MED&&['🩸','Sugar','Blood glucose','amber',()=>openVital('sugar',TODAY)],
+        ['🏋️','Workout','Today’s plan','amber',()=>goWorkout(TODAY)],['📱','Phone steps','Whole-day total','',()=>openSteps(TODAY)],['🪜','Floors','Flights of stairs climbed','amber',()=>openFloors(TODAY)]].filter(Boolean);
       body=<div className="x-grid2">{opts.map(([em,l,sb,c,fn],i)=>(
         <button key={l} className={`x-card ${c==='sky'||c==='night'?'':c}`} onClick={fn} style={{minHeight:108,display:'flex',flexDirection:'column',justifyContent:'space-between',gap:8,
           ...(c==='sky'||c==='night'?{background:`var(--${c}-c)`,color:`var(--on-${c}-c)`}:{}),
@@ -8233,11 +8238,11 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
     else if(s.type==='aiconsent'){
       const pv=window.LMNative?.provider?.()||'gemini';
       const prov=pv==='claude'?'Anthropic Claude':pv==='app'?'Anthropic Claude, through the app’s own server':'Google Gemini';
-      title='Let the AI use your health data?';sub='For the coach, meal suggestions and prescription reading';
+      title='Let the AI use your health data?';sub=MED?'For the coach, meal suggestions and prescription reading':'For the coach and meal suggestions';
       lead=<Shape kind="flower" size={52} fill="var(--violet-c)" font={24}>🧠</Shape>;
       body=<div data-ai-consent="" style={{display:'flex',flexDirection:'column',gap:12,fontSize:15,lineHeight:1.5}}>
         <div>To coach you, the app sends a summary of your days to the AI you picked, <b>{prov}</b>:</div>
-        <div style={{padding:'10px 14px',borderRadius:18,background:'var(--s2)',fontSize:14}}>meals, steps, floors and walks (including steps and floors from Health Connect), workouts, sleep, water, weight, how you feel, BP and sugar readings, your health conditions, your doctor’s food advice, and any prescriptions you add.</div>
+        <div style={{padding:'10px 14px',borderRadius:18,background:'var(--s2)',fontSize:14}}>meals, steps, floors and walks (including steps and floors from Health Connect), workouts, sleep, water, weight, how you feel{MED?', BP and sugar readings, your health conditions, your doctor’s food advice, and any prescriptions you add':''}.</div>
         <div>It’s used only to answer you: never for ads, never sold. {prov==='Google Gemini'&&!aiState.gemKey&&window.LMNative?.hasFreeKey?.()?'On the free Gemini tier, Google may use what’s sent to improve its products. ':''}You can change this any time in Settings → AI.</div>
         <div className="x-sub" style={{fontSize:13}}>Reading a meal’s calories from what you type works either way: only that text is sent.</div>
         <button className="x-btn ghost sm" style={{alignSelf:'flex-start'}} onClick={()=>window.LMNative?.openUrl?.(PRIVACY_URL)}>Privacy policy ↗</button>
@@ -8314,7 +8319,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
       body=<>
         {SYMPTOM_GROUPS.map(g=><div key={g.id}>
           <div className="x-eyebrow" style={{margin:'6px 2px 8px'}}>{g.label}</div>
-          <div className="x-chips" style={{marginBottom:10}}>{SYMPTOMS.filter(x=>x.group===g.id).map(sx=>{const on=list.find(e=>e.id===sx.id);return(
+          <div className="x-chips" style={{marginBottom:10}}>{SYMPTOMS.filter(x=>x.group===g.id&&feelOK(x.id)).map(sx=>{const on=list.find(e=>e.id===sx.id);return(
             <button key={sx.id} className={`x-chip ${on?(sx.id==='good'?'mint':'pink'):''}`} onClick={()=>{if(!on){logSymptomForDate(sx.id,date,1,[]);set({open:sx.id});}else set({open:d.open===sx.id?null:sx.id});}}>
               {sx.emoji} {sx.label}{on?' ✓':''}</button>);})}</div>
         </div>)}
@@ -8360,9 +8365,9 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
       lead=<Shape kind="cookie9" size={52} fill="var(--pri-c)" color="var(--on-pri-c)" font={24}><Ico d={ICON.search} size={26}/></Shape>;
       const hits=searchApp(d.q),q=(d.q||'').trim();
       const askAI=async()=>{set({busy:true,err:'',ai:null});
-        try{const list=SEARCH_INDEX.map(e=>`${e[0]}: ${e[1]} (${e[2]})`).join('\n');
+        try{const list=searchIndex().map(e=>`${e[0]}: ${e[1]} (${e[2]})`).join('\n');
           const j=JSON.parse(await callAI(`A user of a fitness app asked: """${q.slice(0,200)}"""\nWhich of these places in the app answer it? Reply ONLY with JSON {"ids":["best id","second id"]} (at most 3, best first; [] if none fits).\n${list}`,200,'fast',true));
-          const ids=(j.ids||[]).filter(x=>SEARCH_INDEX.some(e=>e[0]===x));set({busy:false,ai:ids});}
+          const ids=(j.ids||[]).filter(x=>searchIndex().some(e=>e[0]===x));set({busy:false,ai:ids});}
         catch(e){set({busy:false,err:(e&&e.message)||'Couldn’t ask the AI — try again'});}};
       const row=e=><button key={e[0]} className="x-item" data-search-hit={e[0]} onClick={()=>goSearch(e)}>
         <span style={{flex:1,minWidth:0}}><span className="t" style={{display:'block'}}>{e[1]}</span><span className="s">{e[2]}</span></span>
@@ -8372,12 +8377,12 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
           onChange={e=>set({q:e.target.value,ai:null,err:''})} style={{fontSize:17}}/>
         {q&&hits.length>0&&<div className="x-list" style={{marginTop:12}}>{hits.map(row)}</div>}
         {q.length>=3&&<div style={{marginTop:12}}>
-          {d.ai?(d.ai.length?<><div className="x-eyebrow" style={{margin:'4px 2px 8px'}}>✨ The AI suggests</div><div className="x-list">{d.ai.map(id=>row(SEARCH_INDEX.find(e=>e[0]===id)))}</div></>
+          {d.ai?(d.ai.length?<><div className="x-eyebrow" style={{margin:'4px 2px 8px'}}>✨ The AI suggests</div><div className="x-list">{d.ai.map(id=>row(searchIndex().find(e=>e[0]===id)))}</div></>
             :<div className="x-sub">The AI couldn’t find a place for that either. Try saying it another way.</div>)
           :<button className="x-btn tonal wide" data-search-ai="" disabled={d.busy} onClick={askAI}>{d.busy?'Asking…':hits.length?'✨ Not it? Ask the AI where it is':'✨ Ask the AI where it is'}</button>}
           {d.err&&<div className="x-sub" role="alert" style={{marginTop:8,fontWeight:650}}>⚠ {d.err}</div>}
         </div>}
-        {!q&&<div className="x-chips" style={{marginTop:12}}>{['Reminders','Doctor report','Backup','Dark mode','Steps not counting','Calorie goal'].map(t=>
+        {!q&&<div className="x-chips" style={{marginTop:12}}>{['Reminders',medOK()?'Doctor report':'Water reminders','Backup','Dark mode','Steps not counting','Calorie goal'].map(t=>
           <button key={t} className="x-chip" onClick={()=>set({q:t})}>{t}</button>)}</div>}
       </>;
     }
@@ -8698,7 +8703,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
   }
   function renderSetup(){
     const d=setupDraft,set=f=>setSetupDraft(p=>({...p,...f}));
-    const pages=SETUP_PAGES.filter(p=>p!=='phone'||window.LMNative?.isNative);
+    const pages=SETUP_PAGES.filter(p=>(p!=='phone'||window.LMNative?.isNative)&&(p!=='health'||MED));
     const step=Math.min(setupStep,pages.length-1),page=pages[step];
     const go=n=>{applySetup(d,false);setSetupStep(Math.max(0,Math.min(pages.length-1,step+n)));window.scrollTo(0,0);};
     const finish=tour=>{applySetup(d,true);setSetupOpen(false);setTab('home');window.scrollTo(0,0);
@@ -9564,9 +9569,12 @@ const editNear=(a,b)=>{if(Math.abs(a.length-b.length)>1)return false;let i=0,j=0
   if(++e>1)return false;if(a.length>b.length)i++;else if(b.length>a.length)j++;else{i++;j++;}}return e+(a.length-i)+(b.length-j)<=1;};
 /** The closest places for what someone typed: each word matched to the entry's words (exact, start of a word, or one
  *  typo), the title counting double; an entry needs most of the meaningful words to match. */
+// the places search can find; on Google Play, not the medical ones (see medOK)
+const SEARCH_MED=['report','conditions','doc-foods','rx','bp','sugar'];
+const searchIndex=()=>medOK()?SEARCH_INDEX:SEARCH_INDEX.filter(e=>!SEARCH_MED.includes(e[0]));
 function searchApp(q){
   const qs=searchTok(q).filter(w=>!SEARCH_STOP.has(w));if(!qs.length)return[];
-  return SEARCH_INDEX.map(e=>{const tw=searchTok(e[1]),ww=tw.concat(searchTok(e[5]),searchTok(e[2]));let sc=0,hit=0;
+  return searchIndex().map(e=>{const tw=searchTok(e[1]),ww=tw.concat(searchTok(e[5]),searchTok(e[2]));let sc=0,hit=0;
     for(const w of qs){let b=0;for(const x of ww){const v=x===w?1:(w.length>=3&&x.startsWith(w))||(x.length>=4&&w.startsWith(x))?.75:w.length>=4&&editNear(w,x)?.6:0;if(v>b)b=v;}
       if(b>0){hit++;sc+=b*(tw.some(x=>x===w||x.startsWith(w))?2:1);}}
     return{e,sc:sc/qs.length,hit};}).filter(r=>r.hit>=Math.max(1,Math.ceil(qs.length*.5))&&r.sc>=.5).sort((a,b)=>b.sc-a.sc).slice(0,8).map(r=>r.e);}
@@ -10106,13 +10114,23 @@ function AiSplit(){
   const col=(title,tone,list)=><div style={{flex:'1 1 150px',minWidth:0,display:'flex',flexDirection:'column',gap:6,padding:'12px 14px',borderRadius:22,background:`var(--${tone}-c)`,color:`var(--on-${tone}-c)`}}>
     <b style={{fontSize:14.5,color:'var(--fg)',display:'flex',alignItems:'center',gap:6,flexWrap:'wrap'}}>{title}{tone==='violet'&&<ProChip label="Pro · free now"/>}</b>
     {list.map(([e,t])=><div key={t} style={{display:'flex',gap:8,fontSize:13,lineHeight:1.35,fontWeight:650}}><span style={{width:18,textAlign:'center',flex:'none'}}>{e}</span><span>{t}</span></div>)}</div>;
-  return(<div data-ai-split="" style={{display:'flex',gap:8,flexWrap:'wrap'}}>{col('✨ Needs AI','violet',AI_FEATURES.ai)}{col('✓ Works without AI','mint',AI_FEATURES.free)}</div>);
+  // Google Play: no medical features (see medOK)
+  const keep=([e])=>medOK()||!['📄','🩺','🩸'].includes(e);
+  return(<div data-ai-split="" style={{display:'flex',gap:8,flexWrap:'wrap'}}>{col('✨ Needs AI','violet',AI_FEATURES.ai.filter(keep))}{col('✓ Works without AI','mint',AI_FEATURES.free.filter(keep))}</div>);
 }
 // ── Pro (the Google Play version only). The AI features come from the app's own AI server and are Pro, which is
 // free during early access: nothing is sold yet and no payment details are asked for. The server keeps each phone's
 // daily allowance (server/README.md); later, Pro will be bought through Google Play and checked by the server.
 // The GitHub version has no Pro: its AI is free Gemini or your own key. ──
 const isPlay=()=>window.LMNative?.store==='play';
+/* Medical features (health conditions, BP and sugar, prescriptions and reports, the report for your doctor, illness
+   symptoms) are in the GitHub version only. On Google Play, medical apps need an organization developer account
+   (Play Console Requirements), so the Play version is a fitness, food and sleep app: it doesn't offer, show, read or send
+   any of these. Data from a GitHub backup stays stored, untouched, but unused. */
+const medOK=()=>!isPlay();
+// on Google Play, how you feel keeps to food comfort, energy, mood and injuries from exercise
+const PLAY_FEEL=['gas','bloat','heavy','acidity','injury','energy_low','sleep','stress','good'];
+const feelOK=id=>medOK()||PLAY_FEEL.includes(id);
 const PRO_FREE_NOTE='Everything in Pro is free while the app is in early access. There’s nothing to buy, and no payment details are asked for. If Pro ever becomes paid, the app will tell you well before, and nothing is charged unless you choose a plan yourself.';
 function ProChip({label='Pro',style}){
   if(!isPlay())return null;

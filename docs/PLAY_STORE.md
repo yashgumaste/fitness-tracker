@@ -150,7 +150,11 @@ separate key in a `PLAY_SERVICE_ACCOUNT` secret is used instead if it exists):
 Closed testing and production still go through Play Console by hand (the closed test release, then production after
 the 14 days); the script takes another track name if that should change.
 
-### The closed test (sent for review 11 Dec 2026)
+### The closed test (sent for review 11 Dec 2026; rejected; sent again)
+- **11 Dec, rejected** under *Play Console Requirements*: the Health apps declaration had condition tracking (BP and
+  sugar), which counts as medical, and medical apps need an organization account. Fixed by taking the medical
+  features out of the Play build (see the Health apps declaration above), unticking it, removing *Photos* and *Files
+  and docs* from Data safety, and a new Play description; then sent again with the next Play build.
 - **Track:** Closed testing – *Alpha*, India. **Testers:** the Google Group **Yash Fit Testers**
   (`yashfit-testers@googlegroups.com`, anyone can join, only owners see members and post). Feedback: Yash's email.
 - **First release:** 1.115 (built before the rename, so it still says "Fitness Tracker" on the phone), sent for review
@@ -189,8 +193,11 @@ the 14 days); the script takes another track name if that should change.
   location with others).
 - **Target audience:** 18 and over.
 - **News app:** No. **Government app:** No. **Financial features:** None.
-- **Health apps declaration:** activity and fitness; nutrition and weight; sleep; health condition tracking (BP, blood
-  sugar). Not a medical device.
+- **Health apps declaration:** **Activity and fitness; Nutrition and weight management; Sleep management.** Nothing
+  under *Medical*, and not *Diseases and conditions management*: medical apps need an organization account, and the
+  first review (11 Dec 2026) was rejected under *Play Console Requirements* for ticking condition tracking. The Play
+  build has no medical features since then (`medOK()` in `src/app.html`: no health conditions, BP and sugar,
+  prescriptions, report for your doctor or illness symptoms); the GitHub build keeps them. Not a medical device.
 - **Health Connect data types** (one reason each; only these are requested):
   - Read steps: show today's and past steps, charts, goal celebrations and home-screen widgets.
   - Read floors climbed: show the floors a phone or watch counted, towards the daily floors goal and in calories burned.
@@ -233,8 +240,8 @@ the 14 days); the script takes another track name if that should change.
   collecting it):
   - Collected, optional (the person chooses to use the AI), for **app functionality**, not processed ephemerally
     (Anthropic keeps API requests for a while under its policy):
-    **Health info, Fitness info** (the coach, with consent); **Photos, Files and docs** (prescriptions the person
-    chooses to have read); **App activity → Other user-generated content** (the meals typed for the AI to read);
+    **Health info, Fitness info** (the coach, with consent: how you feel, sleep, weight, activity);
+    **App activity → Other user-generated content** (the meals typed for the AI to read);
     **Personal info → Other info** (the coach is told the person's age and whether they're a man or woman; the name
     is never sent).
   - Collected, for **app functionality and fraud prevention/security**: **Device or other IDs** (the random install
@@ -248,7 +255,7 @@ the 14 days); the script takes another track name if that should change.
 ### Apply for production (after 14 days)
 - **About your closed test:** how you found testers (friends, family, colleagues), how they used it daily, what they
   reported (reminders, step charts, widgets, race mode).
-- **About the app:** a personal food and fitness tracker for Indian diets, with walks, race mode, BP and sugar;
+- **About the app:** a personal food and fitness tracker for Indian diets, with walks, floors and race mode;
   first-year installs: under 1,000 (or your estimate).
 - **Production readiness:** what changed from feedback (list a few real fixes from the changelog).
 

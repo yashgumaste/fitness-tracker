@@ -105,7 +105,9 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     const fi=await p.evaluate(()=>[...document.querySelectorAll('[data-setup-ftin] input')].map(i=>i.value).join(' '));if(fi!=='4 11')throw new Error('feet and inches changed while typing: '+fi);
     await click('.x-seg button','cm');await p.fill('input[aria-label="Height in cm"]','165');await p.fill('input[aria-label="Weight in kg"]','62');await click('.x-btn','Next');
     await click('.x-card','Lose fat');await click('.x-btn','Next');
-    await expect('Any health conditions?');await click('.x-btn','Next');
+    // health conditions: the GitHub version only (the Play version has no medical features)
+    if(!(await p.evaluate(()=>window.LMNative.store==='play'))){await expect('Any health conditions?');await click('.x-btn','Next');}
+    else if(await has('Any health conditions?'))throw new Error('the Play version should not ask about health conditions');
     if(await has('Hook up your phone'))await click('.x-btn','Next');
     // no AI key, body fat or targets pages in the setup any more
     for(const t of ['Pick your AI','Body fat (optional)','Your daily targets'])if(await has(t))throw new Error('setup still shows '+t);
@@ -133,14 +135,15 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     await p.click('[data-floor-row="1"]');await W(200);await click('.x-sheet-foot .x-btn','Delete');await W(200);await click('.x-sheet-foot .x-btn','Confirm delete');await W(400);
     const bu=await p.evaluate(()=>[...document.querySelectorAll('button')].find(b=>/kcal so far today/.test(b.textContent))?.innerText||'');
     if(!/Floors/.test(bu))throw new Error('floors should count in calories burned: '+bu);
-    // the report: every day's food, energy, steps and floors, sleep and feelings; printed (here: caught)
+    // the report: every day's food, energy, steps and floors, sleep and feelings; printed (here: caught). GitHub version only
+    if(!(await p.evaluate(()=>window.LMNative.store==='play'))){
     await tab(4);await click('.x-item','Health & doctor');await click('[data-report-open]','Report for your doctor');await expect('Which days');
     await p.evaluate(()=>{window.__rep=null;window.LMNative.printer.print=async h=>{window.__rep=h;};});
     await click('.x-sheet .x-chip','Last 7 days');await click('[data-sheet-save]','Print / PDF');await W(300);
     const rep=await p.evaluate(()=>window.__rep||'');
     for(const x of ['Daily health log','Food and energy, each day','Activity, sleep and how they felt','<th>Floors</th>','Tester'])if(!rep.includes(x))throw new Error('report is missing '+x);
     if(!/<td>7<\/td>/.test(rep))throw new Error('the report should show the 7 floors');
-    await p.evaluate(()=>document.querySelector('.x-sheet [aria-label=Close]')?.click());await W(300);await p.click('[aria-label="Back to settings"]');await W(300);
+    await p.evaluate(()=>document.querySelector('.x-sheet [aria-label=Close]')?.click());await W(300);await p.click('[aria-label="Back to settings"]');await W(300);}
     // back to the counted floors
     await tab(0);await p.click('[data-floors-card]');await W(300);await p.click('[data-floor-row="0"]');await W(200);await click('.x-sheet-foot .x-btn','Delete');await W(200);await click('.x-sheet-foot .x-btn','Confirm delete');await W(400);
     if(!/0\s*of 10/.test(await p.$eval('[data-floors-card]',e=>e.innerText)))throw new Error('floors should go back to the counted ones');
@@ -394,6 +397,7 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     await p.click('[aria-label="Back"]');await W(600);
   });
   await step('Sore throat: the coach is told to suggest warm food',async()=>{
+    if(await p.evaluate(()=>window.LMNative.store==='play'))return;   // illness symptoms: the GitHub version only
     await p.evaluate(()=>{window.__aiBodies=[];window.__lmLogSymptom('throat');window.__lmLogOpen('coach');});await W(800);
     await p.click('[aria-label="Get a fresh review"]');await W(2500);
     const b=await p.evaluate(()=>(window.__aiBodies||[]).filter(x=>/reviewing one whole day/.test(x)).pop()||'');
@@ -445,6 +449,7 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     await p.click('[aria-label="Switch to scrolling wheel"]');await W(400);if(!(await p.$('[role=listbox][aria-label=Hour]')))throw new Error('back to the wheel');
     await close();});
   await step('Feeling: a part of the day as the start, shown instead of a clock time',async()=>{
+    if(await p.evaluate(()=>window.LMNative.store==='play'))return;   // body ache: the GitHub version only
     await p.evaluate(()=>window.__lmLogSymptom('bodyache'));await W(400);
     await tab(0);await p.evaluate(()=>document.querySelector('.dock-add').click());await W(600);await click('.x-sheet button','Feeling');await W(600);
     await p.evaluate(()=>[...document.querySelectorAll('.x-sheet .x-item, .x-sheet button')].find(e=>/Body ache/.test(e.innerText)&&/details/i.test(e.innerText)).click());await W(500);
@@ -1011,7 +1016,22 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     await tab(4);await p.click('[aria-label="Back to settings"]').catch(()=>{});await W();await click('.x-item','Profile');await W(300);
     await click('[data-race] button','Remove');await W(300);await expect('Add a race');
     await p.click('[aria-label="Back to settings"]');await W();});
+  await step('Google Play version: no medical features (health conditions, BP and sugar, prescriptions, the report, illness symptoms)',async()=>{
+    if(!(await p.evaluate(()=>window.LMNative.store==='play')))return;
+    await tab(4);await p.click('[aria-label="Back to settings"]').catch(()=>{});await W(300);
+    if(await has('Health & doctor'))throw new Error('the Play version should have no Health & doctor page');
+    await tab(0);await p.evaluate(()=>document.querySelector('.dock-add').click());await W(500);
+    const tiles=await p.evaluate(()=>[...document.querySelectorAll('.x-sheet .x-grid2 button')].map(b=>b.innerText).join('|'));
+    if(/\bBP\b|Sugar/.test(tiles))throw new Error('the Play version should have no BP or Sugar tiles: '+tiles);
+    await click('.x-sheet .x-grid2 button','Feeling');await W(400);
+    const feel=await p.evaluate(()=>document.querySelector('.x-sheet').innerText);
+    if(/Feverish|Cough|Sore throat|Dizzy|Vomiting/.test(feel)||!/Stressed/.test(feel)||!/Injury/.test(feel))throw new Error('the Play version should keep only non-medical feelings');
+    await close();
+    await tab(4);await W(300);await p.click('.dock-add[aria-label="Search"]');await W(400);await p.fill('[data-search-q]','blood pressure');await W(250);
+    if(await p.$('[data-search-hit]'))throw new Error('search should find nothing medical on the Play version');
+    await close();await tab(0);});
   await step('Health & doctor: conditions, BP and sugar, a prescription read, the coach and meal checks told',async()=>{
+    if(await p.evaluate(()=>window.LMNative.store==='play'))return;   // the GitHub version only
     await tab(4);await p.click('[aria-label="Back to settings"]').catch(()=>{});await W(300);await click('.x-item','Health & doctor');await W(400);
     await click('[data-doc=conds] .x-chip','Diabetes');await W(200);await expect('What the app does for this');await expect('sugary drinks and refined carbs');
     // a prescription photo, read by the AI (on the free key it asks first)
@@ -1060,7 +1080,7 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     const V=await p.evaluate(()=>window.LMNative.version);
     await p.evaluate(V=>{const C=window.LM_CHANGELOG;window.__wnKeep=C.releases.find(r=>r.version===V)||null;C.releases=C.releases.filter(r=>r.version!==V);
       C.releases.unshift({version:V,date:'2026-11-09',items:[
-        {icon:'stethoscope',title:'Health & doctor',sub:'Your conditions and your doctor’s food advice',text:'Pick any health conditions and the foods your doctor suggested.',where:'settings:doctor'},
+        {icon:'notifications',title:'Reminders',sub:'Nudges at your usual times',text:'Reminders for meals, sleep and water at your usual times.',where:'settings:reminders'},
         {icon:'not_an_icon',title:'Brighter charts',sub:'Easier to read',text:'Charts are brighter.'},
         {text:'An old-style change with no title.'}]});
       window.__lmWhatsNew(V,true);},V);await W(600);
@@ -1079,17 +1099,17 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     // Show me goes to the place
     await click('.wn-body .x-btn','Show me');await W(600);
     if(await has('Let me in already'))throw new Error('Show me left the page open');
-    await expect('Conditions');
+    await expect('Logging');
     // the place was visited, so its mark is gone; the page again: Let me in already goes back
     await p.click('[aria-label="Back to settings"]');await W(400);
-    if(await p.evaluate(()=>!!document.querySelector('[data-new-chip]')))throw new Error('Health & doctor still marked New after a visit');
+    if(await p.evaluate(()=>!!document.querySelector('[data-new-chip]')))throw new Error('Reminders still marked New after a visit');
     await p.evaluate(V=>window.__lmWhatsNew(V,true,true),V);await W(500);
     await click('.wn-go','Let me in already');await W(500);
     if(await has('Let me in already'))throw new Error('Let me in already did not close the page');
-    // marked for a day: a dot on Settings, a New chip on Health & doctor
+    // marked for a day: a dot on Settings, a New chip on Reminders
     await tab(0);await W(300);
     if(!(await p.evaluate(()=>!!document.querySelectorAll('.dock-tab')[4].querySelector('[data-new-dot]'))))throw new Error('no dot on Settings');
-    await tab(4);await W(400);if(!(await p.evaluate(()=>[...document.querySelectorAll('[data-new-chip]')].some(e=>/Health & doctor/.test(e.closest('.x-item').textContent)))))throw new Error('no New chip on Health & doctor');
+    await tab(4);await W(400);if(!(await p.evaluate(()=>[...document.querySelectorAll('[data-new-chip]')].some(e=>/Reminders/.test(e.closest('.x-item').textContent)))))throw new Error('no New chip on Reminders');
     // switched off: no marks
     await p.evaluate(V=>window.__lmWhatsNew(V,true),V);await W(500);
     await p.evaluate(()=>document.querySelector('[data-wn-mark]').click());await W(300);

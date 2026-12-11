@@ -1,4 +1,4 @@
-Yash Fit brings your food, steps, walks, water, sleep and health readings together in one app, with an AI coach that looks at your whole day. Made in India, with Indian food in mind.
+Yash Fit brings your food, steps, walks, workouts, water and sleep together in one app, with an AI coach that looks at your whole day. Made in India, with Indian food in mind.
 
 FOOD
 • Type what you ate in your own words ("2 chapati, dal, kobi sabji") and the AI works out calories, protein, carbs and fat
@@ -16,19 +16,16 @@ STEPS AND WALKS
 
 WORKOUTS
 • A weekly workout plan for your goal
-• A gentler plan from age 50, or for heart and joint conditions
+• A gentler plan from age 50
 
-WATER, SLEEP, WEIGHT AND FEELINGS
+WATER, SLEEP, WEIGHT AND HOW YOU FEEL
 • Water reminders you can answer straight from the notification
-• Sleep and naps, weight, body measurements and how you feel through the day
-• Blood pressure and blood sugar readings
-
-FOR YOUR DOCTOR
-• A printable report (or PDF) of what you ate, calories burned, protein, activity, sleep and feelings, day by day
+• Sleep and naps, weight and body measurements
+• Energy, mood and how meals sat with you, through the day
 
 THE AI COACH (PRO)
 • A daily review of your food, activity and sleep, with plain advice for tomorrow
-• Reads meal descriptions, and prescriptions and reports you choose to share
+• Reads meal descriptions in your own words, and suggests what to eat next
 • The AI features use Claude by Anthropic. They are part of Pro, free during early access, with a daily allowance. AI answers can be wrong, so check anything important.
 • Health data goes to the AI only if you allow it, and your name is never sent.
 

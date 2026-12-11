@@ -41,6 +41,14 @@
       "sub": "Each with its time, and the total",
       "text": "Floors are now logged like naps: each climb is its own entry with the time you did it (one time, no finish time). The Floors sheet lists them with the total you’ve logged, and you can tap any entry to change its number or time, or delete it. They also show in the day’s timeline. If your phone counted floors too, the day total adds what it counted at other times, and stairs in the same hour as one you logged are counted once.",
       "where": "home"
+    },
+    {
+      "icon": "health_and_safety",
+      "title": "A fitness app on Google Play",
+      "sub": "No medical features in the Play version",
+      "text": "Google Play lets only registered companies publish medical apps, so the Google Play version of Yash Fit is now a fitness, food and sleep app: it no longer has health conditions, BP and sugar readings, prescriptions and reports, the report for your doctor, or illness symptoms. Food, steps, walks, workouts, floors, water, sleep, weight, how you feel and the AI coach are all still there. The GitHub version keeps everything.",
+      "store": "play",
+      "where": "settings"
     }
   ],
   "releases": [
@@ -183,7 +191,8 @@
           "sub": "The basics, then a quick tour",
           "where": "settings:app",
           "img": "docs/whatsnew/tour.png",
-          "text": "Setup now asks only the basics: your name, age, height and weight, your goal, any health conditions, and Health Connect. Age and height are typed straight in, and feet and inches stay exactly as you type them. Body-fat measurements, your own targets, water reminders and the AI’s use of your health data come up later, when they matter. At the end, a short tour shows where everything is. Take it again any time from Settings → About & updates."
+          "text": "Setup now asks only the basics: your name, age, height and weight, your goal, any health conditions, and Health Connect. Age and height are typed straight in, and feet and inches stay exactly as you type them. Body-fat measurements, your own targets, water reminders and the AI’s use of your health data come up later, when they matter. At the end, a short tour shows where everything is. Take it again any time from Settings → About & updates.",
+          "store": "github"
         },
         {
           "icon": "self_improvement",
@@ -191,7 +200,8 @@
           "sub": "For 50 and over, or with a heart or joint condition",
           "where": "fitness",
           "img": "docs/whatsnew/gentle.png",
-          "text": "A gentler workout plan: walking, chair and wall exercises, balance and stretches. No planks, sprints or heavy weights. Building muscle starts with body weight, then a resistance band, and light weights only after a couple of months. It’s chosen by your age and health conditions; change it in Settings → Profile → Workout plan. The coach follows the same plan."
+          "text": "A gentler workout plan: walking, chair and wall exercises, balance and stretches. No planks, sprints or heavy weights. Building muscle starts with body weight, then a resistance band, and light weights only after a couple of months. It’s chosen by your age and health conditions; change it in Settings → Profile → Workout plan. The coach follows the same plan.",
+          "store": "github"
         },
         {
           "icon": "bar_chart",
@@ -207,7 +217,8 @@
           "sub": "Print it or save it as a PDF",
           "where": "settings:doctor",
           "img": "docs/whatsnew/doctor-report.png",
-          "text": "Settings → Health & doctor → Report for your doctor. Pick the last 7, 14 or 30 days, or your own dates, and get a page with every day’s calories eaten and burned, protein, carbs, fat, water, steps, walks, workouts, sleep and how you felt, plus averages. Print it, or save it as a PDF to send to your doctor. You can add each meal too."
+          "text": "Settings → Health & doctor → Report for your doctor. Pick the last 7, 14 or 30 days, or your own dates, and get a page with every day’s calories eaten and burned, protein, carbs, fat, water, steps, walks, workouts, sleep and how you felt, plus averages. Print it, or save it as a PDF to send to your doctor. You can add each meal too.",
+          "store": "github"
         },
         {
           "icon": "touch_app",
@@ -236,7 +247,8 @@
           "title": "Save at the top",
           "sub": "Never hidden behind the keyboard",
           "where": "home",
-          "text": "Wherever you type (meals, weight, steps, BP and sugar, walks, measurements), Save now sits at the top next to the title, so the keyboard can’t hide it. “Log it” is now Save. Hints inside text boxes are lighter, so they never look already filled in, and the box you need has the cursor ready."
+          "text": "Wherever you type (meals, weight, steps, BP and sugar, walks, measurements), Save now sits at the top next to the title, so the keyboard can’t hide it. “Log it” is now Save. Hints inside text boxes are lighter, so they never look already filled in, and the box you need has the cursor ready.",
+          "store": "github"
         },
         {
           "icon": "fit_screen",
@@ -262,7 +274,7 @@
           "title": "AI with nothing to set up",
           "sub": "Part of Pro, free during early access",
           "store": "play",
-          "text": "Meal reading, the coach, weekly coaching, prescription reading and race lookup now work straight away, with no key to add: Claude answers through the app’s own server. They’re part of Pro, which is free while the app is in early access: 40 AI requests a day, back every midnight. Settings → Pro shows what’s included and how many you have left today. Prefer your own Claude key? Settings → AI still lets you use it instead.",
+          "text": "Meal reading, the coach, weekly coaching and race lookup now work straight away, with no key to add: Claude answers through the app’s own server. They’re part of Pro, which is free while the app is in early access: 40 AI requests a day, back every midnight. Settings → Pro shows what’s included and how many you have left today. Prefer your own Claude key? Settings → AI still lets you use it instead.",
           "where": "settings:pro",
           "img": "docs/whatsnew/pro-free.png"
         },
@@ -270,7 +282,8 @@
           "icon": "health_and_safety",
           "title": "Careful with readings",
           "sub": "The coach sticks to your doctor’s targets",
-          "text": "The coach now only says whether your BP and sugar readings are within your doctor’s targets, above or below them, and how they compare with earlier days. It doesn’t explain what readings or symptoms mean, guess causes, or mention conditions you haven’t added; when something looks off or keeps happening, it says to tell your doctor."
+          "text": "The coach now only says whether your BP and sugar readings are within your doctor’s targets, above or below them, and how they compare with earlier days. It doesn’t explain what readings or symptoms mean, guess causes, or mention conditions you haven’t added; when something looks off or keeps happening, it says to tell your doctor.",
+          "store": "github"
         }
       ]
     },
@@ -303,28 +316,32 @@
           "title": "Health & doctor",
           "sub": "Your conditions and your doctor’s food advice",
           "text": "New: Settings → Health & doctor. Pick any health conditions (high BP, diabetes, fatty liver, a heart condition, thyroid and more) and add the foods your doctor or dietician suggested. The coach, the meal suggestions, walk training and water all follow them, with your doctor’s advice first.",
-          "where": "settings:doctor"
+          "where": "settings:doctor",
+          "store": "github"
         },
         {
           "icon": "monitor_heart",
           "title": "BP and sugar",
           "sub": "Log readings, with targets and reminders",
           "text": "Log BP and blood sugar, each with its own button in the + menu and its own section in Settings → Health & doctor: your targets and reminders to check (daily, twice a day or weekly). Each reading shows whether it’s in range, with clear advice for a dangerous one, and appears on your day and in Progress.",
-          "where": "settings:doctor"
+          "where": "settings:doctor",
+          "store": "github"
         },
         {
           "icon": "prescriptions",
           "title": "Read a prescription",
           "sub": "The AI picks out medicines and advice",
           "text": "Add a photo or PDF of a prescription or medical report: the AI reads the medicines, the advice and the foods to eat or avoid, and can add them to your health profile. On the free AI it asks first, because Google may use what’s sent there.",
-          "where": "settings:doctor"
+          "where": "settings:doctor",
+          "store": "github"
         },
         {
           "icon": "restaurant",
           "title": "Meals checked for you",
           "sub": "Sugary, salty or oily, flagged for your health",
           "text": "With a condition set, meals that work against it are flagged (sugary for diabetes, salty for BP, oily for fatty liver or cholesterol), with a short note on the meal, and the coach suggests better swaps for the next meal and the next day.",
-          "where": "diet"
+          "where": "diet",
+          "store": "github"
         },
         {
           "icon": "share",
@@ -351,14 +368,16 @@
           "title": "With or without AI",
           "sub": "What needs the AI, and what doesn’t",
           "text": "The setup and Settings → AI now show, side by side, what needs the AI (reading meals, the coach, prescriptions) and what works without it (steps, walks, water, sleep, BP and sugar, and more).",
-          "where": "settings:ai"
+          "where": "settings:ai",
+          "store": "github"
         },
         {
           "icon": "health_and_safety",
           "title": "Your say on health data",
           "sub": "The AI gets it only if you allow",
           "text": "Your say on health data: the coach, meal suggestions and prescription reading now ask before sending your health data (steps, sleep, readings, conditions) to the AI. Allow it in the setup or the first time you ask the coach, and change it any time in Settings → AI. Reading a meal’s calories works either way.",
-          "where": "settings:ai"
+          "where": "settings:ai",
+          "store": "github"
         },
         {
           "icon": "delete_forever",
@@ -371,7 +390,8 @@
           "icon": "medical_information",
           "title": "Not a medical device",
           "sub": "A clear note, and a way to report advice",
-          "text": "A clear note that the app isn’t a medical device, in Health & doctor, the BP and sugar screens and About, and under each coach review, with a way to report advice that looks wrong. The privacy policy is updated for BP, sugar, prescriptions and the AI, and linked in the app."
+          "text": "A clear note that the app isn’t a medical device, in Health & doctor, the BP and sugar screens and About, and under each coach review, with a way to report advice that looks wrong. The privacy policy is updated for BP, sugar, prescriptions and the AI, and linked in the app.",
+          "store": "github"
         },
         {
           "icon": "tune",
@@ -872,7 +892,8 @@
           "icon": "sick",
           "title": "Food when you’re unwell",
           "sub": "Warm, soothing picks for a cold",
-          "text": "When you’ve logged a cold, sore throat, cough or fever (today or yesterday), the coach now sticks to warm, soothing food: soups, dal, khichdi, hot sabji, warm eggs or paneer, haldi doodh, ginger tea, instead of dahi, chaas or anything cold, and still finds you warm protein. Tomorrow’s meal tips follow the same rule."
+          "text": "When you’ve logged a cold, sore throat, cough or fever (today or yesterday), the coach now sticks to warm, soothing food: soups, dal, khichdi, hot sabji, warm eggs or paneer, haldi doodh, ginger tea, instead of dahi, chaas or anything cold, and still finds you warm protein. Tomorrow’s meal tips follow the same rule.",
+          "store": "github"
         },
         {
           "icon": "timer",

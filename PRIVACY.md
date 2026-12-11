@@ -8,7 +8,7 @@ Yash Fit is a food, walking, workout, sleep, water and health tracker for Androi
 
 ## What the app keeps on your phone
 - What you log: meals, water, walks and recorded routes, workouts, weight and body measurements, sleep and naps, how you feel (symptoms, injuries).
-- Health details you add: health conditions, your doctor's or dietician's food advice, a fluid limit, blood pressure and blood sugar readings, and photos or PDFs of prescriptions or medical reports, with what the AI read from them.
+- Health details you add: health conditions, your doctor's or dietician's food advice, a fluid limit, blood pressure and blood sugar readings, and photos or PDFs of prescriptions or medical reports, with what the AI read from them. *(GitHub version only: the Google Play version has no health conditions, BP and sugar readings, prescriptions or reports, and doesn't record illness symptoms.)*
 - Your profile, goals and settings, the AI keys you add, and (Google Play version) a random ID the app makes when it's installed, for the AI's daily allowance (all kept in the app's private storage).
 
 All of this is stored in the app's private storage on your phone. Android's own backup may copy it to your Google account if you've turned that on for your phone.
@@ -40,7 +40,7 @@ The AI reads meals and coaches you. It runs on the AI you choose in Settings →
 Everything is sent over encrypted connections.
 - **Reading a meal:** the text you type for that meal is sent. If you allowed health data for the coach (below), a short list of your health conditions and your doctor's food advice is sent with it.
 - **Describing an activity:** only the text you type ("yoga 30 min") is sent. Your weight isn't: the app works out the calories itself on your phone.
-- **The coach, meal suggestions and prescription reading** send more, so the app asks for your permission first ("Health data for the coach"). With your permission, a summary of your days is sent: meals, steps, floors and walks (including steps and floors from Health Connect), workouts, sleep, water, weight, how you feel, BP and sugar readings, your conditions and doctor's advice, and the prescriptions or reports you choose to have read. You can turn this off any time in Settings → AI.
+- **The coach, meal suggestions and prescription reading** (prescription reading: GitHub version only) send more, so the app asks for your permission first ("Health data for the coach"). With your permission, a summary of your days is sent: meals, steps, floors and walks (including steps and floors from Health Connect), workouts, sleep, water, weight, how you feel, BP and sugar readings, your conditions and doctor's advice, and the prescriptions or reports you choose to have read. You can turn this off any time in Settings → AI.
 - The AI service uses what's sent to answer you. On **Google's free Gemini tier**, Google may use what's sent to improve its products; with a paid Gemini key, or with Claude (your key or the app's), it isn't used that way (see Google's and Anthropic's own policies).
 - AI answers can be wrong. They aren't medical advice.
 
