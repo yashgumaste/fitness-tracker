@@ -6,6 +6,27 @@
       "sub": "Say when a sore leg is better",
       "text": "If you logged a sore leg, hip or back, or a limp, walk training goes easy for a few days. From the next day the app asks “Still sore?” at the top of the screen: tap Walking fine now and your next walk has its pace targets and jogs again, or Still hurts to keep it easy a few days more. Your newest entry decides, so a later “Walking fine” ends an earlier limp. The walk’s training card also says why a walk is easy.",
       "where": "fitness"
+    },
+    {
+      "icon": "directions_walk",
+      "title": "Steps a minute, more exact",
+      "sub": "Fewer wrong “pick up the pace” cues",
+      "text": "During a walk, steps a minute now go by your phone’s own step counter, timed by when each step happened, so a phone that hands over steps late no longer makes you look slower. The quick reading from the phone’s motion is used only while it agrees with the step counter. “Pick up the pace” now goes by your last 15 seconds of steps, so a moment’s slow-down (a crossing, a turn) isn’t nagged.",
+      "where": "fitness"
+    },
+    {
+      "icon": "record_voice_over",
+      "title": "“Good pace”, out loud",
+      "sub": "The voice tells you when you’re on target",
+      "text": "Walk training now tells you when you’ve got it right. After a “pick up the pace” or “longer steps” nudge, once you’re on target for 10 seconds you hear “That’s it. Good pace” with two light taps. And while you keep the pace, every 4 minutes or so it says so, with your steps a minute.",
+      "where": "fitness"
+    },
+    {
+      "icon": "notifications_off",
+      "title": "No walk reminder mid-walk",
+      "sub": "Reminders that have done their job go away",
+      "text": "Once you start recording a walk, the “Walk time” reminder (at the top of the app and in your notifications) goes away, as it does once you’ve logged a meal or your sleep. The BP and sugar reminders at the top of the app now say “Check your BP” or “Check your sugar” with a Log it button, and race-day reminders say what they’re about, instead of “Keep it going”.",
+      "where": "home"
     }
   ],
   "releases": [

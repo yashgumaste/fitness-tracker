@@ -4342,6 +4342,9 @@ Reply with ONLY this JSON:
   useEffect(()=>{const t=setInterval(()=>setMinuteTick(x=>x+1),60000);return()=>clearInterval(t);},[]);
   const PILL_TONE={err:['var(--err)','var(--on-err)'],pri:['var(--pri)','var(--on-pri)'],amber:['var(--amber)','var(--bg)'],violet:['var(--violet)','var(--bg)'],
     night:['var(--night)','var(--bg)'],sky:['var(--sky)','var(--bg)'],mint:['var(--mint)','var(--bg)'],pink:['var(--pink)','var(--bg)'],setup:['var(--s4)','var(--fg)']};
+  // a race reminder's title, short enough for a pill: "Race tomorrow, Yash 🏁 Kit check" → "Kit check", "Carb-up day 🍚 …" → "Carb-up day"
+  const raceNudgeShort=t=>{const x=String(t||'Race').replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]\uFE0F?/gu,'|').split('|').map(v=>v.trim()).filter(Boolean);
+    return(x.length>1&&/^Race tomorrow/.test(x[0])?x[x.length-1]:x[0]||'Race').replace(/[.!]$/,'').slice(0,32);};
   function allPills(pagePills){
     const out=[],now=Date.now();
     if(rec&&!recOpen)out.push({id:'rec',tone:'err',icon:<span className={`rec-dot${rec.state==='paused'?' paused':''}`}/>,
@@ -4360,6 +4363,9 @@ Reply with ONLY this JSON:
           out.push({id,tone:'sky',icon:'🧠',text:'Get tomorrow’s plan',tap:()=>logOpenRef.current('coach'),snooze:true});}
         else if(it.open==='walk')out.push({id,tone:'mint',icon:'🚶',text:/PM$/.test(it.tag)?(/after lunch/.test(it.title)?'Walk after lunch':'Second walk time'):'Walk time',detail:d,snooze:true,
           act:['🚶 Start walk',()=>{hidePill(id,20*3600000);startRecording('walk');}]});
+        else if(it.open==='bp'||it.open==='sugar')out.push({id,tone:'pink',icon:it.open==='bp'?'🩺':'🩸',text:it.open==='bp'?'Check your BP':'Check your sugar',detail:d,snooze:true,
+          act:['Log it',()=>{hidePill(id,20*3600000);logOpenRef.current(it.open);}]});
+        else if(/-race/.test(it.tag||''))out.push({id,tone:'amber',icon:'🏁',text:raceNudgeShort(it.title),detail:d,snooze:true});
         else if(it.icon==='star')out.push({id,tone:'pink',icon:'⭐',text:'Keep it going',detail:d,snooze:true});
         else{const mt=MEAL_TYPES.find(m=>it.tag.endsWith('-'+m));out.push({id,tone:'sky',icon:mt?EM[mt]:'🧠',text:`Coach’s ${mt?mt.toLowerCase()+' ':''}tip`,detail:d,snooze:true});}
       }});
@@ -4964,7 +4970,10 @@ Reply with ONLY this JSON:
     const lead=remOff('coach'),wLead=remOff('walk'),wake=we?U.sleep.we:U.sleep.wd,early=m=>Math.max(wake,m-lead),earlyW=m=>Math.max(wake,m-wLead);
     const mealMin=mt=>we?U[mt].we:U[mt].wd,mealAt=mt=>early(mealMin(mt));
     const mv=day===TODAY?moveDay(day):null;
-    const walked=when=>mv?mv.walks.some(w=>w.start!=null&&(when==='am'?w.start<11*60:w.start>=11*60)):false;
+    // a walk done, or one being recorded right now, in that part of the day
+    const recMin=day===TODAY&&rec&&rec.start&&rec.state&&rec.state!=='idle'?(d=>d.getHours()*60+d.getMinutes())(new Date(rec.start)):null;
+    const walked=when=>(recMin!=null&&(when==='am'?recMin<11*60:recMin>=11*60))
+      ||(mv?mv.walks.some(w=>w.start!=null&&(when==='am'?w.start<11*60:w.start>=11*60)):false);
     const W=usualWalks();
     const EM={Breakfast:'🍳',Lunch:'🍛',Snack:'🍎',Dinner:'🍽️'};
     if(logCfg.coach&&plan){
@@ -5010,7 +5019,7 @@ Reply with ONLY this JSON:
   if(typeof window!=='undefined')window.__lmTipMin=tipMin;
   const pickBy=(seed,a)=>a[[...String(seed)].reduce((x,c)=>x*31+c.charCodeAt(0)>>>0,7)%a.length];
   const logSig=JSON.stringify([logCfg,TODAY,dietEntries.length,dietEntries.map(e=>e.mealType+e.timestamp).join().length,Object.keys(sleepLog).length,sleepLog[TODAY]?.wake,profile.name,
-    fitLogs[TODAY]?._dayComplete,Math.round(moveDay(TODAY).steps/1000),Object.keys(tracks).length,
+    fitLogs[TODAY]?._dayComplete,Math.round(moveDay(TODAY).steps/1000),Object.keys(tracks).length,rec&&rec.state&&rec.state!=='idle'?rec.start:0,
     Object.entries(prefs.coach||{}).map(([d,r])=>d+(r&&r._at)).join(),moveDay(TODAY).walks.length,RACE&&[RACE.date,RACE.start,RACE.km],health.track,(vitals[TODAY]||[]).length]);
   useEffect(()=>{
     if(!storageReady||!window.LMNative?.planLogs)return;
@@ -5027,6 +5036,8 @@ Reply with ONLY this JSON:
     (dietGrouped[TODAY]||[]).forEach(e=>{window.LMNative.clearLog(e.mealType);window.LMNative.clearLog('nudge:'+TODAY+'-'+e.mealType);});
     if((prefs.coach||{})[TODAY])window.LMNative.clearLog('nudge:'+TODAY+'-coach');
     if(moveDay(TODAY).walks.some(w=>w.start!=null&&w.start<12*60))window.LMNative.clearLog('nudge:'+TODAY+'-walkAM');
+    // a walk being recorded: its reminder (morning or later) has done its job
+    if(rec&&rec.start&&rec.state&&rec.state!=='idle')window.LMNative.clearLog('nudge:'+TODAY+'-'+(new Date(rec.start).getHours()<11?'walkAM':'walkPM'));
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[storageReady,logSig]);
   // opened by tapping a reminder: go straight to the right log screen
@@ -5666,13 +5677,13 @@ Reply with ONLY this JSON:
   }
   function renderRecPage(){
     const r=rec||{state:'idle',pts:[]};
-    if(r.train&&r.train.race&&r.state!=='idle'){const W=window.LMNative?.walk,d=recDist(r),n0=recNow(r.pts,r.spm);
+    if(r.train&&r.train.race&&r.state!=='idle'){const W=window.LMNative?.walk,d=recDist(r),n0=recNow(r.pts,r.spm,r.sspm);
       return renderRaceScreen({...r.train,shift:+r.planShift||0},(r.movingMs||0)/1000+(+r.planShift||0),d.m,n0,{paused:r.state==='paused',
         onPause:async()=>{try{const st=r.state==='paused'?await W.resume():await W.pause();setRec(p=>({...p,state:st.state,_at:Date.now()}));}catch(_){}},
         onFinish:()=>finishRecording(true)});}const paused=r.state==='paused',running=r.state==='recording';
     const dist=recDist(r),est=dist.est&&(r.steps||0)>0;
     const sec=(r.movingMs||0)/1000,km=dist.m/1000,pace=km>=0.02?sec/km:NaN,min=sec/60;
-    const cadAvg=r.steps&&min>=0.5?Math.round(r.steps/min):null,now0=recNow(r.pts,r.spm);
+    const cadAvg=r.steps&&min>=0.5?Math.round(r.steps/min):null,now0=recNow(r.pts,r.spm,r.sspm);
     // no GPS yet: "now" speed is your cadence × step length
     const now=est&&now0.cad!=null?{...now0,kmh:now0.cad*kmPerStep()*60}:now0;
     const sats=r.sats&&r.sats[1]?` · ${r.sats[0]}/${r.sats[1]} satellites`:'';
@@ -9840,16 +9851,17 @@ function trainNow(plan,sec,now){
   if(!plan||!plan.blocks.length)return null;
   let i=0;for(let k=0;k<plan.blocks.length;k++)if(plan.blocks[k].from<=sec)i=k;
   const b=plan.blocks[i],next=plan.blocks[i+1]||null,left=next?next.from-sec:null,into=sec-b.from;
-  const cad=now&&now.cad,kmh=now&&now.kmh,stride=cad>=40&&kmh>0.5?kmh/3.6*60/cad:null;
+  // "pick up the pace" goes by the steadier reading (the last ~15 s of steps), so a moment's dip isn't flagged
+  const cad=now&&now.cad,scad=now&&now.scad!=null?now.scad:cad,kmh=now&&now.kmh,stride=cad>=40&&kmh>0.5?kmh/3.6*60/cad:null;
   let cue='good',msg='On target';
   if(b.jog){if(into>=12&&!(cad>=135||now&&now.jogging)){cue='jog';msg='Jog now: light, quick steps';}else msg='Jogging: nice and easy';}
   else if(i>0&&plan.blocks[i-1].jog&&into<40&&(cad>=140||now&&now.jogging)){cue='walk';msg='Walk now: back to brisk walking';}
   else if(b.cadMax&&cad>b.cadMax+4){cue='easy';msg='Ease off: keep it easy today';}
   else if(into<10)msg=b.kind==='warm'||b.kind==='cool'?'Easy pace':'Settle in';
-  else if(b.cadMin&&cad!=null&&cad<b.cadMin-3){cue='faster';msg=`Pick up the pace: ${b.cadMin}+ steps a minute`;}
+  else if(b.cadMin&&cad!=null&&scad!=null&&scad<b.cadMin-3&&cad<b.cadMin){cue='faster';msg=`Pick up the pace: ${b.cadMin}+ steps a minute`;}
   else if(b.strideMin&&stride!=null&&stride<b.strideMin*0.97){cue='longer';msg='Longer steps: push off from your back foot';}
   // quick enough steps but not enough speed: the steps are short, so lengthen them rather than "go faster"
-  else if(b.kmhMin&&kmh!=null&&kmh>0.5&&kmh<b.kmhMin*0.97){if(b.cadMin&&cad!=null&&cad>=b.cadMin-3){cue='longer';msg=`Good rhythm: now longer steps for ${b.kmhMin}+ km/h`;}else{cue='faster';msg=`A bit faster: ${b.kmhMin}+ km/h`;}}
+  else if(b.kmhMin&&kmh!=null&&kmh>0.5&&kmh<b.kmhMin*0.97){if(b.cadMin&&scad!=null&&scad>=b.cadMin-3){cue='longer';msg=`Good rhythm: now longer steps for ${b.kmhMin}+ km/h`;}else{cue='faster';msg=`A bit faster: ${b.kmhMin}+ km/h`;}}
   else if(b.kind==='warm'||b.kind==='cool')msg='Easy pace';
   return{i,b,next,left,cue,msg};
 }
@@ -9891,8 +9903,8 @@ function trainNow(plan,sec,now){
   },true);
 })();
 if(typeof window!=='undefined'){window.__lmTrainPlan=c=>trainPlan(c);window.__lmTrainNow=(p,s,n)=>trainNow(p,s,n);window.__lmLiveAbove=(b,n,a)=>liveAbove(b,n,a);window.__lmRacePlan=(r,o)=>racePlan(r,o);window.__lmRaceView=(p,s,m,n)=>raceView(p,s,m,n);}   // for the tests
-function recNow(pts,spm){
-  let cad=spm!=null?Math.round(spm):null,kmh=null;
+function recNow(pts,spm,sspm){
+  let cad=spm!=null?Math.round(spm):null,kmh=null;const scad=sspm!=null?Math.round(sspm):null;
   if(pts&&pts.length>=2){
     const L=pts[pts.length-1];
     if(Date.now()-L[0]>6000)kmh=0;    // no new fix for a while: standing still
@@ -9911,7 +9923,7 @@ function recNow(pts,spm){
   _jogging=_jogging
     ?(cad!=null?cad>=125:kmh!=null&&kmh>=6.8)
     :(cad!=null&&cad>=140)||(kmh!=null&&kmh>=7.5&&(cad==null||cad>=115));
-  return{kmh,cad,jogging:_jogging};
+  return{kmh,cad,scad:scad!=null&&scad>0?scad:cad,jogging:_jogging};
 }
 // The route on an OpenStreetMap map. Drag to move it, pinch (or scroll) to zoom, double-tap to zoom in; 2 s after
 // you let go it glides back to fit the whole route (or, while recording, to where you are).

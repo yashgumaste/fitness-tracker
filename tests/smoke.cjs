@@ -578,6 +578,14 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     await click('.x-item','Reminders');await W(900);
     r=await swipe(.5,false);if(r.peek!=='s:')throw new Error('Settings should show under its page: '+JSON.stringify(r));
     await p.click('[aria-label="Back to settings"]').catch(()=>{});await W(300);await tab(0);});
+  await step('Walk training: "pick up the pace" goes by the steadier steps a minute, not a moment\'s dip',async()=>{
+    const r=await p.evaluate(()=>{const P=window.__lmTrainPlan,N=window.__lmTrainNow;
+      const pl=P({slot:'morning',indoor:false,ateMin:null,base:{cad:108,kmh:5.2,stride:0.75,min:30},coach:{min:30,cadence:122}});
+      const b=pl.blocks.find(x=>x.cadMin===122),sec=b.from+60;
+      return[N(pl,sec,{cad:114,scad:123}).cue,N(pl,sec,{cad:112,scad:115}).cue,N(pl,sec,{cad:125,scad:118}).cue];});
+    if(r[0]==='faster')throw new Error('a dip while the last 15 s were on pace should not say faster: '+r);
+    if(r[1]!=='faster')throw new Error('slow for 15 s should say faster: '+r);
+    if(r[2]==='faster')throw new Error('on pace right now should not say faster: '+r);});
   await step('Phone counts steps: turned on in Settings, the higher of the phone and Health Connect for each 10 minutes',async()=>{
     const today=await p.evaluate(()=>new Date().toLocaleDateString('en-CA'));
     await p.evaluate(()=>{const N=window.LMNative;window.__keepPS=N.phoneSteps;window.__keepNat2=N.isNative;N.isNative=true;
