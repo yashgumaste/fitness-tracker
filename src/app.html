@@ -1058,7 +1058,7 @@ const toKey=d=>localDate(new Date(d));   // LOCAL date (UTC rolled the day over 
 const getDayKey=ts=>ts.slice(0,10);
 const todayKey=()=>toKey(new Date());
 // Formatters are built once and reused (toLocale*String rebuilds one on every call — slow in long lists)
-const _timeFmt=new Intl.DateTimeFormat('en-US',{hour:'2-digit',minute:'2-digit'});
+const _timeFmt=new Intl.DateTimeFormat('en-US',{hour:'numeric',minute:'2-digit'});   // 4:00 AM, not 04:00 AM
 const _dateFmt=new Intl.DateTimeFormat('en-US',{weekday:'short',month:'short',day:'numeric'});
 const _monthShortFmt=new Intl.DateTimeFormat('en-IN',{month:'short'});
 const _fmtDateCache=new Map();
@@ -1194,6 +1194,15 @@ function walkSummary(day){
 const STEPS_KEY='lm-steps-v1';   // {date:{b:[144 step counts, one per 10 min], at:ms}}
 const SLICE=10;
 const hm2m=t=>{const [h,m]=String(t||'0:0').split(':').map(Number);return (h||0)*60+(m||0);};
+// Last week's wake-up for this weekday (minutes), if it's a habit: the week before was within an hour of it, or it's
+// within 75 min of the usual (null = not known yet). Otherwise null: a one-off, like a 4 AM race start.
+function habitWake(day,log,usual){
+  const ok=s=>s&&s.wake&&sleepMin(s),a=log[calAddDays(day,-7)];if(!ok(a))return null;
+  const m=hm2m(a.wake),b=log[calAddDays(day,-14)];
+  if(ok(b)&&Math.abs(hm2m(b.wake)-m)<=60)return m;
+  if(usual==null)return m;
+  return Math.abs(usual-m)<=75?m:null;
+}
 const m2hm=m=>`${String(Math.floor(m/60)%24).padStart(2,'0')}:${String(Math.round(m%60)).padStart(2,'0')}`;
 // MET while moving, by kind (calories = (MET − 1) × kg × hours: only what movement adds on top of resting)
 const WALK_MET={run:8.5,brisk:4.5,walk:3.5,stroll:2.8,hike:6};
@@ -3470,7 +3479,7 @@ function App(){
 ${healthCtx()?healthCtx()+'\n\n':''}USER CONTEXT:
 - Goal: ${{lose:'Fat loss',maintain:'Maintain weight, get fitter',gain:'Build muscle'}[profile.goal]||'Fat loss'}${currentBF?`, ${currentBF}% → ${BF_GOAL[0]}-${BF_GOAL[1]}% body fat`:''}${bmiNow?`, BMI ${bmiNow}`:''}${profile.targetKg?`, goal weight ${profile.targetKg} kg`:targetWeightAt18?`, ${targetWeightAt24}-${targetWeightAt18} kg target`:''}${profile.gender?`, ${profile.gender==='female'?'woman':profile.gender==='male'?'man':'adult'}`:''}${bodySaved?`, age ${bodyMeasure.age}`:''}${latestWeight?`, weight ${latestWeight.w} kg`:''}
 - Daily targets that day: ${calRangeOn(date).calMin}-${calRangeOn(date).calMax} kcal, ${GOALS.protein.target} g protein, ${fmtN(stepGoalOn(date))} steps, ${fmtL(WATER_GOAL.ml)} water, sleep 7-9 h
-- Indian diet (rotis, dal, sabji, dahi, paneer, etc.)${FIT_GENTLE?'\n'+GENTLE_RULE:''}${raceCtx(date,...(wantPlan?[planDay]:[]))?'\n'+raceCtx(date,...(wantPlan?[planDay]:[])):''}
+${wantPlan?(b=>`- Tomorrow night: lights out ~${fmtTime(b.bedMs)} (up at ${fmtTime(b.wakeMs)} the next morning). Tomorrow's dinner should be done at least 2 hours before lights out.\n`)(bedPlan(planDay)):''}- Indian diet (rotis, dal, sabji, dahi, paneer, etc.)${FIT_GENTLE?'\n'+GENTLE_RULE:''}${raceCtx(date,...(wantPlan?[planDay]:[]))?'\n'+raceCtx(date,...(wantPlan?[planDay]:[])):''}
 - Week ${weekNum} of 12-week plan (Phase ${phase}: ${phase===1?'Foundation — learning movements':phase===2?'Progression — adding weight':'Strength — pushing limits'})
 
 EVERYTHING LOGGED THAT DAY, in time order (meals with macros, drinks, walks, workout, sleep, weigh-in, feelings) and totals:
@@ -4875,20 +4884,24 @@ Reply with ONLY this JSON:
   }
   // When your day starts: the time you set in the setup (Settings → Reminders), 7 AM if not set
   function dayStartSet(){return hm2m(prefs.dayStart||'07:00');}
-  // When a day starts: woke up that day (sleep log) → the same weekday last week → your usual (weekdays and weekends
-  // apart) once there are a few → the time you set. Meals and reminders go by it
+  // Last week's wake-up counts for this weekday only when it's a habit, not a one-off (a race at 4 AM isn't every
+  // Sunday): the week before woke within an hour of it too, or it's within 75 min of your usual for that kind of day
+  // (weekdays and weekends apart). With too few mornings logged to know a usual, it counts.
+  function lastWeekWake(day){const U=usualTimes();return habitWake(day,sleepLog,U.sleep.n>=3?(isWeekend(day)?U.sleep.we:U.sleep.wd):null);}
+  // When a day starts: woke up that day (sleep log) → the same weekday last week, if it's a habit → your usual
+  // (weekdays and weekends apart) once there are a few → the time you set. Meals and reminders go by it
   function dayStart(day){
-    const ok=s=>s&&s.wake&&sleepMin(s),wk=calAddDays(day,-7);
+    const ok=s=>s&&s.wake&&sleepMin(s),lw=lastWeekWake(day);
     if(ok(sleepLog[day]))return{min:hm2m(sleepLog[day].wake),src:'today'};
-    if(ok(sleepLog[wk]))return{min:hm2m(sleepLog[wk].wake),src:'lastweek'};
+    if(lw!=null)return{min:lw,src:'lastweek'};
     const U=usualTimes();if(U.sleep.n>=3)return{min:isWeekend(day)?U.sleep.we:U.sleep.wd,src:'usual'};
     return{min:dayStartSet(),src:'set'};
   }
   // Tomorrow's wake-up time: same weekday last week → this morning (if tomorrow is the same kind of day) → usual → default
   function wakePlan(night){
-    const wd=calAddDays(night,1),lastWk=calAddDays(wd,-7),dayName=new Date(wd+'T12:00:00').toLocaleDateString('en-IN',{weekday:'long'});
+    const wd=calAddDays(night,1),lw=lastWeekWake(wd),dayName=new Date(wd+'T12:00:00').toLocaleDateString('en-IN',{weekday:'long'});
     const ok=s=>s&&s.wake&&sleepMin(s);
-    if(ok(sleepLog[lastWk]))return {wd,min:hm2m(sleepLog[lastWk].wake),src:'lastweek',dayName};
+    if(lw!=null)return {wd,min:lw,src:'lastweek',dayName};
     if(isWeekend(wd)===isWeekend(night)&&ok(sleepLog[night]))return {wd,min:hm2m(sleepLog[night].wake),src:'today',dayName};
     const U=usualTimes(),n=Object.values(sleepLog).filter(ok).length;
     return {wd,min:isWeekend(wd)?U.sleep.we:U.sleep.wd,src:n>=3?'usual':'default',dayName};
@@ -5215,6 +5228,7 @@ ${healthCtx()?healthCtx()+'\n':''}EATEN SO FAR (${n.eat} kcal, ${n.pro} g protei
 ${ents.length?ents.map(fmtE).join('\n'):'nothing yet'}
 - Daily target: ${n.lo}–${n.hi} kcal (goal: ${profile.goal||'lose'} fat, keeping muscle), protein ${GOALS.protein.target} g, carbs ~${MACRO_T.carbs} g, fat ~${MACRO_T.fat} g.
 - Left to eat: about ${n.loLeft}–${n.hiLeft} kcal${n.over?` (already ${n.over} kcal over the top of the target)`:''} and ${n.proLeft} g protein.
+- Tonight: lights out ~${(b=>fmtTime(b.bedMs))(bedPlan(TODAY))} (up at ${(b=>fmtTime(b.wakeMs))(bedPlan(TODAY))}). Dinner should be done at least 2 hours before lights out; never suggest a time after it.
 - Burned so far today: ${n.burned} kcal. Resting burn is ${Math.round(bmrOf(TODAY))} kcal for the whole day; never suggest ending the day below it.
 - Meals still ahead and roughly when: ${n.ahead.map(a=>`${a.meal} ~${fmt12(m2hm(a.at))}`).join(', ')}. Suggest ONLY these, one each, in this order${MEAL_TYPES.filter(t=>!n.ahead.some(a=>a.meal===t)&&(dietGrouped[TODAY]||[]).some(e=>e.mealType===t)).length?` (${MEAL_TYPES.filter(t=>!n.ahead.some(a=>a.meal===t)&&(dietGrouped[TODAY]||[]).some(e=>e.mealType===t)).join(', ').toLowerCase()} already eaten: don't suggest another)`:''}. Their kcal should add up to ${n.loLeft}–${n.hiLeft}.
 - Foods they often eat: ${fav||'typical Indian home food'}.${plan?`\n- The coach's plan for today: ${Object.entries(plan).filter(([k,v])=>typeof v==='string'&&MEAL_TYPES.includes(k)).map(([k,v])=>k+': '+v).join(' | ')}`:''}${syms?`\n- Feeling today: ${syms}. Suit the food to it.`:''}${raceCtx(TODAY)?'\n'+raceCtx(TODAY):''}

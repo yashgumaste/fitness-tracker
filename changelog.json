@@ -55,6 +55,13 @@
       "sub": "Distance, time and pace on your wrist",
       "text": "Turn on Settings → Reminders → Walks on your watch, and while a walk records your watch or band shows the distance, time and steps a minute, updated every minute. It buzzes at each kilometre and with each coaching cue, like \"Pick up the pace\", and says when the walk is saved. Reminders already show on a watch: Wear OS does it by itself, and on a band turn on Yash Fit in its app's notification list.",
       "where": "settings:reminders"
+    },
+    {
+      "icon": "bedtime",
+      "title": "One early morning isn't a habit",
+      "sub": "Bedtime goes by your usual",
+      "text": "The bedtime reminder used to plan for last week's wake-up on the same day, even a one-off like a 4 AM race start, and asked for lights out by 8:30 PM. Now last week only counts when it's a habit (the week before was similar) or close to your usual; otherwise it goes by your usual wake-up. The coach also knows tonight's bedtime, so its dinner time fits before it. Times read 4:00 AM, not 04:00 AM.",
+      "where": "settings:reminders"
     }
   ],
   "releases": [

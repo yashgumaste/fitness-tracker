@@ -130,6 +130,14 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     // 6:30 AM start: 10:00 is breakfast (3.5 h in), 10:45 lunch (4.25 h in)
     const r=await p.evaluate(()=>[mealAtMin(600,390),mealAtMin(645,390),mealAtMin(60,390),mealAtMin(20*60,390)]);
     if(r.join()!=='Breakfast,Lunch,Snack,Dinner')throw new Error('meals by the day start: '+r);
+    // last week's wake-up counts only as a habit: a 4 AM race Sunday isn't every Sunday
+    const hw=await p.evaluate(()=>{const L=(w,b='22:30')=>({bed:b,wake:w});const D='2026-12-13';
+      return [habitWake(D,{'2026-12-06':L('04:00','21:00')},390),             // one-off, usual 6:30: no
+              habitWake(D,{'2026-12-06':L('04:00','21:00'),'2026-11-29':L('04:20','21:00')},390),   // two Sundays: a habit
+              habitWake(D,{'2026-12-06':L('07:00')},390),                    // near the usual: yes
+              habitWake(D,{'2026-12-06':L('04:00','21:00')},null),           // no usual yet: yes
+              habitWake(D,{},390)];});
+    if(hw.join()!==',240,420,240,')throw new Error('wake habits: '+hw.join());
     await tab(4);await click('.x-item','Reminders');await W(400);await expect('Your day starts around');
     await p.click('[aria-label="Back to settings"]');await W(300);await tab(0);});
   await step('App size: Auto fits the phone, a picked size changes the page width, Auto again',async()=>{
