@@ -4,7 +4,7 @@
 // .github/workflows/reports.yml. Reports hold no food, health data or keys (the app and the server take them out);
 // the log says only how many were filed.
 const path=require('path');
-const mod=m=>require(path.resolve(__dirname,'..','server','functions','node_modules',m));
+const mod=require('module').createRequire(path.resolve(__dirname,'..','server','functions','package.json'));   // its firebase-admin
 const {initializeApp,cert}=mod('firebase-admin/app'),{getFirestore}=mod('firebase-admin/firestore');
 const sa=JSON.parse(process.env.FIREBASE_DEPLOY_KEY||'{}');
 const repo=process.env.GITHUB_REPOSITORY,token=process.env.GITHUB_TOKEN;
