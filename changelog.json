@@ -1,70 +1,75 @@
 {
-  "unreleased": [
-    {
-      "icon": "edit_note",
-      "title": "One box for any meal",
-      "sub": "Type what you ate right on the Food page",
-      "text": "Food → Today now starts with a “What did you eat?” box. Type it and tap Save, without picking breakfast, lunch or dinner first. It goes to the meal for the time of day (from when your day started), or to the meal you name (“poha for breakfast”, “nashta”, “raat ka khana”), or to the one you tap below the box, which lights up (tap it again to go back to auto). A line under the box always says where it will go. A meal logged later goes at its usual time; tap the time to change it. The + by each meal still works too.",
-      "where": "diet"
-    },
-    {
-      "icon": "arrow_back",
-      "title": "Back to What’s new",
-      "sub": "After Show me, Back returns you",
-      "text": "Show me on a What’s new card takes you to the place it’s about. Back (the arrow, or Android’s back) now brings you straight back to What’s new, so you can read the next change.",
-      "where": "settings:app"
-    },
-    {
-      "icon": "restaurant",
-      "title": "Rest of today, more reliable",
-      "sub": "The coach’s next-meal suggestions load",
-      "text": "The coach’s suggestions in Rest of today sometimes didn’t appear, even after tapping ↻: an answer that named the meals a little differently (“breakfast”, “evening snack”) was thrown away without a word. Those now count, and if suggestions can’t be loaded the card says why (no internet, or what went wrong), so ↻ isn’t a guess.",
-      "where": "diet"
-    },
-    {
-      "icon": "format_size",
-      "title": "Fits your screen",
-      "sub": "The right size on every phone",
-      "text": "Yash Fit now fits the phone it's on. On small phones (or with Display size set large) the text wrapped, the bottom bar covered cards and things ran off the edge; it's now shown as on a typical phone, and Android's bigger font size adds a little less there. On phones set small, where it looked tiny, it's shown bigger. With Android's font size turned up, icons no longer grow too big for their circles and the bottom bar. Settings → Look & feel → App size lets you pick 90% to 130% yourself, or go back to Auto.",
-      "where": "settings:look"
-    },
-    {
-      "icon": "flag",
-      "title": "Report a problem",
-      "sub": "One tap sends it to the developer",
-      "text": "When something goes wrong, the message now has a Report button (on errors, a meal whose macros failed, and Rest of today). One tap sends the developer what went wrong, where, the app version and your phone's Android version: never your food, health data or keys. On the GitHub version it opens a GitHub issue to send.",
-      "where": "diet"
-    },
-    {
-      "icon": "save",
-      "title": "Don't lose a meal",
-      "sub": "Closing asks if it isn't saved",
-      "text": "Typed a meal and closed the sheet without saving? It now asks first: Save it, Don't save, or Keep editing. Back and tapping outside ask too.",
-      "where": "diet"
-    },
-    {
-      "icon": "error",
-      "title": "Clearer AI errors",
-      "sub": "What went wrong and what to do",
-      "text": "AI errors now say exactly what's wrong and how to fix it: your Claude key has expired or isn't accepted, it's out of credits, the model isn't available with your key, or Google's free AI is busy. A meal whose macros failed keeps the reason in its sheet, and Rest of today says why it couldn't load.",
-      "where": "settings:ai"
-    },
-    {
-      "icon": "watch",
-      "title": "Walks on your watch",
-      "sub": "Distance, time and pace on your wrist",
-      "text": "Turn on Settings → Reminders → Walks on your watch, and while a walk records your watch or band shows the distance, time and steps a minute, updated every minute. It buzzes at each kilometre and with each coaching cue, like \"Pick up the pace\", and says when the walk is saved. Reminders already show on a watch: Wear OS does it by itself, and on a band turn on Yash Fit in its app's notification list.",
-      "where": "settings:reminders"
-    },
-    {
-      "icon": "bedtime",
-      "title": "One early morning isn't a habit",
-      "sub": "Bedtime goes by your usual",
-      "text": "The bedtime reminder used to plan for last week's wake-up on the same day, even a one-off like a 4 AM race start, and asked for lights out by 8:30 PM. Now last week only counts when it's a habit (the week before was similar) or close to your usual; otherwise it goes by your usual wake-up. The coach also knows tonight's bedtime, so its dinner time fits before it. Times read 4:00 AM, not 04:00 AM.",
-      "where": "settings:reminders"
-    }
-  ],
+  "unreleased": [],
   "releases": [
+    {
+      "version": "1.120",
+      "date": "2026-12-12",
+      "items": [
+        {
+          "icon": "edit_note",
+          "title": "One box for any meal",
+          "sub": "Type what you ate right on the Food page",
+          "text": "Food → Today now starts with a “What did you eat?” box. Type it and tap Save, without picking breakfast, lunch or dinner first. It goes to the meal for the time of day (from when your day started), or to the meal you name (“poha for breakfast”, “nashta”, “raat ka khana”), or to the one you tap below the box, which lights up (tap it again to go back to auto). A line under the box always says where it will go. A meal logged later goes at its usual time; tap the time to change it. The + by each meal still works too.",
+          "where": "diet"
+        },
+        {
+          "icon": "arrow_back",
+          "title": "Back to What’s new",
+          "sub": "After Show me, Back returns you",
+          "text": "Show me on a What’s new card takes you to the place it’s about. Back (the arrow, or Android’s back) now brings you straight back to What’s new, so you can read the next change.",
+          "where": "settings:app"
+        },
+        {
+          "icon": "restaurant",
+          "title": "Rest of today, more reliable",
+          "sub": "The coach’s next-meal suggestions load",
+          "text": "The coach’s suggestions in Rest of today sometimes didn’t appear, even after tapping ↻: an answer that named the meals a little differently (“breakfast”, “evening snack”) was thrown away without a word. Those now count, and if suggestions can’t be loaded the card says why (no internet, or what went wrong), so ↻ isn’t a guess.",
+          "where": "diet"
+        },
+        {
+          "icon": "format_size",
+          "title": "Fits your screen",
+          "sub": "The right size on every phone",
+          "text": "Yash Fit now fits the phone it's on. On small phones (or with Display size set large) the text wrapped, the bottom bar covered cards and things ran off the edge; it's now shown as on a typical phone, and Android's bigger font size adds a little less there. On phones set small, where it looked tiny, it's shown bigger. With Android's font size turned up, icons no longer grow too big for their circles and the bottom bar. Settings → Look & feel → App size lets you pick 90% to 130% yourself, or go back to Auto.",
+          "where": "settings:look"
+        },
+        {
+          "icon": "flag",
+          "title": "Report a problem",
+          "sub": "One tap sends it to the developer",
+          "text": "When something goes wrong, the message now has a Report button (on errors, a meal whose macros failed, and Rest of today). One tap sends the developer what went wrong, where, the app version and your phone's Android version: never your food, health data or keys. On the GitHub version it opens a GitHub issue to send.",
+          "where": "diet"
+        },
+        {
+          "icon": "save",
+          "title": "Don't lose a meal",
+          "sub": "Closing asks if it isn't saved",
+          "text": "Typed a meal and closed the sheet without saving? It now asks first: Save it, Don't save, or Keep editing. Back and tapping outside ask too.",
+          "where": "diet"
+        },
+        {
+          "icon": "error",
+          "title": "Clearer AI errors",
+          "sub": "What went wrong and what to do",
+          "text": "AI errors now say exactly what's wrong and how to fix it: your Claude key has expired or isn't accepted, it's out of credits, the model isn't available with your key, or Google's free AI is busy. A meal whose macros failed keeps the reason in its sheet, and Rest of today says why it couldn't load.",
+          "where": "settings:ai"
+        },
+        {
+          "icon": "watch",
+          "title": "Walks on your watch",
+          "sub": "Distance, time and pace on your wrist",
+          "text": "Turn on Settings → Reminders → Walks on your watch, and while a walk records your watch or band shows the distance, time and steps a minute, updated every minute. It buzzes at each kilometre and with each coaching cue, like \"Pick up the pace\", and says when the walk is saved. Reminders already show on a watch: Wear OS does it by itself, and on a band turn on Yash Fit in its app's notification list.",
+          "where": "settings:reminders"
+        },
+        {
+          "icon": "bedtime",
+          "title": "One early morning isn't a habit",
+          "sub": "Bedtime goes by your usual",
+          "text": "The bedtime reminder used to plan for last week's wake-up on the same day, even a one-off like a 4 AM race start, and asked for lights out by 8:30 PM. Now last week only counts when it's a habit (the week before was similar) or close to your usual; otherwise it goes by your usual wake-up. The coach also knows tonight's bedtime, so its dinner time fits before it. Times read 4:00 AM, not 04:00 AM.",
+          "where": "settings:reminders"
+        }
+      ]
+    },
     {
       "version": "1.118",
       "date": "2026-12-12",
