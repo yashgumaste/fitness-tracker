@@ -1,5 +1,13 @@
 {
-  "unreleased": [],
+  "unreleased": [
+    {
+      "icon": "edit_note",
+      "title": "One box for any meal",
+      "sub": "Type what you ate right on the Food page",
+      "text": "Food → Today now starts with a “What did you eat?” box. Type it and tap Save, without picking breakfast, lunch or dinner first. It goes to the meal for the time of day (from when your day started), or to the meal you name (“poha for breakfast”, “nashta”, “raat ka khana”), or to the one you tap below the box, which lights up (tap it again to go back to auto). A line under the box always says where it will go. A meal logged later goes at its usual time; tap the time to change it. The + by each meal still works too.",
+      "where": "diet"
+    }
+  ],
   "releases": [
     {
       "version": "1.118",

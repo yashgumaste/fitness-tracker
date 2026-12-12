@@ -1161,6 +1161,24 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     if(!r.a||Math.abs(r.a[0]-5)>1e-9||Math.abs(r.a[1]-4.96)>1e-9)throw new Error('finished race should count 5 km with GPS 4.96: '+JSON.stringify(r));
     if(!r.b||Math.abs(r.b[0]-4.4)>1e-9||r.b[1]!=null)throw new Error('an unfinished race keeps its GPS distance: '+JSON.stringify(r));
   });
+  await step('“What did you eat?” box on Food → Today: auto by the time, the meal from the words, a tapped meal, saved there',async()=>{
+    await tab(1);await W(300);await click('.x-seg button','Today');await W(400);
+    const why=()=>p.$eval('[data-eat-why]',e=>e.innerText);
+    if(!/Goes to Dinner, by the time/.test(await why()))throw new Error('8:30 PM should go to dinner: '+await why());
+    await p.fill('[data-eat-text]','2 idli and chutney for breakfast');await W(200);
+    if(!/Goes to Breakfast, you wrote “breakfast”/.test(await why()))throw new Error('the meal from the words: '+await why());
+    {const t=await p.$eval('[data-eat-time]',e=>e.innerText);if(!/\d:\d\d AM/.test(t)||/Now/.test(t))throw new Error('breakfast logged later should go at its usual morning time: '+t);}
+    await p.click('[data-eat-meal="Lunch"]');await W(200);
+    if(!/Goes to Lunch, you chose it/.test(await why()))throw new Error('a tapped meal: '+await why());
+    if(!(await p.$eval('[data-eat-meal="Lunch"]',e=>e.classList.contains('on'))))throw new Error('the tapped meal should light up');
+    await p.click('[data-eat-meal="Lunch"]');await W(200);
+    if(!/Goes to Breakfast/.test(await why()))throw new Error('tapping again goes back to auto');
+    const before=await p.evaluate(()=>[...document.querySelectorAll('.x-meal')].find(s=>/Breakfast/.test(s.innerText)).querySelectorAll('.x-entry,[data-entry]').length);
+    await p.click('[data-eat-save]');await W(800);
+    if(await p.$eval('[data-eat-text]',e=>e.value))throw new Error('the box should empty after Save');
+    const bf=await p.evaluate(()=>[...document.querySelectorAll('.x-meal')].find(s=>/Breakfast/.test(s.innerText)).innerText);
+    if(!/idli/i.test(bf))throw new Error('the meal should be under Breakfast: '+bf.slice(0,200));
+    await tab(0);});
   await step('Saved to storage',async()=>{await W(1200);const ok=await p.evaluate(()=>Object.keys(localStorage).some(k=>k.startsWith('fs:')));if(!ok)throw new Error('nothing was saved');});
 
   await b.close();

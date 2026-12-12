@@ -1568,6 +1568,10 @@ const MEAL_HOUR={Breakfast:'09:00',Lunch:'13:30',Snack:'17:00',Dinner:'20:30'}; 
 // a meal's usual time after the day starts (MEAL_HOUR is for a 7 AM start); and which meal a time is, by the day's start:
 // breakfast up to 4 h after waking, lunch up to 9 h, a snack up to 12 h, then dinner; before the day starts, a snack
 const MEAL_AFTER_START=Object.fromEntries(Object.entries(MEAL_HOUR).map(([k,v])=>[k,hm2m(v)-7*60]));
+// a meal named in what you typed ("poha for breakfast", "nashta", "raat ka khana"): it goes there, whatever the time
+const MEAL_WORDS=[['Breakfast',/\b(breakfast|brekkie|na+sh?ta|nasta)\b/i],['Lunch',/\b(lunch|dupar(?:che)?|dopahar|dophar)\b/i],
+  ['Snack',/\b(snacks?|tea[ -]?time|chai[ -]?time|evening tea)\b/i],['Dinner',/\b(dinner|supper|raat(?:ri)?(?: ?(?:ka|che|cha) ?(?:khana|jevan))?|ratri)\b/i]];
+const mealFromWords=t=>{t=String(t||'');for(const [m,rx] of MEAL_WORDS){const x=t.match(rx);if(x)return{meal:m,word:x[0]};}return null;};
 const mealAtMin=(min,start)=>{const m=min-start;return m<0?'Snack':m<240?'Breakfast':m<540?'Lunch':m<720?'Snack':'Dinner';};
 function pastMealTs(dayKey,meal){return new Date(dayKey+'T'+(MEAL_HOUR[meal]||'12:00')+':00').toISOString();}
 function mealTime(e){ // {ts, approx}
@@ -2513,6 +2517,8 @@ function App(){
 
   // Diet state
   const [dietEntries,setDietEntries]=useState([]);
+  // the "What did you eat?" box at the top of Food → Today: what's typed, a meal tapped (null: auto), a time set
+  const [eatBox,setEatBox]=useState({text:'',meal:null,time:null,timeOpen:false});
   const [mealType,setMealType]=useState('Breakfast');
   const [isLogging,setIsLogging]=useState(false);
   const [dietView,setDietView_]=useState('today'); // 'today' | 'history'
@@ -6431,6 +6437,40 @@ Reply with ONLY this JSON:
   }
 
   /* ═══ FOOD ═══ */
+  // One box for any meal: type what you ate and Save. Which meal: one you tap (it lights up; tap again for auto), else
+  // one named in the words ("poha for breakfast"), else by the time, from when your day started (dayStart). A meal that
+  // isn't now goes at its usual time unless you set one
+  function renderEatBox(){
+    const b=eatBox,set=o=>setEatBox(p=>({...p,...o})),text=b.text||'',nowHm=hmOf(Date.now());
+    const words=mealFromWords(text),auto=defaultMeal(),meal=b.meal||(words&&words.meal)||auto;
+    const usual=m2hm(Math.min(1439,dayStart(TODAY).min+MEAL_AFTER_START[meal]));
+    const isNow=meal===auto,tv=b.time||(isNow||usual>nowHm?nowHm:usual),timeNote=b.time?'':isNow||usual>nowHm?'now':'usual time';
+    const why=b.meal?<>Goes to <b>{meal}</b>, you chose it · tap it again for auto</>
+      :words?<>Goes to <b>{meal}</b>, you wrote “{words.word}”</>
+      :<>Goes to <b>{meal}</b>, by the time ({fmt12(nowHm)}) · or tap one above</>;
+    const save=()=>{const food=text.trim();if(!food)return;
+      const fixed=b.time||timeNote==='usual time'?new Date(TODAY+'T'+tv+':00').getTime():null,at=fixed?Math.min(Date.now(),fixed):Date.now();
+      const iso=new Date(at).toISOString();
+      logFood({food,mealType:meal,timestamp:iso,day:getDayKey(iso),...(b.time?{timeSet:true}:timeNote==='usual time'?{approxTime:true}:{})});
+      setEatBox({text:'',meal:null,time:null,timeOpen:false});showToast(`${meal} logged · working out macros…`);};
+    const keep=e=>e.preventDefault();   // tapping a chip keeps the keyboard up
+    return(
+      <div className="x-card" data-eat-box="" style={{padding:16,borderRadius:28,background:'var(--s2)',border:`2px solid ${text?'var(--pri)':'transparent'}`,marginBottom:14}}>
+        <div style={{display:'flex',alignItems:'center',gap:10,marginBottom:10}}>
+          <b style={{fontSize:19,fontFamily:'var(--font-ui)',fontStretch:'110%',fontWeight:850,whiteSpace:'nowrap'}}>What did you eat?</b>
+          <button className="x-chip" data-eat-time="" style={{marginLeft:'auto',whiteSpace:'nowrap',fontSize:13,padding:'0 10px',minHeight:32}} onMouseDown={keep} onClick={()=>set({timeOpen:!b.timeOpen})}>🕐 {timeNote==='now'?'Now':fmt12(tv)} · {b.timeOpen?'Done':'Change'}</button>
+        </div>
+        {b.timeOpen&&<div style={{marginBottom:10}}><TimePicker kind={meal} value={tv} onChange={v=>set({time:v})} max={nowHm}
+          quick={[['Now',nowHm],['30 min ago',hmOf(Date.now()-1800000)],['1 h ago',hmOf(Date.now()-3600000)],[`Usual ${meal.toLowerCase()}`,usual]]}/></div>}
+        <textarea className="x-field" rows={3} value={text} data-eat-text="" aria-label="What did you eat?" placeholder="e.g. 2 chapati, dal, a bowl of curd"
+          onChange={e=>set({text:e.target.value})} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();save();}}} style={{fontSize:17,width:'100%',resize:'none'}}/>
+        <div style={{display:'flex',gap:5,marginTop:10}}>{MEAL_TYPES.map(t=>
+          <button key={t} className={`x-chip${b.meal===t?' on':''}`} data-eat-meal={t} aria-pressed={b.meal===t} onMouseDown={keep}
+            onClick={()=>set({meal:b.meal===t?null:t,time:null})} style={{flex:'1 1 auto',justifyContent:'center',padding:'0 6px',minWidth:0,fontSize:13.5,gap:3}}>{MEAL_ICONS[t]} {t}</button>)}</div>
+        <div className="x-sub" data-eat-why="" style={{margin:'10px 2px 12px',fontSize:14}}>✨ {why}</div>
+        <button className="x-btn" data-eat-save="" style={{width:'100%'}} disabled={!text.trim()} onMouseDown={keep} onClick={save}>Save</button>
+      </div>);
+  }
   function renderFoodToday(){
     const es=todayDiet,m=todayMacros;
     const flags=[];
@@ -6442,6 +6482,7 @@ Reply with ONLY this JSON:
     const fills=['var(--amber-c)','var(--pri-c)','var(--pink-c)','var(--violet-c)'];
     return(
       <div className="x-wrap">
+        {renderEatBox()}
         {renderFuel(m)}
         {renderRestOfDay()}
         {renderWaterCard(TODAY)}
