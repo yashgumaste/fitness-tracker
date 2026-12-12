@@ -1226,7 +1226,7 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     await tab(0);});
   await step('Report a problem: an error has Report, which sends only the message (no food, no key), where, version and phone',async()=>{
     const info=await p.evaluate(()=>window.LMNative.reportInfo({msg:'Macros for “paneer sandwich” failed: key sk-ant-api03-secret1 refused',where:'macros'}));
-    if(/paneer|secret1/.test(info.msg)||!/“…”/.test(info.msg)||info.where!=='macros'||!info.ver||info.store!=='github')throw new Error('report: '+JSON.stringify(info));
+    if(/paneer|secret1/.test(info.msg)||!/“…”/.test(info.msg)||info.where!=='macros'||!info.ver||info.store!==(PLAY?'play':'github'))throw new Error('report: '+JSON.stringify(info));
     // the GitHub build opens a GitHub issue with it filled in
     await p.evaluate(()=>{window.__opened=[];window.open=u=>{window.__opened.push(u);return null;};});
     await p.evaluate(()=>window.__lmToast&&window.__lmToast('Test: something failed','var(--danger)'));await W(300);
