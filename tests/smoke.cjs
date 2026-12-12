@@ -208,7 +208,7 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     await click('.x-btn','Save');await W(400);await expect('1,234');if(await p.$('#g-calMin'))throw new Error('Still editing after Save');
     await p.click('[aria-label="Back to settings"]');});
   await step('Steps page',async()=>{await tab(0);await p.click('[aria-label="Steps and walks"]');await W(500);
-    await expect('By the hour');await expect('Brisk morning walk');await expect('Evening stroll');await expect('Everyday movement');await expect('kcal burned by moving');
+    await expect('By the hour');await expect('Fast morning walk');await expect('Slow evening walk');await expect('Everyday movement');await expect('kcal burned by moving');
     for(const v of ['Week','Month','Year']){await click('.x-seg button',v);await expect('Average a day');}
     // every bar carries its count; tapping a month in Year opens that month, a day in Month opens that day
     await click('.x-seg button','Year');await W(400);const nums=await p.$$eval('[data-scrollbars] [data-k] span span',t=>t.map(x=>x.textContent).filter(x=>/^\d+(\.\d)?k?$/.test(x)).length);
@@ -236,7 +236,7 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     await click('.x-seg button','Day');await p.click('[aria-label="Earlier"]');await W();await expect('Back to today');
     await p.click('[aria-label="Back"]');await W();await expect('Timeline');});
   await step('Walk found from steps opens its page',async()=>{await tab(0);await p.click('[aria-label="Steps and walks"]');await W(400);
-    await click('.x-card','Brisk morning walk');await W(400);await expect('estimated from your steps');await expect('Cadence');
+    await click('.x-card','Fast morning walk');await W(400);await expect('estimated from your steps');await expect('Steps a minute');
     await p.click('[aria-label="Back"]');await W();await p.click('[aria-label="Back"]');await W();});
   await step('Record a walk (start, pause, finish)',async()=>{
     // a pretend GPS recorder: 25 minutes around a park
@@ -263,7 +263,7 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     if(await p.$('nav.dock-pill'))throw new Error('the floating island should be hidden while recording');
     await click('.x-btn','Layout');await expect('Numbers on this screen');
     // more than 2 big numbers: Pace, Cadence and Calories join Time and Steps up top
-    for(const n of ['Pace','Cadence','Calories'])await p.evaluate(n=>{const row=[...document.querySelectorAll('div')].find(d=>d.children.length===4&&d.firstElementChild.textContent.endsWith(n));row.querySelector('button').click();},n);
+    for(const n of ['Pace','Steps a minute','Calories'])await p.evaluate(n=>{const row=[...document.querySelectorAll('div')].find(d=>d.children.length===4&&d.firstElementChild.textContent.endsWith(n));row.querySelector('button').click();},n);
     await W(300);
     const bigs=await p.evaluate(()=>[...document.querySelectorAll('[data-rec-big]')].map(e=>e.dataset.recBig));
     for(const n of ['Time','Steps','Pace','Cadence','Calories'])if(!bigs.some(t=>t.toLowerCase()===n.toLowerCase()))throw new Error(n+' is not big: '+bigs.join(', '));
@@ -315,8 +315,8 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     const w=await p.evaluate(()=>{const mv=window.__lmTest.moveDay('2026-11-09'),x=mv.walks.find(w=>w.trackId==='weak1');window.__lmTest.dropTrack('weak1');return x&&{km:x.km,weak:x.gpsWeak,h14:mv.hours&&mv.hours[14]};});
     if(!w||!w.weak||w.km<2.5)throw new Error('weak-GPS walk should use steps × step length: '+JSON.stringify(w));
     // and its steps show in the hour it ran, even if Health Connect hasn't got them yet
-    if(!(w.h14>=4000))throw new Error('2–2:40 PM walk should put ~4,100 steps in the 2 PM bar: '+JSON.stringify(w));await expect('Elevation');
-    await expect('How it went over time');await expect('Cadence');await expect('Stride');await expect('higher = faster');
+    if(!(w.h14>=4000))throw new Error('2–2:40 PM walk should put ~4,100 steps in the 2 PM bar: '+JSON.stringify(w));await expect('Climb');
+    await expect('How it went over time');await expect('Steps a minute');await expect('Step length');await expect('higher = faster');
     if(!(await p.$('[aria-label="Route map"]')))throw new Error('no route map');
     await p.click('[aria-label="Back"]');await W();});
   await step('Record a hike',async()=>{
@@ -325,7 +325,7 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
       const st=W.status;W.status=async function(from){const r=await st.call(this,from);r.kind=this._kind;r.gainM=120;r.alt=900;r.distanceM=4000;return r;};});
     await tab(0);await p.click('[aria-label="Steps and walks"]');await W(400);await click('[data-startbox] [role=tab]','Hike');await W(200);await click('.x-btn','Start a hike');await W(4800);
     await expect('Climb');await expect('m above sea');if(await p.$('nav.dock-pill'))throw new Error('island should be hidden');await click('button','Finish');await expect('Finish this hike');await click('.x-btn','Save hike');await W(900);
-    await expect('Elevation gain');await expect('Highest point');await expect('Each km: pace and climb');await expect('Speed');
+    await expect('Climbed');await expect('Highest point');await expect('Each km: pace and climb');await expect('Speed');
     await p.click('[aria-label="Back"]');await W();});
   await step('Burned counts steps',async()=>{await tab(2);if(!(await has('from steps'))&&!(await has('gym + steps')))throw new Error('Burned does not include steps');});
   await step('Water reminder tapped: pick an amount',async()=>{await tab(0);await p.evaluate(()=>window.__lmWaterPick());await W(700);
@@ -1168,7 +1168,7 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     // About: this version's cards, and every earlier version opens the same page (Done, no switch)
     await tab(4);await click('.x-item','About & updates');await W(500);
     await expect('What’s new in this version');if(!(await p.evaluate(()=>document.querySelectorAll('[data-about-whatsnew] [data-wn-card]').length===3)))throw new Error('About has no cards');
-    await p.evaluate(()=>[...document.querySelectorAll('.wn-ver')].find(e=>/1\.12/.test(e.textContent)).click());await W(600);
+    await p.evaluate(()=>[...document.querySelectorAll('.wn-ver')].find(e=>/1\.12(?!\d)/.test(e.textContent)).click());await W(600);
     await expect('Yash Fit v1.12');await expect('Gemini or Claude');await expect('Done');if(await has('Mark what’s new for a day'))throw new Error('an old version offers the switch');
     // Back closes the page
     await p.evaluate(()=>window.__lmBack());await W(500);if(await has('Yash Fit v1.12'))throw new Error('Back did not close the page');
@@ -1244,6 +1244,34 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     await click('[data-watch-settings] .x-seg button','On');await W(1800);
     if(!(await p.evaluate(()=>JSON.parse(localStorage.getItem('lm-prefs-v1')||'{}').watchWalk)))throw new Error('On should be kept');
     await p.click('[aria-label="Back to settings"]');await W(300);await tab(0);});
+  await step('“Skipped lunch, too busy”: noted as a skipped meal with the reason, without the AI; food with it goes to the AI',async()=>{
+    const r=await p.evaluate(()=>[skipRead('Skipped lunch, too busy'),skipRead("didn't have dinner because I wasn't hungry"),skipRead('lunch nahi kiya'),
+      skipRead('skipped lunch, had 2 biscuits'),skipRead('2 chapati and dal'),skipRead('no breakfast today')].map(x=>x?x.meal+'|'+x.why:'-').join(' / '));
+    if(r!=="Lunch|Too busy / Dinner|I wasn't hungry / Lunch| / - / - / Breakfast|")throw new Error('skips read as: '+r);
+    await tab(1);await p.fill('[data-eat-text]','Skipped lunch, too busy');await p.click('[data-eat-save]');await W(2000);
+    const sk=await p.evaluate(()=>[...document.querySelectorAll('[data-skip]')].map(e=>e.textContent).join());
+    if(!/Skipped · Too busy/.test(sk))throw new Error('the skipped lunch should show with its reason: '+sk);
+    const saved=await p.evaluate(()=>(JSON.parse(localStorage.getItem('lm-diet-v1')||'[]')).find(e=>e.skip));
+    if(!saved||saved.mealType!=='Lunch'||saved.pending)throw new Error('saved as: '+JSON.stringify(saved));
+    await tab(0);});
+  await step('Long press on an entry: its actions (move to another meal, log again, delete); a tap still opens it',async()=>{
+    await tab(1);
+    const hold=async sel=>{await p.evaluate(sel=>{const el=document.querySelector(sel),r=el.getBoundingClientRect(),o={bubbles:true,clientX:r.left+20,clientY:r.top+10,button:0,pointerId:1,isPrimary:true};
+      el.dispatchEvent(new PointerEvent('pointerdown',o));},sel);await W(700);
+      await p.evaluate(sel=>{const el=document.querySelector(sel);el&&el.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,pointerId:1}));},sel);await W(300);};
+    const sel='.x-entry[data-lp*="Skipped lunch"]';
+    if(!(await p.$(sel)))throw new Error('the skipped lunch row should be there');
+    await hold(sel);
+    if(!(await p.$('[data-item-menu]')))throw new Error('a long press should open the actions');
+    await W(1600);await click('[data-move-to]','Snack');await W(2000);
+    const mt=await p.evaluate(()=>(JSON.parse(localStorage.getItem('lm-diet-v1')||'[]')).find(e=>e.skip)?.mealType);
+    if(mt!=='Snack'){await W(1500);const m2=await p.evaluate(()=>(JSON.parse(localStorage.getItem('lm-diet-v1')||'[]')).find(e=>e.skip)?.mealType);if(m2!=='Snack')throw new Error('Move to should move it: '+m2);}
+    await hold(sel);await click('.x-sheet .x-btn','Delete');await W(200);await click('.x-sheet .x-btn','Confirm delete');await W(1800);
+    if(await p.evaluate(()=>(JSON.parse(localStorage.getItem('lm-diet-v1')||'[]')).some(e=>e.skip)))throw new Error('Delete should delete it');
+    // a plain tap opens the meal, no actions
+    const any='.x-entry[data-lp]';if(await p.$(any)){await p.click(any);await W(500);
+      if(await p.$('[data-item-menu]'))throw new Error('a tap should open the meal, not the actions');await p.click('.x-sheet [aria-label="Close"]');await W(400);}
+    await tab(0);});
   await step('Saved to storage',async()=>{await W(1200);const ok=await p.evaluate(()=>Object.keys(localStorage).some(k=>k.startsWith('fs:')));if(!ok)throw new Error('nothing was saved');});
 
   await b.close();

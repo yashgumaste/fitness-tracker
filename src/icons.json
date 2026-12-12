@@ -329,6 +329,8 @@
   "🧭": "explore",
   "💬": "chat_bubble",
   "🕒": "schedule",
-  "🔠": "format_size"
+  "🔠": "format_size",
+  "⏭": "skip_next",
+  "⎘": "content_copy"
  }
 }

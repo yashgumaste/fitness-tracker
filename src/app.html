@@ -171,6 +171,8 @@ textarea.x-field{resize:none;line-height:1.45;}
 .x-range::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:10px;height:58px;border-radius:5px;background:#fff;box-shadow:0 0 0 4px #000;}
 .x-range::-moz-range-thumb{width:10px;height:58px;border-radius:5px;background:#fff;border:4px solid #000;}
 .x-snack i{width:8px;height:8px;border-radius:50%;flex:none;}
+[data-lp]{-webkit-touch-callout:none;transition:transform .25s cubic-bezier(.2,0,0,1);}
+[data-lp].lp-hold{transform:scale(.97);transition-duration:.45s;}
 .x-snack button{flex:none;border:0;background:color-mix(in srgb,var(--bg) 16%,transparent);color:var(--bg);font:inherit;font-weight:850;padding:7px 12px;border-radius:12px;cursor:pointer;}
 
 /* Home date strip */
@@ -1194,6 +1196,24 @@ function walkSummary(day){
 const STEPS_KEY='lm-steps-v1';   // {date:{b:[144 step counts, one per 10 min], at:ms}}
 const SLICE=10;
 const hm2m=t=>{const [h,m]=String(t||'0:0').split(':').map(Number);return (h||0)*60+(m||0);};
+// "Skipped lunch, too busy", "didn't have dinner as I wasn't hungry", "lunch nahi kiya", "nashta skip kela": a meal not
+// eaten, said in plain words (English, Hindi, Marathi), with nothing else in it → {meal|null, why}; anything more (food
+// in it too) is left to the AI, which also returns what was skipped and why.
+const MEAL_WORD={breakfast:'Breakfast',nashta:'Breakfast',naashta:'Breakfast',lunch:'Lunch',snack:'Snack',snacks:'Snack',dinner:'Dinner'};
+// a meal as the coach reads it: what was eaten, or that it was skipped, with what they said about why
+const foodWords=e=>e.skip?`SKIPPED (not eaten)${e.context?': '+e.context:''}`:`${e.food}${e.context?` (they said: ${e.context})`:''}`;
+function skipRead(text){
+  const t=String(text||'').trim().toLowerCase().replace(/[’']/g,"'");if(!t||t.length>140)return null;
+  const meals='breakfast|nashta|naashta|lunch|snacks?|dinner|jevan|khana|food|anything|meal';
+  const en=new RegExp(`^(?:i\\s+)?(?:skip(?:ped)?|missed|didn't\\s+(?:have|eat|do|take|get)|did\\s+not\\s+(?:have|eat|do|take)|haven't\\s+(?:had|eaten)|no|not\\s+(?:having|eating))\\s+(?:my\\s+|any\\s+|the\\s+)?(${meals})\\b(?:\\s+today)?(.*)$`);
+  const hi=new RegExp(`^(?:aaj\\s+|today\\s+)?(${meals})\\s+(?:nahi|nahin|nai|skip|nhi)\\s*(?:kiya|kela|khaya|khalla|kel[ae]|hua|zala|jhala|kar\\s+paya)?(.*)$`);
+  const m=en.exec(t)||hi.exec(t);if(!m)return null;
+  const rest=m[2].trim().replace(/^[,.;:!—-]+\s*/,'');
+  // a reason is fine; anything eaten or drunk in it ("…, had 2 biscuits") is for the AI
+  if(/\b(had|have|having|ate|eat|eaten|drank|drink|took|khaya|khaaya|khalla|khalle|piya|pilo|pyalo|kha\s+liya|only|just)\b|\d/.test(rest))return null;
+  const why=rest.replace(/^(because|as|since|coz|cause|bcoz|bcz|kyunki|karan|kaaran)\s+/,'').replace(/^(i\s+was|was)\s+/,'');
+  return {meal:MEAL_WORD[m[1]]||null,why:why?why.charAt(0).toUpperCase()+why.slice(1,90):''};
+}
 // Last week's wake-up for this weekday (minutes), if it's a habit: the week before was within an hour of it, or it's
 // within 75 min of the usual (null = not known yet). Otherwise null: a one-off, like a 4 AM race start.
 function habitWake(day,log,usual){
@@ -1210,7 +1230,7 @@ const KCAL_PER_STEP_KG=0.00045;   // everyday steps outside walks ≈ 0.036 kcal
 function partOfDay(min){const h=min/60;return h<4?['Late-night','🌌']:h<12?['Morning','🌅']:h<16?['Afternoon','☀️']:h<21?['Evening','🌇']:['Night','🌙'];}
 const walkKind=cad=>cad>=140?'run':cad>=105?'brisk':cad>=75?'walk':'stroll';
 function walkName(kind,start){const p=partOfDay(start)[0];
-  return kind==='run'?`${p} run`:kind==='brisk'?`Brisk ${p.toLowerCase()} walk`:kind==='stroll'?`${p} stroll`:`${p} walk`;}
+  return kind==='run'?`${p} run`:kind==='brisk'?`Fast ${p.toLowerCase()} walk`:kind==='stroll'?`Slow ${p.toLowerCase()} walk`:`${p} walk`;}
 // A walk = a run of busy slices (≥45 steps a minute), one quieter slice allowed inside, ≥1,000 steps in all
 function detectWalks(b){
   if(!Array.isArray(b))return [];
@@ -1284,15 +1304,15 @@ function healthGuide(h){
   const water=fluidMl?`Your doctor’s limit is ${L(fluidMl)} a day: water reminders and the coach stay under it.`
     :has('kidney','heart')?'With a heart or kidney condition, how much to drink can need a limit. Ask your doctor, and add it here if there is one.'
     :has('diabetes','prediabetes','uricacid')?'Plenty of plain water (about 3 L) helps with sugar and uric acid; skip juices and sweet drinks.':null;
-  const jog=gentle?'Walks only, at a steady brisk pace: no jogs or pushes until your doctor says jogging is fine.'
+  const jog=gentle?'Walks only, at a steady fast pace: no jogs or pushes until your doctor says jogging is fine.'
     :has('joints')&&!h.jogOk?'Walks without jogs, easy on the knees. Turn jogs back on when your doctor or physio says it’s fine.'
     :has('asthma')?'A longer warm-up before jogs, and keep your inhaler handy.'
-    :has('bp','diabetes','prediabetes','cholesterol','fattyliver')?'Brisk walks most days, and a walk after meals: both bring sugar, BP and liver fat down.':null;
+    :has('bp','diabetes','prediabetes','cholesterol','fattyliver')?'Fast walks most days, and a walk after meals: both bring sugar, BP and liver fat down.':null;
   const food=[flags.sugary&&'sweets, sugary drinks and refined carbs (white rice, maida)',flags.fried&&'fried and oily food',flags.salty&&'salty food (pickle, papad, namkeen, chips)'].filter(Boolean);
   return{flags,gentle,noJog,fluidMl,water,jog,food,any:c.size>0||!!(h.other||'').trim()};}
 // Steps minute by minute (Health Connect), kept sparse in the day's entry: m=[[minute of day, steps], …]
 function minArr(ent){if(!ent||!Array.isArray(ent.m))return null;const a=new Array(1440).fill(0);for(const [i,v] of ent.m)if(i>=0&&i<1440)a[i]=+v||0;return a;}
-// Short runs in everyday steps: minutes at running cadence (135+ steps a minute; brisk walking stays under ~130),
+// Short runs in everyday steps: minutes at running cadence (135+ steps a minute; fast walking stays under ~130),
 // joined across one slower minute; `skip` leaves out minutes inside a walk (walks count their own jogs)
 const RUN_SPM=135;
 function runsFromMinutes(mm,skip){
@@ -1636,7 +1656,10 @@ function getWeekNum(s){const a=new Date(PLAN_START+'T00:00:00'),b=new Date(s+'T0
 function daysBetween(a,b){return Math.round((new Date(b).setHours(0,0,0,0)-new Date(a).setHours(0,0,0,0))/86400000);}
 
 // AI runs through the Claude API with your own key (see native.js). 'fast' = meal maths, 'smart' = coaching.
+// Every AI answer, in plain words: many people using the app read English as a second language
+const PLAIN_WORDS=`\n\nWORDS: write any text for the person in short, simple, everyday English, as you'd say it to a friend. Use "slow walk", "fast walk", "steps a minute", "climb", "the easy week before the race", "eat less than you burn" — never hard words like stroll, brisk, leisurely, cadence, taper, glycogen, elevation, vigorous, sedentary, intensity or replenish.`;
 async function callAI(prompt,maxTokens=400,kind='smart',json=false,opts){
+  prompt=prompt+PLAIN_WORDS;
   const clean=t=>(t||'').replace(/```json|```/g,'').trim();
   const t=clean(await window.LMNative.ask(prompt,maxTokens,kind,json,opts));
   if(!json)return t;
@@ -1698,8 +1721,8 @@ function raceDayInfo(ds,base){
   if(ph==='eve')return{type:'rest',label:'Rest: race tomorrow',icon:'😴',race:true};
   if(ph==='recover')return d>=-2?{type:'rest',label:'Recover from the race',icon:'🛌',race:true}:{type:'run_easy',label:'Easy walk: recovery',icon:'🚶',race:true};
   // taper and carb-load days: no heavy legs, no all-out sprints in the last few days
-  if(base.type==='lower'||base.type==='full_core')return{type:'upper',label:'Upper body (taper)',icon:'💪',race:true};
-  if(base.type==='run_tempo'&&d<=4)return{type:'run_easy',label:'Easy walk + a few strides (taper)',icon:'🏃',race:true};
+  if(base.type==='lower'||base.type==='full_core')return{type:'upper',label:'Upper body (easy week before the race)',icon:'💪',race:true};
+  if(base.type==='run_tempo'&&d<=4)return{type:'run_easy',label:'Easy walk + a few short fast bits (easy week before the race)',icon:'🏃',race:true};
   return null;
 }
 
@@ -1713,7 +1736,7 @@ const GENTLE_RULE='- Exercise: they are on the GENTLE plan (age 50+, or a heart 
 const fitGentleFor=(level,age,conds)=>level==='gentle'||(level!=='standard'&&(+age>=50||(conds||[]).some(c=>c==='heart'||c==='joints')));
 function gentleDayInfo(ds){
   return[{type:'g_walk',label:'Easy walk + stretches',icon:'🚶'},{type:'g_strength',label:'Gentle strength',icon:'💪'},
-    {type:'g_walk',label:'Brisk walk',icon:'🚶'},{type:'g_balance',label:'Balance + mobility',icon:'🧘'},
+    {type:'g_walk',label:'Fast walk',icon:'🚶'},{type:'g_balance',label:'Balance + mobility',icon:'🧘'},
     {type:'g_strength',label:'Gentle strength',icon:'💪'},{type:'g_walk',label:'Walk + light cardio',icon:'🚶'},
     {type:'rest',label:'Rest day',icon:'😴'}][getDOW(ds)];
 }
@@ -1821,7 +1844,7 @@ function getDietAdaptedWorkout(scheduledType, dietMacros, fitLogs, dateStr){
     // Great intake → stick to schedule, maybe upgrade cardio to tempo
     if(scheduledType==='run_easy'){
       return{type:'run_tempo',label:'Upgrade: Sprint Intervals',icon:'⚡',adapted:true,
-        reason:`Well fuelled (${Math.round(cal)} kcal, ${Math.round(pro)} g protein) — energy supports high-intensity intervals today`};
+        reason:`Well fuelled (${Math.round(cal)} kcal, ${Math.round(pro)} g protein) — enough energy for hard, fast workouts today`};
     }
     return{...getDayInfo(dateStr),adapted:true,
       reason:`Well fuelled (${Math.round(pro)}g protein) — stick to the plan and push hard 💪`};
@@ -1830,7 +1853,7 @@ function getDietAdaptedWorkout(scheduledType, dietMacros, fitLogs, dateStr){
   if(moderateFuel){
     // Moderate — do the schedule but keep intensity moderate
     return{...getDayInfo(dateStr),adapted:false,
-      reason:`Moderate intake (${Math.round(cal)} kcal) — follow the plan at comfortable intensity`};
+      reason:`Eaten a fair amount (${Math.round(cal)} kcal) — follow the plan at an easy, comfortable effort`};
   }
 
   return{...getDayInfo(dateStr),adapted:false,reason:null};
@@ -2176,7 +2199,7 @@ function getWorkout(type,weekNum,dateStr,isFirstDayBack){
     ]},
     upper:{warmup:'5 min incline treadmill walk (8%, 5.5 km/h) + band pull-aparts + arm circles',cooldown:'Chest, lat & shoulder stretches 30s each',exercises:[
       {id:'u1',name:'Barbell Bench Press',sets:phase===1?3:4,reps:phase===1?12:phase===2?10:8,unit:'reps',
-        note:phase===1?'Focus on form — bar to lower chest':'Drive through the chest, controlled descent',
+        note:phase===1?'Focus on form — bar to lower chest':'Push up through the chest, lower it slowly',
         sugKg:wt('20–30 kg','30–45 kg','45–60 kg'),
         phaseNote:wt('Week 1–4: Learn the press pattern','Week 5–8: Add weight each session','Week 9–12: Push for strength')},
       {id:'u2',name:'Dumbbell Row',sets:3,reps:phase===1?12:phase===2?10:10,unit:'reps',
@@ -2184,7 +2207,7 @@ function getWorkout(type,weekNum,dateStr,isFirstDayBack){
         sugKg:wt('8–12 kg','12–16 kg','16–20 kg'),
         phaseNote:wt('Week 1–4: Learn the hinge','Week 5–8: Go heavier','Week 9–12: Aim for 10 clean reps')},
       {id:'u3',name:'Lat Pulldown',sets:3,reps:phase===1?15:12,unit:'reps',
-        note:'Pull to upper chest, control the ascent',
+        note:'Pull to the upper chest, let it go back up slowly',
         sugKg:wt('20–30 kg','30–40 kg','40–50 kg'),
         phaseNote:wt('Week 1–4: Focus on lat activation','Week 5–8: Heavier, full stretch','Week 9–12: Slow negatives')},
       {id:'u4',name:'Overhead DB Press',sets:3,reps:phase===1?12:phase===2?10:10,unit:'reps',
@@ -2206,7 +2229,7 @@ function getWorkout(type,weekNum,dateStr,isFirstDayBack){
     ]},
     lower:{warmup:'3 min bike + 10 bodyweight squats + 10 glute bridges',cooldown:'Hip flexor, hamstring & quad stretches 45s each',exercises:[
       {id:'l1',name:w<=2?'Goblet Squat':'Barbell Back Squat',sets:phase===1?3:4,reps:phase===1?12:phase===2?10:8,unit:'reps',
-        note:w<=2?'Learn the squat pattern — chest up, knees tracking toes':phase===1?'Break parallel, controlled descent':'Drive through heels, brace core',
+        note:w<=2?'Learn the squat pattern — chest up, knees tracking toes':phase===1?'Go down till thighs are level, lower slowly':'Drive through heels, brace core',
         sugKg:w<=2?'8–12 kg (DB)':wt('30–40 kg','40–60 kg','60–75 kg'),
         phaseNote:w<=2?'Weeks 1–2: Master goblet squat first':wt('Week 3–4: Bar on back, light load','Week 5–8: Progressive overload','Week 9–12: Heavy — aim for 1.0× bodyweight')},
       {id:'l2',name:'Romanian Deadlift',sets:3,reps:phase===1?12:10,unit:'reps',
@@ -2248,7 +2271,7 @@ function getWorkout(type,weekNum,dateStr,isFirstDayBack){
         sugKg:wt('Bodyweight','4–8 kg DBs','8–14 kg DBs'),
         phaseNote:wt('Week 1–4: Bodyweight — balance is the challenge','Week 5–8: Add light dumbbells','Week 9–12: Heavy — builds serious quad & glute')},
       {id:'f5',name:'Lateral Raises',sets:3,reps:15,unit:'reps',
-        note:'Light — lead with elbows, control the descent',
+        note:'Light — lead with the elbows, lower it slowly',
         sugKg:wt('4–6 kg','6–8 kg','8–10 kg'),
         phaseNote:wt('Week 1–4: Form first — no swinging','Week 5–8: Add 1kg when form is solid','Week 9–12: Slow negative for shoulder health')},
       {id:'f6',name:'Hanging Knee Raise',sets:3,reps:phase===1?10:phase===2?12:15,unit:'reps',
@@ -2325,6 +2348,8 @@ Does this meal contain ANY of these SPECIFIC foods in a real serving (not a trac
 → rajma (kidney beans) · chickpeas/chana/chole · cabbage · cauliflower · broccoli · sabudana · 2 or more bowls of dal/lentils in this one meal · carbonated/fizzy drinks · more than 300ml of milk or cream
 If the meal contains ONLY items NOT on this list (e.g. roti, chapati, phulka, rice, paneer, eggs, chicken, fish, dahi, chaas, regular sabji, one bowl of dal, regular onion/garlic in cooking) — gasRisk MUST be false. Chaas/buttermilk is NEVER a gas risk. A single roti or chapati meal is NEVER a gas risk.
 
+NOT ONLY FOOD: people also write why they ate or didn't ("didn't have lunch, too busy", "skipped dinner, not hungry", "ate late because of a meeting", "left half, felt full"). Put that in "context": their reason or situation in plain words, max 14 words, "" if none. List each meal they say they did NOT eat in "skipped" (Breakfast, Lunch, Snack or Dinner). If they ate nothing, "items" is [] — never invent food.
+
 Meal: ${mealType}: "${food}"
 
 ${HEALTH_BRIEF.text?`HEALTH: this person has ${HEALTH_BRIEF.text}. Put one short line in "health_note" (max 16 words) on how this meal suits that, e.g. what to go easy on or what was a good choice; "" if nothing to say.
@@ -2332,7 +2357,7 @@ ${HEALTH_BRIEF.text?`HEALTH: this person has ${HEALTH_BRIEF.text}. Put one short
 `:''}FLAGS: "sugary" = sweets, sugar, jaggery, sweet drinks, juice or a big serving of refined carbs (maida, white bread, a big plate of white rice); "fried" = deep-fried or very oily; "salty" = pickle, papad, namkeen, chips, instant noodles or other very salty or processed food.
 
 Reply ONLY with JSON:
-{"emoji":"<the 1 emoji that fits the meal best, from: 🍛 rice or curry · 🍲 dal, soup · 🥘 sabzi · 🫓 roti, paratha · 🍞 bread, toast · 🥞 dosa, chilla · 🍳 eggs cooked · 🥚 boiled eggs · 🥗 salad, veg · 🍎 fruit · 🥜 nuts · 🍜 noodles · 🍝 pasta · 🍔 burger, sandwich · 🍕 pizza · 🍗 chicken, meat · 🐟 fish · 🍟 fried snacks · 🍪 biscuits · 🍰 sweets · 🍦 ice cream · ☕ tea, coffee · 🥛 milk, lassi · 🧃 juice>","sugary":<bool>,"fried":<bool>,"salty":<bool>,"health_note":"<as above, or \"\">","carbHeavy":<true if carb-dominant>,"gasRisk":<true ONLY if a food from the gas-risk list above is genuinely present in real quantity, false otherwise>,"proteinScore":"high"|"medium"|"low","note":"<12 words max>","items":[{"name":"<food>","calories":<n>,"protein":<n>,"carbs":<n>,"fat":<n>,"gasRisk":<true ONLY for this specific item if it is itself a gas-causing food — cabbage/cauliflower/broccoli/rajma/chickpeas/sabudana/large dal; false for chapati/roti/rice/eggs/paneer/dahi/chaas/chicken/regular vegetables>}]}`;
+{"emoji":"<the 1 emoji that fits the meal best, from: 🍛 rice or curry · 🍲 dal, soup · 🥘 sabzi · 🫓 roti, paratha · 🍞 bread, toast · 🥞 dosa, chilla · 🍳 eggs cooked · 🥚 boiled eggs · 🥗 salad, veg · 🍎 fruit · 🥜 nuts · 🍜 noodles · 🍝 pasta · 🍔 burger, sandwich · 🍕 pizza · 🍗 chicken, meat · 🐟 fish · 🍟 fried snacks · 🍪 biscuits · 🍰 sweets · 🍦 ice cream · ☕ tea, coffee · 🥛 milk, lassi · 🧃 juice>","sugary":<bool>,"fried":<bool>,"salty":<bool>,"health_note":"<as above, or \"\">","carbHeavy":<true if carb-dominant>,"gasRisk":<true ONLY if a food from the gas-risk list above is genuinely present in real quantity, false otherwise>,"proteinScore":"high"|"medium"|"low","note":"<12 words max>","context":"<as above, or \"\">","skipped":[<meals not eaten, or none>],"items":[{"name":"<food>","calories":<n>,"protein":<n>,"carbs":<n>,"fat":<n>,"gasRisk":<true ONLY for this specific item if it is itself a gas-causing food — cabbage/cauliflower/broccoli/rajma/chickpeas/sabudana/large dal; false for chapati/roti/rice/eggs/paneer/dahi/chaas/chicken/regular vegetables>}]}`;
 }
 
 /* ═══════════════════════════════════════════════════════════
@@ -3062,11 +3087,23 @@ function App(){
     try{
       const raw=await callAI(buildMacroPrompt(entry.mealType,entry.food),700,'fast',true);
       const parsed=JSON.parse(raw);const items=parsed.items||[];
+      const context=String(parsed.context||'').trim().slice(0,140);
+      const skipped=[...new Set((Array.isArray(parsed.skipped)?parsed.skipped:[]).map(x=>MEAL_TYPES.find(t=>new RegExp(t,'i').test(String(x)))).filter(Boolean))];
+      // nothing eaten, only why ("skipped lunch, too busy"): the meal is kept as skipped, with the reason
+      if(!items.length&&(skipped.length||context)){
+        const mt=skipped.includes(entry.mealType)||!skipped.length?entry.mealType:skipped[0];
+        setDietEntries(p=>[...p.map(en=>en.id===entry.id?{...en,mealType:mt,skip:true,context,items:[],emoji:'⏭',calories:0,protein:0,carbs:0,fat:0,pending:false,macroErr:false}:en),
+          ...skipped.filter(x=>x!==mt).map((x,i)=>skipEntry(entry,x,context,i))]);
+        showToast(`Noted: ${skipped.length?skipped.join(' & ').toLowerCase()+' skipped':'no food in it'}`);return;
+      }
       if(!items.length)throw new Error('no foods found');
+      // food, and another meal said to be skipped ("had poha, skipped lunch"): that one is noted too
+      const others=skipped.filter(x=>x!==entry.mealType);
+      if(others.length)setDietEntries(p=>[...p,...others.map((x,i)=>skipEntry(entry,x,context,i))]);
       const sum=k=>items.reduce((s,it)=>s+(parseFloat(it[k])||0),0)||null;
       const upd={items,emoji:parsed.emoji||'🍽️',carbHeavy:!!parsed.carbHeavy,gasRisk:!!parsed.gasRisk,proteinScore:parsed.proteinScore||'low',
         sugary:!!parsed.sugary,fried:!!parsed.fried,salty:!!parsed.salty,health_note:parsed.health_note||'',
-        note:parsed.note||'',protein:sum('protein'),calories:sum('calories'),carbs:sum('carbs'),fat:sum('fat'),pending:false,macroErr:false};
+        note:parsed.note||'',context,protein:sum('protein'),calories:sum('calories'),carbs:sum('carbs'),fat:sum('fat'),pending:false,macroErr:false};
       setDietEntries(p=>p.map(en=>en.id===entry.id?{...en,...upd}:en));
       if(upd.carbHeavy)showToast('⚠ Carb-heavy meal','var(--warn)');
       else if(upd.proteinScore==='high')showToast(`💪 +${rnd(upd.protein||0)}g protein`,'var(--pro)');
@@ -3079,7 +3116,16 @@ function App(){
     macroRun.current.delete(entry.id);
     setCalcingEntries(p=>{const x=new Set(p);x.delete(entry.id);return x;});
   }
+  function skipEntry(from,meal,context,i=0){
+    return {id:Date.now()+1+i,food:`Skipped ${meal.toLowerCase()}`,mealType:meal,day:from.day||getDayKey(from.timestamp),
+      timestamp:pastMealTs(from.day||getDayKey(from.timestamp),meal),approxTime:true,skip:true,context,items:[],emoji:'⏭',calories:0,protein:0,carbs:0,fat:0};
+  }
   function logFood(draft){
+    // "skipped lunch, too busy": noted as a skipped meal straight away, no AI needed
+    const sk=skipRead(draft.food);
+    if(sk){const mt=sk.meal||draft.mealType,e={...draft,id:draft.id||Date.now(),mealType:mt,skip:true,context:sk.why,items:[],emoji:'⏭',calories:0,protein:0,carbs:0,fat:0};
+      if(sk.meal&&sk.meal!==draft.mealType&&!draft.timeSet){const day=draft.day||getDayKey(draft.timestamp);e.timestamp=pastMealTs(day,mt);e.approxTime=true;}
+      setDietEntries(p=>[...p,e]);return e;}
     const e={...draft,id:draft.id||Date.now(),emoji:'⏳',items:[],pending:true};
     setDietEntries(p=>[...p,e]);macroBg(e);return e;
   }
@@ -3092,18 +3138,18 @@ function App(){
     const food=(text||'').trim();
     if(!food)return false;
     const now=new Date(at||Date.now()).toISOString();
-    logFood({food,mealType,timestamp:now,day:getDayKey(now),...(at?{timeSet:true}:{})});
-    showToast('Logged · working out macros…');
+    const e=logFood({food,mealType,timestamp:now,day:getDayKey(now),...(at?{timeSet:true}:{})});
+    showToast(e.skip?`Noted: ${e.mealType.toLowerCase()} skipped`:'Logged · working out macros…');
   }
 
   async function handleDietEdit(id){
     if(!editText.trim()||editLoading)return;
     setEditLoading(true);
-    let updates={food:editText.trim(),mealType:editMT,items:[]};
+    let updates={food:editText.trim(),mealType:editMT,items:[],skip:false,emoji:'🍽️'};
     try{
       const raw=await callAI(buildMacroPrompt(editMT,editText.trim()),600,'fast',true);
       const parsed=JSON.parse(raw);const items=parsed.items||[];
-      updates={...updates,...parsed,items,
+      const {skipped:_sk,...pp}=parsed;updates={...updates,...pp,items,
         protein:Math.round(items.reduce((s,i)=>s+(i.protein||0),0))||null,
         calories:Math.round(items.reduce((s,i)=>s+(i.calories||0),0))||null,
         carbs:Math.round(items.reduce((s,i)=>s+(i.carbs||0),0))||null,
@@ -3115,15 +3161,15 @@ function App(){
 
   async function handleAddToDay(dayKey,text,meal,at){
     if(!text)return;
-    logFood(at?{food:text,mealType:meal,timestamp:new Date(at).toISOString(),timeSet:true}
-      :{food:text,mealType:meal,timestamp:pastMealTs(dayKey,meal),approxTime:true});
-    setAddingToDay(null);showToast('Added · working out macros…');
+    const e=logFood(at?{food:text,mealType:meal,timestamp:new Date(at).toISOString(),timeSet:true}
+      :{food:text,mealType:meal,timestamp:pastMealTs(dayKey,meal),approxTime:true,day:dayKey});
+    setAddingToDay(null);showToast(e.skip?`Noted: ${e.mealType.toLowerCase()} skipped`:'Added · working out macros…');
   }
 
   async function handleAddNewDay(text,meal,date){
     if(!date||!text)return;
-    logFood({food:text,mealType:meal,timestamp:pastMealTs(date,meal),approxTime:true});
-    setShowNewDay(false);showToast('Added · working out macros…');
+    const e=logFood({food:text,mealType:meal,timestamp:pastMealTs(date,meal),approxTime:true,day:date});
+    setShowNewDay(false);showToast(e.skip?`Noted: ${e.mealType.toLowerCase()} skipped`:'Added · working out macros…');
   }
 
   async function calcEntry(id){
@@ -3148,7 +3194,7 @@ function App(){
     if(splittingRef.current.has(dayKey))return;
     splittingRef.current.add(dayKey);
     setSplittingDays(p=>({...p,[dayKey]:true}));
-    const unsplit=dayEntries.filter(e=>!e.items||!e.items.length);
+    const unsplit=dayEntries.filter(e=>!e.skip&&(!e.items||!e.items.length));
     if(!unsplit.length){setSplittingDays(p=>({...p,[dayKey]:false}));return;}
     const mealList=unsplit.map((e,i)=>`${i+1}. [id:${e.id}] "${e.food}"`).join('\n');
     try{
@@ -3520,10 +3566,10 @@ Give a JSON response ONLY (no markdown):
     "_": "Reminders the app sends on ${planDay}: meal tips ${fmtLead(remOff('coach'))} and walk nudges ${fmtLead(remOff('walk'))} before the usual time, so there's time to plan. Each line is a phone notification: under 110 characters, specific, friendly, in plain words. Use null where there is nothing specific to say.",
     "Breakfast": "<what to eat at breakfast, from what this day lacked or overdid, e.g. ${illnessFoodRule(date)?"'Warm and protein first: moong dal chilla or 2 eggs with a bowl of tomato soup'":"'Protein first: 2 boiled eggs or 150 g dahi with 1 chapati'"}>",
     "Lunch": "<same for lunch>", "Snack": "<same for the snack, or null>", "Dinner": "<same for dinner, e.g. timing or a lighter plate>",
-    "walk_morning": "<the morning brisk walk: a target pace in m:ss min/km, steps/min or minutes, from this day's walks>",
-    "walk_second": "<a second brisk walk ${(()=>{const W=usualWalks();return W.lunchOff!=null||W.pm==null?'right after lunch (that is when this person takes it)':'later in the day';})()}, only if the plan or this day's steps call for one; else null>",
+    "walk_morning": "<the morning fast walk: a target pace in m:ss min/km, steps/min or minutes, from this day's walks>",
+    "walk_second": "<a second fast walk ${(()=>{const W=usualWalks();return W.lunchOff!=null||W.pm==null?'right after lunch (that is when this person takes it)':'later in the day';})()}, only if the plan or this day's steps call for one; else null>",
     "walk_targets": {"_":"Numbers for the app's walk coaching on ${planDay}: it turns them into blocks with buzz, voice and on-screen cues while walking. From this day's walks, a little better; jogs only for a walk outdoors and not within 90 min of a meal (the after-lunch and night walks follow meals, so pace walking there); fit the race phase if there is one; if they logged an injury that affects walking (a leg, hip or back, a limp, or can't walk), only easy walks: no jogs, no pace or stride targets. null for a walk you don't plan.",
-      "morning": {"min": <total minutes>, "kmh": <target brisk speed>, "cadence": <steps/min>, "stride_cm": <cm>, "jogs": {"count": <n>, "min": <minutes each, or null>, "m": <metres each, or null>} or null} or null,
+      "morning": {"min": <total minutes>, "kmh": <target fast-walk speed>, "cadence": <steps/min>, "stride_cm": <cm>, "jogs": {"count": <n>, "min": <minutes each, or null>, "m": <metres each, or null>} or null} or null,
       "afternoon": <same shape, or null>, "night": <same shape, or null>},
     "keep": [{"at":"morning"|"Breakfast"|"Lunch"|"Snack"|"Dinner"|"evening"|"bedtime","text":"<cheer on one good habit from this day so it happens again, naming it, e.g. 'Yesterday's 60-min walk at 5.1 km/h was your best yet. Same again?'>"}],
     "water": "<one fun line for the water reminders, from this day's water pattern>",
@@ -3932,7 +3978,7 @@ Reply ONLY with valid JSON (no markdown):
     const rp=RACE?racePhase(TODAY):null,rdl=RACE?daysBetween(TODAY,RACE.date):null;
     return(<div style={{display:'flex',flexDirection:'column',gap:12}}>
       <div className="x-card" style={{display:'flex',flexDirection:'column',gap:12}}>
-        <div className="x-sub">While you record a walk, the app splits it into blocks (warm-up, brisk, jogs or pushes, cool-down) and tells you, with a buzz and on screen, when to pick up the pace, take longer steps, start or stop jogging, or ease off. Works with the screen off.</div>
+        <div className="x-sub">While you record a walk, the app splits it into blocks (warm-up, fast walking, jogs or pushes, cool-down) and tells you, with a buzz and on screen, when to pick up the pace, take longer steps, start or stop jogging, or ease off. Works with the screen off.</div>
         <Seg items={[['off','Off'],['on','On']]} value={c.on?'on':'off'} onChange={v=>setT({on:v==='on'})}/>
         {c.on&&<>
           <div className="x-eyebrow" style={{margin:'2px 2px 0'}}>Buzz</div>
@@ -3947,10 +3993,10 @@ Reply ONLY with valid JSON (no markdown):
       {c.on&&<>
         <div className="x-eyebrow" style={{margin:'6px 2px 0'}}>What it’s aiming for</div>
         <div className="x-card" style={{display:'flex',flexDirection:'column',gap:8}}>
-          {RACE&&rdl>=0&&rdl<=70?<div className="x-sub"><b style={{color:'var(--fg)'}}>🏁 {RACE.name||'Your race'}, {rdl} days away.</b> {rp==='taper'?'Taper: shorter race-pace practice.':rp==='build'?`Race-pace practice${RACE.goalMin||RACE.cutoffMin?` at ${fmtPace(RACE.goalMin?RACE.goalMin/RACE.km:RACE.cutoffMin/RACE.km*0.93)} min/km`:''}${RACE.how!=='walk'?', and its run-walk rhythm when you can jog':''}.`:'Easy walks only around race day.'}</div>
+          {RACE&&rdl>=0&&rdl<=70?<div className="x-sub"><b style={{color:'var(--fg)'}}>🏁 {RACE.name||'Your race'}, {rdl} days away.</b> {rp==='taper'?'Easy week before the race: shorter race-pace practice.':rp==='build'?`Race-pace practice${RACE.goalMin||RACE.cutoffMin?` at ${fmtPace(RACE.goalMin?RACE.goalMin/RACE.km:RACE.cutoffMin/RACE.km*0.93)} min/km`:''}${RACE.how!=='walk'?', and its run-walk rhythm when you can jog':''}.`:'Easy walks only around race day.'}</div>
             :(planFor(TODAY)||{}).walk_targets?<div className="x-sub"><b style={{color:'var(--fg)'}}>Today: the coach’s plan.</b> {(()=>{const wt=planFor(TODAY).walk_targets;
               return [['morning','Morning'],['afternoon','After lunch'],['night','Night']].filter(([k])=>wt[k]).map(([k,l])=>{const x=wt[k];return `${l}: ${x.min?x.min+' mins':''}${x.kmh?' at '+x.kmh+' km/h':''}${x.cadence?', '+x.cadence+' steps/min':''}${x.jogs&&x.jogs.count?`, ${x.jogs.count} × ${x.jogs.m?x.jogs.m+' m':x.jogs.min+' min'} jogs`:''}`;}).join(' · ');})()}. Other walks aim a little above your usual.</div>
-            :<div className="x-sub"><b style={{color:'var(--fg)'}}>Getting better, a step at a time.</b> Pushes and brisk blocks aim a little above your usual for that walk; jogs grow as you manage them.</div>}
+            :<div className="x-sub"><b style={{color:'var(--fg)'}}>Getting better, a step at a time.</b> Pushes and fast parts aim a little above your usual for that walk; jogs grow as you manage them.</div>}
           <div className="x-sub">Jogs next time: {pr.reps} × {fmtDur(pr.jogSec)}{lastJ?` (last time ${lastJ.done?'you did them all ✓':'not all, so the same again'})`:''}.</div>
         </div>
         <div className="x-eyebrow" style={{margin:'6px 2px 0'}}>Learned from your walks</div>
@@ -4237,7 +4283,7 @@ Reply ONLY with valid JSON (no markdown):
     M.push({title:'Your chair needs a break from you 🪑',body:'You’ve hardly moved in {sat}. 5 minutes on your feet?'},
       {title:'Legs on airplane mode ✈️',body:'{sat} without moving. Switch them back on with a short walk.'},
       {title:`${n?n+', time':'Time'} to stretch those legs 🚶`,body:'You’ve hardly moved in {sat}. A 5-minute walk helps.'});
-    P.push({title:'Doomscroll detected 📱',body:'{sat} on your phone. Swap 5 minutes of scrolling for 5 minutes of strolling.'},
+    P.push({title:'Too long on the phone 📱',body:'{sat} on your phone. Swap 5 minutes of scrolling for a 5-minute walk.'},
       {title:'Thumbs: 10,000 steps. Legs: 0 👍',body:'{sat} on the phone. Time to even it out.'},
       {title:'Your phone could use a walk too 📱🚶',body:'Take it for one: {sat} sitting is plenty.'});
     if(big&&big.w==='today')P.unshift({title:`Scrolling after a ${fmtN(big.kcal)}-kcal ${big.e.mealType.toLowerCase()}? 📱🍛`,body:'Walk and scroll later. Your digestion will thank you.'});
@@ -4348,7 +4394,7 @@ Reply with ONLY this JSON:
     const at=(hm)=>new Date(day+'T'+hm+':00').getTime();
     (dietGrouped[day]||[]).forEach(e=>{const {ts,approx}=mealTime(e);const m=entryMacros(e);
       items.push({kind:'meal',id:'m'+e.id,ts,approx,entry:e,emoji:e.emoji||MEAL_ICONS[e.mealType]||'🍽️',title:e.food,
-        meta:`${e.mealType} · ${fmtN(m.cal)} kcal · ${fmtN(m.pro)} g protein`});});
+        meta:e.skip?`${e.mealType} skipped${e.context?' · '+e.context:''}`:`${e.mealType} · ${fmtN(m.cal)} kcal · ${fmtN(m.pro)} g protein${e.context?' · '+e.context:''}`});});
     moveDay(day).walks.forEach(w=>{
       items.push({kind:'walk',id:'w'+w.id,ts:at(m2hm(w.start)),approx:w.src==='manual'&&!w.timed,slot:w.slot,src:w.src,emoji:w.kind==='run'?'🏃':w.kind==='hike'?'🥾':'🚶',
         title:w.name,meta:[w.end?fmtSpan(w.start,w.end):null,w.min?`${w.min} min`:null,`${fmtN(w.steps)} steps`,`${w.km.toFixed(1)} km`,`~${w.kcal} kcal`].filter(Boolean).join(' · ')});});
@@ -4601,7 +4647,7 @@ Reply with ONLY this JSON:
       const t=it.when||((it.approx?'~':'')+at(it.ts));
       if(it.kind==='meal'){const e=it.entry,m=entryMacros(e);
         const flags=[e.carbHeavy?'CARB-HEAVY':'',e.gasRisk?'GAS-RISK':''].filter(Boolean).join(',');
-        out.push(`${painSince?mealTag(e,painSince):t} · ${e.mealType}: ${e.food} — ${rnd(m.cal)} kcal, ${rnd(m.pro)} g protein, ${rnd(m.carbs)} g carbs, ${rnd(m.fat)} g fat${flags?` [${flags}]`:''}`);}
+        out.push(e.skip?`${t} · ${e.mealType}: ${foodWords(e)}`:`${painSince?mealTag(e,painSince):t} · ${e.mealType}: ${foodWords(e)} — ${rnd(m.cal)} kcal, ${rnd(m.pro)} g protein, ${rnd(m.carbs)} g carbs, ${rnd(m.fat)} g fat${flags?` [${flags}]`:''}`);}
       else if(it.kind==='walk'){const w=mv.walks.find(x=>'w'+x.id===it.id);if(!w)return;
         const pace=w.min&&w.km?w.min/w.km:null;
         let s=`${t} · ${w.name} (${w.src==='gps'?'recorded with GPS':w.src==='hc'?'found from phone steps':'added by hand'}): ${w.end?fmtSpan(w.start,w.end)+', ':''}${w.min?w.min+' min, ':''}${fmtN(w.steps)} steps, ${w.km.toFixed(2)} km`+
@@ -4648,6 +4694,27 @@ Reply with ONLY this JSON:
   // the app's size on screen (see __lmUi at the top): Auto, or a size picked in Look & feel
   useEffect(()=>{const U=window.__lmUi;if(!U||!storageReady)return;const s=U.scaleFor(prefs.uiSize??'auto',U.phoneW());
     U.apply(s);try{localStorage.setItem('lm-uiscale',String(s));}catch(_){} },[prefs.uiSize,storageReady]);
+  // Long press on an entry (a meal, a walk, sleep, weight…) opens its actions (sheet 'itemMenu'). Anything with a
+  // data-lp attribute (what it is, as JSON); a move of the finger (scrolling) or lifting it before ~half a second
+  // cancels, and the tap that follows a long press doesn't also open the entry.
+  const lpOpen=useRef(null);lpOpen.current=it=>openSheet('itemMenu',{it},{});
+  useEffect(()=>{let t=null,start=null,fired=null,el=null;
+    const clear=()=>{clearTimeout(t);t=null;start=null;if(el){el.classList.remove('lp-hold');el=null;}};
+    const down=e=>{const x=e.target&&e.target.closest&&e.target.closest('[data-lp]');fired=null;if(!x||e.button>0)return;
+      clear();el=x;start=[e.clientX,e.clientY];x.classList.add('lp-hold');
+      t=setTimeout(()=>{let it=null;try{it=JSON.parse(x.dataset.lp);}catch(_){}clear();if(!it)return;fired=x;
+        try{navigator.vibrate&&navigator.vibrate(18);}catch(_){}lpOpen.current&&lpOpen.current(it);},480);};
+    const move=e=>{if(start&&Math.hypot(e.clientX-start[0],e.clientY-start[1])>10)clear();};
+    const click=e=>{const f=fired;fired=null;if(f&&f.contains(e.target)){e.stopPropagation();e.preventDefault();}};   // only the tap of lifting the finger, on the entry held
+    const ctx=e=>{if(e.target&&e.target.closest&&e.target.closest('[data-lp]'))e.preventDefault();};
+    const opts=true;
+    document.addEventListener('pointerdown',down,opts);document.addEventListener('pointermove',move,opts);
+    document.addEventListener('pointerup',clear,opts);document.addEventListener('pointercancel',clear,opts);
+    document.addEventListener('click',click,opts);document.addEventListener('contextmenu',ctx,opts);window.addEventListener('scroll',clear,{passive:true,capture:true});
+    return()=>{clear();document.removeEventListener('pointerdown',down,opts);document.removeEventListener('pointermove',move,opts);
+      document.removeEventListener('pointerup',clear,opts);document.removeEventListener('pointercancel',clear,opts);
+      document.removeEventListener('click',click,opts);document.removeEventListener('contextmenu',ctx,opts);window.removeEventListener('scroll',clear,{capture:true});};
+  },[]);
   // walks on your watch (Settings → Reminders): the walk recorder posts a notification watches show
   useEffect(()=>{if(storageReady)window.LMNative?.walk?.watch?.(!!prefs.watchWalk);},[prefs.watchWalk,storageReady]);
   const backRef=useRef(null),wnBack=useRef(null);
@@ -5048,7 +5115,7 @@ Reply with ONLY this JSON:
     return out.sort((a,b)=>a.at-b.at);
   }
   // The coach's plan, as reminders 15 minutes before the usual time of each thing: what to eat before a meal,
-  // the morning brisk walk (and a second one if the coach asked for it), a good habit to repeat.
+  // the morning fast walk (and a second one if the coach asked for it), a good habit to repeat.
   // After dinner on a day with no review yet: a nudge to get one, so tomorrow's reminders can be planned.
   // Race reminders: carb-up mornings, the evening before (kit, early night), race morning (breakfast, warm-up),
   // the morning after (recovery). They keep their own times (race mornings start before the usual 5:30 floor)
@@ -5104,20 +5171,20 @@ Reply with ONLY this JSON:
       // no "keep it going" nudges: cheering yesterday's habit told you nothing to do (and came mid-walk);
       // the coach's review still lists them under "Keep it up"
     }
-    // around the race: its own reminders, and no brisk-walk nudges the day before, on the day or while recovering
+    // around the race: its own reminders, and no fast-walk nudges the day before, on the day or while recovering
     const rph=racePhase(day),rdl=RACE?daysBetween(day,RACE.date):null;
     if(logCfg.race&&rph)out.push(...raceNudges(day,rph,rdl,ms,we,U,plan,now,ok,due,mealAt,wake,n));
     const restLegs=rph==='eve'||rph==='race'||(rph==='recover'&&rdl>=-2);
     if(logCfg.walk&&!restLegs){
-      // morning brisk walk: at your usual time, if you usually walk in the morning (or the coach planned one)
+      // morning fast walk: at your usual time, if you usually walk in the morning (or the coach planned one)
       const amAt=W.am!=null?earlyW(W.am):plan&&plan.walk_morning?wake+45:null;
-      if(amAt!=null&&!walked('am'))add(amAt,'walkAM','walk','walk',pickBy(day+'am',[`Brisk walk o’clock${n?', '+n:''} 🚶`,'Shoes on, morning walk time 👟','Your morning walk is waiting 🚶']),
+      if(amAt!=null&&!walked('am'))add(amAt,'walkAM','walk','walk',pickBy(day+'am',[`Fast walk o’clock${n?', '+n:''} 🚶`,'Shoes on, morning walk time 👟','Your morning walk is waiting 🚶']),
         plan&&plan.walk_morning||`Your usual ${fmt12(m2hm(W.am))} walk. Aim for 100+ steps a minute to make it brisk.`);
-      // a second brisk walk, when the coach asked for one
+      // a second fast walk, when the coach asked for one
       // the second walk: after lunch if that's when you take it (or nothing's known yet), else your usual later walk
       if(logCfg.coach&&plan&&plan.walk_second&&!walked('pm')){
         const L=(day===TODAY?lunchMin(day):null)??(we?U.Lunch.we:U.Lunch.wd),afterLunch=W.lunchOff!=null||W.pm==null;
-        add(earlyW(afterLunch?L+(W.lunchOff??20):W.pm),'walkPM','walk','walk',afterLunch?'Walk after lunch 🚶':'Second brisk walk 🚶',plan.walk_second);}
+        add(earlyW(afterLunch?L+(W.lunchOff??20):W.pm),'walkPM','walk','walk',afterLunch?'Walk after lunch 🚶':'Second fast walk 🚶',plan.walk_second);}
     }
     // one reminder per moment: a "keep it going" that lands within 20 min of the coach's meal tip or a walk reminder
     // would be a second ping about the same thing, and the tip is the more useful one, so the habit one is dropped
@@ -5219,7 +5286,7 @@ Reply with ONLY this JSON:
     const n=rodNumbers(),sig=rodSig;if(!n.ahead.length||rodGo.current)return;
     rodGo.current=true;setRodBusy(true);setRodErr(null);
     try{
-      const ents=sortByMealTime(dietGrouped[TODAY]||[]),fmtE=e=>{const x=entryMacros(e);return`${e.mealType} ${fmt12(m2hm((d=>d.getHours()*60+d.getMinutes())(new Date(mealTime(e).ts))))}: ${e.food} (${Math.round(x.cal)} kcal, ${Math.round(x.pro)} g protein)`;};
+      const ents=sortByMealTime(dietGrouped[TODAY]||[]),fmtE=e=>{const x=entryMacros(e);if(e.skip)return`${e.mealType}: ${foodWords(e)}`;return`${e.mealType} ${fmt12(m2hm((d=>d.getHours()*60+d.getMinutes())(new Date(mealTime(e).ts))))}: ${foodWords(e)} (${Math.round(x.cal)} kcal, ${Math.round(x.pro)} g protein)`;};
       const fav=(()=>{const c={};for(let i=1;i<=14;i++)(dietGrouped[calAddDays(TODAY,-i)]||[]).forEach(e=>{const k=String(e.food).toLowerCase().slice(0,40);c[k]=(c[k]||0)+1;});
         return Object.entries(c).sort((a,b)=>b[1]-a[1]).slice(0,15).map(([k])=>k).join('; ');})();
       const plan=planFor(TODAY),syms=(symptomLog[TODAY]||[]).map(x=>symptomText(x,TODAY)).join(', ');
@@ -5679,7 +5746,7 @@ Reply with ONLY this JSON:
         <div className="x-tl-group">{lab}</div>
         <div className="x-tl">
           {its.map(it=>{const [bg,fg]=KIND[it.kind];return(
-            <button key={it.id} onClick={()=>openItem(it,day)}>
+            <button key={it.id} onClick={()=>openItem(it,day)} data-lp={JSON.stringify({kind:it.kind,day,id:it.id,idx:it.idx,slot:it.slot,eid:it.entry&&it.entry.id,k:it.entry&&it.entry.k,title:it.title,emoji:it.emoji})}>
               <Shape kind={SHAPE_OF[it.kind]} size={46} fill={bg} color={fg} font={21}>{it.emoji}</Shape>
               <span style={{minWidth:0,flex:1}}>
                 <span style={{display:'block',fontWeight:720,fontSize:15,lineHeight:1.3,overflowWrap:'anywhere'}}>{it.title}</span>
@@ -5695,12 +5762,14 @@ Reply with ONLY this JSON:
   function renderEntry(e){
     const m=entryMacros(e);
     return(
-      <button key={e.id} className="x-entry" onClick={()=>openMeal(e.id)}>
+      <button key={e.id} className="x-entry" onClick={()=>openMeal(e.id)} data-lp={JSON.stringify({kind:'meal',eid:e.id,day:e.day||getDayKey(e.timestamp),title:e.food,emoji:e.emoji||'🍽️'})}>
         <span style={{fontSize:26,lineHeight:1,marginTop:1}}>{e.emoji||'🍽️'}</span>
         <span style={{flex:1,minWidth:0}}>
           <span style={{display:'block',fontWeight:720,fontSize:15,lineHeight:1.3,overflowWrap:'anywhere'}}>{e.food}</span>
+          {e.context&&!e.skip&&<span className="x-sub" style={{display:'block',fontSize:12.5,marginTop:3}}>💬 {e.context}</span>}
           <span style={{display:'flex',gap:5,flexWrap:'wrap',marginTop:7}}>
-            {m.cal>0?<>
+            {e.skip?<span className="x-tag" data-skip="" style={{background:'var(--s3)',color:'var(--fg2)'}}>Skipped{e.context?' · '+e.context:''}</span>
+            :m.cal>0?<>
               <span className="x-tag" style={{background:'var(--pri-c)',color:'var(--on-pri-c)'}}>{fmtN(m.cal)} kcal</span>
               <span className="x-tag" style={{background:'var(--violet-c)',color:'var(--on-violet-c)'}}>{rnd(m.pro)} g protein</span>
               <span className="x-tag" style={{background:'var(--amber-c)',color:'var(--on-amber-c)'}}>{rnd(m.carbs)} g carbs</span><span className="x-tag" style={{background:'var(--pink-c)',color:'var(--on-pink-c)'}}>{rnd(m.fat)} g fat</span>
@@ -5850,10 +5919,10 @@ Reply with ONLY this JSON:
         const fs=est?' · from steps':'';
         return{pace:nk?['Pace',e+fmtPaceS(3600/nk),'min/km',(hasP?`avg ${fmtPaceS(pace)}`:'')+fs]:['Pace',hasP?e+fmtPaceS(pace):'—','min/km',hasP?'average'+fs:''],
           speed:nk?['Speed',e+nk.toFixed(1),'km/h',(kmh?`avg ${kmh.toFixed(1)}`:'')+fs]:['Speed',kmh?e+kmh.toFixed(1):'—','km/h',kmh?'average'+fs:''],
-          cadence:nc!=null?['Cadence',String(nc),'steps/min',cadAvg?`avg ${cadAvg}`:'']:['Cadence',cadAvg?String(cadAvg):'—','steps/min',cadAvg?'average':'']};})(),
+          cadence:nc!=null?['Steps a minute',String(nc),'steps/min',cadAvg?`avg ${cadAvg}`:'']:['Steps a minute',cadAvg?String(cadAvg):'—','steps/min',cadAvg?'average':'']};})(),
       // stride now: distance a minute ÷ steps a minute, from the same "now" speed and cadence
-      stride:est?['Stride',r.steps?'≈'+Math.round(kmPerStep()*100000):'—','cm a step',r.steps?'from your height':'']:(()=>{const ns=running&&now.kmh>0.5&&now.cad>=40?now.kmh/3.6*60/now.cad*100:null;
-        return ns?['Stride',String(Math.round(ns)),'cm a step',stride?`avg ${Math.round(stride)}`:'']:['Stride',stride?String(Math.round(stride)):'—','cm a step',stride?'average':''];})(),
+      stride:est?['Step length',r.steps?'≈'+Math.round(kmPerStep()*100000):'—','cm a step',r.steps?'from your height':'']:(()=>{const ns=running&&now.kmh>0.5&&now.cad>=40?now.kmh/3.6*60/now.cad*100:null;
+        return ns?['Step length',String(Math.round(ns)),'cm a step',stride?`avg ${Math.round(stride)}`:'']:['Step length',stride?String(Math.round(stride)):'—','cm a step',stride?'average':''];})(),
       calories:['Calories',`~${fmtN(kcal)}`,'kcal',''],
       ...(hike?{climb:['Climb',`↑ ${Math.round(r.gainM||0)}`,'m',''],height:['Height',r.alt!=null?fmtN(r.alt):'—','m above sea','']}:{})};
     const ICON_OF={time:'⏱️',distance:'📍',steps:'👟',pace:'⚡',speed:'🏎️',cadence:'🎵',stride:'📏',calories:'🔥',climb:'⛰️',height:'🏔️'};
@@ -5961,17 +6030,17 @@ Reply with ONLY this JSON:
     const e=est?'≈ ':'';
     const rise=st.maxAlt!=null&&st.minAlt!=null?st.maxAlt-st.minAlt:0;
     const stats=hike?[['⏱','Moving time',<DurBig sec={sec}/>,''],['🕐','Total time',<DurBig sec={elapsed}/>,`${fmtDur(Math.max(0,elapsed-sec))} resting`],
-      ['⛰️','Elevation gain',`${fmtN(st.gain)}`,'m climbed'],['↘️','Elevation loss',`${fmtN(st.loss)}`,'m down'],
+      ['⛰️','Climbed',`${fmtN(st.gain)}`,'m climbed'],['↘️','Went down',`${fmtN(st.loss)}`,'m down'],
       ...(st.hasAlt?[['🏔️','Highest point',fmtN(st.maxAlt),'m above sea'],['🏞️','Lowest point',fmtN(st.minAlt),`m · ${fmtN(rise)} m between`]]:[]),
       ['📈','Climbing speed',st.climbSec>120?fmtN(st.gain/(st.climbSec/3600)):'—','m up an hour while climbing'],
       ['📐','Steepest',st.steepUp>=1?`${Math.round(st.steepUp)}%`:'—',st.steepDown<=-1?`up · ${Math.round(-st.steepDown)}% down`:'slope up'],
       ['⚡','Average pace',fmtPaceS(pace),'min/km moving'],['🏎️','Average speed',kmh?kmh.toFixed(1):'—','km/h moving'],
-      ['👟','Steps',w.steps?fmtN(w.steps):'—',w.cadence?`${w.cadence} a minute`:''],['📏','Stride',stride?Math.round(stride*100):'—',stride?'cm a step':''],
+      ['👟','Steps',w.steps?fmtN(w.steps):'—',w.cadence?`${w.cadence} a minute`:''],['📏','Step length',stride?Math.round(stride*100):'—',stride?'cm a step':''],
       ['🔥','Calories',`~${fmtN(w.kcal)}`,'kcal, counting the climb'],['💨','Top speed',st.maxKmh?st.maxKmh.toFixed(1):'—','km/h']]
      :[['⏱','Moving time',<DurBig sec={sec}/>,''],...(gps?[['🕐','Total time',<DurBig sec={elapsed}/>,'with pauses']]:[]),
       ['⚡','Average pace',e+fmtPaceS(pace),'min/km'],['🏎️','Average speed',e+(kmh?kmh.toFixed(1):'—'),'km/h'],
-      ['👟','Steps',w.steps?fmtN(w.steps):'—',''],['🎵','Cadence',w.cadence?String(w.cadence):'—','steps a minute'],
-      ['📏','Stride',stride?e+Math.round(stride*100):'—',stride?'cm a step':''],['🔥','Calories',`~${w.kcal}`,'kcal from moving'],
+      ['👟','Steps',w.steps?fmtN(w.steps):'—',''],['🎵','Steps a minute',w.cadence?String(w.cadence):'—','on average'],
+      ['📏','Step length',stride?e+Math.round(stride*100):'—',stride?'cm a step':''],['🔥','Calories',`~${w.kcal}`,'kcal from moving'],
       ...(gps&&st.hasAlt?[['⛰️','Climb',`${Math.round(st.gain)}`,`m up · ${Math.round(st.loss)} m down`]]:[]),
       ...(gps&&st.maxKmh?[['💨','Top speed',st.maxKmh.toFixed(1),'km/h']]:[])];
     const sp=st.splits||[],full=sp.filter(x=>!x.part),fast=full.length?Math.min(...full.map(x=>x.sec)):0,slow=sp.length?Math.max(...sp.map(x=>x.part?x.sec*1000/x.part:x.sec)):1;
@@ -6011,15 +6080,15 @@ Reply with ONLY this JSON:
             <span style={{flex:1,fontWeight:700,color:'var(--fg2)',fontSize:13.5}}>{fmtDur(j.sec)} · {Math.round(j.m)} m · {j.kmh.toFixed(1)} km/h{j.cad?` · ${j.cad} steps/min`:''}</span></div>)}
         </div>}
         {hike&&st.hasAlt&&st.profile.length>=3&&<div className="x-card" style={{display:'flex',flexDirection:'column',gap:8}}>
-          <h2 className="x-h2" style={{margin:0}}>Elevation</h2>
+          <h2 className="x-h2" style={{margin:0}}>Climb</h2>
           <div className="x-sub" style={{fontSize:12.5,marginTop:-4}}>Height above sea level along the way · {fmtN(st.minAlt)}–{fmtN(st.maxAlt)} m{w.track.altSrc==='baro'?' (air-pressure sensor)':' (GPS height, approximate)'}</div>
           <LineChart points={st.profile.map(p=>({x:p.x+' km',y:p.y}))} color="var(--amber)" height={150} fmt={v=>v+' m'}/></div>}
         {gps&&(st.trend||[]).length>=4&&(()=>{const tr=st.trend,avg=f=>{const v=tr.map(x=>x[f]).filter(x=>x!=null);return v.length?v.reduce((a,b)=>a+b,0)/v.length:null;};
           const charts=[
             ['⚡ Pace','min/km · higher = faster',tr.map(x=>({x:x.x,y:x.pace!=null?-x.pace/60:null})),'var(--pri)',v=>fmtPaceS(-v*60),st.dist>=50&&st.movingSec?fmtPaceS(st.movingSec/(st.dist/1000)):null],
             ['🏎️ Speed','km/h',tr.map(x=>({x:x.x,y:x.kmh})),'var(--mint)',v=>v+' km/h',st.dist>=50&&st.movingSec?(st.dist/st.movingSec*3.6).toFixed(1)+' km/h':null],
-            ['🎵 Cadence','steps a minute',tr.map(x=>({x:x.x,y:x.cad})),'var(--sky)',v=>Math.round(v)+' spm',avg('cad')!=null?Math.round(avg('cad'))+' spm':null],
-            ['📏 Stride','cm a step',tr.map(x=>({x:x.x,y:x.stride})),'var(--violet)',v=>Math.round(v)+' cm',avg('stride')!=null?Math.round(avg('stride'))+' cm':null]];
+            ['🎵 Steps a minute','steps a minute',tr.map(x=>({x:x.x,y:x.cad})),'var(--sky)',v=>Math.round(v)+' spm',avg('cad')!=null?Math.round(avg('cad'))+' spm':null],
+            ['📏 Step length','cm a step',tr.map(x=>({x:x.x,y:x.stride})),'var(--violet)',v=>Math.round(v)+' cm',avg('stride')!=null?Math.round(avg('stride'))+' cm':null]];
           return(<div className="x-card" style={{display:'flex',flexDirection:'column',gap:12}}>
             <h2 className="x-h2" style={{margin:0}}>How it went over time</h2>
             <div className="x-sub" style={{fontSize:12.5,marginTop:-8}}>Each point is the minute before it, by moving time{hike?'; slower on the climbs':''}. Tap a point for its value.</div>
@@ -6041,7 +6110,7 @@ Reply with ONLY this JSON:
           <div className="x-sub" style={{fontSize:12}}>Shorter bar = faster. ★ fastest km{sp.some(x=>x.part)?'; the last row is the part-km at the end':''}.</div>
         </div>}
         {gps&&!hike&&st.hasAlt&&st.profile.length>=3&&<div className="x-card" style={{display:'flex',flexDirection:'column',gap:8}}>
-          <h2 className="x-h2" style={{margin:0}}>Elevation</h2>
+          <h2 className="x-h2" style={{margin:0}}>Climb</h2>
           <LineChart points={st.profile.map(p=>({x:p.x+' km',y:p.y}))} color="var(--amber)" height={120} fmt={v=>v+' m'}/></div>}
         {gps&&window.LMNative?.isNative&&(hcState.write||[]).includes('ExerciseSession')&&!routeShared&&
           pagePill({id:'route',tone:'setup',icon:'🗺️',text:'Show this route in Google Health',tap:()=>connectHC()})}
@@ -6515,8 +6584,8 @@ Reply with ONLY this JSON:
     const save=()=>{const food=text.trim();if(!food)return;
       const fixed=b.time||timeNote==='usual time'?new Date(TODAY+'T'+tv+':00').getTime():null,at=fixed?Math.min(Date.now(),fixed):Date.now();
       const iso=new Date(at).toISOString();
-      logFood({food,mealType:meal,timestamp:iso,day:getDayKey(iso),...(b.time?{timeSet:true}:timeNote==='usual time'?{approxTime:true}:{})});
-      setEatBox({text:'',meal:null,time:null,timeOpen:false});showToast(`${meal} logged · working out macros…`);};
+      const e=logFood({food,mealType:meal,timestamp:iso,day:getDayKey(iso),...(b.time?{timeSet:true}:timeNote==='usual time'?{approxTime:true}:{})});
+      setEatBox({text:'',meal:null,time:null,timeOpen:false});showToast(e.skip?`Noted: ${e.mealType.toLowerCase()} skipped`:`${meal} logged · working out macros…`);};
     const keep=e=>e.preventDefault();   // tapping a chip keeps the keyboard up
     return(
       <div className="x-card" data-eat-box="" style={{padding:16,borderRadius:28,background:'var(--s2)',border:`2px solid ${text?'var(--pri)':'transparent'}`,marginBottom:14}}>
@@ -6675,7 +6744,7 @@ Reply with ONLY this JSON:
             </button>);
           const tot=macrosOf(dk);
           const calOk=calOkOn(dk,tot.cal),proOk=tot.pro>=GOALS.protein.target;
-          const pending=es.some(e=>!e.items||!e.items.length||e.needsSplit);
+          const pending=es.some(e=>!e.skip&&(!e.items||!e.items.length||e.needsSplit));
           const pk=tot.pro*4,ck=tot.carbs*4,fk=tot.fat*9,sum=pk+ck+fk||1;
           const syms=symptomLog[dk]||[];
           return(
@@ -6754,7 +6823,7 @@ Reply with ONLY this JSON:
       if(dm.cal<600||dm.pro<40)hint=['err',`Low fuel (${rnd(dm.cal)} kcal, ${rnd(dm.pro)} g protein) — keep it to stretching and recovery`];
       else if(dm.cal>=1500&&dm.pro>=80)hint=['mint',`Well fuelled (${rnd(dm.cal)} kcal, ${rnd(dm.pro)} g protein) — a good day to push strength`];
       else if(dm.cal>=1400&&dm.carbs>=160)hint=['amber',`High-carb day (${rnd(dm.carbs)} g) — cardio will use that energy well`];
-      else hint=['pri',`Moderate intake (${rnd(dm.cal)} kcal) — light cardio and core fit well`];
+      else hint=['pri',`Eaten a fair amount (${rnd(dm.cal)} kcal) — light cardio and core fit well`];
     }
     const sugs=getSmartSuggestions(info?.type||'rest',exs.map(e=>e.id),customs,fitLogs,dm);
     return(
@@ -7224,7 +7293,7 @@ Reply with ONLY this JSON:
         water:waterMl(dk),steps:mv.steps||0,floors:floorsDay(dk).n,walks:walks.length?`${walks.length} walk${walks.length>1?'s':''}${wMin?`, ${wMin} min`:''}`:'',
         workout:[workout,...extra].filter(Boolean).join(', '),sleepMin:sleepMin(sl)+napMin(sl),sleep:sleepText(sl),
         feel:(symptomLog[dk]||[]).map(e=>symptomText(e,dk)).join('; '),
-        meals:(dietGrouped[dk]||[]).slice().sort((a,c)=>mealTime(a).ts-mealTime(c).ts).map(e=>`${e.mealType}: ${e.food} (${fmtN(Math.round(entryMacros(e).cal))} kcal)`)};});
+        meals:(dietGrouped[dk]||[]).slice().sort((a,c)=>mealTime(a).ts-mealTime(c).ts).map(e=>e.skip?`${e.mealType}: ${foodWords(e)}`:`${e.mealType}: ${foodWords(e)} (${fmtN(Math.round(entryMacros(e).cal))} kcal)`)};});
     const ate=rows.filter(r=>r.ate),av=(a,k)=>a.length?a.reduce((p,r)=>p+r[k],0)/a.length:null,n0=x=>x==null?'—':fmtN(Math.round(x));
     const withW=rows.filter(r=>r.water>0),withS=rows.filter(r=>r.steps>0),withSl=rows.filter(r=>r.sleepMin>0),G={...DEFAULT_GOALS,...(prefs.goals||{})};
     const sum=[['Days with food logged',`${ate.length} of ${rows.length}`],['Calories eaten, a day',n0(av(ate,'cal'))+' kcal'],['Calories burned, a day',n0(av(ate,'burn'))+' kcal'],
@@ -7399,7 +7468,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
       </div>
     </div>);
   }
-  const l2=k=>({sleep:'Sleep',bedtime:'Bedtime',coach:'Coach’s plan',walk:'Brisk walk'}[k]||k);
+  const l2=k=>({sleep:'Sleep',bedtime:'Bedtime',coach:'Coach’s plan',walk:'Fast walk'}[k]||k);
   const remHead=(em,t,sub)=><div style={{display:'flex',alignItems:'center',gap:12,margin:'14px 2px 2px'}}>
     <span style={{fontSize:24}} aria-hidden="true">{em}</span><span><h2 style={{margin:0,fontSize:22,fontWeight:850,fontStretch:'120%'}}>{t}</h2>
     <span className="x-sub" style={{display:'block'}}>{sub}</span></span></div>;
@@ -7442,9 +7511,9 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
         {c.on?<>
           <div className="x-list">
             {[['coach','🧠','Coach’s plan','After you ask the coach to review a day: a food tip before each usual meal, a cheer for a habit worth repeating, and after dinner a nudge to get the review if you haven’t'],
-              ['walk','🚶','Brisk walk',(()=>{const W=usualWalks();const second=W.lunchOff!=null?`a walk ${W.lunchOff<10?'right':`about ${W.lunchOff} min`} after lunch`:W.pm!=null?`your usual ${fmt12(m2hm(W.pm))} walk`:'a walk after lunch';
+              ['walk','🚶','Fast walk',(()=>{const W=usualWalks();const second=W.lunchOff!=null?`a walk ${W.lunchOff<10?'right':`about ${W.lunchOff} min`} after lunch`:W.pm!=null?`your usual ${fmt12(m2hm(W.pm))} walk`:'a walk after lunch';
                 return W.am!=null?`Before your usual ${fmt12(m2hm(W.am))} morning walk, plus ${second} when the coach asks for one`:`Once you’ve walked in the morning a few times, before your usual time. Plus ${second} when the coach asks for one`;})()],
-              ...(RACE?[['race','🏁','Race',`For ${RACE.name||'your race'}: carb-up mornings, a kit check and early night the evening before, breakfast and warm-up on race morning, a recovery nudge the day after. Brisk-walk nudges pause from the day before until 2 days after.`]]:[])]
+              ...(RACE?[['race','🏁','Race',`For ${RACE.name||'your race'}: carb-up mornings, a kit check and early night the evening before, breakfast and warm-up on race morning, a recovery nudge the day after. Fast-walk nudges pause from the day before until 2 days after.`]]:[])]
               .map(([k,em,l,sub])=>{const nextK=items.find(x=>x.kind==='nudge'&&(k==='race'?/-race/.test(x.tag):k==='walk'?x.open==='walk'&&!/-race/.test(x.tag):x.open!=='walk'&&!/-race/.test(x.tag)));
               return(<React.Fragment key={k}><button className="x-item" onClick={()=>setL({[k]:!c[k]})} style={{minHeight:64}}>
                 <span style={{fontSize:24,width:34,textAlign:'center'}}>{em}</span>
@@ -8098,7 +8167,9 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
           {!rows.length&&!m.cal&&typeof e.macroErr==='string'&&!calcingEntries.has(e.id)&&<div data-macro-err="" style={{marginTop:14,padding:'10px 14px',borderRadius:18,background:'var(--err-c)',color:'var(--on-err-c)',fontSize:14,lineHeight:1.45,display:'flex',gap:10,alignItems:'center'}}>
             <span style={{flex:1,minWidth:0}}>⚠ {e.macroErr}</span>
             <button className="x-chip" style={{flex:'none',background:'var(--s1)'}} onClick={()=>sendReport({msg:e.macroErr,where:'macros'})}>Report</button></div>}
-          {!rows.length&&!m.cal&&<button className="x-btn tonal wide" style={{marginTop:14}} disabled={calcingEntries.has(e.id)} onClick={()=>calcEntry(e.id)}>{calcingEntries.has(e.id)?'Calculating…':'⚡ Calculate macros'}</button>}
+          {e.skip&&<div data-skip-note="" style={{marginTop:14,padding:'12px 14px',borderRadius:18,background:'var(--s2)',fontSize:14.5,lineHeight:1.45}}>⏭ <b>{e.mealType} skipped</b>{e.context?<> · {e.context}</>:null}<div className="x-sub" style={{marginTop:4}}>The coach knows; nothing is counted. Ate after all? Tap Edit and write what.</div></div>}
+          {!e.skip&&e.context&&<div className="x-sub" style={{marginTop:12}}>💬 {e.context}</div>}
+          {!rows.length&&!m.cal&&!e.skip&&<button className="x-btn tonal wide" style={{marginTop:14}} disabled={calcingEntries.has(e.id)} onClick={()=>calcEntry(e.id)}>{calcingEntries.has(e.id)?'Calculating…':'⚡ Calculate macros'}</button>}
           {(e.carbHeavy||e.gasRisk)&&<div className="x-chips" style={{marginTop:12}}>{e.carbHeavy&&<span className="x-chip amber">Carb-heavy</span>}{e.gasRisk&&<span className="x-chip err">💨 May cause gas</span>}</div>}
           {HG.any&&(e.health_note||(HG.flags.sugary&&e.sugary)||(HG.flags.fried&&e.fried)||(HG.flags.salty&&e.salty))&&<div data-health-note="" style={{marginTop:12,padding:'10px 14px',borderRadius:18,background:'var(--s2)',fontSize:14,lineHeight:1.45}}>
             <b>🩺 For your health: </b>{[HG.flags.sugary&&e.sugary&&'sugary',HG.flags.fried&&e.fried&&'oily',HG.flags.salty&&e.salty&&'salty'].filter(Boolean).join(', ').replace(/^./,c=>c.toUpperCase())}{(HG.flags.sugary&&e.sugary)||(HG.flags.fried&&e.fried)||(HG.flags.salty&&e.salty)?'. ':''}{e.health_note||''}</div>}
@@ -8107,6 +8178,40 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
         foot=<>{delBtn('Delete',()=>{setDietEntries(p=>p.filter(x=>x.id!==e.id));showToast('Meal deleted','var(--text-secondary)');close();})}
           <button className="x-btn" onClick={()=>{setEditText(e.food);setEditMT(e.mealType);set({edit:true});}}>Edit</button></>;
       }
+    }
+    else if(s.type==='itemMenu'){
+      // a long press on an entry: what you can do with it
+      const it=s.it||{},day=it.day,e=it.kind==='meal'?dietEntries.find(x=>x.id===it.eid):null;
+      if(it.kind==='meal'&&!e)return null;
+      title=e?e.food:it.title;sub=e?`${e.skip?e.mealType+' skipped':e.mealType} · ${dateNice(day)}`:dateNice(day);
+      lead=<Shape kind="cookie9" size={56} fill="var(--s3)" font={28}>{(e&&e.emoji)||it.emoji||'📝'}</Shape>;
+      const go=fn=>{closeSheet();setTimeout(fn,60);};
+      const open=()=>go(()=>it.kind==='meal'?openMeal(it.eid):openItem({kind:it.kind,id:it.id,idx:it.idx,slot:it.slot,entry:{id:it.eid,k:it.k}},day));
+      const rowB=(ic,label,fn,extra)=><button className="x-item" data-lp-act={label} onClick={fn} {...extra}><Shape kind="cookie4" size={40} fill="var(--s2)" font={20}>{ic}</Shape><span style={{flex:1,minWidth:0,fontWeight:700}}>{label}</span></button>;
+      // what can be deleted from here (the rest: open it, and delete there)
+      const del={
+        meal:()=>setDietEntries(p=>p.filter(x=>x.id!==it.eid)),
+        walk:it.slot?()=>deleteWalk(day,it.slot):null,
+        sleep:()=>setSleepLog(p=>{const n={...p},naps=napsOf(p[day]);if(naps.length)n[day]={naps};else delete n[day];return n;}),
+        nap:it.idx!=null?()=>setSleepLog(p=>{const cur=p[day]||{},naps=napsOf(cur).filter((_,i)=>i!==it.idx),n={...p};
+          const rest={...cur,naps};if(!naps.length)delete rest.naps;if(Object.keys(rest).length)n[day]=rest;else delete n[day];return n;}):null,
+        weight:()=>setWeightLog(p=>{const n={...p};delete n[day];return n;}),
+        vital:it.eid!=null?()=>setVitals(p=>({...p,[day]:(p[day]||[]).filter(x=>x.id!==it.eid)})):null,
+      }[it.kind]||null;
+      body=<div className="x-list" data-item-menu="" style={{display:'flex',flexDirection:'column',gap:6}}>
+        {e?<>
+          {rowB('✏',e.skip?'I did eat: write what':'Edit',()=>go(()=>{setEditText(e.skip?'':e.food);setEditMT(e.mealType);openSheet('meal',{id:e.id},{edit:true});}))}
+          <div style={{padding:'6px 4px 2px'}}><div className="x-eyebrow" style={{marginBottom:8}}>Move to</div>
+            <div className="x-chips">{MEAL_TYPES.map(t=><button key={t} className={`x-chip${e.mealType===t?' on':''}`} data-move-to={t}
+              onClick={()=>{if(t!==e.mealType){setDietEntries(p=>p.map(x=>x.id===e.id?{...x,mealType:t,...(x.timeSet?{}:{timestamp:pastMealTs(day,t),approxTime:true})}:x));showToast(`Moved to ${t.toLowerCase()}`);}closeSheet();}}>{MEAL_ICONS[t]} {t}</button>)}</div></div>
+          {!e.skip&&rowB('🔁','Log again now',()=>{const now=new Date().toISOString(),mt=defaultMeal();
+            setDietEntries(p=>[...p,{...e,id:Date.now(),timestamp:now,day:getDayKey(now),mealType:mt,timeSet:false,approxTime:false}]);
+            showToast(`Logged again for ${mt.toLowerCase()}`);closeSheet();})}
+          {rowB('⎘','Copy the words',()=>{try{navigator.clipboard.writeText(e.food);showToast('Copied');}catch(_){showToast('Couldn’t copy','var(--warn)',{report:null});}closeSheet();})}
+          {rowB('📂','Open',open)}
+        </>:rowB('📂','Open',open)}
+      </div>;
+      foot=del?delBtn('Delete',()=>{del();showToast('Deleted','var(--text-secondary)');closeSheet();}):null;
     }
     else if(s.type==='walk'){
       const date=s.date;const ex=walkLog[date]?.[d.slot];
@@ -9346,7 +9451,7 @@ Only facts you actually found; use null when unsure; never guess times, cutoffs 
           <span style={{flex:1}}><b style={{display:'block',fontSize:16}}>Add a race</b><span className="x-sub">Its name is enough: the date, distance, start and route get looked up. The coach, your targets, workouts and reminders then plan around it.</span></span>
         </button></>);
       const dl=daysBetween(TODAY,r.date),ph=racePhase(TODAY,r);
-      const PH={build:'Building up',taper:'Taper: lighter workouts, no heavy legs',load:'Carb-up days: eat to maintenance, more carbs',eve:'Race tomorrow: rest, early dinner, early night',race:'Race day! 🏁',recover:'Recovering: easy walks, extra protein',after:'Done'};
+      const PH={build:'Building up',taper:'Easy week before the race: lighter workouts, no heavy legs',load:'Carb-up days: eat to maintenance, more carbs',eve:'Race tomorrow: rest, early dinner, early night',race:'Race day! 🏁',recover:'Recovering: easy walks, extra protein',after:'Done'};
       return(<><div className="x-eyebrow" style={{margin:'6px 2px 0'}}>{dl<0?'Your last race':'Upcoming race'}</div>
         <div className="x-card" style={{display:'flex',flexDirection:'column',gap:12}} data-race="">
           <div style={{display:'flex',gap:12,alignItems:'center'}}>
@@ -9972,7 +10077,7 @@ function raceBeep(n){
     if(go){tone(880,'triangle',0.5);tone(1760,'sine',0.12);}else{tone(1318.5,'sine',0.45);tone(2637,'sine',0.08);}
   }catch(_){}
 }
-/* ── Walk training: a plan of blocks for this walk (warm-up, brisk, jogs, pushes, race pace, cool-down) and the
+/* ── Walk training: a plan of blocks for this walk (warm-up, fast walking, jogs, pushes, race pace, cool-down) and the
    cue for right now. Pure functions; the phone's walk service gets the same blocks and buzzes the cues. ──
    Block: {from (s of moving time), kind, label, cadMin, kmhMin, strideMin (m), cadMax, jog} */
 const TRAIN_SLOT_L={morning:'morning',lunch:'after-lunch',evening:'evening',dinner:'after-dinner'};
@@ -9989,9 +10094,9 @@ function trainPlan(ctx){
   const outdoor=!ctx.indoor,ate=ctx.ateMin!=null&&ctx.ateMin<90,ph=ctx.phase,r=ctx.race;
   const tg=(c,k,s)=>({cadMin:c?Math.round(c):null,kmhMin:outdoor&&k?+k.toFixed(1):null,strideMin:outdoor&&s?+s.toFixed(2):null});
   const canJog=outdoor&&!ate&&!ctx.health&&(ctx.slot==='morning'||(b.jogShare||0)>0.2||(r&&r.how!=='walk'));
-  // heart condition not cleared by the doctor: a steady brisk walk, nothing to push
+  // heart condition not cleared by the doctor: a steady fast walk, nothing to push
   if(ctx.health&&ctx.health.gentle){
-    add(ctx.slot==='morning'?300:180,'warm','Warm up: easy pace',{});add(Math.max(10,len-8)*60,'brisk','Steady brisk walk',{...tg(cad,kmh),cadMax:Math.round(cad*1.06)});
+    add(ctx.slot==='morning'?300:180,'warm','Warm up: easy pace',{});add(Math.max(10,len-8)*60,'brisk','Steady fast walk',{...tg(cad,kmh),cadMax:Math.round(cad*1.06)});
     add(180,'cool','Cool down: easy pace',{});
     return{mode:'easy',why:ctx.health.why||'Steady walking only, as your doctor advised.',blocks:withSay(out,ctx),canJog:false};}
   // hurt (a leg, hip or back, or walking with a limp): an easy walk only, whatever the coach or a race says
@@ -10012,14 +10117,14 @@ function trainPlan(ctx){
     const J=cp.jogs&&+cp.jogs.count>0?cp.jogs:null,jogOK=J&&canJog,jsec=J?(+J.min>0?+J.min*60:+J.m>0?Math.round(+J.m/(8/3.6)):90):0;
     const target=(lab,extra={})=>({...tg(cc,ck,cs),...extra}),aim=[ck&&`${ck} kilometres an hour`,cc&&`${cc} steps a minute`].filter(Boolean).join(', ');
     warm();
-    if(jogOK){const n=Math.min(8,+J.count);add(180,'brisk','Brisk walk: the coach’s pace',target());
+    if(jogOK){const n=Math.min(8,+J.count);add(180,'brisk','Fast walk: the coach’s pace',target());
       for(let i=0;i<n;i++){add(jsec,'jog',`Jog ${i+1} of ${n}${+J.m>0?`: ${+J.m} m`:''}`,{jog:true,cadMin:140,say:+J.m>0?`Jog ${+J.m} metres, about ${sayDur(jsec)}.`:`Start jogging for ${sayDur(jsec)}.`});
-        add(120,'brisk','Brisk walk: recover',{...tg(cc?cc*0.97:null),say:'Walk now. Brisk walking for 2 minutes.'});}
-      const used=t+180;if(tot>used+60)add(tot-used,'brisk','Brisk walk: the coach’s pace',target());}
-    else{const rest=Math.max(300,tot-t-180);add(rest,'brisk','Brisk walk: the coach’s pace',target({say:`Brisk walk for ${sayDur(rest)}. Aim for ${aim}.`}));}
-    cool();add(0,'steady','Steady brisk walk',tg(cc,ck));
+        add(120,'brisk','Fast walk: recover',{...tg(cc?cc*0.97:null),say:'Walk now. Fast walking for 2 minutes.'});}
+      const used=t+180;if(tot>used+60)add(tot-used,'brisk','Fast walk: the coach’s pace',target());}
+    else{const rest=Math.max(300,tot-t-180);add(rest,'brisk','Fast walk: the coach’s pace',target({say:`Fast walk for ${sayDur(rest)}. Aim for ${aim}.`}));}
+    cool();add(0,'steady','Steady fast walk',tg(cc,ck));
     const jt=J?`${J.count} × ${+J.m>0?J.m+' m':fmtDur(jsec)} jogs`:'';
-    return{mode:'coach',why:`The coach’s plan: ${Math.round(tot/60)} mins${ck?` at ${ck} km/h`:''}${cc?`, ${cc} steps/min`:''}${cs?`, ${Math.round(cs*100)} cm steps`:''}${jt?`, ${jt}`:''}.`+(J&&!jogOK?(ate?' You ate in the last 90 min, so brisk walking instead of jogs.':' Indoors, so brisk walking instead of jogs.'):''),blocks:withSay(out,ctx),canJog};
+    return{mode:'coach',why:`The coach’s plan: ${Math.round(tot/60)} mins${ck?` at ${ck} km/h`:''}${cc?`, ${cc} steps/min`:''}${cs?`, ${Math.round(cs*100)} cm steps`:''}${jt?`, ${jt}`:''}.`+(J&&!jogOK?(ate?' You ate in the last 90 min, so fast walking instead of jogs.':' Indoors, so fast walking instead of jogs.'):''),blocks:withSay(out,ctx),canJog};
   }
   // race coming (within 10 weeks): practise its pace (and its run-walk rhythm)
   if(r&&(ph==='build'||ph==='taper')&&daysBetween(today,r.date)<=70){
@@ -10030,25 +10135,25 @@ function trainPlan(ctx){
       for(let i=0;i<n;i++){add(run,'jog',`Run ${i+1} of ${n}: race rhythm`,{jog:true,cadMin:140});add(walk,'brisk','Walk: race rhythm',tg(cad*1.02,kmh*1.02));}}
     else{const n=tap?2:3,on=tap?300:480,off=tap?180:120;
       for(let i=0;i<n;i++){add(on,'race',`Race pace ${i+1} of ${n}${P?': '+fmtPace(P)+' min/km':''}`,tg(rcad,rk));add(off,'steady','Steady: catch your breath',tg(cad));}}
-    cool();add(0,'steady','Steady brisk walk',tg(cad,kmh));
-    return{mode:'race',why:`${r.name||'Your race'} is in ${daysBetween(today,r.date)} days: practising ${r.how==='walk'||!canJog?'race pace':'its run-walk rhythm'}${tap?', lighter for the taper':''}.`+(ate&&r.how!=='walk'?' Just ate, so walking only.':''),blocks:withSay(out,ctx),canJog};
+    cool();add(0,'steady','Steady fast walk',tg(cad,kmh));
+    return{mode:'race',why:`${r.name||'Your race'} is in ${daysBetween(today,r.date)} days: practising ${r.how==='walk'||!canJog?'race pace':'its run-walk rhythm'}${tap?', lighter in the easy week before the race':''}.`+(ate&&r.how!=='walk'?' Just ate, so walking only.':''),blocks:withSay(out,ctx),canJog};
   }
   // otherwise: a little better than your usual for this walk
   if(canJog){const reps=Math.max(2,Math.min(8,ctx.prog?.reps||3)),js=ctx.prog?.jogSec||60;warm();
-    add(180,'brisk','Brisk walk',tg(cad*1.03,kmh*1.03));
-    for(let i=0;i<reps;i++){add(js,'jog',`Jog ${i+1} of ${reps}`,{jog:true,cadMin:140});add(120,'brisk','Brisk walk: recover',tg(cad*1.02));}
-    cool();add(0,'steady','Steady brisk walk',tg(cad,kmh));
-    return{mode:'jog',why:`Outdoors and not just after a meal: ${reps} jogs of ${fmtDur(js)} between brisk walking.`,blocks:withSay(out,ctx),canJog};}
+    add(180,'brisk','Fast walk',tg(cad*1.03,kmh*1.03));
+    for(let i=0;i<reps;i++){add(js,'jog',`Jog ${i+1} of ${reps}`,{jog:true,cadMin:140});add(120,'brisk','Fast walk: recover',tg(cad*1.02));}
+    cool();add(0,'steady','Steady fast walk',tg(cad,kmh));
+    return{mode:'jog',why:`Outdoors and not just after a meal: ${reps} jogs of ${fmtDur(js)} between fast walking.`,blocks:withSay(out,ctx),canJog};}
   warm();const n=Math.max(3,Math.round((len-6)/4));
   for(let i=0;i<n;i++){add(120,'push',`Push ${i+1} of ${n}: quicker${outdoor?', longer steps':''}`,tg(cad*1.06,kmh*1.07,stride*1.04));add(120,'steady','Steady',tg(cad));}
-  cool();add(0,'steady','Steady brisk walk',tg(cad));
+  cool();add(0,'steady','Steady fast walk',tg(cad));
   return{mode:'pace',why:ate?'You ate in the last 90 min: pace walking only, no jogs.':ctx.indoor?'Indoors: quicker steps (no jogs, stride doesn’t count in a small space).':'Pace walking: pushes a little above your usual.',blocks:withSay(out,ctx),canJog};
 }
 /** What the phone says when each block starts (blocks can bring their own). */
 /** Race mode: the whole race as steps by moving time — run / walk / drink — with what to say at each.
  *  r: the race profile ({km, how:'walk'|'run'|'mix', goalMin, timed, cutoffMin, name}).
  *  o.hurt: an injury that affects walking → walk it, gently.  o.rehearse: a 2 km practice with 1-minute steps,
- *  so every kind of cue comes in the first 10–15 minutes (at walking pace: "run" means brisk walking). */
+ *  so every kind of cue comes in the first 10–15 minutes (at walking pace: "run" means fast walking). */
 function racePlan(r,o={}){
   const hurt=o.hurt&&o.hurt.walk&&o.hurt.walk!=='ok',how=hurt&&o.hurt.walk==='cant'?'walk':(r.how||'walk');
   const km=o.rehearse?2:Math.max(1,+r.km||5);
@@ -10093,9 +10198,9 @@ function withSay(blocks,ctx){
   return blocks.map((b,i)=>{if(b.say)return b;const nx=blocks[i+1],len=nx?nx.from-b.from:0,d=len?' for '+sayDur(len):'';
     const aim=[b.kmhMin&&`${b.kmhMin} kilometres an hour`,b.cadMin&&!b.jog&&`${b.cadMin} steps a minute`].filter(Boolean).join(', ');
     const prevJog=i>0&&blocks[i-1].jog;
-    const say=b.jog?`Start jogging${d}.`:prevJog?`Walk now. Brisk walking${d}.`:b.kind==='warm'?`Warm up. Easy pace${d}.`:b.kind==='cool'?`Cool down. Easy pace${d}.`
+    const say=b.jog?`Start jogging${d}.`:prevJog?`Walk now. Fast walking${d}.`:b.kind==='warm'?`Warm up. Easy pace${d}.`:b.kind==='cool'?`Cool down. Easy pace${d}.`
       :b.kind==='push'?`Push${d}. Quicker steps${b.strideMin?', longer steps':''}.`:b.kind==='race'?`Race pace${d}.${aim?' '+aim+'.':''}`:b.kind==='easy'?'Easy walk today. No pushing.'
-      :!nx&&b.kind==='steady'?'Plan done. Keep a steady brisk walk.':b.kind==='steady'?`Steady${d}. Catch your breath.`:`Brisk walk${d}.${aim?' Aim for '+aim+'.':''}`;
+      :!nx&&b.kind==='steady'?'Plan done. Keep a steady fast walk.':b.kind==='steady'?`Steady${d}. Catch your breath.`:`Fast walk${d}.${aim?' Aim for '+aim+'.':''}`;
     return{...b,say};});
 }
 /** Which live numbers are at or above their mark: the training block's aims (only the ones it has), or, with no
@@ -10116,7 +10221,7 @@ function trainNow(plan,sec,now){
   const cad=now&&now.cad,scad=now&&now.scad!=null?now.scad:cad,kmh=now&&now.kmh,stride=cad>=40&&kmh>0.5?kmh/3.6*60/cad:null;
   let cue='good',msg='On target';
   if(b.jog){if(into>=12&&!(cad>=135||now&&now.jogging)){cue='jog';msg='Jog now: light, quick steps';}else msg='Jogging: nice and easy';}
-  else if(i>0&&plan.blocks[i-1].jog&&into<40&&(cad>=140||now&&now.jogging)){cue='walk';msg='Walk now: back to brisk walking';}
+  else if(i>0&&plan.blocks[i-1].jog&&into<40&&(cad>=140||now&&now.jogging)){cue='walk';msg='Walk now: back to fast walking';}
   else if(b.cadMax&&cad>b.cadMax+4){cue='easy';msg='Ease off: keep it easy today';}
   else if(into<10)msg=b.kind==='warm'||b.kind==='cool'?'Easy pace':'Settle in';
   else if(b.cadMin&&cad!=null&&scad!=null&&scad<b.cadMin-3&&cad<b.cadMin){cue='faster';msg=`Pick up the pace: ${b.cadMin}+ steps a minute`;}

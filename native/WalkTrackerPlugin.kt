@@ -676,7 +676,7 @@ class WalkService : Service(), LocationListener, SensorEventListener {
             "faster" -> if (b.cadMin > 0) "Pick up the pace. ${b.cadMin.toInt()} steps a minute." else "A bit faster. ${fmt1(b.kmhMin)} kilometres an hour."
             "longer" -> if (b.kmhMin > 0) "Good rhythm. Now longer steps, for ${fmt1(b.kmhMin)} kilometres an hour." else "Longer steps. Push off from your back foot."
             "jog" -> "Jog now. Light, quick steps."
-            "walk" -> "Walk now. Back to brisk walking."
+            "walk" -> "Walk now. Back to fast walking."
             "easy" -> "Ease off. Keep it easy today."
             else -> "" })
     }

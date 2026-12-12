@@ -1,5 +1,26 @@
 {
-  "unreleased": [],
+  "unreleased": [
+    {
+      "icon": "skip_next",
+      "title": "Skipped a meal? Just say so",
+      "sub": "\"Skipped lunch, too busy\" is understood",
+      "text": "Write things like \"skipped lunch, too busy\", \"didn't have dinner, not hungry\" or \"lunch nahi kiya\" in the food box, and the meal is noted as skipped, with your reason: nothing is counted, and the coach knows why. If you write food and a reason together (\"had 2 chapati, left half, felt full\"), the reason is kept with the meal. Ate after all? Long-press it and tap I did eat.",
+      "where": "diet"
+    },
+    {
+      "icon": "touch_app",
+      "title": "Long press for more",
+      "sub": "Move, log again, copy or delete",
+      "text": "Press and hold a meal, walk, sleep, nap, weight or reading, on Home's timeline or in your meals, to see what you can do with it: move a meal to another one, log it again now, copy its words, open it, or delete it.",
+      "where": "home"
+    },
+    {
+      "icon": "translate",
+      "title": "Simpler words",
+      "sub": "Plain English everywhere",
+      "text": "Harder words are gone: walks are \"slow\" and \"fast\" instead of \"stroll\" and \"brisk\", \"steps a minute\" instead of cadence, \"step length\" instead of stride, \"climb\" instead of elevation, and \"the easy week before the race\" instead of taper. The coach and every AI answer now use short, everyday words too."
+    }
+  ],
   "releases": [
     {
       "version": "1.120",
