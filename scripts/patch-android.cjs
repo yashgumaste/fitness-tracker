@@ -193,6 +193,8 @@ ${PLAY?'        registerPlugin(AiServerPlugin.class);\n        registerPlugin(Pl
         try {
             android.webkit.WebSettings ws = getBridge().getWebView().getSettings();
             ws.setSupportZoom(false); ws.setBuiltInZoomControls(false); ws.setDisplayZoomControls(false);
+            // the page's own width is used (app size, Settings → Look & feel); it says width=device-width unless resized
+            ws.setUseWideViewPort(true); ws.setLoadWithOverviewMode(false);
         } catch (Exception e) { }
     }
 }`);

@@ -3,6 +3,28 @@
 <head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content"/>
+<script>
+// The app's size on screen. Android's Display size (and some phones' own setting) decides how wide pages are laid
+// out: on a phone set small the app is laid out ~500 wide and everything looks small, on one set largest ~310 wide
+// and things spill off. Auto shows it as on a typical phone (~412 wide, at most 30% bigger) and fits very narrow
+// screens to 340; a size picked in Settings → Look & feel goes instead. Applied here, before the first paint,
+// from the last size used (lm-uiscale), and again by the app when the setting changes.
+window.__lmUi=(function(){
+  var V0='width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content';
+  function phoneW(){return Math.min(screen.width||0,screen.height||0);}
+  function scaleFor(pref,sw){if(typeof pref==='number'&&pref>0)return pref;if(!sw||sw>=600)return 1;
+    return sw>430?Math.min(1.3,sw/412):sw<340?sw/340:1;}
+  function apply(s){var m=document.querySelector('meta[name=viewport]');if(!m)return 1;
+    var w=Math.round((screen.width||innerWidth)/s);
+    if(Math.abs(s-1)<0.01){m.setAttribute('content',V0);return 1;}
+    m.setAttribute('content','width='+w+', user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content');
+    // a WebView that ignores the page's width (older app versions) keeps the normal size
+    requestAnimationFrame(function(){requestAnimationFrame(function(){
+      if(Math.abs(document.documentElement.clientWidth-w)>3){m.setAttribute('content',V0);window.__lmUiOff=true;}});});
+    return s;}
+  try{var st=parseFloat(localStorage.getItem('lm-uiscale'));apply(st>0?st:scaleFor('auto',phoneW()));}catch(e){}
+  return {scaleFor:scaleFor,apply:apply,phoneW:phoneW};})();
+</script>
 <meta name="theme-color" content="#000000"/>
 <title>Yash Fit</title>
 <!-- Instant dark background — painted before ANY script or style loads -->
@@ -4601,10 +4623,16 @@ Reply with ONLY this JSON:
   function closeSheet(){if(!sheet){setDraft({});setArm(false);return;}vtCur.current={...vtCur.current,sheet:null};
     vtRun('unsheet',()=>{setSheet_(null);setDraft({});setArm(false);});}
   // Android back button: close the open sheet, else go back to Home, else leave the app
-  const backRef=useRef(null);
+  // the app's size on screen (see __lmUi at the top): Auto, or a size picked in Look & feel
+  useEffect(()=>{const U=window.__lmUi;if(!U||!storageReady)return;const s=U.scaleFor(prefs.uiSize??'auto',U.phoneW());
+    U.apply(s);try{localStorage.setItem('lm-uiscale',String(s));}catch(_){} },[prefs.uiSize,storageReady]);
+  const backRef=useRef(null),wnBack=useRef(null);
+  const hereStr=()=>tab==='settings'?(settingsPage?'settings:'+settingsPage:'settings'):tab;
+  const wnBackDue=()=>!!wnBack.current&&!recOpen&&!actPage&&!stepsPage&&!coachPage&&!energyPage&&!setupOpen&&hereStr()===wnBack.current.where;
   backRef.current=()=>{if(bigWater&&bigWater.phase==='pick'){setBigWater(null);return true;}
     if(sheet){closeSheet();return true;}
     if(wnPage){setWnPage(null);return true;}
+    if(wnBackDue()){const pg=wnBack.current.page;wnBack.current=null;setWnPage(pg);window.scrollTo(0,0);return true;}
     if(rec&&rec.confirm){setRec(r=>({...r,confirm:false}));return true;}
     if(recOpen){setRecOpen(false);return true;}
     if(actPage){setActPage(null);return true;}
@@ -4616,7 +4644,7 @@ Reply with ONLY this JSON:
     if(tab!=='home'){setTab('home');setHomeDay(null);return true;}return false;};
   // which screen back leads to, as backRef would go (null: no full-screen change, e.g. a sheet closes)
   const peekKeyRef=useRef(null);
-  peekKeyRef.current=()=>{if((bigWater&&bigWater.phase==='pick')||sheet||wnPage||(rec&&rec.confirm)||setupOpen)return null;
+  peekKeyRef.current=()=>{if((bigWater&&bigWater.phase==='pick')||sheet||wnPage||(rec&&rec.confirm)||setupOpen||wnBackDue())return null;
     const s={tab,settingsPage,dietView,fitView,homeDay,recOpen,actPage,stepsPage,coachPage,energyPage};
     if(recOpen)s.recOpen=false;else if(actPage)s.actPage=null;else if(stepsPage)s.stepsPage=null;else if(coachPage)s.coachPage=null;
     else if(energyPage)s.energyPage=null;else if(tab==='settings'&&settingsPage)s.settingsPage=null;
@@ -5133,9 +5161,12 @@ Reply with ONLY this JSON:
   // the coach's suggestions come in the background and are redone whenever a meal is logged (or a meal time passes). ──
   const [rodBusy,setRodBusy]=useState(false);
   const rodFail=useRef(''),rodGo=useRef(false);const [rodTry,setRodTry]=useState(0);
+  const [rodErr,setRodErr]=useState(null);   // why the last ask failed, shown on the card (it used to fail without a word)
   // the coach's suggestions, kept to the meals still ahead (no second snack once one's logged), in time order
   function rodMeals(list,ahead){
     const ok=new Map(ahead.map(a=>[a.meal,a.at]));
+    // the meal as the AI may write it ("breakfast", "Breakfast (by 9:50)", "evening snack") → our name
+    list=(list||[]).map(x=>{if(!x)return x;const m=MEAL_TYPES.find(t=>new RegExp(t,'i').test(String(x.meal||'')));return m?{...x,meal:m}:x;});
     const byM=x=>{const m=/(\d{1,2})(?::(\d\d))?\s*([AP]M)/i.exec(x.by||'');return m?(+m[1]%12+(/p/i.test(m[3])?12:0))*60+(+m[2]||0):ok.get(x.meal)||0;};
     const seen=new Set();
     return list.filter(x=>x&&ok.has(x.meal)&&!seen.has(x.meal)&&seen.add(x.meal)).sort((a,b)=>byM(a)-byM(b));
@@ -5158,7 +5189,7 @@ Reply with ONLY this JSON:
   const rodCur=prefs.rod&&prefs.rod.date===TODAY?prefs.rod:null;
   async function fetchRod(){
     const n=rodNumbers(),sig=rodSig;if(!n.ahead.length||rodGo.current)return;
-    rodGo.current=true;setRodBusy(true);
+    rodGo.current=true;setRodBusy(true);setRodErr(null);
     try{
       const ents=sortByMealTime(dietGrouped[TODAY]||[]),fmtE=e=>{const x=entryMacros(e);return`${e.mealType} ${fmt12(m2hm((d=>d.getHours()*60+d.getMinutes())(new Date(mealTime(e).ts))))}: ${e.food} (${Math.round(x.cal)} kcal, ${Math.round(x.pro)} g protein)`;};
       const fav=(()=>{const c={};for(let i=1;i<=14;i++)(dietGrouped[calAddDays(TODAY,-i)]||[]).forEach(e=>{const k=String(e.food).toLowerCase().slice(0,40);c[k]=(c[k]||0)+1;});
@@ -5177,9 +5208,11 @@ Reply with ONLY this JSON:
 {"headline":"one short line (max 70 chars) on the rest of the day","meals":[{"meal":"Dinner","by":"8:30 PM","eat":"what and how much (max 90 chars)","kcal":450,"protein":30}],"tip":"one short practical tip (max 80 chars) or null"}`;
       const raw=await callAI(prompt,700,'fast',true);const j=JSON.parse(raw);
       const meals=rodMeals((Array.isArray(j.meals)?j.meals:[]).filter(x=>x&&x.eat),n.ahead).slice(0,4).map(x=>({meal:String(x.meal||'Meal'),by:String(x.by||''),eat:String(x.eat),kcal:Math.round(+x.kcal||0),protein:Math.round(+x.protein||0)}));
-      if(!meals.length)throw new Error('no meals');
+      if(!meals.length)throw new Error('The coach’s answer didn’t fit your meals — tap ↻ to try again');
       setPrefs(p=>({...p,rod:{date:TODAY,sig,at:Date.now(),headline:String(j.headline||'').slice(0,90),meals,tip:j.tip?String(j.tip).slice(0,100):null}}));
-    }catch(e){rodFail.current=sig+'@'+Date.now();}
+    }catch(e){rodFail.current=sig+'@'+Date.now();
+      const off=window.LMNative?.online?!(await window.LMNative.online().catch(()=>true)):false;
+      setRodErr(off?'No internet connection. Check your mobile data or Wi-Fi, then tap ↻.':(e&&e.message?String(e.message).slice(0,160):'Couldn’t reach the coach — tap ↻ to try again'));}
     rodGo.current=false;setRodBusy(false);setRodTry(x=>x+1);   // something logged meanwhile? the effect asks again
   }
   function renderRestOfDay(){
@@ -5208,7 +5241,8 @@ Reply with ONLY this JSON:
         </div>)}
         {show.tip&&<div className="x-sub">💡 {show.tip}</div>}
         <div className="x-sub" style={{fontSize:11.5}}>{fresh?`From the coach · ${fmt12(m2hm((d=>d.getHours()*60+d.getMinutes())(new Date(show.at))))}`:rodBusy?'Updating for what you just logged…':'From before your last log · tap ↻ to update'}</div>
-      </>:<div className="x-sub">{rodBusy?'⏳ Asking the coach what to eat for '+n.ahead.map(a=>a.meal.toLowerCase()).join(' and ')+'…':`Next: ${n.ahead.map(a=>`${a.meal.toLowerCase()} ~${fmt12(m2hm(a.at))}`).join(', ')}. Tap ↻ for the coach’s suggestions.`}</div>}
+      </>:rodErr&&!rodBusy?<div className="x-sub" data-rod-err="" style={{color:'var(--err)'}}>⚠ Couldn’t get the coach’s suggestions: {rodErr}</div>
+      :<div className="x-sub">{rodBusy?'⏳ Asking the coach what to eat for '+n.ahead.map(a=>a.meal.toLowerCase()).join(' and ')+'…':`Next: ${n.ahead.map(a=>`${a.meal.toLowerCase()} ~${fmt12(m2hm(a.at))}`).join(', ')}. Tap ↻ for the coach’s suggestions.`}</div>}
     </div>);
   }
 
@@ -7654,6 +7688,25 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
               <span className="x-sub" style={{display:'block'}}>{prefs.iconAccent?'The home-screen icon matches your accent (the closest of 36 colours). It changes when you leave the app.':'Off: the home-screen icon stays cyan.'} White background when your phone is in light mode, black in dark mode.</span></span>
             <span className={`m3-switch${prefs.iconAccent?' on':''}`}><span className="m3-switch-thumb"/></span>
           </button>
+      {(()=>{const U=window.__lmUi,sw=U?U.phoneW():360,auto=U?U.scaleFor('auto',sw):1,cur=prefs.uiSize??'auto',pc=v=>Math.round(v*100)+'%';
+        return(<>
+          <div className="x-eyebrow" style={{margin:'6px 2px 0'}}>Size</div>
+          <div className="x-card" data-ui-size="" style={{display:'flex',flexDirection:'column',gap:12}}>
+            <div style={{display:'flex',alignItems:'center',gap:14}}>
+              <Shape kind="cookie9" size={46} fill="var(--sky-c)" color="var(--on-sky-c)" font={22}>🔠</Shape>
+              <span style={{flex:1,minWidth:0}}><b style={{display:'block',fontSize:16}}>App size</b>
+                <span className="x-sub" style={{display:'block'}}>{cur==='auto'
+                  ?(auto>1.01?`Auto: ${pc(auto)} on this phone. Its Display size lays apps out small, so Yash Fit is shown as on a typical phone.`
+                    :auto<0.99?`Auto: ${pc(auto)} on this phone, so nothing spills off its narrow screen.`
+                    :'Auto: 100%. It already fits this phone.')
+                  :`${pc(cur)} of the normal size. Auto would be ${pc(auto)} here.`}</span></span>
+            </div>
+            <div style={{display:'grid',gridTemplateColumns:'repeat(3,minmax(0,1fr))',gap:8}}>
+              {['auto',0.9,1,1.1,1.2,1.3].map(v=><button key={v} className={`x-chip${cur===v?' on':''}`} aria-pressed={cur===v}
+                onClick={()=>setPrefs(p=>({...p,uiSize:v}))}>{v==='auto'?'Auto':pc(v)}</button>)}
+            </div>
+            {window.__lmUiOff&&<span className="x-sub" style={{fontSize:12.5}}>This version of the app can’t change its size yet; the next update can.</span>}
+          </div></>);})()}
       {(()=>{const cl={...CLOTH_DEF,...(prefs.cloth||{})},setC=f=>setPrefs(p=>({...p,cloth:{...CLOTH_DEF,...(p.cloth||{}),...f}}));
         const slide=(k,label,min,max,step,show,hint)=><div style={{display:'flex',flexDirection:'column',gap:6}}>
           <div style={{display:'flex',justifyContent:'space-between',alignItems:'baseline'}}><b style={{fontSize:15}}>{label}</b><span className="x-num" style={{fontSize:15}}>{show(cl[k])}</span></div>
@@ -7797,7 +7850,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
     return(
       <div>
         <div className="x-head" style={{alignItems:'center',justifyContent:'flex-start'}}>
-          <button className="x-ibtn" aria-label="Back to settings" onClick={()=>{setSettingsPage(null);window.scrollTo(0,0);}}><Ico d={ICON.left} size={24}/></button>
+          <button className="x-ibtn" aria-label="Back to settings" onClick={()=>{if(wnBackDue()){backRef.current();return;}setSettingsPage(null);window.scrollTo(0,0);}}><Ico d={ICON.left} size={24}/></button>
           <Shape kind="cookie9" size={44} fill={`var(--${pg[4]}-c)`} color={`var(--on-${pg[4]}-c)`} font={20}>{pg[1]}</Shape>
           <h1 style={{fontSize:28}}>{pg[2]}</h1>
         </div>
@@ -9365,8 +9418,13 @@ Only facts you actually found; use null when unsure; never guess times, cutoffs 
     if(here.some(h=>wnPlaces.includes(h)))setWnMark(m=>({...m,seen:[...new Set([...(m.seen||[]),...here])]}));
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[tab,settingsPage,wnPage,wnPlaces.join()]);
-  const goWhere=w=>{setWnPage(null);const [t,pg]=String(w).split(':');
+  // Show me on What's new: Back from where it took you comes back to What's new (until you go somewhere else)
+  const goWhere=w=>{wnBack.current={page:wnPage,where:String(w)};setWnPage(null);const [t,pg]=String(w).split(':');
     if(t==='settings'){setTab('settings');setSettingsPage(pg||null);window.scrollTo(0,0);}else switchTab(t);};
+  // (it waits until you've arrived there: the change of page can take a render or two)
+  useEffect(()=>{const w=wnBack.current;if(!w||wnPage)return;if(hereStr()===w.where)w.arrived=true;else if(w.arrived)wnBack.current=null;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[tab,settingsPage,wnPage]);
   const openWn=(v,fresh,again)=>{setWnPage({v,fresh:!!fresh});window.scrollTo(0,0);
     if(fresh)setWnMark(m=>m&&m.v===v&&!again?m:{v,at:Date.now(),seen:[]});};
   window.__lmWhatsNew=openWn;   // for the tests
@@ -9432,7 +9490,7 @@ Only facts you actually found; use null when unsure; never guess times, cutoffs 
   const raceScreen=!!racePrev||!!(recOpen&&rec&&rec.train&&rec.train.race&&rec.state!=='idle');
   const pillsNow=sheet||setupOpen||wnPage||raceScreen?[]:allPills(pagePills);   // nothing floats over the race screen
   // Predictive back: the app takes the back gesture only while back has somewhere to go (as backRef would)…
-  const canBack=!!((bigWater&&bigWater.phase==='pick')||sheet||wnPage||(rec&&rec.confirm)||recOpen||actPage||stepsPage||coachPage||energyPage
+  const canBack=!!(wnBackDue()||(bigWater&&bigWater.phase==='pick')||sheet||wnPage||(rec&&rec.confirm)||recOpen||actPage||stepsPage||coachPage||energyPage
     ||(setupOpen&&setupStep>0)||(tab==='settings'&&settingsPage)||tab!=='home');
   useEffect(()=>{const B=window.LMNative?.backGesture;if(B&&B.available())B.setEnabled(canBack);},[canBack]);
   const dockSpec=overlayEl?{acts:[{id:'back',icon:ICON.back,label:'Back',act:closeOverlay},...((pageDockSpec&&pageDockSpec.acts)||[]).filter(Boolean)],fab:(pageDockSpec&&pageDockSpec.fab)||null}
@@ -10208,7 +10266,7 @@ const AI_FEATURES={
   ai:[['🍽️','Meal calories & macros from what you type'],['🧠','Ask the coach: day review & tomorrow’s plan'],['🥗','What to eat next'],['📈','Weekly coaching'],
     ['📄','Reading prescriptions & reports'],['🏃','Describing an activity: the right details and calories'],['🔍','Search: asking the AI when the app’s own search finds nothing'],['🩺','Health notes on meals'],['🏁','Finding a race by its name']],
   free:[['👟','Steps counted by your phone, floors, charts & widgets'],['🚶','Walks, hikes & race mode'],['🏋️','Walk training cues & workouts'],['💧','Water, sleep, weight & feelings'],
-    ['🩸','BP, sugar & health conditions'],['🔥','Calories burned, In & out, trends'],['📄','Report for your doctor'],['🏆','Celebrations, reminders & backup']]};
+    ['🩸','BP, sugar & health conditions'],['🔥','Calories burned, In & out, trends'],['📄','Report for your doctor'],['🏆','Celebrations, reminders, backup & app size']]};
 function AiSplit(){
   const col=(title,tone,list)=><div style={{flex:'1 1 150px',minWidth:0,display:'flex',flexDirection:'column',gap:6,padding:'12px 14px',borderRadius:22,background:`var(--${tone}-c)`,color:`var(--on-${tone}-c)`}}>
     <b style={{fontSize:14.5,color:'var(--fg)',display:'flex',alignItems:'center',gap:6,flexWrap:'wrap'}}>{title}{tone==='violet'&&<ProChip label="Pro · free now"/>}</b>

@@ -6,6 +6,27 @@
       "sub": "Type what you ate right on the Food page",
       "text": "Food → Today now starts with a “What did you eat?” box. Type it and tap Save, without picking breakfast, lunch or dinner first. It goes to the meal for the time of day (from when your day started), or to the meal you name (“poha for breakfast”, “nashta”, “raat ka khana”), or to the one you tap below the box, which lights up (tap it again to go back to auto). A line under the box always says where it will go. A meal logged later goes at its usual time; tap the time to change it. The + by each meal still works too.",
       "where": "diet"
+    },
+    {
+      "icon": "arrow_back",
+      "title": "Back to What’s new",
+      "sub": "After Show me, Back returns you",
+      "text": "Show me on a What’s new card takes you to the place it’s about. Back (the arrow, or Android’s back) now brings you straight back to What’s new, so you can read the next change.",
+      "where": "settings:app"
+    },
+    {
+      "icon": "restaurant",
+      "title": "Rest of today, more reliable",
+      "sub": "The coach’s next-meal suggestions load",
+      "text": "The coach’s suggestions in Rest of today sometimes didn’t appear, even after tapping ↻: an answer that named the meals a little differently (“breakfast”, “evening snack”) was thrown away without a word. Those now count, and if suggestions can’t be loaded the card says why (no internet, or what went wrong), so ↻ isn’t a guess.",
+      "where": "diet"
+    },
+    {
+      "icon": "format_size",
+      "title": "Fits your screen",
+      "sub": "The right size on every phone",
+      "text": "On phones whose Display size is set small (or that are small by default), Yash Fit looked tiny, laid out much wider than it was made for. It now notices and shows itself as on a typical phone; on very narrow screens it fits everything in. Settings → Look & feel → App size lets you pick 90% to 130% yourself, or go back to Auto.",
+      "where": "settings:look"
     }
   ],
   "releases": [

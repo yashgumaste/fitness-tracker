@@ -132,6 +132,18 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     if(r.join()!=='Breakfast,Lunch,Snack,Dinner')throw new Error('meals by the day start: '+r);
     await tab(4);await click('.x-item','Reminders');await W(400);await expect('Your day starts around');
     await p.click('[aria-label="Back to settings"]');await W(300);await tab(0);});
+  await step('App size: Auto fits the phone, a picked size changes the page width, Auto again',async()=>{
+    // Auto: a phone laid out ~505 wide (Display size: small) is shown as ~412 wide; a normal one isn't changed; tablets aren't
+    const r=await p.evaluate(()=>[__lmUi.scaleFor('auto',505).toFixed(2),__lmUi.scaleFor('auto',360),__lmUi.scaleFor('auto',300).toFixed(2),__lmUi.scaleFor('auto',800),__lmUi.scaleFor(1.2,360)]);
+    if(r.join()!=='1.23,1,0.88,1,1.2')throw new Error('auto sizes: '+r);
+    const vw=()=>p.evaluate(()=>document.documentElement.clientWidth);const w0=await vw();
+    await tab(4);await click('.x-item','Look & feel');await W(400);await expect('App size');await expect('Auto: 100%');
+    await click('[data-ui-size] .x-chip','120%');await W(600);
+    if(Math.abs(await vw()-w0/1.2)>2)throw new Error('120% should lay the page out '+Math.round(w0/1.2)+' wide, not '+(await vw()));
+    if(await p.evaluate(()=>document.documentElement.scrollWidth>document.documentElement.clientWidth+1))throw new Error('the page spills sideways at 120%');
+    await click('[data-ui-size] .x-chip','Auto');await W(600);
+    if(await vw()!==w0)throw new Error('Auto should go back to the phone’s own width');
+    await p.click('[aria-label="Back to settings"]');await W(300);await tab(0);});
   await step('Home loads',async()=>{await expect('Fuel');await expect('Timeline');});
   await step('Food today',async()=>{await tab(1);await expect('Breakfast');await expect('Water');});
   await step('Floors: typed in, a ring on Home, in calories burned; the report for the doctor',async()=>{
@@ -844,6 +856,9 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     const rm=await p.evaluate(()=>{const F=window.__lmRodMeals,L=[{meal:'Dinner',by:'9:00 PM'},{meal:'Snack',by:'8:00 PM'},{meal:'Breakfast',by:'9:00 AM'},{meal:'Dinner',by:'10 PM'}];
       return[F(L,[{meal:'Dinner',at:1260}]).map(x=>x.meal).join(),F(L,[{meal:'Snack',at:1200},{meal:'Dinner',at:1260}]).map(x=>x.meal).join()];});
     if(rm[0]!=='Dinner'||rm[1]!=='Snack,Dinner')throw new Error('rest-of-day meals: '+rm.join(' | '));
+    // meal names as the AI may write them still count
+    const rm2=await p.evaluate(()=>window.__lmRodMeals([{meal:'breakfast (by 9:50 AM)',by:'9:50 AM'},{meal:'Evening snack',by:'6 PM'}],[{meal:'Breakfast',at:590},{meal:'Snack',at:1080}]).map(x=>x.meal).join());
+    if(rm2!=='Breakfast,Snack')throw new Error('loosely named meals should still count: '+rm2);
     if(!/–[\d,]+ kcal more|kcal over|in range/.test(await p.evaluate(()=>document.querySelector('[data-rod]').innerText)))throw new Error('rest of today should say a range, like the Fuel card');
     const n0=await p.evaluate(()=>window.__rodCalls||0);await p.click('[aria-label="Refresh suggestions"]');await W(1500);
     if(await p.evaluate(()=>window.__rodCalls||0)<=n0)throw new Error('refresh did not ask the coach again');
@@ -1122,6 +1137,9 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     await click('.wn-body .x-btn','Show me');await W(600);
     if(await has('Let me in already'))throw new Error('Show me left the page open');
     await expect('Logging');
+    // Back from where Show me took you comes back to What's new; then Let me in already, and Back goes on as usual
+    await p.click('[aria-label="Back to settings"]');await W(500);await expect('Let me in already');
+    await click('.wn-go','Let me in already');await W(500);await expect('Logging');
     // the place was visited, so its mark is gone; the page again: Let me in already goes back
     await p.click('[aria-label="Back to settings"]');await W(400);
     if(await p.evaluate(()=>!!document.querySelector('[data-new-chip]')))throw new Error('Reminders still marked New after a visit');
