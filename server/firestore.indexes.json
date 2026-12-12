@@ -2,6 +2,8 @@
   "indexes": [],
   "fieldOverrides": [
     { "collectionGroup": "usage", "fieldPath": "expireAt", "ttl": true, "indexes": [] },
-    { "collectionGroup": "phones", "fieldPath": "expireAt", "ttl": true, "indexes": [] }
+    { "collectionGroup": "phones", "fieldPath": "expireAt", "ttl": true, "indexes": [] },
+    { "collectionGroup": "reports", "fieldPath": "expireAt", "ttl": true, "indexes": [] },
+    { "collectionGroup": "reportCount", "fieldPath": "expireAt", "ttl": true, "indexes": [] }
   ]
 }

@@ -3,7 +3,8 @@
 //   checked here.
 // - The Claude key lives in Secret Manager (CLAUDE_KEY); it never reaches the app, GitHub or anyone's phone.
 // - Each phone has a daily allowance, all phones together have a daily ceiling, and the Claude workspace has its own
-//   spend limit. Nothing the person sends is stored here: only counts.
+//   spend limit. Nothing the person sends to the AI is stored here: only counts, and the problem reports from the
+//   app's Report button (no food, health data or keys).
 // - Pro isn't sold yet: everyone is on early access with the full allowance (config/ai freeForAll). The provisions for
 //   Pro are marked "Pro (later)".
 // See server/README.md.

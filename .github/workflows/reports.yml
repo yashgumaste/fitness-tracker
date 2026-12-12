@@ -1,0 +1,35 @@
+name: App reports
+
+# Files the problem reports sent from the app's Report button (kept by the app's AI server in Firestore) as GitHub
+# issues labelled app-report: one per fault, a comment when it comes back. Every two hours, and from the Actions tab.
+# Uses the FIREBASE_DEPLOY_KEY secret to read Firestore; the log says only how many were filed.
+on:
+  schedule:
+    - cron: '23 */2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: app-reports
+  cancel-in-progress: false
+
+jobs:
+  file:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Install the Firebase library
+        run: npm ci --prefix server/functions --omit=dev --no-audit --no-fund
+      - name: File new reports
+        env:
+          FIREBASE_DEPLOY_KEY: ${{ secrets.FIREBASE_DEPLOY_KEY }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ -z "$FIREBASE_DEPLOY_KEY" ]; then echo "No FIREBASE_DEPLOY_KEY secret: nothing to read."; exit 0; fi
+          node scripts/file-reports.cjs

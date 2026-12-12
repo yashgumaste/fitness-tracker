@@ -171,6 +171,7 @@ textarea.x-field{resize:none;line-height:1.45;}
 .x-range::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:10px;height:58px;border-radius:5px;background:#fff;box-shadow:0 0 0 4px #000;}
 .x-range::-moz-range-thumb{width:10px;height:58px;border-radius:5px;background:#fff;border:4px solid #000;}
 .x-snack i{width:8px;height:8px;border-radius:50%;flex:none;}
+.x-snack button{flex:none;border:0;background:color-mix(in srgb,var(--bg) 16%,transparent);color:var(--bg);font:inherit;font-weight:850;padding:7px 12px;border-radius:12px;cursor:pointer;}
 
 /* Home date strip */
 .x-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;padding:0 12px;}
@@ -2965,7 +2966,14 @@ function App(){
     return()=>io.disconnect();
   },[tab,dietView,histLimit,dietEntries.length]);
 
-  function showToast(msg,color='var(--ok)'){setToast({msg,color});setTimeout(()=>setToast(null),3000);}
+  // an error (red) can be sent to the developer from the message itself: Report (see LMNative.report)
+  function showToast(msg,color='var(--ok)',opts){
+    const r=opts&&'report' in opts?opts.report:(/danger|--err\)/.test(color)?{}:null);
+    const t={msg,color,id:Date.now()+Math.random(),report:r?{where:r.where||(typeof hereStr==='function'?hereStr():''),code:r.code||''}:null};
+    setToast(t);setTimeout(()=>setToast(c=>c&&c.id===t.id?null:c),r?7000:3000);}
+  async function sendReport(r){
+    try{const how=await window.LMNative?.report?.(r);if(how==='sent')showToast('Sent to the developer — thank you','var(--ok)',{report:null});}
+    catch(e){showToast((e&&e.message)||'Couldn’t send the report','var(--warn)',{report:null});}}
 
   /* ─── THEME ─── */
   // Theme: 'auto'|'dark'|'light'. Auto follows OS via CSS media query — no JS needed.
@@ -3054,8 +3062,10 @@ function App(){
       if(upd.carbHeavy)showToast('⚠ Carb-heavy meal','var(--warn)');
       else if(upd.proteinScore==='high')showToast(`💪 +${rnd(upd.protein||0)}g protein`,'var(--pro)');
     }catch(err){
-      setDietEntries(p=>p.map(en=>en.id===entry.id?{...en,pending:false,macroErr:true,emoji:en.emoji==='⏳'?'🍽️':en.emoji}:en));
-      showToast(`Couldn’t work out macros for “${entry.food.slice(0,24)}”: tap it to try again`,'var(--danger)');
+      // the reason stays on the meal (its sheet shows it, with Report)
+      const why=String((err&&err.message)||'something went wrong').slice(0,220);
+      setDietEntries(p=>p.map(en=>en.id===entry.id?{...en,pending:false,macroErr:why,emoji:en.emoji==='⏳'?'🍽️':en.emoji}:en));
+      showToast(`Macros for “${entry.food.slice(0,24)}” failed: ${why}`,'var(--danger)',{report:{where:'macros',code:err&&err.code}});
     }
     macroRun.current.delete(entry.id);
     setCalcingEntries(p=>{const x=new Set(p);x.delete(entry.id);return x;});
@@ -3121,7 +3131,7 @@ function App(){
         carbs:Math.round(items.reduce((s,i)=>s+(i.carbs||0),0))||null,
         fat:Math.round(items.reduce((s,i)=>s+(i.fat||0),0))||null}:en));
       showToast('Macros calculated ✓');
-    }catch(err){showToast('⚠ '+err.message.slice(0,50),'var(--danger)');}
+    }catch(err){showToast('⚠ '+String(err.message).slice(0,220),'var(--danger)',{report:{where:'macros',code:err&&err.code}});}
     setCalcingEntries(p=>{const s=new Set(p);s.delete(id);return s;});
   }
 
@@ -4620,6 +4630,9 @@ Reply with ONLY this JSON:
   const defaultMeal=()=>{const d=new Date();return mealAtMin(d.getHours()*60+d.getMinutes(),dayStart(TODAY).min);};
   function openSheet(type,params={},d={}){if(!sheet)sheetBack.current={y:window.scrollY,k:tab+dietView+fitView};setSheet({type,...params});setDraft(d);setArm(false);}
   // the sheet and its contents go together inside the transition, so it never draws once with its contents cleared
+  const sheetUnsaved=()=>!!(sheet&&sheet.type==='food'&&String(draft.text||'').trim());
+  // ✕, a tap outside and back: food that's typed but not saved asks first (the second time, it closes)
+  function tryCloseSheet(){if(sheetUnsaved()&&!draft.leaveAsk){setDraft(p=>({...p,leaveAsk:true}));try{navigator.vibrate&&navigator.vibrate(15);}catch(_){}return;}closeSheet();}
   function closeSheet(){if(!sheet){setDraft({});setArm(false);return;}vtCur.current={...vtCur.current,sheet:null};
     vtRun('unsheet',()=>{setSheet_(null);setDraft({});setArm(false);});}
   // Android back button: close the open sheet, else go back to Home, else leave the app
@@ -4630,7 +4643,7 @@ Reply with ONLY this JSON:
   const hereStr=()=>tab==='settings'?(settingsPage?'settings:'+settingsPage:'settings'):tab;
   const wnBackDue=()=>!!wnBack.current&&!recOpen&&!actPage&&!stepsPage&&!coachPage&&!energyPage&&!setupOpen&&hereStr()===wnBack.current.where;
   backRef.current=()=>{if(bigWater&&bigWater.phase==='pick'){setBigWater(null);return true;}
-    if(sheet){closeSheet();return true;}
+    if(sheet){tryCloseSheet();return true;}
     if(wnPage){setWnPage(null);return true;}
     if(wnBackDue()){const pg=wnBack.current.page;wnBack.current=null;setWnPage(pg);window.scrollTo(0,0);return true;}
     if(rec&&rec.confirm){setRec(r=>({...r,confirm:false}));return true;}
@@ -4651,7 +4664,7 @@ Reply with ONLY this JSON:
     else if(tab!=='home'){s.tab='home';s.homeDay=null;return{key:scrKey(s),top:true};}   // a new tab opens at the top
     else return null;
     return{key:scrKey(s),top:false};};
-  useEffect(()=>{window.__lmBack=()=>backRef.current();window.__lmToast=m=>showToast(m,'var(--fg3)');return()=>{window.__lmBack=null;window.__lmToast=null;};},[]);
+  useEffect(()=>{window.__lmBack=()=>backRef.current();window.__lmToast=(m,c)=>showToast(m,c||'var(--fg3)');return()=>{window.__lmBack=null;window.__lmToast=null;};},[]);
   // Predictive back follows the swipe, as Android's guidelines set out for a full-screen surface: it shrinks to 90%,
   // shifts sideways by at most (width/20 − 8) and up or down with the finger by at most (height/20 − 8), on a
   // decelerating curve (motion shows at the start of the swipe). An open sheet shrinks towards its bottom edge. Let go
@@ -5241,7 +5254,8 @@ Reply with ONLY this JSON:
         </div>)}
         {show.tip&&<div className="x-sub">💡 {show.tip}</div>}
         <div className="x-sub" style={{fontSize:11.5}}>{fresh?`From the coach · ${fmt12(m2hm((d=>d.getHours()*60+d.getMinutes())(new Date(show.at))))}`:rodBusy?'Updating for what you just logged…':'From before your last log · tap ↻ to update'}</div>
-      </>:rodErr&&!rodBusy?<div className="x-sub" data-rod-err="" style={{color:'var(--err)'}}>⚠ Couldn’t get the coach’s suggestions: {rodErr}</div>
+      </>:rodErr&&!rodBusy?<div className="x-sub" data-rod-err="" style={{color:'var(--err)',display:'flex',gap:10,alignItems:'center'}}><span style={{flex:1,minWidth:0}}>⚠ Couldn’t get the coach’s suggestions: {rodErr}</span>
+        <button className="x-chip" style={{flex:'none'}} onClick={()=>sendReport({msg:'Rest of today: '+rodErr,where:'diet'})}>Report</button></div>
       :<div className="x-sub">{rodBusy?'⏳ Asking the coach what to eat for '+n.ahead.map(a=>a.meal.toLowerCase()).join(' and ')+'…':`Next: ${n.ahead.map(a=>`${a.meal.toLowerCase()} ~${fmt12(m2hm(a.at))}`).join(', ')}. Tap ↻ for the coach’s suggestions.`}</div>}
     </div>);
   }
@@ -7956,7 +7970,8 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
   function renderSheetX(){
     const s=sheet,d=draft,close=closeSheet;
     const set=f=>setDraft(p=>({...p,...f}));
-    let title='',sub=null,lead=null,body=null,foot=null,headAct=null;
+    let title='',sub=null,lead=null,body=null,foot=null,headAct=null,onSave=null;
+    // food typed but not saved: closing asks first (testers closed the sheet thinking it had saved); see also back
     // Save sits at the top, next to the title, on every sheet you type in: the keyboard can't cover it there.
     // (mousedown is kept off so a tap while typing saves, instead of only closing the keyboard)
     const topBtn=(label,onClick,disabled)=><button className="x-btn sm sheet-save" data-sheet-save="" disabled={!!disabled} onMouseDown={e=>e.preventDefault()} onClick={onClick}>{label}</button>;
@@ -7990,6 +8005,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
         const at=d.time?Math.min(Date.now(),new Date(target+'T'+d.time+':00').getTime()):null;
         if(isT){const r=await handleDietAdd(d.text,at);if(r===false)return;}else await handleAddToDay(target,d.text.trim(),mealType,at);
         close();};
+      onSave=submit;
       const keep=e=>e.preventDefault(); // tapping a chip must not close the keyboard
       body=<>
         {!s.date&&<div style={{marginBottom:14}}>
@@ -8056,6 +8072,9 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
                 <span style={{display:'flex',width:'100%',gap:8}}><span className="t" style={{flex:1,fontSize:14}}>{p>0&&p===topP?'★ ':''}{r.name}{r.gasRisk?' 💨':''}</span><b className="x-num" style={{fontSize:15,color:'var(--pri)'}}>{rnd(r.calories)}</b></span>
                 <span className="x-chips" style={{gap:4}}><span className="x-tag" style={{background:'var(--violet-c)',color:'var(--on-violet-c)'}}>{rnd(r.protein)} g protein</span><span className="x-tag" style={{background:'var(--amber-c)',color:'var(--on-amber-c)'}}>{rnd(r.carbs)} g carbs</span><span className="x-tag" style={{background:'var(--pink-c)',color:'var(--on-pink-c)'}}>{rnd(r.fat)} g fat</span></span>
               </div>);})}</div></>}
+          {!rows.length&&!m.cal&&typeof e.macroErr==='string'&&!calcingEntries.has(e.id)&&<div data-macro-err="" style={{marginTop:14,padding:'10px 14px',borderRadius:18,background:'var(--err-c)',color:'var(--on-err-c)',fontSize:14,lineHeight:1.45,display:'flex',gap:10,alignItems:'center'}}>
+            <span style={{flex:1,minWidth:0}}>⚠ {e.macroErr}</span>
+            <button className="x-chip" style={{flex:'none',background:'var(--s1)'}} onClick={()=>sendReport({msg:e.macroErr,where:'macros'})}>Report</button></div>}
           {!rows.length&&!m.cal&&<button className="x-btn tonal wide" style={{marginTop:14}} disabled={calcingEntries.has(e.id)} onClick={()=>calcEntry(e.id)}>{calcingEntries.has(e.id)?'Calculating…':'⚡ Calculate macros'}</button>}
           {(e.carbHeavy||e.gasRisk)&&<div className="x-chips" style={{marginTop:12}}>{e.carbHeavy&&<span className="x-chip amber">Carb-heavy</span>}{e.gasRisk&&<span className="x-chip err">💨 May cause gas</span>}</div>}
           {HG.any&&(e.health_note||(HG.flags.sugary&&e.sugary)||(HG.flags.fried&&e.fried)||(HG.flags.salty&&e.salty))&&<div data-health-note="" style={{marginTop:12,padding:'10px 14px',borderRadius:18,background:'var(--s2)',fontSize:14,lineHeight:1.45}}>
@@ -8739,15 +8758,23 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
       headAct=topBtn('Import',()=>importFromPaste(),!importDietText.trim());
     }
     return(
-      <div className="x-sheetpage" onClick={e=>{if(e.target===e.currentTarget)close();}}>
+      <div className="x-sheetpage" onClick={e=>{if(e.target===e.currentTarget)tryCloseSheet();}}>
         <div className="x-sheet" role="dialog" aria-modal="true" aria-label={title}>
           <div className="x-grab"/>
           <div className="x-sheet-head">
             {lead}
             <div style={{flex:1,minWidth:0}}><h2 style={{overflowWrap:'anywhere'}}>{title}</h2>{sub&&<div className="x-sub" style={{marginTop:4}}>{sub}</div>}</div>
             {headAct}
-            <button className="x-ibtn sm" onClick={close} aria-label="Close">✕</button>
+            <button className="x-ibtn sm" onClick={tryCloseSheet} aria-label="Close">✕</button>
           </div>
+          {d.leaveAsk&&onSave&&<div data-leave-ask="" style={{marginBottom:14,padding:'12px 14px',borderRadius:22,background:'var(--amber-c)',color:'var(--on-amber-c)',display:'flex',flexDirection:'column',gap:10}}>
+            <b style={{fontSize:15,lineHeight:1.35}}>💾 Save “{String(d.text||'').trim().slice(0,40)}{String(d.text||'').trim().length>40?'…':''}” before you go?</b>
+            <span style={{fontSize:13.5,lineHeight:1.4}}>It isn’t saved yet: closing now throws it away.</span>
+            <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
+              <button className="x-btn sm" data-leave-save="" onClick={()=>onSave()}>Save it</button>
+              <button className="x-btn ghost sm" data-leave-drop="" style={{color:'inherit'}} onClick={close}>Don’t save</button>
+              <button className="x-btn ghost sm" style={{color:'inherit'}} onClick={()=>set({leaveAsk:false})}>Keep editing</button></div>
+          </div>}
           {body}
           {foot&&<div className="x-sheet-foot">{foot}</div>}
         </div>
@@ -9502,7 +9529,7 @@ Only facts you actually found; use null when unsure; never guess times, cutoffs 
     <div style={{minHeight:'100dvh',background:'var(--bg)',color:'var(--text-primary)',display:'flex',flexDirection:'column',position:'relative'}}>
       {cheerShow&&<Celebrate c={cheerShow} onClose={()=>setCheerShow(null)}/>}
       {net!=='on'&&<div className={`net-bar ${net}`} role="status" data-net={net}>{net==='off'?'No connection':'Back online'}</div>}
-      {toast&&<div className="x-snack" role="status" style={sheet?{top:'calc(12px + env(safe-area-inset-top,0px))',bottom:'auto'}:null}><i style={{background:toast.color}}/>{toast.msg}</div>}
+      {toast&&<div className="x-snack" role="status" style={sheet?{top:'calc(12px + env(safe-area-inset-top,0px))',bottom:'auto'}:null}><i style={{background:toast.color}}/><span style={{minWidth:0}}>{toast.msg}</span>{toast.report&&<button data-report="" onClick={()=>{const t=toast;setToast(null);sendReport({msg:t.msg,...t.report});}}>Report</button>}</div>}
       {setupOpen&&!sheet&&renderSetup()}
       {tourAt!=null&&!setupOpen&&!sheet&&renderTour()}
       {wnPage&&!setupOpen&&!sheet&&renderWhatsNewPage()}

@@ -75,4 +75,16 @@ function planFor(cfg,isPro){
 // The phone's id: a random id the app made when it was installed (nothing about the person)
 const okInstall=id=>typeof id==='string'&&/^[A-Za-z0-9-]{8,64}$/.test(id);
 
-module.exports={MODELS,DEFAULTS,dayIST,nextMidnightIST,cleanAsk,planFor,okInstall,okBlock};
+// A problem report from the app (its Report button): only short plain fields, nothing else kept. Anything in quotes
+// (a food's name) and anything that looks like a key is taken out, as the app does too. sig groups the same fault.
+const REPORT_FIELDS={msg:300,where:60,code:40,ver:16,store:10,ai:12,models:24,android:12,webview:8,screen:16,at:20};
+function cleanReport(input){
+  if(!input||typeof input!=='object')return null;
+  const r={};
+  for(const [k,n] of Object.entries(REPORT_FIELDS)){const v=input[k];if(v==null)continue;
+    r[k]=String(v).replace(/[\u0000-\u001f]/g,' ').replace(/[“"‘][^”"’]*[”"’]/g,'“…”').replace(/sk-ant-[\w-]+/g,'sk-ant-…').replace(/AIza[\w-]+/g,'AIza…').trim().slice(0,n);}
+  if(!r.msg)return null;
+  r.sig=[r.where||'',r.code||'',r.msg.replace(/\d+/g,'#').replace(/\s+/g,' ').slice(0,80)].join('|');
+  return r;
+}
+module.exports={MODELS,DEFAULTS,dayIST,nextMidnightIST,cleanAsk,planFor,okInstall,okBlock,cleanReport};

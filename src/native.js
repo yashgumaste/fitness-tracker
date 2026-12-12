@@ -152,7 +152,7 @@
       if(busy(r.status))throw new Error('Google’s free AI is very busy right now — try again in a few minutes, or switch to Claude in Settings → AI');
       const t=await r.text();let msg=t.slice(0,160);try{msg=JSON.parse(t).error.message;}catch(_){}
       if(r.status===429)throw new Error((gemKeyCache?'Your Gemini key':'The free AI')+' has used up its allowance for now — try again later, or add your own key in Settings → AI');
-      if(r.status===400&&/API key/i.test(msg)||r.status===403)throw new Error('Gemini key not accepted — check Settings → AI');
+      if(r.status===400&&/API key/i.test(msg)||r.status===403)throw new Error(gemKeyCache?(/expired/i.test(msg)?'Your Gemini key has expired':'Google doesn’t accept your Gemini key')+' — make a new one at aistudio.google.com and paste it in Settings → AI':'The free AI isn’t working right now — add your own key in Settings → AI, or try later');
       throw new Error('AI error '+r.status+': '+msg);
     }
     let d=await r.json();
@@ -232,8 +232,11 @@
           throw lmErr(msg,type,{allowance:j.allowance});}
       }
       if(r.status===529||r.status===503)throw new Error('Claude is very busy right now — try again in a few minutes');
-      if(r.status===401)throw new Error('Your Claude key was turned down by Anthropic ('+msg+') — make a new one at platform.claude.com, or use the app’s AI (Settings → AI)');
-      if(r.status===402||/credit balance/i.test(msg))throw new Error('Out of API credits — top up at platform.claude.com');
+      // your own key: what Anthropic said, in plain words, and what to do
+      if(r.status===401)throw lmErr((/expired/i.test(msg)?'Your Claude key has expired':'Anthropic doesn’t accept your Claude key')+' — make a new one at platform.claude.com and paste it in Settings → AI, or switch to the app’s AI there','key_invalid');
+      if(r.status===402||/credit balance/i.test(msg))throw lmErr('Your Claude account is out of credits — top up at platform.claude.com, or switch to the app’s AI in Settings → AI','key_credits');
+      if(r.status===403)throw lmErr('Your Claude key isn’t allowed to do this ('+msg+') — check its workspace at platform.claude.com, or switch to the app’s AI in Settings → AI','key_forbidden');
+      if(r.status===404||r.status===400&&/model/i.test(msg)&&/not.*(found|exist|available)/i.test(msg))throw lmErr(`${M.name} isn’t available with your Claude key — pick another model in Settings → AI`,'key_model');
       if(r.status===429)throw new Error('Too many requests — wait a moment and try again');
       throw new Error('AI error '+r.status+': '+msg);
     }
@@ -376,6 +379,31 @@
     if(Share){try{await Share.share({title:'Yash Fit',text,dialogTitle:'Share Yash Fit'});return 'shared';}catch(e){return /cancel/i.test(String(e&&e.message))?'cancel':'failed';}}
     if(navigator.share){try{await navigator.share({title:'Yash Fit',text});return 'shared';}catch(_){return 'cancel';}}
     try{await navigator.clipboard.writeText(text);return 'copied';}catch(_){return 'failed';}
+  }
+  // Report a problem to the developer (an error's Report button, Settings → About). Only what helps find the fault:
+  // the message (anything in quotes, like a food's name, and anything like a key left out), where it happened, the
+  // version, the build, the AI in use, and the phone's Android and WebView versions. Google Play: one tap, sent to the
+  // app's server (App Check) and filed on GitHub by the "App reports" workflow. GitHub build: opens a GitHub issue
+  // with it filled in.
+  const cleanReport=t=>String(t||'').replace(/[“"‘][^”"’]*[”"’]/g,'“…”').replace(/sk-ant-[\w-]+/g,'sk-ant-…').replace(/AIza[\w-]+/g,'AIza…').slice(0,300);
+  function reportInfo(r){
+    const ua=navigator.userAgent||'',tier=(()=>{try{return JSON.parse(localStorage.getItem('lm-ai-models')||'{}');}catch(_){return {};}})();
+    return {msg:cleanReport(r&&r.msg),where:cleanReport(r&&r.where).slice(0,60),code:String(r&&r.code||'').slice(0,40),
+      ver:'__APP_VERSION__',store:IS_PLAY?'play':'github',ai:provider()||'',models:[tier.fast,tier.smart].filter(Boolean).join('/'),
+      android:(/Android ([\d.]+)/.exec(ua)||[])[1]||'',webview:(/Chrome\/(\d+)/.exec(ua)||[])[1]||'',
+      screen:Math.round(Math.min(screen.width,screen.height))+'/'+(localStorage.getItem('lm-uiscale')||'1'),at:new Date().toISOString().slice(0,16)};
+  }
+  async function report(r){
+    const info=reportInfo(r);
+    if(IS_PLAY&&isNative){
+      try{const x=await appPost({op:'report',report:info});if(x.ok)return 'sent';}catch(_){}
+      throw lmErr('Couldn’t send the report — check the internet and try again','report');
+    }
+    const body=['**What happened**',info.msg,'','**Where**: '+(info.where||'—'),'**Version**: '+info.ver+' ('+info.store+')',
+      '**AI**: '+(info.ai||'default')+(info.models?' · '+info.models:''),'**Phone**: Android '+info.android+' · WebView '+info.webview+' · screen '+info.screen,
+      '','_Add anything else that helps (what you tapped before it)._'].join('\n');
+    openUrl('https://github.com/yashgumaste/fitness-tracker/issues/new?labels=app-report&title='+encodeURIComponent('App report: '+info.msg.slice(0,70))+'&body='+encodeURIComponent(body));
+    return 'opened';
   }
   function openUrl(url){if(Browser)Browser.open({url});else window.open(url,'_blank');}
 
@@ -639,6 +667,6 @@
     appAI:{on:IS_PLAY,status:appStatus,allowance},
     setGeminiKey:async k=>{gemKeyCache=k||null;await kv.set('gemini_key',k||null);},hasGeminiKey:async()=>!!(await kv.get('gemini_key')),
 isNative,kv,ask:askChecked,online,usage,MODELS,setKey:async k=>{keyCache=k||null;await kv.set('anthropic_key',k||null);},hasKey:async()=>!!(await apiKey()),
-    walk,drive,planLogs,testLog,clearLog,planWater,reminderExtras,testNotification,takeLoggedWater,planMove,testMove,shareBackup,openUrl,bars,setIcon,iconFor,logo:LOGO,checkUpdate,openStore,downloadUpdate,updateStatus,installUpdate,installSource,rawBase:RAW,version:'__APP_VERSION__',
+    report,reportInfo,walk,drive,planLogs,testLog,clearLog,planWater,reminderExtras,testNotification,takeLoggedWater,planMove,testMove,shareBackup,openUrl,bars,setIcon,iconFor,logo:LOGO,checkUpdate,openStore,downloadUpdate,updateStatus,installUpdate,installSource,rawBase:RAW,version:'__APP_VERSION__',
     tick,cheer,shareApp,eraseAll,appLink:APP_LINK,store:'__STORE__',releasesUrl:'https://github.com/'+REPO+'/releases/latest'};
 })();

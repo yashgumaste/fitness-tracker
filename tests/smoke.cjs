@@ -1197,6 +1197,37 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     const bf=await p.evaluate(()=>[...document.querySelectorAll('.x-meal')].find(s=>/Breakfast/.test(s.innerText)).innerText);
     if(!/idli/i.test(bf))throw new Error('the meal should be under Breakfast: '+bf.slice(0,200));
     await tab(0);});
+  await step('Closing a food sheet with food typed but not saved asks first: keep editing, save it, or don’t save',async()=>{
+    await tab(1);await p.evaluate(()=>window.__lmLogOpen&&window.__lmLogOpen('Lunch'));await W(500);
+    if(!(await p.$('.x-sheet textarea')))throw new Error('the food sheet should be open');
+    await p.fill('.x-sheet textarea','1 bowl poha');await p.click('.x-sheet [aria-label="Close"]');await W(300);
+    if(!(await p.$('[data-leave-ask]')))throw new Error('closing with food typed should ask first');
+    await click('[data-leave-ask] button','Keep editing');await W(200);
+    if(await p.$('[data-leave-ask]')||!(await p.$('.x-sheet textarea')))throw new Error('Keep editing should leave the sheet open');
+    await p.click('.x-sheet [aria-label="Close"]');await W(300);await p.click('[data-leave-save]');await W(900);
+    if(await p.$('.x-sheet textarea'))throw new Error('Save it should save and close');
+    await tab(1);await expect('1 bowl poha');
+    // Don't save: closes, nothing added
+    await p.evaluate(()=>window.__lmLogOpen&&window.__lmLogOpen('Lunch'));await W(500);await p.fill('.x-sheet textarea','2 vada pav');
+    await p.click('.x-sheet [aria-label="Close"]');await W(300);await p.click('[data-leave-drop]');await W(500);
+    if(await p.$('.x-sheet'))throw new Error('Don’t save should close the sheet');
+    await tab(1);if(await has('2 vada pav'))throw new Error('Don’t save shouldn’t add the meal');
+    // an empty sheet closes straight away
+    await p.evaluate(()=>window.__lmLogOpen&&window.__lmLogOpen('Lunch'));await W(500);await p.click('.x-sheet [aria-label="Close"]');await W(500);
+    if(await p.$('.x-sheet'))throw new Error('an empty food sheet should just close');
+    await tab(0);});
+  await step('Report a problem: an error has Report, which sends only the message (no food, no key), where, version and phone',async()=>{
+    const info=await p.evaluate(()=>window.LMNative.reportInfo({msg:'Macros for “paneer sandwich” failed: key sk-ant-api03-secret1 refused',where:'macros'}));
+    if(/paneer|secret1/.test(info.msg)||!/“…”/.test(info.msg)||info.where!=='macros'||!info.ver||info.store!=='github')throw new Error('report: '+JSON.stringify(info));
+    // the GitHub build opens a GitHub issue with it filled in
+    await p.evaluate(()=>{window.__opened=[];window.open=u=>{window.__opened.push(u);return null;};});
+    await p.evaluate(()=>window.__lmToast&&window.__lmToast('Test: something failed','var(--danger)'));await W(300);
+    if(!(await p.$('.x-snack [data-report]')))throw new Error('a red message should have Report');
+    await p.click('.x-snack [data-report]');await W(300);
+    const u=await p.evaluate(()=>window.__opened[0]||'');
+    if(!/github\.com\/yashgumaste\/fitness-tracker\/issues\/new\?labels=app-report/.test(u)||!/Test%3A%20something%20failed/.test(u))throw new Error('Report should open a GitHub issue: '+u.slice(0,160));
+    await p.evaluate(()=>window.__lmToast&&window.__lmToast('Saved','var(--ok)'));await W(200);
+    if(await p.$('.x-snack [data-report]'))throw new Error('a green message shouldn’t have Report');});
   await step('Saved to storage',async()=>{await W(1200);const ok=await p.evaluate(()=>Object.keys(localStorage).some(k=>k.startsWith('fs:')));if(!ok)throw new Error('nothing was saved');});
 
   await b.close();

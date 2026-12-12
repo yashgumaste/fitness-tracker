@@ -27,7 +27,9 @@ function memStore(over={}){
       phones[day+id]={n:p.n+1,min:minute,m:m+1};days[day]=g+1;return{ok:true,used:p.n+1};
     },
     async giveBack(id,day){phones[day+id].n--;days[day]--;},
-    isPro:async()=>false};
+    isPro:async()=>false,
+    reports:[],async addReport(id,day,r,now,o={}){const mine=this.reports.filter(x=>x.id===id&&x.day===day);
+      if(o.hourly?mine.length:mine.length>=10)return false;this.reports.push({id,day,...r});return true;}};
 }
 const ok=(over={})=>({ok:true,status:200,text:async()=>JSON.stringify({content:[{type:'text',text:'OK'}],usage:{input_tokens:5,output_tokens:1},...over})});
 const quiet={info(){},warn(){},error(){}};
@@ -127,4 +129,26 @@ test('the browser check before a request (CORS) and the IST day',async()=>{
   assert.equal(L.dayIST(Date.UTC(2026,11,6,18,29)),'2026-12-06');
   assert.equal(L.dayIST(Date.UTC(2026,11,6,18,31)),'2026-12-07');
   assert.equal(new Date(L.nextMidnightIST(Date.UTC(2026,11,6,6))).toISOString(),'2026-12-06T18:30:00.000Z');
+});
+
+test('a report is kept, cleaned (quotes and keys taken out), and limited to 10 a phone a day',async()=>{
+  const {handler,store}=setup();
+  const r=await call(handler,{headers:H,body:{op:'report',report:{msg:'Macros for “paneer sandwich” failed: bad key sk-ant-api03-abcdef',where:'macros',ver:'1.121',junk:'x'.repeat(999)}}});
+  assert.equal(r.statusCode,200);assert.equal(store.reports.length,1);
+  const k=store.reports[0];assert.match(k.msg,/“…”/);assert.doesNotMatch(k.msg,/paneer|abcdef/);assert.equal(k.junk,undefined);assert.ok(k.sig.startsWith('macros|'));
+  for(let i=0;i<9;i++)await call(handler,{headers:H,body:{op:'report',report:{msg:'again '+i}}});
+  const over=await call(handler,{headers:H,body:{op:'report',report:{msg:'one too many'}}});
+  assert.equal(over.statusCode,429);assert.equal(store.reports.length,10);
+  const empty=await call(handler,{headers:H,body:{op:'report',report:{}}});assert.equal(empty.statusCode,400);
+});
+test('a report needs the genuine app too',async()=>{
+  const {handler,store}=setup();
+  const r=await call(handler,{headers:{...H,'x-firebase-appcheck':'bad'},body:{op:'report',report:{msg:'hi'}}});
+  assert.equal(r.statusCode,401);assert.equal(store.reports.length,0);
+});
+test('the server reports its own Claude key failing (the phone sees the plain message)',async()=>{
+  const {handler,store}=setup({},async()=>({ok:false,status:401,text:async()=>JSON.stringify({type:'error',error:{type:'authentication_error',message:'invalid x-api-key'}})}));
+  const r=await call(handler,{headers:H,body:ask()});
+  assert.equal(r.statusCode,503);assert.equal(r.body.error.type,'setup');
+  assert.equal(store.reports.length,1);assert.equal(store.reports[0].where,'server');assert.match(store.reports[0].msg,/401/);
 });

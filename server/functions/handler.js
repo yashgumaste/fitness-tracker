@@ -47,6 +47,12 @@ function makeHandler({verify,store,callClaude,now=()=>Date.now(),log=logger}){
     const plan=L.planFor(cfg,cfg.freeForAll?false:await store.isPro(req.get('x-pro-token')||''));
     const allowance=used=>({plan:plan.plan,used,limit:plan.perDay,resetsAt});
     if(body.op==='status')return send(200,{enabled:cfg.enabled!==false,allowance:allowance(await store.used(id,day))});
+    // a problem report (the app's Report button): kept for the "App reports" workflow, which files it on GitHub
+    if(body.op==='report'){
+      const r=L.cleanReport(body.report);if(!r)return send(400,err('invalid_request_error','Nothing to report'));
+      const n=await store.addReport(id,day,r,t0);
+      return n===false?send(429,err('slow_down','That’s a lot of reports today — thank you, the developer has them.')):send(200,{ok:true});
+    }
     if(body.op!=='ask')return send(400,err('invalid_request_error','Unknown op'));
     if(cfg.enabled===false)return send(503,err('paused',MSG.paused));
     const c=L.cleanAsk(body,cfg);
@@ -68,7 +74,11 @@ function makeHandler({verify,store,callClaude,now=()=>Date.now(),log=logger}){
       await store.giveBack(id,day);
       log.warn('claude error',{status:r.status,tier:c.tier,body:text.slice(0,300)});
       // the server's own key or credit: not something the person can fix, so not Claude's wording
-      if(r.status===401||r.status===403||/credit balance/i.test(text))return send(503,err('setup',MSG.setup));
+      if(r.status===401||r.status===403||/credit balance/i.test(text)){
+        // nobody can fix this from a phone: the server reports it itself (once an hour), so the developer hears of it
+        try{await store.addReport('server',day,{msg:`The app's AI server: Claude answered ${r.status}: ${text.slice(0,200)}`,where:'server',code:'server_key',
+          store:'play',sig:'server|server_key|'+r.status},t0,{hourly:true});}catch(_){}
+        return send(503,err('setup',MSG.setup));}
       if(r.status===429)return send(503,err('overloaded_error','Claude is very busy right now — try again in a few minutes'));
       res.status(r.status).type('application/json').send(text);return;   // the app handles the rest (retries)
     }
@@ -112,7 +122,19 @@ function firestoreStore(db=getFirestore()){
     // Pro (later): check the Google Play purchase token with the Play Developer API
     // (purchases.subscriptionsv2.get), keep the answer in pro/{sha256(token)} until it expires, and listen to Play's
     // real-time notifications (Pub/Sub) for renewals and cancellations. Until then nobody is Pro: everyone is early access.
-    async isPro(token){return false;}
+    async isPro(token){return false;},
+    // reports/{auto}: one per report (at most 10 a phone a day; the server's own, one an hour), deleted 30 days on;
+    // the "App reports" workflow files the new ones (filed: false) on GitHub and marks them filed
+    async addReport(id,day,r,now,{hourly}={}){
+      const expireAt=new Date(now+30*864e5),hour=Math.floor(now/36e5);
+      const lim=db.collection('reportCount').doc(day+'-'+String(id).slice(0,64));
+      const ok=await db.runTransaction(async tx=>{const s=await tx.get(lim),d=s.exists?s.data():{};
+        if(hourly?d.hour===hour:(d.n||0)>=10)return false;
+        tx.set(lim,{n:(d.n||0)+1,hour,expireAt},{merge:true});return true;});
+      if(!ok)return false;
+      await db.collection('reports').add({...r,phone:require('crypto').createHash('sha256').update(String(id)).digest('hex').slice(0,10),day,at:now,filed:false,expireAt});
+      return true;
+    }
   };
 }
 

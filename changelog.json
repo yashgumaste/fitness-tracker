@@ -29,10 +29,24 @@
       "where": "settings:look"
     },
     {
-      "icon": "key",
-      "title": "Clearer key errors",
-      "sub": "Why Anthropic turned your key down",
-      "text": "When you use your own Claude key and Anthropic doesn't accept it (deleted, turned off, or a typo), the message now gives Anthropic's own reason and what to do: make a new key at platform.claude.com, or switch to the app's AI in Settings → AI.",
+      "icon": "flag",
+      "title": "Report a problem",
+      "sub": "One tap sends it to the developer",
+      "text": "When something goes wrong, the message now has a Report button (on errors, a meal whose macros failed, and Rest of today). One tap sends the developer what went wrong, where, the app version and your phone's Android version: never your food, health data or keys. On the GitHub version it opens a GitHub issue to send.",
+      "where": "diet"
+    },
+    {
+      "icon": "save",
+      "title": "Don't lose a meal",
+      "sub": "Closing asks if it isn't saved",
+      "text": "Typed a meal and closed the sheet without saving? It now asks first: Save it, Don't save, or Keep editing. Back and tapping outside ask too.",
+      "where": "diet"
+    },
+    {
+      "icon": "error",
+      "title": "Clearer AI errors",
+      "sub": "What went wrong and what to do",
+      "text": "AI errors now say exactly what's wrong and how to fix it: your Claude key has expired or isn't accepted, it's out of credits, the model isn't available with your key, or Google's free AI is busy. A meal whose macros failed keeps the reason in its sheet, and Rest of today says why it couldn't load.",
       "where": "settings:ai"
     }
   ],

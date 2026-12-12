@@ -1,6 +1,6 @@
 # Yash Fit: privacy policy
 
-_Last updated: 11 December 2026_
+_Last updated: 12 December 2026_
 
 Yash Fit is a food, walking, workout, sleep, water and health tracker for Android, made by Yash Gumaste in India. This policy explains what the app keeps, where it goes, and how you remove it.
 
@@ -44,6 +44,9 @@ Everything is sent over encrypted connections.
 - The AI service uses what's sent to answer you. On **Google's free Gemini tier**, Google may use what's sent to improve its products; with a paid Gemini key, or with Claude (your key or the app's), it isn't used that way (see Google's and Anthropic's own policies).
 - AI answers can be wrong. They aren't medical advice.
 
+## Reporting a problem (optional)
+When something goes wrong, the message has a **Report** button. Only if you tap it, the app sends: the error message (with anything in quotes, like a food's name, and anything like a key taken out), where in the app it happened, the app version, which AI you use, and your phone's Android and WebView versions and screen size. Nothing you logged, no health data and no name. In the Google Play version it goes to the app's server, is kept for 30 days, and is filed as a public issue on the app's GitHub page so the problem can be fixed; in the GitHub version, Report opens a GitHub issue that you can read and send yourself.
+
 ## Google Drive backup (optional)
 If you turn on **Back up to Google Drive**, the app saves a backup file of your data in the hidden app data folder of **your own** Google Drive (`drive.appdata` access). The app can only see the backup files it created there, not any other file in your Drive. You can delete the backups in Google Drive (Storage → Backups) or turn the backup off in the app.
 
@@ -63,7 +66,7 @@ Yash Fit has no accounts. Your data stays on your phone until you delete it. To 
 3. Data the app sent to **Health Connect** is deleted in Health Connect (Health Connect → App permissions → Yash Fit → Delete app data). Your **Google Drive backup** is deleted in Google Drive (on the web: Settings → Manage apps → Yash Fit → Options → Delete hidden app data).
 
 What's kept elsewhere, and for how long:
-- The app's server keeps only the random ID and its daily request counts, and deletes them by itself after 30 days.
+- The app's server keeps only the random ID and its daily request counts, and any problem reports you sent, and deletes them by itself after 30 days.
 - What was sent to the AI is kept by that service under its own policy (Anthropic, or Google with your own Gemini key). Yash Fit keeps no copy of it.
 
 To ask for anything to be deleted sooner, write to the developer at the email on Yash Fit's Google Play page.

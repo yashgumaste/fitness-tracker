@@ -247,6 +247,9 @@ the 14 days); the script takes another track name if that should change.
     is never sent).
   - Collected, for **app functionality and fraud prevention/security**: **Device or other IDs** (the random install
     ID for the daily allowance, and the Play Integrity check).
+  - Collected, optional (only when the person taps **Report** on an error), for **analytics** (fixing the app):
+    **App info and performance → Diagnostics** (the error message without any food or key, where it happened, the app
+    version, Android and WebView versions, screen size). Kept 30 days on the server; filed as a GitHub issue.
   - Not collected: name, email, location (routes stay on the phone), contacts, financial info.
   - Encrypted in transit: Yes. Users can delete their data: Yes (Delete all my data; uninstalling; the server's counts
     are deleted after 30 days).
