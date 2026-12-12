@@ -442,6 +442,8 @@
       return WT.start({kind:kind||'walk'});
     },
     pause:()=>WT.pause(),resume:()=>WT.resume(),
+    // walks on your watch (Settings → Reminders): on/off, kept by the walk recorder
+    watch:on=>WT&&WT.watch?WT.watch({on:!!on}).catch(()=>null):Promise.resolve(null),
     allowSteps:()=>WT?WT.allowSteps().catch(()=>({granted:false})):Promise.resolve({granted:false}),
     // walk training: the plan of blocks (null to stop), and a test buzz
     train:plan=>WT?WT.train({plan:plan||null}):Promise.resolve(),

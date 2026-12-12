@@ -38,6 +38,7 @@ import android.speech.tts.UtteranceProgressListener
 import android.os.Vibrator
 import android.os.VibratorManager
 import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.getcapacitor.JSArray
@@ -106,6 +107,11 @@ class WalkTrackerPlugin : Plugin() {
         val p = call.getObject("plan"); WalkState.setTrain(if (p == null || p.length() == 0) null else p)
         call.resolve()
     }
+    /** Walks on your watch, on or off (Settings → Reminders); see WatchNote. */
+    @PluginMethod fun watch(call: PluginCall) {
+        call.getBoolean("on")?.let { WatchNote.set(context, it) }
+        call.resolve(JSObject().put("on", WatchNote.on(context)))
+    }
     /** One of the training buzzes, to feel what it means. */
     @PluginMethod fun buzz(call: PluginCall) { Cues.buzz(context, call.getString("kind", "block") ?: "block"); call.resolve() }
 
@@ -164,6 +170,7 @@ class WalkTrackerPlugin : Plugin() {
     @PluginMethod
     fun stop(call: PluginCall) {
         val r = WalkState.status(0, true); r.put("end", System.currentTimeMillis())
+        WatchNote.end(context)
         WalkState.state = "idle"
         MoveCheck.prefs(context).edit().putLong("movedAt", System.currentTimeMillis()).apply()   // just walked: no "you've been sitting" nudge
         context.stopService(Intent(context, WalkService::class.java))
@@ -173,6 +180,7 @@ class WalkTrackerPlugin : Plugin() {
     @PluginMethod
     fun discard(call: PluginCall) {
         WalkState.state = "idle"; WalkState.points.clear()
+        WatchNote.cancel(context)
         context.stopService(Intent(context, WalkService::class.java))
         call.resolve()
     }
@@ -652,7 +660,7 @@ class WalkService : Service(), LocationListener, SensorEventListener {
             if (back || (onTicks >= 60 && now - maxOf(lastGood, lastCue, blockAt) >= 240_000)) {
                 lastGood = now; onTicks = 0; if (WalkState.trainVib) Cues.buzz(this, "good")
                 val n = Math.round(sspm).toInt()
-                say(if (back) "That's it. Good pace${if (b.cadMin > 0) ", $n steps a minute" else ""}. Keep it there."
+                sayWatch(if (back) "That's it. Good pace${if (b.cadMin > 0) ", $n steps a minute" else ""}. Keep it there."
                     else "Good pace${if (b.cadMin > 0) ", $n steps a minute" else ""}. Keep it up.")
             }
         } else if (c != null) onTicks = 0
@@ -663,7 +671,7 @@ class WalkService : Service(), LocationListener, SensorEventListener {
         lastCue = SystemClock.elapsedRealtime(); lastKind = kind; if (WalkState.trainVib) Cues.buzz(this, kind)
         if (WalkState.race) WalkState.logCue(kind, "")
         if (b == null) return
-        say(when (kind) {
+        sayWatch(when (kind) {
             "tired" -> "You're slowing. Walk a minute, then run easy."
             "faster" -> if (b.cadMin > 0) "Pick up the pace. ${b.cadMin.toInt()} steps a minute." else "A bit faster. ${fmt1(b.kmhMin)} kilometres an hour."
             "longer" -> if (b.kmhMin > 0) "Good rhythm. Now longer steps, for ${fmt1(b.kmhMin)} kilometres an hour." else "Longer steps. Push off from your back foot."
@@ -705,6 +713,8 @@ class WalkService : Service(), LocationListener, SensorEventListener {
         if (tts?.isSpeaking == true) return
         if (Build.VERSION.SDK_INT >= 26) focus?.let { am.abandonAudioFocusRequest(it) } else am.abandonAudioFocus(null)
     }
+    /** A coaching cue: spoken, and shown on the watch with a buzz. */
+    private fun sayWatch(text: String) { say(text); try { WatchNote.cue(this, text) } catch (e: Exception) { } }
     private fun say(text: String) {
         if (text.isBlank() || !WalkState.trainVoice) return
         ensureTts(); val t = tts ?: return
@@ -757,7 +767,10 @@ class WalkService : Service(), LocationListener, SensorEventListener {
         try { kmWatch() } catch (e: Exception) { }
         try { finishWatch() } catch (e: Exception) { }
         try { (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).notify(NOTE_ID, note()) } catch (e: Exception) { }
+        try { WatchNote.tick(this, watchTitle()) } catch (e: Exception) { }
     }
+    private fun watchTitle(): String { val w = if (WalkState.kind == "hike") "Hike" else "Walk"
+        return if (WalkState.state == "paused") "$w paused" else (trainTitle() ?: w) }
 
     override fun onLocationChanged(l: Location) { WalkState.onLocation(l) }
     @Deprecated("Deprecated in Java") override fun onStatusChanged(p: String?, s: Int, e: android.os.Bundle?) {}
@@ -775,6 +788,7 @@ class WalkService : Service(), LocationListener, SensorEventListener {
     override fun onAccuracyChanged(s: Sensor?, a: Int) {}
 
     override fun onDestroy() {
+        try { WatchNote.leftOver(this) } catch (e: Exception) { }
         try { wake?.release(); wake = null } catch (e: Exception) { }
         handler.removeCallbacks(tick)
         try { tts?.stop(); tts?.shutdown(); tts = null; unduck() } catch (e: Exception) { }
@@ -813,4 +827,58 @@ object Cues {
             else if (Build.VERSION.SDK_INT >= 26) v.vibrate(VibrationEffect.createWaveform(p, -1), aa) else v.vibrate(p, -1, aa)
         } catch (e: Exception) { }
     }
+}
+
+/** Walks on your watch (Settings → Reminders → Walks on your watch). The walk's own notification is pinned and silent,
+ *  and watches don't show those, so while a walk records this posts an ordinary one that they do: Wear OS watches, and
+ *  bands through their phone apps (Noise, boAt, Fire-Boltt, Amazfit, Mi Band…) when Yash Fit's notifications are
+ *  allowed there. One buzz at the start, then updated quietly about once a minute (distance, time, steps, steps a
+ *  minute); a buzz at each kilometre and with each coaching cue ("Pick up the pace…"). When the walk is saved it says
+ *  so and goes away by itself after 15 minutes. The phone shows it too (no sound; it vibrates with the watch). */
+object WatchNote {
+    const val CHANNEL = "walk_watch"; const val ID = 7401
+    private var lastPost = 0L; private var lastKm = 0
+    private fun prefs(c: Context) = c.getSharedPreferences("lm_watch", Context.MODE_PRIVATE)
+    fun on(c: Context) = prefs(c).getBoolean("walk", false)
+    fun set(c: Context, v: Boolean) { prefs(c).edit().putBoolean("walk", v).apply(); if (!v) cancel(c) }
+    private fun pace(): String { val s = WalkState.steadySpm() ?: return ""; return if (s >= 40) " · ${Math.round(s)} steps/min" else "" }
+    private fun text() = WalkState.line() + pace()
+    private fun post(c: Context, title: String, text: String, alert: Boolean, endsIn: Long = 0L) {
+        val nm = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(CHANNEL) == null)
+            nm.createNotificationChannel(NotificationChannel(CHANNEL, "Walks on your watch", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = "While a walk records: distance, time and pace for your watch, with a buzz each kilometre and with each cue"
+                setSound(null, null); enableVibration(true) })
+        val open = c.packageManager.getLaunchIntentForPackage(c.packageName)?.apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP; putExtra(WalkState.EXTRA_OPEN, true) }
+        val pi = if (open != null) PendingIntent.getActivity(c, ID, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE) else null
+        val b = NotificationCompat.Builder(c, CHANNEL)
+            .setSmallIcon(Water.smallIcon(c)).setColor(0xFF5CF2A6.toInt())
+            .setContentTitle(title).setContentText(text).setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setCategory(NotificationCompat.CATEGORY_WORKOUT).setVisibility(NotificationCompat.VISIBILITY_PUBLIC).setShowWhen(false)
+            .setOnlyAlertOnce(!alert).setSilent(!alert).setContentIntent(pi)
+            .extend(NotificationCompat.WearableExtender().setHintContentIntentLaunchesActivity(true))
+        if (endsIn > 0) b.setTimeoutAfter(endsIn)
+        try { NotificationManagerCompat.from(c).notify(ID, b.build()) } catch (e: SecurityException) { }
+        lastPost = SystemClock.elapsedRealtime()
+    }
+    /** Each second while a walk records (the walk's own notification is updated then too). */
+    fun tick(c: Context, title: String) {
+        if (!on(c) || WalkState.state == "idle") return
+        val k = (WalkState.confirmedM() / 1000).toInt(); val now = SystemClock.elapsedRealtime()
+        when {
+            lastPost == 0L -> { lastKm = k; post(c, title, text(), true) }
+            k > lastKm && WalkState.state == "recording" -> { lastKm = k; post(c, "Kilometre $k", text(), true) }
+            now - lastPost >= 60_000 -> post(c, title, text(), false)
+        }
+    }
+    fun cue(c: Context, words: String) { if (on(c) && words.isNotBlank() && WalkState.state != "idle") post(c, words, text(), true) }
+    /** The walk is saved: a last word on the watch, gone after 15 minutes. */
+    fun end(c: Context) {
+        if (on(c) && lastPost != 0L) post(c, (if (WalkState.kind == "hike") "Hike" else "Walk") + " saved", WalkState.line(), false, 15 * 60_000L)
+        lastPost = 0L; lastKm = 0
+    }
+    fun cancel(c: Context) { try { NotificationManagerCompat.from(c).cancel(ID) } catch (e: Exception) { }; lastPost = 0L; lastKm = 0 }
+    /** The walk's service stopped without a stop or discard (the app was closed): take it off the watch. */
+    fun leftOver(c: Context) { if (lastPost != 0L) cancel(c) }
 }

@@ -48,6 +48,13 @@
       "sub": "What went wrong and what to do",
       "text": "AI errors now say exactly what's wrong and how to fix it: your Claude key has expired or isn't accepted, it's out of credits, the model isn't available with your key, or Google's free AI is busy. A meal whose macros failed keeps the reason in its sheet, and Rest of today says why it couldn't load.",
       "where": "settings:ai"
+    },
+    {
+      "icon": "watch",
+      "title": "Walks on your watch",
+      "sub": "Distance, time and pace on your wrist",
+      "text": "Turn on Settings → Reminders → Walks on your watch, and while a walk records your watch or band shows the distance, time and steps a minute, updated every minute. It buzzes at each kilometre and with each coaching cue, like \"Pick up the pace\", and says when the walk is saved. Reminders already show on a watch: Wear OS does it by itself, and on a band turn on Yash Fit in its app's notification list.",
+      "where": "settings:reminders"
     }
   ],
   "releases": [

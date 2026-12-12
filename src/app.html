@@ -4639,6 +4639,8 @@ Reply with ONLY this JSON:
   // the app's size on screen (see __lmUi at the top): Auto, or a size picked in Look & feel
   useEffect(()=>{const U=window.__lmUi;if(!U||!storageReady)return;const s=U.scaleFor(prefs.uiSize??'auto',U.phoneW());
     U.apply(s);try{localStorage.setItem('lm-uiscale',String(s));}catch(_){} },[prefs.uiSize,storageReady]);
+  // walks on your watch (Settings → Reminders): the walk recorder posts a notification watches show
+  useEffect(()=>{if(storageReady)window.LMNative?.walk?.watch?.(!!prefs.watchWalk);},[prefs.watchWalk,storageReady]);
   const backRef=useRef(null),wnBack=useRef(null);
   const hereStr=()=>tab==='settings'?(settingsPage?'settings:'+settingsPage:'settings'):tab;
   const wnBackDue=()=>!!wnBack.current&&!recOpen&&!actPage&&!stepsPage&&!coachPage&&!energyPage&&!setupOpen&&hereStr()===wnBack.current.where;
@@ -7674,6 +7676,13 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
           <div className="x-sub" style={{fontSize:12.5}}>The cheer plays at notification volume, so it stays quiet when your phone is on silent or vibrate.</div>
           <button className="x-btn tonal" onClick={()=>{window.__lmCheer('both');window.LMNative?.cheer?.(cheerCfg.sound);}}>🎉 Try it</button></>}
       </div>
+      {remHead('⌚','On your watch','Reminders and walks on a watch or band')}
+      <div className="x-card" data-watch-settings="" style={{display:'flex',flexDirection:'column',gap:12}}>
+        <div className="x-sub" style={{lineHeight:1.5}}>Every reminder above shows on a watch that gets your phone’s notifications. Wear OS watches do that by themselves; on a band (Noise, boAt, Fire-Boltt, Amazfit, Mi Band…) turn on <b>Yash Fit</b> in its app’s list of notifications.</div>
+        <div className="x-eyebrow">Walks on your watch</div>
+        <Seg items={[['on','On'],['off','Off']]} value={prefs.watchWalk?'on':'off'} onChange={v=>setPrefs(p=>({...p,watchWalk:v==='on'}))}/>
+        <div className="x-sub" style={{fontSize:12.5,lineHeight:1.5}}>While a walk records, your watch shows the distance, time and steps a minute, updated every minute, with a buzz at each kilometre and with each coaching cue (“Pick up the pace…”). It’s a second notification on your phone too, so leave it off if you don’t wear a watch.</div>
+      </div>
     </div>;
     if(settingsPage==='health')content=renderHealthSettings();
     if(settingsPage==='look')content=<div className="x-wrap" style={{paddingTop:0}}>
@@ -10303,7 +10312,7 @@ const PRIVACY_URL='https://github.com/yashgumaste/fitness-tracker/blob/main/PRIV
 const AI_FEATURES={
   ai:[['🍽️','Meal calories & macros from what you type'],['🧠','Ask the coach: day review & tomorrow’s plan'],['🥗','What to eat next'],['📈','Weekly coaching'],
     ['📄','Reading prescriptions & reports'],['🏃','Describing an activity: the right details and calories'],['🔍','Search: asking the AI when the app’s own search finds nothing'],['🩺','Health notes on meals'],['🏁','Finding a race by its name']],
-  free:[['👟','Steps counted by your phone, floors, charts & widgets'],['🚶','Walks, hikes & race mode'],['🏋️','Walk training cues & workouts'],['💧','Water, sleep, weight & feelings'],
+  free:[['👟','Steps counted by your phone, floors, charts & widgets'],['🚶','Walks, hikes & race mode, on your watch too'],['🏋️','Walk training cues & workouts'],['💧','Water, sleep, weight & feelings'],
     ['🩸','BP, sugar & health conditions'],['🔥','Calories burned, In & out, trends'],['📄','Report for your doctor'],['🏆','Celebrations, reminders, backup & app size']]};
 function AiSplit(){
   const col=(title,tone,list)=><div style={{flex:'1 1 150px',minWidth:0,display:'flex',flexDirection:'column',gap:6,padding:'12px 14px',borderRadius:22,background:`var(--${tone}-c)`,color:`var(--on-${tone}-c)`}}>

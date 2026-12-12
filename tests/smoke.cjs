@@ -1228,6 +1228,14 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     if(!/github\.com\/yashgumaste\/fitness-tracker\/issues\/new\?labels=app-report/.test(u)||!/Test%3A%20something%20failed/.test(u))throw new Error('Report should open a GitHub issue: '+u.slice(0,160));
     await p.evaluate(()=>window.__lmToast&&window.__lmToast('Saved','var(--ok)'));await W(200);
     if(await p.$('.x-snack [data-report]'))throw new Error('a green message shouldn’t have Report');});
+  await step('Settings → Reminders → On your watch: walks on your watch, off until turned on, kept',async()=>{
+    await tab(4);await click('.x-item','Reminders');await W(400);
+    await p.evaluate(()=>document.querySelector('[data-watch-settings]').scrollIntoView({block:'center'}));await W(200);
+    await expect('Walks on your watch');
+    if(await p.evaluate(()=>JSON.parse(localStorage.getItem('lm-prefs-v1')||'{}').watchWalk))throw new Error('walks on the watch should start off');
+    await click('[data-watch-settings] .x-seg button','On');await W(1800);
+    if(!(await p.evaluate(()=>JSON.parse(localStorage.getItem('lm-prefs-v1')||'{}').watchWalk)))throw new Error('On should be kept');
+    await p.click('[aria-label="Back to settings"]');await W(300);await tab(0);});
   await step('Saved to storage',async()=>{await W(1200);const ok=await p.evaluate(()=>Object.keys(localStorage).some(k=>k.startsWith('fs:')));if(!ok)throw new Error('nothing was saved');});
 
   await b.close();
