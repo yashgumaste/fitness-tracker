@@ -5,15 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content"/>
 <script>
 // The app's size on screen. Android's Display size (and some phones' own setting) decides how wide pages are laid
-// out: on a phone set small the app is laid out ~500 wide and everything looks small, on one set largest ~310 wide
-// and things spill off. Auto shows it as on a typical phone (~412 wide, at most 30% bigger) and fits very narrow
-// screens to 340; a size picked in Settings → Look & feel goes instead. Applied here, before the first paint,
+// out: on a phone set small the app is laid out ~500 wide and everything looks small; on a small phone, or one set
+// large, ~320 wide and the text wraps and things spill off. Auto shows it as on a typical phone (~412 wide, at most
+// 30% bigger) and lays narrow screens out 360 wide (at least 85%); a size picked in Settings → Look & feel goes instead. Applied here, before the first paint,
 // from the last size used (lm-uiscale), and again by the app when the setting changes.
 window.__lmUi=(function(){
   var V0='width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content';
   function phoneW(){return Math.min(screen.width||0,screen.height||0);}
   function scaleFor(pref,sw){if(typeof pref==='number'&&pref>0)return pref;if(!sw||sw>=600)return 1;
-    return sw>430?Math.min(1.3,sw/412):sw<340?sw/340:1;}
+    return sw>430?Math.min(1.3,sw/412):sw<360?Math.max(0.85,sw/360):1;}
   function apply(s){var m=document.querySelector('meta[name=viewport]');if(!m)return 1;
     var w=Math.round((screen.width||innerWidth)/s);
     if(Math.abs(s-1)<0.01){m.setAttribute('content',V0);return 1;}
@@ -7697,7 +7697,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
               <span style={{flex:1,minWidth:0}}><b style={{display:'block',fontSize:16}}>App size</b>
                 <span className="x-sub" style={{display:'block'}}>{cur==='auto'
                   ?(auto>1.01?`Auto: ${pc(auto)} on this phone. Its Display size lays apps out small, so Yash Fit is shown as on a typical phone.`
-                    :auto<0.99?`Auto: ${pc(auto)} on this phone, so nothing spills off its narrow screen.`
+                    :auto<0.99?`Auto: ${pc(auto)} on this phone. Its screen is narrow, so Yash Fit is shown as on a typical phone and nothing spills off.`
                     :'Auto: 100%. It already fits this phone.')
                   :`${pc(cur)} of the normal size. Auto would be ${pc(auto)} here.`}</span></span>
             </div>
@@ -9838,7 +9838,7 @@ function Shape({kind='cookie9',size=44,fill='var(--s3)',color,children,style,fon
   // an icon on a tonal container (var(--pink-c)…) takes its "on" colour (var(--on-pink-c)), in light and dark mode
   if(!color){const m=/^var\(--([a-z]+)-c\)$/.exec(fill||'');if(m)color=`var(--on-${m[1]}-c)`;}
   return(
-    <span style={{position:'relative',width:size,height:size,display:'inline-grid',placeItems:'center',flex:'none',color,fontSize:font||size*0.46,...style}}>
+    <span style={{position:'relative',width:size,height:size,display:'inline-grid',placeItems:'center',flex:'none',color,fontSize:(font||size*0.46)/textZoom(),...style}}>
       <svg viewBox="0 0 100 100" width={size} height={size} style={{position:'absolute',inset:0}} aria-hidden="true"><path d={shapePath(kind)} style={{fill}}/></svg>
       <span style={{position:'relative',lineHeight:1,display:'inline-grid',placeItems:'center'}}>{children}</span>
     </span>);
@@ -10223,10 +10223,21 @@ function RouteThumb({pts}){
 // Material Symbols icons by name (scripts/icons.py → icons.woff2, window.LM_ICONS); an unknown name shows a sparkle.
 // fill: the filled style, for selected things (it animates). The font draws icons 1.2x its size; opsz follows the real size.
 // The glyph comes from CSS (::before), so an icon adds no text: icon buttons keep empty text, like drawn icons.
+// Android's font size (up to +15%, the WebView's text zoom) enlarges every glyph, the icons too, since they're a
+// font: an icon in a fixed circle or the dock then crowds its edges. Measured once (a letter as laid out against the
+// same letter drawn on a canvas, which the zoom doesn't touch) and taken off icons in fixed places (Sym, Shape).
+function textZoom(){
+  if(window.__lmTZ)return window.__lmTZ;let z=1;
+  try{const s=document.createElement('span');s.textContent='MMMM';s.style.cssText='position:fixed;left:-900px;top:0;font:100px/1 sans-serif;white-space:nowrap;pointer-events:none';
+    document.body.appendChild(s);const w=s.getBoundingClientRect().width;s.remove();
+    const c=document.createElement('canvas').getContext('2d');c.font='100px sans-serif';const mw=c.measureText('MMMM').width;
+    if(mw>0&&w>0)z=w/mw;if(!(z>1.02&&z<1.6))z=1;}catch(_){z=1;}
+  return window.__lmTZ=Math.round(z*100)/100;
+}
 function Sym({n,size=24,style,className,fill}){
   const I=window.LM_ICONS||{},cp=I[n]||I.wand_stars;if(!cp)return null;
   return <span className={'sym'+(fill?' fill':'')+(className?' '+className:'')} aria-hidden="true"
-    data-i={String.fromCodePoint(cp)} style={{fontSize:size/1.2,width:size,height:size,'--sym-opsz':Math.max(20,Math.min(48,size)),...style}}/>;
+    data-i={String.fromCodePoint(cp)} style={{fontSize:size/1.2/textZoom(),width:size,height:size,'--sym-opsz':Math.max(20,Math.min(48,size)),...style}}/>;
 }
 // What's new, like Essentials: each change is a card with an icon tile, a title and a short line; tap it for the
 // whole story (and its picture). Older items without a title show their text as is.

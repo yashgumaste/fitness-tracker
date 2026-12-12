@@ -25,8 +25,15 @@
       "icon": "format_size",
       "title": "Fits your screen",
       "sub": "The right size on every phone",
-      "text": "On phones whose Display size is set small (or that are small by default), Yash Fit looked tiny, laid out much wider than it was made for. It now notices and shows itself as on a typical phone; on very narrow screens it fits everything in. Settings → Look & feel → App size lets you pick 90% to 130% yourself, or go back to Auto.",
+      "text": "Yash Fit now fits the phone it's on. On small phones (or with Display size set large) the text wrapped, the bottom bar covered cards and things ran off the edge; it's now shown as on a typical phone, and Android's bigger font size adds a little less there. On phones set small, where it looked tiny, it's shown bigger. With Android's font size turned up, icons no longer grow too big for their circles and the bottom bar. Settings → Look & feel → App size lets you pick 90% to 130% yourself, or go back to Auto.",
       "where": "settings:look"
+    },
+    {
+      "icon": "key",
+      "title": "Clearer key errors",
+      "sub": "Why Anthropic turned your key down",
+      "text": "When you use your own Claude key and Anthropic doesn't accept it (deleted, turned off, or a typo), the message now gives Anthropic's own reason and what to do: make a new key at platform.claude.com, or switch to the app's AI in Settings → AI.",
+      "where": "settings:ai"
     }
   ],
   "releases": [

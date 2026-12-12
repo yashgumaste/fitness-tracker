@@ -232,7 +232,7 @@
           throw lmErr(msg,type,{allowance:j.allowance});}
       }
       if(r.status===529||r.status===503)throw new Error('Claude is very busy right now — try again in a few minutes');
-      if(r.status===401)throw new Error('API key not accepted — check it in Settings → AI');
+      if(r.status===401)throw new Error('Your Claude key was turned down by Anthropic ('+msg+') — make a new one at platform.claude.com, or use the app’s AI (Settings → AI)');
       if(r.status===402||/credit balance/i.test(msg))throw new Error('Out of API credits — top up at platform.claude.com');
       if(r.status===429)throw new Error('Too many requests — wait a moment and try again');
       throw new Error('AI error '+r.status+': '+msg);

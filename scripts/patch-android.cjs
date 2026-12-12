@@ -186,8 +186,11 @@ ${PLAY?'        registerPlugin(AiServerPlugin.class);\n        registerPlugin(Pl
         // Android's font size setting enlarges the app's text too. Up to 15% bigger is kept; more than that
         // pushed cards and the dock past the edge of the screen, so the page slid sideways.
         try {
-            float scale = getResources().getConfiguration().fontScale;
-            getBridge().getWebView().getSettings().setTextZoom(Math.round(Math.min(Math.max(scale, 1f), 1.15f) * 100));
+            // On a narrow screen (a small phone, or Display size set large) only 5%: the app is already shown
+            // smaller there to fit (app size, see app.html), and bigger text wrapped and spilled off.
+            android.content.res.Configuration cfg = getResources().getConfiguration();
+            float scale = cfg.fontScale, most = cfg.screenWidthDp > 0 && cfg.screenWidthDp < 360 ? 1.05f : 1.15f;
+            getBridge().getWebView().getSettings().setTextZoom(Math.round(Math.min(Math.max(scale, 1f), most) * 100));
         } catch (Exception e) { }
         // no pinch or double-tap zoom: the page is laid out for the phone's screen (see the viewport in app.html)
         try {

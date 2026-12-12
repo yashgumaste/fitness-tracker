@@ -133,9 +133,9 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     await tab(4);await click('.x-item','Reminders');await W(400);await expect('Your day starts around');
     await p.click('[aria-label="Back to settings"]');await W(300);await tab(0);});
   await step('App size: Auto fits the phone, a picked size changes the page width, Auto again',async()=>{
-    // Auto: a phone laid out ~505 wide (Display size: small) is shown as ~412 wide; a normal one isn't changed; tablets aren't
-    const r=await p.evaluate(()=>[__lmUi.scaleFor('auto',505).toFixed(2),__lmUi.scaleFor('auto',360),__lmUi.scaleFor('auto',300).toFixed(2),__lmUi.scaleFor('auto',800),__lmUi.scaleFor(1.2,360)]);
-    if(r.join()!=='1.23,1,0.88,1,1.2')throw new Error('auto sizes: '+r);
+    // Auto: a phone laid out ~505 wide (Display size: small) is shown as ~412 wide, a ~320 one as 360 (at least 85%); a normal one isn't changed; tablets aren't
+    const r=await p.evaluate(()=>[__lmUi.scaleFor('auto',505).toFixed(2),__lmUi.scaleFor('auto',360),__lmUi.scaleFor('auto',300).toFixed(2),__lmUi.scaleFor('auto',320).toFixed(2),__lmUi.scaleFor('auto',800),__lmUi.scaleFor(1.2,360)]);
+    if(r.join()!=='1.23,1,0.85,0.89,1,1.2')throw new Error('auto sizes: '+r);
     const vw=()=>p.evaluate(()=>document.documentElement.clientWidth);const w0=await vw();
     await tab(4);await click('.x-item','Look & feel');await W(400);await expect('App size');await expect('Auto: 100%');
     await click('[data-ui-size] .x-chip','120%');await W(600);
