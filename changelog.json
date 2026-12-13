@@ -1,14 +1,19 @@
 {
-  "unreleased": [
-    {
-      "icon": "map",
-      "title": "Saved walks open on the map",
-      "sub": "Not halfway down the page",
-      "text": "After you finish and save a walk or hike, its page now opens at the top, on the map. If Home was scrolled down when you started, it used to open partway down the page, past the map.",
-      "where": "fitness"
-    }
-  ],
+  "unreleased": [],
   "releases": [
+    {
+      "version": "1.125",
+      "date": "2026-12-13",
+      "items": [
+        {
+          "icon": "map",
+          "title": "Saved walks open on the map",
+          "sub": "Not halfway down the page",
+          "text": "After you finish and save a walk or hike, its page now opens at the top, on the map. If Home was scrolled down when you started, it used to open partway down the page, past the map.",
+          "where": "fitness"
+        }
+      ]
+    },
     {
       "version": "1.124",
       "date": "2026-12-13",
