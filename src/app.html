@@ -4216,6 +4216,9 @@ Reply ONLY with valid JSON (no markdown):
       const entry={date:localDate(new Date(start)),slot:pl.slot,mode:pl.mode,min:Math.round((st.movingMs||0)/60000),reps:jb.length,jogSec:jb.length?Math.round(plannedJog/jb.length):0,
         jogDone:Math.round(js),done:pl.mode==='jog'&&!pl.ateSwap&&reached===jb.length&&js>=plannedJog*0.8,...(pl.ateSwap?{ateSwap:true}:{})};
       setPrefs(p=>({...p,train:{...trainCfg,...(p.train||{}),log:[...((p.train&&p.train.log)||[]),entry].slice(-60)}}));}
+    // the screens closing here would put back where Home was scrolled, under the new walk's page: it opens at the
+    // top, on its map (a long Home used to open it scrolled down, past the map)
+    vtBack.current.forEach(b=>{b.y=0;});
     setRec(null);setRecOpen(false);setStepsPage(null);openAct(localDate(new Date(start)),'gps-'+id);
     showToast(what+' saved 🎉','var(--ok)');
   }
