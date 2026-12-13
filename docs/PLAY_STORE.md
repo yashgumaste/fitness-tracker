@@ -23,6 +23,16 @@ The app side is done; what's left is in Play Console. Answers to paste are below
   Pro), a banner on Home and in Settings, Pro chips on the AI features, today's allowance, and a sheet when it's used
   up. Nothing is sold yet: no Play Billing, no prices. The server already has the hooks for Pro (`freeForAll`,
   `isPro`, `x-pro-token`) for when it's paid.
+- **Decided (13 Dec 2026): Pro becomes paid after the Play release** (with the release or some days after), and
+  **everyone who joined before that keeps Pro free forever** ("we owe them that much"). When the paywall is built:
+  - Pick the cut-off date when switching `freeForAll` off; every phone already using the app by then is a *founder*.
+  - On the phone: the app knows its first use (the oldest logged day / `setupDone`), so the paywall version marks
+    itself founder (`prefs.founder`, with the date) when that's before the cut-off. Prefs are in the Google Drive
+    backup, so a new phone or a reinstall restored from backup stays founder.
+  - On the server: keep a permanent `founders` list of install IDs seen before the cut-off (the daily `phones` counts
+    expire after 30 days, so copy them before switching), and let `isPro` say yes for those, and for a phone that
+    says it's founder and was seen before the cut-off.
+  - Say so in the app (Settings → Pro: "Pro is yours for good: thank you for testing early") and in What's new.
 - **Health data and the AI: asks first.** The coach, meal suggestions and prescription reading send health data
   (including steps from Health Connect) to the AI only after the person taps *Allow* (setup, or the first time).
   Switch in Settings → AI. Meal reading (just the typed text) works either way. Health Connect's policy forbids
