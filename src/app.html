@@ -1200,6 +1200,10 @@ const hm2m=t=>{const [h,m]=String(t||'0:0').split(':').map(Number);return (h||0)
 // eaten, said in plain words (English, Hindi, Marathi), with nothing else in it → {meal|null, why}; anything more (food
 // in it too) is left to the AI, which also returns what was skipped and why.
 const MEAL_WORD={breakfast:'Breakfast',nashta:'Breakfast',naashta:'Breakfast',lunch:'Lunch',snack:'Snack',snacks:'Snack',dinner:'Dinner'};
+// the meals named in someone's words (English, Hindi, Marathi)
+function mealsNamed(text){const t=String(text||'').toLowerCase(),o=[];
+  if(/\b(breakfast|nashta|naashta|nasta)\b/.test(t))o.push('Breakfast');if(/\b(lunch|dupar|dopahar)\b/.test(t))o.push('Lunch');
+  if(/\b(snacks?|chai\s*time|evening\s+tea)\b/.test(t))o.push('Snack');if(/\b(dinner|supper|raat\s+ka\s+khana|ratri)\b/.test(t))o.push('Dinner');return o;}
 // a meal as the coach reads it: what was eaten, or that it was skipped, with what they said about why
 const foodWords=e=>e.skip?`SKIPPED (not eaten)${e.context?': '+e.context:''}`:`${e.food}${e.context?` (they said: ${e.context})`:''}`;
 function skipRead(text){
@@ -2348,7 +2352,7 @@ Does this meal contain ANY of these SPECIFIC foods in a real serving (not a trac
 → rajma (kidney beans) · chickpeas/chana/chole · cabbage · cauliflower · broccoli · sabudana · 2 or more bowls of dal/lentils in this one meal · carbonated/fizzy drinks · more than 300ml of milk or cream
 If the meal contains ONLY items NOT on this list (e.g. roti, chapati, phulka, rice, paneer, eggs, chicken, fish, dahi, chaas, regular sabji, one bowl of dal, regular onion/garlic in cooking) — gasRisk MUST be false. Chaas/buttermilk is NEVER a gas risk. A single roti or chapati meal is NEVER a gas risk.
 
-NOT ONLY FOOD: people also write why they ate or didn't ("didn't have lunch, too busy", "skipped dinner, not hungry", "ate late because of a meeting", "left half, felt full"). Put that in "context": their reason or situation in plain words, max 14 words, "" if none. List each meal they say they did NOT eat in "skipped" (Breakfast, Lunch, Snack or Dinner). If they ate nothing, "items" is [] — never invent food.
+NOT ONLY FOOD: people also write why they ate or didn't ("didn't have lunch, too busy", "skipped dinner, not hungry", "ate late because of a meeting", "left half, felt full"). Put that in "context": their reason or situation in plain words, max 14 words, "" if none. In "skipped" list ONLY a meal they name and clearly say they skipped or won't eat ("skipped lunch", "no dinner tonight"); a meal they don't mention is NOT skipped — they may simply not have eaten it yet. Usually "skipped" is []. If they ate nothing, "items" is [] — never invent food.
 
 Meal: ${mealType}: "${food}"
 
@@ -2679,6 +2683,13 @@ function App(){
   const [storageReady,setStorageReady]=useState(false);
   // Dec 2026: the scrolling effect is now off by default, and switched off once for everyone who had it (they can turn it
   // back on in Settings → Look & feel)
+  // 1.12x marked meals not mentioned as skipped ("2 bananas" → lunch, snack and dinner skipped): those markers (made
+  // by the AI, so no reason and no source) go, once
+  useEffect(()=>{if(!storageReady||prefs.skipFix1)return;
+    // (made by the AI seconds after another meal of that day was logged; one typed yourself stays)
+    setDietEntries(p=>p.filter(e=>!(e.skip&&!e.context&&!e.from&&/^Skipped (breakfast|lunch|snack|dinner)$/.test(e.food||'')&&(e.day||'')>='2026-12-12'
+      &&p.some(o=>!o.skip&&o.day===e.day&&o.mealType!==e.mealType&&e.id-o.id>0&&e.id-o.id<120000))));
+    setPrefs(p=>({...p,skipFix1:true}));},[storageReady]);
   useEffect(()=>{if(storageReady&&!prefs.clothOffOnce)setPrefs(p=>({...p,clothOffOnce:true,cloth:{...CLOTH_DEF,...(p.cloth||{}),on:false}}));},[storageReady]);
   // the coach's plan for a day: made when the day before was reviewed
   // each reminder's own timing (Settings → Logging reminders, under each switch), in minutes
@@ -3088,7 +3099,9 @@ function App(){
       const raw=await callAI(buildMacroPrompt(entry.mealType,entry.food),700,'fast',true);
       const parsed=JSON.parse(raw);const items=parsed.items||[];
       const context=String(parsed.context||'').trim().slice(0,140);
-      const skipped=[...new Set((Array.isArray(parsed.skipped)?parsed.skipped:[]).map(x=>MEAL_TYPES.find(t=>new RegExp(t,'i').test(String(x)))).filter(Boolean))];
+      // only meals they named: a meal not mentioned isn't skipped, it may just be later ("2 bananas" at 9 AM isn't "skipped lunch")
+      const named=mealsNamed(entry.food);
+      const skipped=[...new Set((Array.isArray(parsed.skipped)?parsed.skipped:[]).map(x=>MEAL_TYPES.find(t=>new RegExp(t,'i').test(String(x)))).filter(Boolean))].filter(t=>named.includes(t));
       // nothing eaten, only why ("skipped lunch, too busy"): the meal is kept as skipped, with the reason
       if(!items.length&&(skipped.length||context)){
         const mt=skipped.includes(entry.mealType)||!skipped.length?entry.mealType:skipped[0];
@@ -3117,7 +3130,7 @@ function App(){
     setCalcingEntries(p=>{const x=new Set(p);x.delete(entry.id);return x;});
   }
   function skipEntry(from,meal,context,i=0){
-    return {id:Date.now()+1+i,food:`Skipped ${meal.toLowerCase()}`,mealType:meal,day:from.day||getDayKey(from.timestamp),
+    return {id:Date.now()+1+i,from:from.id,food:`Skipped ${meal.toLowerCase()}`,mealType:meal,day:from.day||getDayKey(from.timestamp),
       timestamp:pastMealTs(from.day||getDayKey(from.timestamp),meal),approxTime:true,skip:true,context,items:[],emoji:'⏭',calories:0,protein:0,carbs:0,fat:0};
   }
   function logFood(draft){

@@ -13,6 +13,13 @@
       "sub": "One-time Google Drive backup",
       "text": "After a few days of use, Home offers a one-time setup of Google Drive backup: pick your Google account, and your logs back up every day by themselves to a hidden folder of your own Drive. On a new phone or after reinstalling, the first screen of the setup now has \"Restore from Google Drive\" to bring everything back.",
       "where": "settings:data"
+    },
+    {
+      "icon": "restaurant",
+      "title": "Meals ahead aren't skipped",
+      "sub": "Fixed: lunch and dinner marked skipped",
+      "text": "Logging breakfast could mark lunch, snack and dinner as skipped, as if you'd said so, and then Rest of today had almost nothing to suggest. Now a meal is only noted as skipped when you name it (\"skipped lunch\"), and the wrongly skipped meals from the last update are taken off by themselves.",
+      "where": "diet"
     }
   ],
   "releases": [

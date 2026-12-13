@@ -1268,6 +1268,9 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     const r=await p.evaluate(()=>[skipRead('Skipped lunch, too busy'),skipRead("didn't have dinner because I wasn't hungry"),skipRead('lunch nahi kiya'),
       skipRead('skipped lunch, had 2 biscuits'),skipRead('2 chapati and dal'),skipRead('no breakfast today')].map(x=>x?x.meal+'|'+x.why:'-').join(' / '));
     if(r!=="Lunch|Too busy / Dinner|I wasn't hungry / Lunch| / - / - / Breakfast|")throw new Error('skips read as: '+r);
+    // a meal not named isn't skipped ("2 bananas" in the morning isn't "skipped lunch")
+    const nm=await p.evaluate(()=>[mealsNamed('2 bananas'),mealsNamed('had poha, skipped lunch'),mealsNamed('no dinner tonight, raat ka khana nahi')].map(x=>x.join('+')).join(' / '));
+    if(nm!==' / Lunch / Dinner')throw new Error('meals named: '+nm);
     await tab(1);await p.fill('[data-eat-text]','Skipped lunch, too busy');await p.click('[data-eat-save]');await W(2000);
     const sk=await p.evaluate(()=>[...document.querySelectorAll('[data-skip]')].map(e=>e.textContent).join());
     if(!/Skipped · Too busy/.test(sk))throw new Error('the skipped lunch should show with its reason: '+sk);
