@@ -72,16 +72,20 @@ jobs:
           if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
             echo "::error::Add the KEYSTORE_BASE64 and KEYSTORE_PASSWORD secrets (Settings → Secrets and variables → Actions)"; exit 1; fi
 
-      # Build numbers continue from the old private repo (last release there was 1.6),
-      # so new versions always install over old ones.
-      - name: Version number
-        run: |
-          echo "BUILD=$((GITHUB_RUN_NUMBER + 10))" >> $GITHUB_ENV
-          echo "APP_VERSION=1.$((GITHUB_RUN_NUMBER + 10))" >> $GITHUB_ENV
-
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
+
+      # Build numbers continue from the old private repo (last release there was 1.6), so new versions always install
+      # over old ones: the run number + 10, or one above the highest version already out (GitHub v… or Google Play
+      # play-v… tags) if that's higher, so a number Google Play already has is never used again for another build
+      - name: Version number
+        run: |
+          N=$((GITHUB_RUN_NUMBER + 10))
+          for t in $(git tag -l 'v1.*' 'play-v1.*'); do M=${t##*v1.}; case "$M" in ''|*[!0-9]*) continue;; esac; [ $((M + 1)) -gt $N ] && N=$((M + 1)); done
+          echo "Version 1.$N (run number $GITHUB_RUN_NUMBER)"
+          echo "BUILD=$N" >> $GITHUB_ENV
+          echo "APP_VERSION=1.$N" >> $GITHUB_ENV
 
       - uses: actions/setup-node@v5
         with:
