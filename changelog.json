@@ -1,14 +1,19 @@
 {
-  "unreleased": [
-    {
-      "icon": "gastroenterology",
-      "title": "Tummy in the tour",
-      "sub": "The quick tour points it out",
-      "text": "The quick tour's Food page now mentions Tummy: how full you are and when to eat next. Replay the tour from Settings → About.",
-      "where": "diet"
-    }
-  ],
+  "unreleased": [],
   "releases": [
+    {
+      "version": "1.127",
+      "date": "2026-12-14",
+      "items": [
+        {
+          "icon": "gastroenterology",
+          "title": "Tummy in the tour",
+          "sub": "The quick tour points it out",
+          "text": "The quick tour's Food page now mentions Tummy: how full you are and when to eat next. Replay the tour from Settings → About.",
+          "where": "diet"
+        }
+      ]
+    },
     {
       "version": "1.125",
       "date": "2026-12-13",
