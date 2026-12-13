@@ -4506,7 +4506,7 @@ Reply with ONLY this JSON:
       out.push({id:'steprec-'+TODAY,tone:'amber',icon:'🏅',text:recName(cheerDay.rec),tap:()=>setCheerShow({steps:todaySteps,goal:WALK_GOAL.day,goalNew:false,rec:r||[cheerDay.rec,0],at:Date.now()})});}
     if(tab==='home'&&!stepsPage&&!actPage&&!energyPage&&!coachPage&&update&&!updSkipped)out.push({id:'upd',tone:'pri',icon:'🎁',text:update.play?`Update ${update.latest} on Google Play`:`Version ${update.latest} is out`,
       tap:()=>update.play?window.LMNative.openStore():goSettings('app'),
-      close:()=>{try{localStorage.setItem('lm-update-skip',update.latest);}catch(_){}setUpdate({...update});}});
+      close:()=>{try{localStorage.setItem('lm-update-skip',JSON.stringify({v:update.latest,at:Date.now()}));}catch(_){}setUpdate({...update});}});
     pagePills.forEach(p=>out.push({...p,close:p.close||(()=>hidePill(p.id,7*86400000))}));
     return out.filter(p=>!(pillHide[p.id]>now));
   }
@@ -9602,7 +9602,8 @@ Only facts you actually found; use null when unsure; never guess times, cutoffs 
     const run=()=>window.LMNative.checkUpdate(false).then(u=>{if(u&&u.newer)setUpdate(u);}).catch(()=>{});
     run();window.addEventListener('lm-resume',run);return()=>window.removeEventListener('lm-resume',run);
   },[]);
-  const updSkipped=update&&(()=>{try{return localStorage.getItem('lm-update-skip')===update.latest;}catch(_){return false;}})();
+  // the update reminder on Home shows whenever an update is waiting; closed, it's back the next day
+  const updSkipped=update&&(()=>{try{const k=JSON.parse(localStorage.getItem('lm-update-skip')||'null');return !!k&&k.v===update.latest&&Date.now()-k.at<20*3600e3;}catch(_){return false;}})();
   const getUpdate=async u=>{
     const how=await window.LMNative.downloadUpdate(u);
     if(how!=='native'){showToast('Download '+u.latest+' from the page, then open it to install','var(--ok)');return;}

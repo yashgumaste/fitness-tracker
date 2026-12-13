@@ -982,6 +982,9 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     // the reminder on Home goes straight to the Play Store page
     await click('.top-pill .pill-main','Update 1.150 on Google Play');if(await p.evaluate(()=>window.__store)!==3)throw new Error('the update reminder should open the Play Store page');
     await p.click('[aria-label="Hide: Update 1.150 on Google Play"]');await W(300);if(await has('Update 1.150 on Google Play'))throw new Error('the reminder should hide');
+    // closed, it's back the next day: an update waiting is always shown
+    await p.evaluate(()=>localStorage.setItem('lm-update-skip',JSON.stringify({v:'1.150',at:Date.now()-21*3600e3})));await tab(1);await tab(0);await W(300);
+    if(!(await has('Update 1.150 on Google Play')))throw new Error('the update reminder should be back the next day');
     await p.evaluate(()=>{window.__lmPlayUpdStub=null;window.__lmOpenStoreStub=null;localStorage.removeItem('lm-update-skip');});});
   await step('Race: look it up, save it, and the app plans around it',async()=>{
     await p.evaluate(()=>{const f0=window.fetch;window.__geoN=0;

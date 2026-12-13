@@ -1,5 +1,13 @@
 {
-  "unreleased": [],
+  "unreleased": [
+    {
+      "icon": "update",
+      "title": "Never miss an update",
+      "sub": "A weekly reminder while one is waiting",
+      "text": "When a new version is waiting, you now get a notification once a week until you update, even with the app closed: on Google Play it opens the app's Play Store page, where Update is one tap. Inside the app, the reminder at the top of Home shows whenever an update is waiting; close it and it's back the next day.",
+      "where": "settings:app"
+    }
+  ],
   "releases": [
     {
       "version": "1.122",

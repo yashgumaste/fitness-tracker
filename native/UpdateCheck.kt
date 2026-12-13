@@ -21,8 +21,9 @@ import java.net.URL
 import java.util.concurrent.TimeUnit
 
 /**
- * "Update ready" notification: every few hours (with the app closed too) ask GitHub for the latest release; if it's
- * newer than this install, say so once per version. Tapping it opens Settings → About & updates, where Install is.
+ * GitHub build: "update ready" notification. Every few hours (with the app closed too) ask GitHub for the latest
+ * release; while it's newer than this install, say so at most once a week, until it's installed. Tapping it opens
+ * Settings → About & updates, where Install is. (The Google Play build has PlayUpdateCheck.kt instead.)
  */
 object UpdateCheck {
     private const val WORK = "lm_update_check"
@@ -31,7 +32,6 @@ object UpdateCheck {
     private const val REPO = "yashgumaste/fitness-tracker"
 
     fun schedule(c: Context) {
-        if (StoreKind.PLAY) { WorkManager.getInstance(c).cancelUniqueWork(WORK); return }   // Google Play updates the app
         val req = PeriodicWorkRequestBuilder<UpdateWorker>(6, TimeUnit.HOURS)
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build()
         WorkManager.getInstance(c).enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.KEEP, req)
@@ -54,11 +54,11 @@ object UpdateCheck {
         val j = JSONObject(con.inputStream.bufferedReader().readText())
         val latest = j.optString("tag_name").removePrefix("v"); if (latest.isEmpty() || !newer(latest, cur)) return
         val p = c.getSharedPreferences("lm_update", Context.MODE_PRIVATE)
-        if (p.getString("told", "") == latest) return                 // once per version
+        if (System.currentTimeMillis() - p.getLong("toldAt", 0L) < 7 * 24 * 3600_000L) return   // once a week at most
         // the first line of the release notes, as a taste of what's new
         val first = j.optString("body").lines().map { it.trim().trimStart('-', '*', '•', ' ').trim() }
             .firstOrNull { it.length > 8 && !it.startsWith("#") && !it.startsWith("!") && !it.startsWith("<") } ?: ""
-        if (notify(c, latest, first)) p.edit().putString("told", latest).apply()
+        if (notify(c, latest, first)) p.edit().putString("told", latest).putLong("toldAt", System.currentTimeMillis()).apply()
     }
 
     private fun notify(c: Context, v: String, what: String): Boolean {

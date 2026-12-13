@@ -132,14 +132,8 @@ fs.copyFileSync(path.join(__dirname,'..','native','LogReminderPlugin.kt'),path.j
 fs.copyFileSync(path.join(__dirname,'..','native','PrintPlugin.kt'),path.join(javaDir,'PrintPlugin.kt'));
 fs.copyFileSync(path.join(__dirname,'..','native','PhoneStepsPlugin.kt'),path.join(javaDir,'PhoneStepsPlugin.kt'));
 fs.copyFileSync(path.join(__dirname,'..','native','PredictiveBackPlugin.kt'),path.join(javaDir,'PredictiveBackPlugin.kt'));
-if(!PLAY)fs.copyFileSync(path.join(__dirname,'..','native','UpdateCheck.kt'),path.join(javaDir,'UpdateCheck.kt'));
-else fs.writeFileSync(path.join(javaDir,'UpdateCheck.kt'),`package com.yashgumaste.fitnesstracker
-
-import android.content.Context
-
-/** Google Play build: Play updates the app, so there's nothing to check (written by scripts/patch-android.cjs) */
-object UpdateCheck { fun schedule(c: Context) {} }
-`);
+// the "update ready" check: GitHub's latest release in the GitHub build, Play's in-app updates API in the Play build
+fs.copyFileSync(path.join(__dirname,'..','native',PLAY?'PlayUpdateCheck.kt':'UpdateCheck.kt'),path.join(javaDir,'UpdateCheck.kt'));
 // which store this build is for (the update check stays off in the Play build)
 fs.writeFileSync(path.join(javaDir,'StoreKind.kt'),`package com.yashgumaste.fitnesstracker\n\n/** Written by scripts/patch-android.cjs: true in the Google Play build */\nobject StoreKind { const val PLAY = ${PLAY} }\n`);
 // The app's AI (Google Play build): the App Check plugin, and Firebase's settings from the FIREBASE_ANDROID_CONFIG secret
