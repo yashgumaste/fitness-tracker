@@ -6511,6 +6511,15 @@ Reply with ONLY this JSON:
           {isT&&(hcState.read||[]).includes('Steps')&&todaySteps===0&&new Date().getHours()>=11&&pagePill({id:'steps-missing',tone:'setup',icon:'👟',text:'No steps yet? See why',tap:()=>goSettings('health')})}
           {/* water reminders aren't in the setup any more: offered when the day's water is running behind */}
           {isT&&window.LMNative?.isNative&&!waterCfg.on&&new Date().getHours()>=14&&waterMl(TODAY)<WATER_GOAL.ml/2&&pagePill({id:'water-remind',tone:'setup',icon:'💧',text:'Get water reminders',tap:()=>goSettings('reminders')})}
+          {isT&&backupNudge()&&<div className="x-card" data-backup-nudge="" style={{marginBottom:12,display:'flex',flexDirection:'column',gap:12,background:'var(--sky-c)',color:'var(--on-sky-c)'}}>
+            <div style={{display:'flex',gap:12,alignItems:'flex-start'}}>
+              <Shape kind="cookie9" size={50} fill="var(--sky)" color="var(--on-bright)" font={24}>☁️</Shape>
+              <span style={{flex:1,minWidth:0}}><b style={{display:'block',fontSize:17}}>Keep your data safe</b>
+                <span style={{display:'block',fontSize:14,lineHeight:1.45,marginTop:3}}>A one-time setup: your logs back up to your own Google Drive every day, by themselves. New phone, or the app reinstalled? Everything comes back.</span></span></div>
+            <div style={{display:'flex',gap:8}}>
+              <button className="x-btn" data-backup-on="" disabled={driveBusy} onClick={()=>startDriveBackup()}>{driveBusy?'Setting up…':'Turn on backup'}</button>
+              <button className="x-btn ghost" style={{color:'inherit'}} onClick={()=>setPrefs(p=>({...p,backupAsk:{n:((p.backupAsk||{}).n||0)+1,at:Date.now()}}))}>Not now</button></div>
+          </div>}
           {isT&&isPlay()&&!prefs.proIntro&&<div className="pro-banner" data-pro-home="" role="button" tabIndex={0} onClick={()=>goSettings('pro')}
             onKeyDown={e=>{if(e.key==='Enter')goSettings('pro');}} style={{marginBottom:12,paddingRight:8}}>
             <Shape kind="sunny" size={50} fill="var(--amber)" color="var(--on-bright)"><Sym n="workspace_premium" size={28} fill/></Shape>
@@ -7551,6 +7560,23 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
   const [driveSt,setDriveSt]=useState(null);const [driveBusy,setDriveBusy]=useState(false);
   const [driveList,setDriveList]=useState(null);const [restoreAsk,setRestoreAsk]=useState(null);
   const refreshDrive=()=>{const D=window.LMNative?.drive;if(D&&D.available())D.status().then(setDriveSt).catch(()=>{});};
+  // Google Drive backup in one go (Data & backup, the nudge on Home): the why screen, the Google account, daily
+  // backups on Wi-Fi, and the first backup straight away
+  async function startDriveBackup(){
+    const D=window.LMNative?.drive;if(!D||!D.available())return false;
+    if(!(await askFirst(['drive'])))return false;
+    setDriveBusy(true);
+    try{await D.signIn();await D.schedule('daily',true);try{await D.backupNow();}catch(_){}
+      setDriveSt(await D.status());showToast('Backup is on · first backup done ✓','var(--ok)');return true;}
+    catch(e){showToast(e&&e.code==='CANCELLED'?'Sign-in cancelled':'Drive: '+((e&&e.message)||'something went wrong'),'var(--warn)');refreshDrive();return false;}
+    finally{setDriveBusy(false);}
+  }
+  // Home asks once the app is in use (3 days with something logged), on a phone that can back up and hasn't; Not now
+  // asks again in 2 weeks, at most 3 times
+  const backupNudge=()=>{const D=window.LMNative?.drive,b=prefs.backupAsk||{};
+    if(!D||!D.available()||!driveSt||driveSt.email||(b.n||0)>=3||(b.at&&Date.now()-b.at<14*864e5))return false;
+    const days=new Set([...dietEntries.map(e=>e.day||getDayKey(e.timestamp)),...Object.keys(sleepLog||{}),...Object.keys(waterLog||{})]);
+    return days.size>=3;};
   useEffect(()=>{if(storageReady)refreshDrive();},[storageReady,settingsPage]);
   function renderDriveBackup(){
     const D=window.LMNative?.drive;const st=driveSt||{};
@@ -7567,7 +7593,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
         <div style={{flex:1,minWidth:0}}><b style={{fontSize:17}}>Google Drive backup</b>
           <div className="x-sub" style={{fontSize:13}}>Saved in a hidden folder of your own Drive. Only this app can see it.</div></div></div>
       {!st.email?<>
-        <button className="x-btn" disabled={driveBusy} onClick={async()=>{if(!(await askFirst(['drive'])))return;run(async()=>{await D.signIn();await D.schedule('daily',true);try{await D.backupNow();}catch(_){ }return D.status();},'Signed in · first backup done');}}>
+        <button className="x-btn" disabled={driveBusy} onClick={()=>startDriveBackup()}>
           {driveBusy?'Signing in…':'Sign in with Google'}</button>
         <div className="x-sub" style={{fontSize:12.5}}>Pick your Google account. Backups then happen by themselves every day on Wi-Fi.</div></>
       :<>
@@ -9033,7 +9059,25 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
     let body=null;
     if(page==='welcome')body=<>
       <div className="x-chips" style={{gap:8}}>{['🍽️ Meals & macros','🚶 Walks & steps','🏋️ Workouts','💧 Water','😴 Sleep','🧠 AI coach'].map(t=><span key={t} className="x-chip">{t}</span>)}</div>
-      <label className="x-btn outline wide" style={{position:'relative',marginTop:18}}>📂 I have a backup — restore it first
+      {/* used Yash Fit before (another phone, or reinstalled): its Google Drive backup brings everything back */}
+      {window.LMNative?.drive?.available?.()&&(()=>{const D=window.LMNative.drive,v=d.drv||{};
+        return(<div data-drive-restore="" style={{display:'flex',flexDirection:'column',gap:8,marginTop:18}}>
+          {!v.files&&<button className="x-btn wide" disabled={v.busy} onClick={async()=>{if(!(await askFirst(['drive'])))return;set({drv:{busy:true}});
+            try{await D.signIn();set({drv:{files:await D.list()}});}catch(e){set({drv:{err:e&&e.code==='CANCELLED'?'Sign-in cancelled':(e&&e.message)||'Couldn’t reach Google Drive'}});}}}>
+            {v.busy?'Opening Google Drive…':'☁️ Used Yash Fit before? Restore from Google Drive'}</button>}
+          {v.err&&<div className="x-sub" style={{color:'var(--err)'}}>{v.err}</div>}
+          {v.files&&!v.files.length&&<div className="x-sub">No backups in this Google account yet: set up as new below.</div>}
+          {v.files&&v.files.length>0&&<b style={{fontSize:15}}>Your backups: tap one, then tap again to bring it back</b>}
+          {v.files&&v.files.slice(0,4).map((f,i)=>{const t=new Date(f.createdTime),ask=v.ask===f.id;
+            return(<button key={f.id} className="x-item" disabled={v.busy} onClick={async()=>{if(!ask){set({drv:{...v,ask:f.id}});return;}
+                set({drv:{...v,busy:true}});try{await D.restore(f.id);showToast('Restored · restarting','var(--ok)');setTimeout(()=>location.reload(),900);}
+                catch(e){set({drv:{...v,busy:false,err:(e&&e.message)||'Couldn’t restore'}});}}}
+              style={{display:'flex',alignItems:'center',gap:10,textAlign:'left',background:ask?'var(--amber-c)':undefined,color:ask?'var(--on-amber-c)':undefined}}>
+              <span style={{flex:1}}><b style={{display:'block'}}>{t.toLocaleString('en-IN',{weekday:'short',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}{i===0?' · latest':''}</b>
+                <span style={{fontSize:12.5,fontWeight:650}}>{ask?'Tap again to bring this backup back':`${Math.max(1,Math.round((+f.size||0)/1024))} KB`}</span></span>
+              <span aria-hidden="true">{ask?'⚠':'↺'}</span></button>);})}
+        </div>);})()}
+      <label className="x-btn outline wide" style={{position:'relative',marginTop:window.LMNative?.drive?.available?.()?8:18}}>📂 {window.LMNative?.drive?.available?.()?'Restore a backup file':'I have a backup — restore it first'}
         <input type="file" accept="application/json,.json,text/plain" style={{position:'absolute',inset:0,opacity:0,width:'100%'}}
           onChange={e=>{const f=e.target.files&&e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{importFromPaste(String(r.result));setTimeout(()=>startSetup('you'),400);};r.readAsText(f);e.target.value='';}}/></label>
       <button className="x-btn ghost wide" onClick={()=>openSheet('import')}>…or paste a backup</button>

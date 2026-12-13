@@ -334,6 +334,20 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
   await step('Water logged from notification buttons',async()=>{
     await p.evaluate(()=>{window.LMNative.takeLoggedWater=async()=>{const r=window.__q||[];window.__q=[];return r;};window.__q=[{ts:Date.now()-60000,ml:250}];window.dispatchEvent(new Event('lm-resume'));});
     await W(900);await expect('logged from the reminder');});
+  await step('Home: a one-time nudge to turn on Google Drive backup sets it up in one go',async()=>{
+    await p.evaluate(()=>{const st={email:null,freq:'daily',wifiOnly:true,last:0,lastSize:0,error:null};window.__drive=[];
+      window.LMNative.drive={available:()=>true,status:async()=>({...st}),
+        signIn:async()=>{st.email='tester@gmail.com';return{...st};},signOut:async()=>{st.email=null;return{...st};},
+        schedule:async(f,w)=>{st.freq=f;st.wifiOnly=w;window.__drive.push('schedule:'+f+':'+w);return{...st};},
+        backupNow:async()=>{st.last=Date.now();st.lastSize=48000;window.__drive.push('backup');return{...st};},
+        list:async()=>[],restore:async()=>({files:0})};});
+    await tab(4);await p.click('[aria-label="Back to settings"]').catch(()=>{});await W();await click('.x-item','Data & backup');await W(400);
+    await p.click('[aria-label="Back to settings"]');await W(300);await tab(0);await W(500);
+    if(!(await p.$('[data-backup-nudge]')))throw new Error('Home should offer to turn on backup');
+    await p.click('[data-backup-on]');await W(400);if(!(await p.$('[data-perm-ask=drive]')))throw new Error('the what-to-tap page should come first');
+    await click('.x-btn','OK, show me');await W(800);
+    const log=await p.evaluate(()=>window.__drive.join(','));if(!/schedule:daily:true/.test(log)||!/backup/.test(log))throw new Error('drive calls: '+log);
+    if(await p.$('[data-backup-nudge]'))throw new Error('the nudge should go once backup is on');});
   await step('Google Drive backup',async()=>{
     await p.evaluate(()=>{const st={email:null,freq:'daily',wifiOnly:true,last:0,lastSize:0,error:null};window.__drive=[];
       window.LMNative.drive={available:()=>true,status:async()=>({...st}),

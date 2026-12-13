@@ -6,6 +6,13 @@
       "sub": "App size, your watch, your day start",
       "text": "Searching settings now finds App size (try \"text too big\"), reminders and walks on your watch, and when your day starts.",
       "where": "settings"
+    },
+    {
+      "icon": "cloud",
+      "title": "Keep your data safe",
+      "sub": "One-time Google Drive backup",
+      "text": "After a few days of use, Home offers a one-time setup of Google Drive backup: pick your Google account, and your logs back up every day by themselves to a hidden folder of your own Drive. On a new phone or after reinstalling, the first screen of the setup now has \"Restore from Google Drive\" to bring everything back.",
+      "where": "settings:data"
     }
   ],
   "releases": [
