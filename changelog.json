@@ -1,60 +1,65 @@
 {
-  "unreleased": [
-    {
-      "icon": "update",
-      "title": "Never miss an update",
-      "sub": "A weekly reminder while one is waiting",
-      "text": "When a new version is waiting, you now get a notification once a week until you update, even with the app closed: on Google Play it opens the app's Play Store page, where Update is one tap. Inside the app, the reminder at the top of Home shows whenever an update is waiting; close it and it's back the next day.",
-      "where": "settings:app"
-    },
-    {
-      "icon": "restaurant",
-      "title": "Jogs wait after meals",
-      "sub": "The wait follows what you ate",
-      "text": "Walk training now looks at what you ate, not just when. Jogs wait 45 mins after a light snack, 1 hr 30 mins after a meal and 2 hrs after a big or oily one; until then the walk is fast walking. Something tiny, like a cup of chai, doesn't count. A meal whose calories aren't worked out yet counts as a normal meal.",
-      "where": "settings:train"
-    },
-    {
-      "icon": "lunch_dining",
-      "title": "Log a meal mid-walk",
-      "sub": "The walk you're on changes with it",
-      "text": "Log a meal during a training walk and, if you ate it inside its wait, the jogs still to come turn into fast walking from that moment. A buzz and the voice tell you, even with the screen off, and the walk screen says why. What you've already walked stays as it is.",
-      "img": "docs/whatsnew/walk-meal-logged.png",
-      "where": "settings:train"
-    },
-    {
-      "icon": "help",
-      "title": "Had lunch?",
-      "sub": "Asked before a walk with jogs",
-      "text": "Start a training walk around your usual lunch or dinner time with that meal not logged, and the app first asks if you've eaten: just now, about 30 mins ago, about 1 hr ago, 2 hrs or more, or not yet. That way it doesn't plan jogs on a full stomach. It only asks when the walk would have had jogs.",
-      "img": "docs/whatsnew/had-meal.png",
-      "where": "settings:train"
-    },
-    {
-      "icon": "sports_score",
-      "title": "Training walks have an end",
-      "sub": "A suggested time to stop",
-      "text": "Training walks no longer run on after the last stage. While you walk, the training card shows a suggested end time and how long is left. When all the stages are done, a buzz and the voice tell you to stop and save the walk, with one reminder 5 mins later. Two or three walks spread over the day are better than one long one.",
-      "img": "docs/whatsnew/walk-suggested-end.png",
-      "where": "settings:train"
-    },
-    {
-      "icon": "gastroenterology",
-      "title": "Tummy",
-      "sub": "How full you are, and when to eat next",
-      "text": "Rest of today now shows Tummy: a stomach that fills up with what you eat and empties as it digests, with how full you are and when you’ll likely be hungry. It works this out from what you logged and when, without the AI: a meal leaves the stomach at about 4 kcal a minute, oily food slower, and 100% is about a full plate. It times your snack too: at your usual time if you’re light by then, a bit later if you’d still be full, earlier if you’d be hungry first, and skipped only when dinner comes soon after you get hungry. With a late dinner, the snack gets the bigger share, with protein, and dinner stays light. Tap the stomach for your day in one picture, and tell it “Hungry” or “Still full” so it learns your pace. It’s on Home’s Fuel card too, and you can turn it off in Settings → Goals.",
-      "img": "docs/whatsnew/tummy.png",
-      "where": "diet"
-    },
-    {
-      "icon": "widgets",
-      "title": "Tummy widget",
-      "sub": "A pencil cell that empties as you digest",
-      "text": "A new home-screen widget, Tummy: a pencil cell with 5 slots that empties as your food digests, even with the app closed, and turns amber when you’re nearly empty. Make it any size: even 1×1 shows how full you are, and bigger sizes add what to do next, like “Snack at 6 PM” or “Skip the snack”, and why. Tap it to open Tummy in the app.",
-      "img": "docs/whatsnew/tummy-widget.png"
-    }
-  ],
+  "unreleased": [],
   "releases": [
+    {
+      "version": "1.124",
+      "date": "2026-12-13",
+      "items": [
+        {
+          "icon": "update",
+          "title": "Never miss an update",
+          "sub": "A weekly reminder while one is waiting",
+          "text": "When a new version is waiting, you now get a notification once a week until you update, even with the app closed: on Google Play it opens the app's Play Store page, where Update is one tap. Inside the app, the reminder at the top of Home shows whenever an update is waiting; close it and it's back the next day.",
+          "where": "settings:app"
+        },
+        {
+          "icon": "restaurant",
+          "title": "Jogs wait after meals",
+          "sub": "The wait follows what you ate",
+          "text": "Walk training now looks at what you ate, not just when. Jogs wait 45 mins after a light snack, 1 hr 30 mins after a meal and 2 hrs after a big or oily one; until then the walk is fast walking. Something tiny, like a cup of chai, doesn't count. A meal whose calories aren't worked out yet counts as a normal meal.",
+          "where": "settings:train"
+        },
+        {
+          "icon": "lunch_dining",
+          "title": "Log a meal mid-walk",
+          "sub": "The walk you're on changes with it",
+          "text": "Log a meal during a training walk and, if you ate it inside its wait, the jogs still to come turn into fast walking from that moment. A buzz and the voice tell you, even with the screen off, and the walk screen says why. What you've already walked stays as it is.",
+          "img": "docs/whatsnew/walk-meal-logged.png",
+          "where": "settings:train"
+        },
+        {
+          "icon": "help",
+          "title": "Had lunch?",
+          "sub": "Asked before a walk with jogs",
+          "text": "Start a training walk around your usual lunch or dinner time with that meal not logged, and the app first asks if you've eaten: just now, about 30 mins ago, about 1 hr ago, 2 hrs or more, or not yet. That way it doesn't plan jogs on a full stomach. It only asks when the walk would have had jogs.",
+          "img": "docs/whatsnew/had-meal.png",
+          "where": "settings:train"
+        },
+        {
+          "icon": "sports_score",
+          "title": "Training walks have an end",
+          "sub": "A suggested time to stop",
+          "text": "Training walks no longer run on after the last stage. While you walk, the training card shows a suggested end time and how long is left. When all the stages are done, a buzz and the voice tell you to stop and save the walk, with one reminder 5 mins later. Two or three walks spread over the day are better than one long one.",
+          "img": "docs/whatsnew/walk-suggested-end.png",
+          "where": "settings:train"
+        },
+        {
+          "icon": "gastroenterology",
+          "title": "Tummy",
+          "sub": "How full you are, and when to eat next",
+          "text": "Rest of today now shows Tummy: a stomach that fills up with what you eat and empties as it digests, with how full you are and when you’ll likely be hungry. It works this out from what you logged and when, without the AI: a meal leaves the stomach at about 4 kcal a minute, oily food slower, and 100% is about a full plate. It times your snack too: at your usual time if you’re light by then, a bit later if you’d still be full, earlier if you’d be hungry first, and skipped only when dinner comes soon after you get hungry. With a late dinner, the snack gets the bigger share, with protein, and dinner stays light. Tap the stomach for your day in one picture, and tell it “Hungry” or “Still full” so it learns your pace. It’s on Home’s Fuel card too, and you can turn it off in Settings → Goals.",
+          "img": "docs/whatsnew/tummy.png",
+          "where": "diet"
+        },
+        {
+          "icon": "widgets",
+          "title": "Tummy widget",
+          "sub": "A pencil cell that empties as you digest",
+          "text": "A new home-screen widget, Tummy: a pencil cell with 5 slots that empties as your food digests, even with the app closed, and turns amber when you’re nearly empty. Make it any size: even 1×1 shows how full you are, and bigger sizes add what to do next, like “Snack at 6 PM” or “Skip the snack”, and why. Tap it to open Tummy in the app.",
+          "img": "docs/whatsnew/tummy-widget.png"
+        }
+      ]
+    },
     {
       "version": "1.122",
       "date": "2026-12-13",
