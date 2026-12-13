@@ -601,6 +601,12 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     const hits=await p.evaluate(()=>[...document.querySelectorAll('[data-search-hit]')].map(x=>x.dataset.searchHit));
     if(!hits.length||!/^rem-/.test(hits[0]))throw new Error('"too many notifications" should find the reminders: '+hits);
     await p.click('[data-search-hit]');await W(900);await expect('Logging');
+    // newer settings are found too
+    for(const [q,id,txt] of [['app size','app-size','App size'],['my watch','watch','On your watch'],['wake up time','day-start','Your day starts around']]){
+      await p.click('.dock-add[aria-label="Search"]');await W(400);await p.fill('[data-search-q]',q);await W(200);
+      const h=await p.evaluate(()=>[...document.querySelectorAll('[data-search-hit]')].map(x=>x.dataset.searchHit));
+      if(h[0]!==id)throw new Error(`"${q}" should find ${id} first: `+h.slice(0,3));
+      await p.click('[data-search-hit]');await W(900);await expect(txt);}
     await p.click('.dock-add[aria-label="Search"]');await W(400);await p.fill('[data-search-q]','zzqx blorp');await W(200);
     if(await p.$('[data-search-hit]'))throw new Error('nonsense should find nothing');
     await p.click('[data-search-ai]');await W(800);

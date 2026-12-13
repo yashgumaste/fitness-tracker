@@ -1,5 +1,13 @@
 {
-  "unreleased": [],
+  "unreleased": [
+    {
+      "icon": "search",
+      "title": "Search finds the new settings",
+      "sub": "App size, your watch, your day start",
+      "text": "Searching settings now finds App size (try \"text too big\"), reminders and walks on your watch, and when your day starts.",
+      "where": "settings"
+    }
+  ],
   "releases": [
     {
       "version": "1.121",
