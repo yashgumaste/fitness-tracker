@@ -6,6 +6,37 @@
       "sub": "A weekly reminder while one is waiting",
       "text": "When a new version is waiting, you now get a notification once a week until you update, even with the app closed: on Google Play it opens the app's Play Store page, where Update is one tap. Inside the app, the reminder at the top of Home shows whenever an update is waiting; close it and it's back the next day.",
       "where": "settings:app"
+    },
+    {
+      "icon": "restaurant",
+      "title": "Jogs wait after meals",
+      "sub": "The wait follows what you ate",
+      "text": "Walk training now looks at what you ate, not just when. Jogs wait 45 mins after a light snack, 1 hr 30 mins after a meal and 2 hrs after a big or oily one; until then the walk is fast walking. Something tiny, like a cup of chai, doesn't count. A meal whose calories aren't worked out yet counts as a normal meal.",
+      "where": "settings:train"
+    },
+    {
+      "icon": "lunch_dining",
+      "title": "Log a meal mid-walk",
+      "sub": "The walk you're on changes with it",
+      "text": "Log a meal during a training walk and, if you ate it inside its wait, the jogs still to come turn into fast walking from that moment. A buzz and the voice tell you, even with the screen off, and the walk screen says why. What you've already walked stays as it is.",
+      "img": "docs/whatsnew/walk-meal-logged.png",
+      "where": "settings:train"
+    },
+    {
+      "icon": "help",
+      "title": "Had lunch?",
+      "sub": "Asked before a walk with jogs",
+      "text": "Start a training walk around your usual lunch or dinner time with that meal not logged, and the app first asks if you've eaten: just now, about 30 mins ago, about 1 hr ago, 2 hrs or more, or not yet. That way it doesn't plan jogs on a full stomach. It only asks when the walk would have had jogs.",
+      "img": "docs/whatsnew/had-meal.png",
+      "where": "settings:train"
+    },
+    {
+      "icon": "sports_score",
+      "title": "Training walks have an end",
+      "sub": "A suggested time to stop",
+      "text": "Training walks no longer run on after the last stage. While you walk, the training card shows a suggested end time and how long is left. When all the stages are done, a buzz and the voice tell you to stop and save the walk, with one reminder 5 mins later. Two or three walks spread over the day are better than one long one.",
+      "img": "docs/whatsnew/walk-suggested-end.png",
+      "where": "settings:train"
     }
   ],
   "releases": [

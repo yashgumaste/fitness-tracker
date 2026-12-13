@@ -941,10 +941,30 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     const co=await p.evaluate(()=>window.__co);
     if(co.mode!=='coach'||co.jogs!==3||!/Start jogging for 2 minutes/.test(co.jogSay)||co.brisk.kmhMin!==5.8||co.brisk.cadMin!==112||co.brisk.strideMin!==0.85||!co.allSay)throw new Error('coach plan: '+JSON.stringify(co));
     if(!/400 m/.test(co.mSay)||!/Jog 400 metres/.test(co.mSay))throw new Error('distance jogs: '+co.mSay);
-    if(co.ateJog||!/ate in the last 90 min/.test(co.ateWhy))throw new Error('after a meal the coach’s jogs become brisk walking: '+co.ateWhy);
+    if(co.ateJog||!/You ate 20 mins ago: fast walking, no jogs\. Jogs are fine 1 hr 30 mins after a meal/.test(co.ateWhy))throw new Error('after a meal the coach’s jogs become brisk walking: '+co.ateWhy);
     const want={jog:'jog',jogN:4,jogLen:90,ate:'pace',ateJog:false,ind:'pace',indStride:false,race:'race',eve:'easy',cueJog:'jog',cueFaster:'faster',cueGood:'good',cueLonger:'longer',cueEasy:'easy'};
     for(const[k,v]of Object.entries(want))if(r[k]!==v)throw new Error(`${k}: ${r[k]} (want ${v}) `+JSON.stringify(r));
     if(!(r.raceK>=6.4&&r.raceK<=6.6))throw new Error('race pace for a 3 h 30 min cutoff over 21.1 km (with a margin) should be ~6.5 km/h: '+r.raceK);
+    // eating and jogs: the wait follows the meal's size (light 45 mins, a meal 1 hr 30 mins, big or oily 2 hrs; chai doesn't count);
+    // a meal logged mid-walk turns the jogs still to come into fast walking from now; every plan ends with “stop and save”
+    const mw=await p.evaluate(()=>{const J=window.__lmJogWait,P=window.__lmTrainPlan,A=window.__lmTrainAfterMeal,N=window.__lmTrainNow,now=Date.parse('2026-11-09T14:00:00+05:30'),ago=m=>now-m*60000,base={cad:108,kmh:5.2,stride:0.75,min:30};
+      const light=J([{ts:ago(50),cal:180,fat:5,type:'Snack'}],now),meal=J([{ts:ago(50),cal:450,fat:12,type:'Lunch'},{ts:ago(45),cal:80,fat:2,type:'Lunch'}],now),
+        big=J([{ts:ago(100),cal:750,fat:30,type:'Lunch'}],now),chai=J([{ts:ago(10),cal:70,fat:2,type:'Snack'}],now),unk=J([{ts:ago(60),cal:null,fat:null,type:'Lunch'}],now),
+        two=J([{ts:ago(130),cal:800,fat:20,type:'Lunch'},{ts:ago(20),cal:150,fat:4,type:'Snack'}],now);
+      const jb={...base,jogShare:0.5},bigPlan=P({slot:'lunch',indoor:false,ateMin:big.min,meal:big,base:jb,prog:{reps:3,jogSec:60}}),lightPlan=P({slot:'lunch',indoor:false,ateMin:light.min,meal:light,base:jb,prog:{reps:3,jogSec:60}});
+      const jog=P({slot:'morning',indoor:false,ateMin:null,base,prog:{reps:4,jogSec:90}}),js=jog.blocks.filter(b=>b.jog),cool=jog.blocks.find(b=>b.kind==='cool');
+      const mid=A(jog,js[1].from+30,{min:10,wait:90,size:'meal',type:'Breakfast'}),before=A(jog,60,{min:0,wait:90,size:'meal',type:'Lunch'}),after=A(jog,cool.from+10,{min:0,wait:90,size:'meal'});
+      const nb=mid&&mid.blocks.find(b=>b.label==='Fast walk: no jogs after eating'),end=jog.blocks.filter(b=>b.kind==='done');
+      return{light:[light.size,light.wait],meal:[meal.size,meal.wait,meal.min],big:[big.size,big.wait],chai,unk:[unk.size,unk.wait],two:[two.size,two.type,two.min],
+        bigJog:bigPlan.blocks.some(b=>b.jog),bigWhy:bigPlan.why,lightJog:lightPlan.blocks.some(b=>b.jog),
+        midJogs:mid&&mid.blocks.filter(b=>b.jog).length,midSay:nb&&nb.say,midAt:nb&&nb.from,midCool:mid&&(mid.blocks.find(b=>b.kind==='cool')||{}).from===cool.from,midNote:mid&&mid.note,midAte:!!(mid&&mid.ateSwap),
+        beforeJogs:before&&before.blocks.filter(b=>b.jog).length,after,end:end.map(b=>b.from-cool.from),allEnd:[P({slot:'lunch',indoor:true,ateMin:null,base}),P({slot:'morning',indoor:false,base,health:{gentle:true}}),
+          P({slot:'morning',indoor:false,base,hurt:{walk:'limp',parts:['knee']}})].every(x=>x.blocks[x.blocks.length-1].kind==='done'),done:N(jog,end[0].from+5,{cad:110,kmh:5})};});
+    const okMW=mw.light.join()==='light,45'&&mw.meal.join()==='meal,90,45'&&mw.big.join()==='big,120'&&mw.chai===null&&mw.unk.join()==='meal,90'&&mw.two.join()==='light,Snack,20'
+      &&!mw.bigJog&&/^You had a big lunch 1 hr 40 mins ago: fast walking, no jogs\. Jogs are fine 2 hrs after a big or oily meal\.$/.test(mw.bigWhy)&&mw.lightJog
+      &&mw.midJogs===2&&/^Walk now\. You’ve had breakfast, so no more jogs on this walk\. Fast walking for /.test(mw.midSay)&&mw.midCool&&mw.midAte&&/^Breakfast logged \(eaten 10 mins ago\)/.test(mw.midNote)
+      &&mw.beforeJogs===0&&mw.after===null&&mw.end.join()==='180,480'&&mw.allEnd&&mw.done.done&&/stop and save/.test(mw.done.msg);
+    if(!okMW)throw new Error('eating and jogs, plan end: '+JSON.stringify(mw));
     // switch it on, start a walk: the plan goes to the recorder and the card shows the block and the cue
     await tab(4);await p.click('[aria-label="Back to settings"]').catch(()=>{});await W();await click('.x-item','Walk training');await W(300);
     await click('.x-seg button','On');await W(300);await expect('The buzzes');await expect('Jogs next time: 3 ×');
@@ -955,10 +975,17 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     await p.click('[aria-label="Hear India 2"]');await W(200);if(await p.evaluate(()=>window.__said)!=='en-in-x-enb-local')throw new Error('Hear should speak in that voice');
     await p.evaluate(()=>{const b=[...document.querySelectorAll('.x-item')].filter(e=>/Voice 2/.test(e.innerText))[0];[...b.querySelectorAll('button')].find(x=>x.innerText==='Use').click();});await W(300);await expect('Voice 2 ✓');
     await p.click('[aria-label="Back to settings"]');await W();
-    await tab(0);await p.click('[aria-label="Steps and walks"]');await W(400);await click('[data-startbox] [role=tab]','Walk');await W(200);await click('.x-btn','Start a walk');await W(4800);
+    await tab(0);await p.click('[aria-label="Steps and walks"]');await W(400);await click('[data-startbox] [role=tab]','Walk');await W(200);await click('.x-btn','Start a walk');await W(600);
+    // around dinner time, dinner not logged and jogs in the plan: “Had dinner?” first; “just now” → fast walking, no jogs
+    const askedMeal=await has('Had dinner?');
+    if(askedMeal){await expect('Jogs wait 1 hr 30 mins');await click('.x-sheet button','Yes, just now');}
+    await W(askedMeal?4800:4200);
     const pl=await p.evaluate(()=>window.__trainPlan);if(!pl||!pl.blocks||pl.blocks.length<4)throw new Error('no training plan sent to the recorder');
+    if(askedMeal&&(pl.blocks.some(b=>b.jog)||!/^You had dinner just now/.test(pl.why)))throw new Error('after “Had dinner? Yes, just now” the walk should have no jogs: '+pl.why);
+    if(pl.blocks[pl.blocks.length-1].kind!=='done')throw new Error('the plan should end with “stop and save”');
     if(pl.voiceName!=='en-in-x-enb-local')throw new Error('the chosen voice should go to the recorder: '+pl.voiceName);
     if(!(await p.$('[data-train]')))throw new Error('no training card on the walk screen');await expect('Training ·');
+    if(!(await p.$('[data-train-end]')))throw new Error('the training card should show the suggested end (or that the plan is done)');
     // with training, a number turns amber at or above the block's aim (not your average); one it doesn't aim for stays green
     const la=await p.evaluate(()=>{const A=window.__lmLiveAbove,b={cadMin:122,kmhMin:5.7,strideMin:0.78},avg={kmh:5.4,cad:123,stride:73};
       return{hit:A(b,{cad:117,kmh:5.7},avg),miss:A(b,{cad:125,kmh:5.5},avg),warm:A({kind:'warm'},{cad:130,kmh:6.5},avg),free:A(null,{cad:117,kmh:5.7},avg)};});

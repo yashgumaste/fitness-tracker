@@ -2541,6 +2541,7 @@ function App(){
   const [raceDraft,setRaceDraft]=useState(null);   // the race being added or edited (Settings → Profile)
   const [raceBusy,setRaceBusy]=useState(null);     // what the race lookup is doing right now
   const trainReplan=useRef(0);
+  const mealAns=useRef(null);   // the answer to “Had lunch?” at Start: {at (when eaten, ms), type}
   const [ttsVoices,setTtsVoices]=useState(null);   // the phone's English voices, once asked for (Walk training → Voice)
   const [ttsCountry,setTtsCountry]=useState(null);                     // when the walk-training plan was last redone (went indoors)
   const dlTimer=useRef(null);
@@ -3581,7 +3582,7 @@ Give a JSON response ONLY (no markdown):
     "Lunch": "<same for lunch>", "Snack": "<same for the snack, or null>", "Dinner": "<same for dinner, e.g. timing or a lighter plate>",
     "walk_morning": "<the morning fast walk: a target pace in m:ss min/km, steps/min or minutes, from this day's walks>",
     "walk_second": "<a second fast walk ${(()=>{const W=usualWalks();return W.lunchOff!=null||W.pm==null?'right after lunch (that is when this person takes it)':'later in the day';})()}, only if the plan or this day's steps call for one; else null>",
-    "walk_targets": {"_":"Numbers for the app's walk coaching on ${planDay}: it turns them into blocks with buzz, voice and on-screen cues while walking. From this day's walks, a little better; jogs only for a walk outdoors and not within 90 min of a meal (the after-lunch and night walks follow meals, so pace walking there); fit the race phase if there is one; if they logged an injury that affects walking (a leg, hip or back, a limp, or can't walk), only easy walks: no jogs, no pace or stride targets. null for a walk you don't plan.",
+    "walk_targets": {"_":"Numbers for the app's walk coaching on ${planDay}: it turns them into blocks with buzz, voice and on-screen cues while walking. From this day's walks, a little better; jogs only for a walk outdoors and not soon after eating (the app waits 45 min after a light snack, 90 min after a meal, 2 h after a big or oily meal; the after-lunch and night walks follow meals, so pace walking there); keep each walk to its planned minutes: two or three walks spread over the day beat one long one; fit the race phase if there is one; if they logged an injury that affects walking (a leg, hip or back, a limp, or can't walk), only easy walks: no jogs, no pace or stride targets. null for a walk you don't plan.",
       "morning": {"min": <total minutes>, "kmh": <target fast-walk speed>, "cadence": <steps/min>, "stride_cm": <cm>, "jogs": {"count": <n>, "min": <minutes each, or null>, "m": <metres each, or null>} or null} or null,
       "afternoon": <same shape, or null>, "night": <same shape, or null>},
     "keep": [{"at":"morning"|"Breakfast"|"Lunch"|"Snack"|"Dinner"|"evening"|"bedtime","text":"<cheer on one good habit from this day so it happens again, naming it, e.g. 'Yesterday's 60-min walk at 5.1 km/h was your best yet. Same again?'>"}],
@@ -3923,17 +3924,33 @@ Reply ONLY with valid JSON (no markdown):
   function trainProg(){let reps=3,jogSec=60;
     for(const x of (trainCfg.log||[]).filter(x=>x.mode==='jog'))if(x.done){reps++;if(reps>6&&jogSec<180){jogSec+=30;reps=4;}}
     return{reps:Math.min(8,reps),jogSec};}
+  // what you ate and when, for jogs: meals with real times from today (and last night), plus the answer to
+  // “Had lunch?” at Start until that meal is logged. Calories still being worked out count as a normal meal.
+  function mealNow(){
+    const items=[calAddDays(TODAY,-1),TODAY].flatMap(d=>dietGrouped[d]||[]).filter(e=>!e.skip).map(e=>{const t=mealTime(e);if(t.approx)return null;
+      const known=!e.pending&&!e.macroErr&&((e.items&&e.items.length>0)||(e.calories!=null&&e.calories!==''));const m=entryMacros(e);
+      return{ts:t.ts,cal:known?m.cal:null,fat:known?m.fat:null,type:e.mealType||null};}).filter(Boolean);
+    const a=mealAns.current;
+    if(a&&Date.now()-a.at<6*3600000&&!(dietGrouped[TODAY]||[]).some(e=>e.mealType===a.type))items.push({ts:a.at,cal:null,fat:null,type:a.type});
+    return jogWait(items,Date.now());
+  }
+  // lunch or dinner that's due: from 15 mins before its usual time to 3 hrs after, and not logged today (eaten or skipped)
+  function mealDue(){
+    const nd=new Date(),now=nd.getHours()*60+nd.getMinutes(),U=usualTimes(),we=isWeekend(TODAY),today=dietGrouped[TODAY]||[];
+    for(const mt of ['Lunch','Dinner']){const u=U[mt]&&(we?U[mt].we:U[mt].wd);if(u==null)continue;
+      if(now>=u-15&&now<=u+180&&!today.some(e=>e.mealType===mt))return mt;}
+    return null;
+  }
   function trainCtx(indoorNow){
     const nowD=new Date(),min=nowD.getHours()*60+nowD.getMinutes(),slot=walkSlot(min),we=isWeekend(TODAY),H=trainHistory();
     const row=H[slot+'|'+(we?'we':'wd')]||H[slot]||H.all||{};
-    const meals=(dietGrouped[TODAY]||[]).map(e=>mealTime(e)).filter(x=>!x.approx&&x.ts<=Date.now()).map(x=>x.ts);
-    const ate=meals.length?Math.round((Date.now()-Math.max(...meals))/60000):null;
+    const meal=mealNow(),ate=meal?meal.min:null;
     const base={...H.all,...Object.fromEntries(Object.entries(row).filter(([,v])=>v!=null))};
     if(!base.stride)base.stride=kmPerStep()*1000;
     const wt=(planFor(TODAY)||{}).walk_targets||null,ck={morning:'morning',lunch:'afternoon',evening:'afternoon',dinner:'night'}[slot];
     const coach=wt&&(wt[ck]||(slot==='evening'?wt.night:null))||null;
     const hurt=walkHurt(symptomLog,TODAY);
-    return{health:HG.noJog?{gentle:HG.gentle,why:HG.jog}:null,today:TODAY,coach,slot,we,indoor:indoorNow!=null?indoorNow:(row.n>=2&&row.indoor>=0.5),ateMin:ate,phase:racePhase(TODAY),race:RACE,base,prog:trainProg(),learned:row.n||0,hurt};
+    return{health:HG.noJog?{gentle:HG.gentle,why:HG.jog}:null,today:TODAY,coach,slot,we,indoor:indoorNow!=null?indoorNow:(row.n>=2&&row.indoor>=0.5),ateMin:ate,meal,phase:racePhase(TODAY),race:RACE,base,prog:trainProg(),learned:row.n||0,hurt};
   }
   // the training card on the walk screen: this block, time left, what's next, and the cue for right now
   function renderTrainCard(r,now,running,sec){
@@ -3942,6 +3959,7 @@ Reply ONLY with valid JSON (no markdown):
     if(!pl.indoor&&running&&sec>=180&&r.gps!=='ok'&&Date.now()-trainReplan.current>60000){trainReplan.current=Date.now();
       const np={...makeTrain(true)};const W=window.LMNative?.walk;if(W&&W.train)W.train(np).then(()=>setRec(x=>x&&{...x,train:np})).catch(()=>{});}
     const T=trainNow(pl,sec,running?now:null);if(!T)return null;
+    const endB=pl.blocks.find(b=>b.kind==='done'),endSec=endB?endB.from:null;   // the plan's end: the suggested time to stop
     const warn=T.cue!=='good',col=warn?'var(--amber)':'var(--mint)',on='var(--bg)';   // readable in light and dark
     const tgt=[T.b.cadMin&&`${T.b.cadMin}+ steps/min`,T.b.kmhMin&&`${T.b.kmhMin}+ km/h`,T.b.strideMin&&`${Math.round(T.b.strideMin*100)}+ cm steps`,T.b.cadMax&&`under ${T.b.cadMax} steps/min`].filter(Boolean).join(' · ');
     return(<div className="x-card" data-train="" style={{display:'flex',flexDirection:'column',gap:10,padding:16}}>
@@ -3952,12 +3970,14 @@ Reply ONLY with valid JSON (no markdown):
       </div>
       <div style={{display:'flex',alignItems:'baseline',gap:10,flexWrap:'wrap'}}>
         <b style={{fontSize:24,lineHeight:1.15,flex:1,minWidth:170}}>{T.b.label}</b>
-        {T.left!=null&&<span className="x-sub" style={{fontWeight:750}}>{fmtDur(Math.max(0,T.left))} left</span>}
+        {T.left!=null&&!T.done&&<span className="x-sub" style={{fontWeight:750}}>{fmtDur(Math.max(0,T.left))} left</span>}
       </div>
       {tgt&&<div className="x-sub">Aim: {tgt}</div>}
       <div role="status" style={{background:col,color:on,borderRadius:18,padding:'10px 14px',fontWeight:850,fontSize:17,transition:'background .3s'}}>{T.msg}</div>
-      {T.next&&<div className="x-sub">Then: {T.next.label}</div>}
-      {sec<60&&pl.why&&<div className="x-sub" style={{fontSize:12.5}}>{pl.why}</div>}
+      {T.next&&!T.done&&<div className="x-sub">Then: {T.next.label}</div>}
+      {endSec!=null&&!T.done&&<div className="x-sub" data-train-end="" style={{fontWeight:750}}>🏁 Suggested end: {fmtTime(Date.now()+(endSec-sec)*1000)} · {minsWords(Math.ceil((endSec-sec)/60))} to go</div>}
+      {T.done&&<div className="x-sub" data-train-end="">Another walk later is better than one long one. Tap Finish to save this one.</div>}
+      {pl.note?!T.done&&<div className="x-sub" style={{fontSize:12.5}}>🍽 {pl.note}</div>:sec<60&&pl.why&&<div className="x-sub" style={{fontSize:12.5}}>{pl.why}</div>}
     </div>);
   }
   // the accent and voice the cues are spoken in: the phone's own text-to-speech voices, grouped by country
@@ -4017,7 +4037,7 @@ Reply ONLY with valid JSON (no markdown):
           {['morning','lunch','evening','dinner'].map(sl=>{const wd=rowTxt(sl+'|wd'),we=rowTxt(sl+'|we');if(!wd&&!we)return null;
             return <div key={sl} className="x-sub"><b style={{color:'var(--fg)'}}>{TRAIN_SLOT_L[sl][0].toUpperCase()+TRAIN_SLOT_L[sl].slice(1)}</b>{wd?<><br/>Weekdays: {wd}</>:null}{we?<><br/>Weekends: {we}</>:null}</div>;})}
           {!H.all&&<div className="x-sub">Nothing yet: record a few walks and it learns when you walk indoors or outdoors, and your usual pace.</div>}
-          <div className="x-sub">Jogs only outdoors and not within 90 minutes of a meal; after eating it’s pace walking. If GPS can’t find you in the first 3 minutes, it switches to an indoor plan.</div>
+          <div className="x-sub">Jogs only outdoors, and not too soon after eating: 45 mins after a light snack, 1 hr 30 mins after a meal, 2 hrs after a big or oily one; until then it’s fast walking. Log a meal during a walk and the jogs still to come turn into fast walking. If GPS can’t find you in the first 3 minutes, it switches to an indoor plan. Each walk has a suggested end: when the plan is done, save it and walk again later.</div>
         </div>
         <div className="x-eyebrow" style={{margin:'6px 2px 0'}}>The buzzes</div>
         <div className="x-card" style={{display:'flex',flexDirection:'column',gap:6}}>
@@ -4030,6 +4050,16 @@ Reply ONLY with valid JSON (no markdown):
   }
   function makeTrain(indoorNow){const c=trainCtx(indoorNow),pl=trainPlan(c);
     return{...pl,indoor:c.indoor,slot:c.slot,vib:trainCfg.vib!==false,voice:trainCfg.voice!==false,kmVoice:trainCfg.km!==false,voiceName:trainCfg.voiceName||'',ctx:{ateMin:c.ateMin,learned:c.learned,reps:c.prog.reps,jogSec:c.prog.jogSec}};}
+  // a meal logged during a walk, eaten inside its wait: the jogs still to come become fast walking, from now
+  // (the phone's walk service gets the new plan, so the buzz and voice follow it with the screen off)
+  useEffect(()=>{const r=recRef.current,pl=r&&r.train;
+    if(!pl||pl.race||r.kind==='hike'||!pl.blocks||!pl.blocks.some(b=>b.jog))return;
+    const m=mealNow();if(!m||m.min>=m.wait)return;
+    const sec=((r.movingMs||0)+(r.state==='recording'&&r._at?Date.now()-r._at:0))/1000,np=trainAfterMeal(pl,sec,m);
+    const W=window.LMNative?.walk;if(!np||!W||!W.train)return;
+    W.train(np).then(()=>{setRec(x=>x&&{...x,train:np});
+      showToast(`${m.type&&m.type!=='Snack'?m.type:'Meal'} logged: fast walking instead of jogs for the rest of this walk`);}).catch(()=>{});
+  },[dietEntries]);
 
   // ── the Start button: one button, a switch for what you're starting (walk, hike, race); remembers the last one ──
   const raceOn=!!(RACE&&RACE.date&&daysBetween(TODAY,RACE.date)>=0);
@@ -4051,6 +4081,9 @@ Reply ONLY with valid JSON (no markdown):
     if(opts.race&&!RACE){showToast('Add your race in Profile first','var(--warn)');return;}
     const W=window.LMNative?.walk;
     if(!W||!W.available()){showToast(`Recording a ${kind} works in the Android app`,'var(--warn)');return;}
+    // walk training would plan jogs, but it's around lunch or dinner and that meal isn't logged: ask first
+    if(kind==='walk'&&!opts.race&&opts.meal===undefined&&trainCfg.on){const due=mealDue();
+      if(due&&makeTrain().blocks.some(b=>b.jog)){openSheet('hadMeal',{meal:due,kind,opts});return;}}
     setSheet(null);
     if(W.prepare&&!(await W.prepare()))return;   // Android's permission questions first, explained
     cdT.current.forEach(clearTimeout);cdT.current=[];
@@ -4105,7 +4138,7 @@ Reply ONLY with valid JSON (no markdown):
     if(st.train&&st.train.blocks){const pl=st.train,js=trackStats(pts).jogSec||0,jb=pl.blocks.filter(b=>b.jog),plannedJog=jb.reduce((a,b,i)=>{const nx=pl.blocks[pl.blocks.indexOf(b)+1];return a+(nx?nx.from-b.from:0);},0);
       const reached=jb.filter(b=>b.from<(st.movingMs||0)/1000).length;
       const entry={date:localDate(new Date(start)),slot:pl.slot,mode:pl.mode,min:Math.round((st.movingMs||0)/60000),reps:jb.length,jogSec:jb.length?Math.round(plannedJog/jb.length):0,
-        jogDone:Math.round(js),done:pl.mode==='jog'&&reached===jb.length&&js>=plannedJog*0.8};
+        jogDone:Math.round(js),done:pl.mode==='jog'&&!pl.ateSwap&&reached===jb.length&&js>=plannedJog*0.8,...(pl.ateSwap?{ateSwap:true}:{})};
       setPrefs(p=>({...p,train:{...trainCfg,...(p.train||{}),log:[...((p.train&&p.train.log)||[]),entry].slice(-60)}}));}
     setRec(null);setRecOpen(false);setStepsPage(null);openAct(localDate(new Date(start)),'gps-'+id);
     showToast(what+' saved 🎉','var(--ok)');
@@ -8579,6 +8612,22 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
       foot=<><button className="x-btn outline" onClick={()=>{setAiShare(false);aiAgain.current=null;close();}}>Not now</button>
         <button className="x-btn" onClick={()=>{setAiShare(true);const f=aiAgain.current;aiAgain.current=null;close();if(f)setTimeout(f,350);}}>Allow</button></>;
     }
+    else if(s.type==='hadMeal'){
+      // before a training walk with jogs, around lunch or dinner with that meal not logged: jogs wait after eating
+      const w=s.meal.toLowerCase(),go=ans=>{close();setTimeout(()=>startRecording(s.kind,{...(s.opts||{}),meal:ans}),300);};
+      const ate=m=>{mealAns.current={at:Date.now()-m*60000,type:s.meal};go(m);};
+      title=`Had ${w}?`;sub='So walk training knows if jogs are OK';
+      lead=<Shape kind="cookie9" size={52} fill="var(--amber-c)" font={24}>🍽</Shape>;
+      body=<div data-had-meal="" style={{display:'flex',flexDirection:'column',gap:8}}>
+        <div style={{fontSize:15,lineHeight:1.5,marginBottom:4}}>It’s around your usual {w} time and it isn’t logged. Jogs wait 1 hr 30 mins after a meal, so a walk soon after eating is fast walking.</div>
+        <button className="x-btn tonal" onClick={()=>ate(0)}>Yes, just now</button>
+        <button className="x-btn tonal" onClick={()=>ate(30)}>Yes, about 30 mins ago</button>
+        <button className="x-btn tonal" onClick={()=>ate(60)}>Yes, about 1 hr ago</button>
+        <button className="x-btn tonal" onClick={()=>ate(150)}>Yes, 2 hrs ago or more</button>
+        <button className="x-btn" onClick={()=>{mealAns.current=null;go(false);}}>Not yet</button>
+        <div className="x-sub" style={{fontSize:13,marginTop:2}}>Log what you ate in Food later: the coach reads it, and the size of the meal sets the wait next time.</div>
+      </div>;
+    }
     else if(s.type==='ailimit'){
       // the app's AI said no more today (or, once Pro is sold, that this needs Pro)
       const a=s.allowance||aiAllow||{},pro=s.kind==='pro_needed';
@@ -10152,27 +10201,57 @@ const TRAIN_VIB={jog:'3 long buzzes',walk:'1 very long buzz',faster:'3 quick buz
 // a duration as it's spoken: "2 minutes", "90 seconds", "1 minute 30 seconds"
 const sayDur=sec=>{sec=Math.round(sec);const m=Math.floor(sec/60),s=sec%60,pl=(n,w)=>n+' '+w+(n===1?'':'s');
   return m&&s?(m<2&&s===30?'90 seconds':pl(m,'minute')+' '+pl(s,'second')):m?pl(m,'minute'):pl(s,'second');};
+/* ── Eating and jogs: how long after a meal before jogging. A light snack (under 250 kcal) 45 mins, a meal 1 hr 30 mins,
+   a big or oily meal (650+ kcal or 25+ g fat) 2 hrs. Calories not known yet (the AI hasn't read the meal): a meal.
+   Things eaten within 30 mins of each other are one sitting; a sitting under 100 kcal (a cup of chai, a biscuit) doesn't count. ── */
+const mealWaitMin=(cal,fat,unknown)=>cal>=650||(fat||0)>=25?120:unknown?90:cal<250&&(fat||0)<12?45:90;
+const MEAL_SIZE_W={120:'big',90:'meal',45:'light'};
+/** items: [{ts, cal (null: not known yet), fat, type}] with real eating times → the sitting whose wait ends last:
+ *  {ts, min (since eating), wait, size:'light'|'meal'|'big', type, cal} or null (nothing in the last 6 hrs) */
+function jogWait(items,now){
+  const xs=(items||[]).filter(x=>x&&x.ts<=now+60000&&now-x.ts<6*3600000).sort((a,b)=>a.ts-b.ts),sit=[];
+  for(const x of xs){const s=sit[sit.length-1];
+    if(s&&x.ts-s.last<=30*60000){s.last=x.ts;s.items.push(x);}else sit.push({first:x.ts,last:x.ts,items:[x]});}
+  let best=null;
+  for(const s of sit){const cal=s.items.reduce((a,x)=>a+(x.cal||0),0),fat=s.items.reduce((a,x)=>a+(x.fat||0),0),unknown=s.items.some(x=>x.cal==null);
+    if(!unknown&&cal<100)continue;
+    const wait=mealWaitMin(cal,fat,unknown),min=Math.max(0,Math.round((now-s.last)/60000));
+    const top=s.items.reduce((a,x)=>(x.cal||0)>=(a.cal||0)?x:a,s.items[0]);
+    const m={ts:s.last,min,wait,size:MEAL_SIZE_W[wait],type:top.type||null,cal:unknown?null:Math.round(cal)};
+    if(!best||m.wait-m.min>=best.wait-best.min)best=m;}
+  return best;
+}
+const minsWords=n=>{n=Math.max(1,Math.round(n));const h=Math.floor(n/60),m=n%60;return [h&&`${h} ${h===1?'hr':'hrs'}`,m&&`${m} ${m===1?'min':'mins'}`].filter(Boolean).join(' ');};
+/** why there are no jogs after eating, in plain words: "You had a big lunch 40 mins ago: …" */
+function ateWhy(m){
+  const t=(m.type||'').toLowerCase();
+  const who=m.size==='big'?`You had a big ${t||'meal'}`:m.size==='light'?`You had a light ${t||'snack'}`:t?`You had ${t==='snack'?'a snack':t}`:'You ate';
+  return `${who} ${m.min<1?'just now':minsWords(m.min)+' ago'}: fast walking, no jogs. Jogs are fine ${minsWords(m.wait)} after ${m.size==='big'?'a big or oily meal':m.size==='light'?'a light snack':'a meal'}.`;
+}
 function trainPlan(ctx){
   const today=ctx.today||localDate(new Date());
   const b=ctx.base||{},cad=Math.round(b.cad||105),kmh=b.kmh||5,stride=b.stride||0.7,len=Math.max(20,Math.min(60,Math.round(b.min||30)));
   const out=[];let t=0;const add=(sec,kind,label,o={})=>{out.push({from:t,kind,label,...o});t+=sec;};
-  const outdoor=!ctx.indoor,ate=ctx.ateMin!=null&&ctx.ateMin<90,ph=ctx.phase,r=ctx.race;
+  // the plan ends: stop and save the walk (another walk later beats one long one), and a reminder 5 mins on
+  const fin=()=>{add(300,'done','Plan done: you can stop now',{say:'That’s the plan done. Stop here and save the walk: another walk later is better than one long one.'});
+    add(0,'done','Plan done: time to stop',{say:'Your plan finished 5 minutes ago. Save the walk now, and keep some for your next one.'});return withSay(out,ctx);};
+  const outdoor=!ctx.indoor,meal=ctx.meal||(ctx.ateMin!=null?{min:ctx.ateMin,wait:90,size:'meal'}:null),ate=!!meal&&meal.min<meal.wait,ph=ctx.phase,r=ctx.race;
   const tg=(c,k,s)=>({cadMin:c?Math.round(c):null,kmhMin:outdoor&&k?+k.toFixed(1):null,strideMin:outdoor&&s?+s.toFixed(2):null});
   const canJog=outdoor&&!ate&&!ctx.health&&(ctx.slot==='morning'||(b.jogShare||0)>0.2||(r&&r.how!=='walk'));
   // heart condition not cleared by the doctor: a steady fast walk, nothing to push
   if(ctx.health&&ctx.health.gentle){
     add(ctx.slot==='morning'?300:180,'warm','Warm up: easy pace',{});add(Math.max(10,len-8)*60,'brisk','Steady fast walk',{...tg(cad,kmh),cadMax:Math.round(cad*1.06)});
     add(180,'cool','Cool down: easy pace',{});
-    return{mode:'easy',why:ctx.health.why||'Steady walking only, as your doctor advised.',blocks:withSay(out,ctx),canJog:false};}
+    return{mode:'easy',why:ctx.health.why||'Steady walking only, as your doctor advised.',blocks:fin(),canJog:false};}
   // hurt (a leg, hip or back, or walking with a limp): an easy walk only, whatever the coach or a race says
   if(ctx.hurt&&ctx.hurt.walk!=='ok'){
     add(Math.min(len,20)*60,'easy',ctx.hurt.walk==='cant'?'Rest it: only walk if it doesn’t hurt':'Easy walk: go gently on it',{cadMax:cad});
     const hd=ctx.hurt.day,where=hurtText({...ctx.hurt,how:null,walk:null});
-    return{mode:'easy',why:`Easy because of ${where?'your '+where:'the injury'} (logged ${!hd?'recently':hd===today?'today':'on '+dayShort(hd)}): no jogs or pace targets until it’s better. Tell the app when you’re walking fine.`,blocks:withSay(out,ctx),canJog:false};}
+    return{mode:'easy',why:`Easy because of ${where?'your '+where:'the injury'} (logged ${!hd?'recently':hd===today?'today':'on '+dayShort(hd)}): no jogs or pace targets until it’s better. Tell the app when you’re walking fine.`,blocks:fin(),canJog:false};}
   // the days around a race: easy, nothing to push
   if(ph==='load'||ph==='eve'||ph==='race'||ph==='recover'){
     add(len*60,'easy',ph==='recover'?'Easy recovery walk':'Easy walk: save it for the race',{cadMax:cad+4});
-    return{mode:'easy',why:ph==='recover'?'You’re recovering from the race: an easy walk, nothing more.':'Race days: keep it easy, no pushing.',blocks:withSay(out,ctx),canJog:false};}
+    return{mode:'easy',why:ph==='recover'?'You’re recovering from the race: an easy walk, nothing more.':'Race days: keep it easy, no pushing.',blocks:fin(),canJog:false};}
   const warm=()=>add(ctx.slot==='morning'?300:180,'warm','Warm up: easy pace',{});
   const cool=()=>add(180,'cool','Cool down: easy pace',{});
   // the coach planned this walk (numbers from yesterday's review): its speed, steps a minute, stride and jogs
@@ -10187,9 +10266,9 @@ function trainPlan(ctx){
         add(120,'brisk','Fast walk: recover',{...tg(cc?cc*0.97:null),say:'Walk now. Fast walking for 2 minutes.'});}
       const used=t+180;if(tot>used+60)add(tot-used,'brisk','Fast walk: the coach’s pace',target());}
     else{const rest=Math.max(300,tot-t-180);add(rest,'brisk','Fast walk: the coach’s pace',target({say:`Fast walk for ${sayDur(rest)}. Aim for ${aim}.`}));}
-    cool();add(0,'steady','Steady fast walk',tg(cc,ck));
+    cool();
     const jt=J?`${J.count} × ${+J.m>0?J.m+' m':fmtDur(jsec)} jogs`:'';
-    return{mode:'coach',why:`The coach’s plan: ${Math.round(tot/60)} mins${ck?` at ${ck} km/h`:''}${cc?`, ${cc} steps/min`:''}${cs?`, ${Math.round(cs*100)} cm steps`:''}${jt?`, ${jt}`:''}.`+(J&&!jogOK?(ate?' You ate in the last 90 min, so fast walking instead of jogs.':' Indoors, so fast walking instead of jogs.'):''),blocks:withSay(out,ctx),canJog};
+    return{mode:'coach',why:`The coach’s plan: ${Math.round(tot/60)} mins${ck?` at ${ck} km/h`:''}${cc?`, ${cc} steps/min`:''}${cs?`, ${Math.round(cs*100)} cm steps`:''}${jt?`, ${jt}`:''}.`+(J&&!jogOK?(ate?' '+ateWhy(meal):' Indoors, so fast walking instead of jogs.'):''),blocks:fin(),canJog};
   }
   // race coming (within 10 weeks): practise its pace (and its run-walk rhythm)
   if(r&&(ph==='build'||ph==='taper')&&daysBetween(today,r.date)<=70){
@@ -10200,19 +10279,34 @@ function trainPlan(ctx){
       for(let i=0;i<n;i++){add(run,'jog',`Run ${i+1} of ${n}: race rhythm`,{jog:true,cadMin:140});add(walk,'brisk','Walk: race rhythm',tg(cad*1.02,kmh*1.02));}}
     else{const n=tap?2:3,on=tap?300:480,off=tap?180:120;
       for(let i=0;i<n;i++){add(on,'race',`Race pace ${i+1} of ${n}${P?': '+fmtPace(P)+' min/km':''}`,tg(rcad,rk));add(off,'steady','Steady: catch your breath',tg(cad));}}
-    cool();add(0,'steady','Steady fast walk',tg(cad,kmh));
-    return{mode:'race',why:`${r.name||'Your race'} is in ${daysBetween(today,r.date)} days: practising ${r.how==='walk'||!canJog?'race pace':'its run-walk rhythm'}${tap?', lighter in the easy week before the race':''}.`+(ate&&r.how!=='walk'?' Just ate, so walking only.':''),blocks:withSay(out,ctx),canJog};
+    cool();
+    return{mode:'race',why:`${r.name||'Your race'} is in ${daysBetween(today,r.date)} days: practising ${r.how==='walk'||!canJog?'race pace':'its run-walk rhythm'}${tap?', lighter in the easy week before the race':''}.`+(ate&&r.how!=='walk'?' '+ateWhy(meal):''),blocks:fin(),canJog};
   }
   // otherwise: a little better than your usual for this walk
   if(canJog){const reps=Math.max(2,Math.min(8,ctx.prog?.reps||3)),js=ctx.prog?.jogSec||60;warm();
     add(180,'brisk','Fast walk',tg(cad*1.03,kmh*1.03));
     for(let i=0;i<reps;i++){add(js,'jog',`Jog ${i+1} of ${reps}`,{jog:true,cadMin:140});add(120,'brisk','Fast walk: recover',tg(cad*1.02));}
-    cool();add(0,'steady','Steady fast walk',tg(cad,kmh));
-    return{mode:'jog',why:`Outdoors and not just after a meal: ${reps} jogs of ${fmtDur(js)} between fast walking.`,blocks:withSay(out,ctx),canJog};}
+    cool();
+    return{mode:'jog',why:`Outdoors and not just after a meal: ${reps} jogs of ${fmtDur(js)} between fast walking.`,blocks:fin(),canJog};}
   warm();const n=Math.max(3,Math.round((len-6)/4));
   for(let i=0;i<n;i++){add(120,'push',`Push ${i+1} of ${n}: quicker${outdoor?', longer steps':''}`,tg(cad*1.06,kmh*1.07,stride*1.04));add(120,'steady','Steady',tg(cad));}
-  cool();add(0,'steady','Steady fast walk',tg(cad));
-  return{mode:'pace',why:ate?'You ate in the last 90 min: pace walking only, no jogs.':ctx.indoor?'Indoors: quicker steps (no jogs, stride doesn’t count in a small space).':'Pace walking: pushes a little above your usual.',blocks:withSay(out,ctx),canJog};
+  cool();
+  return{mode:'pace',why:ate?ateWhy(meal):ctx.indoor?'Indoors: quicker steps (no jogs, stride doesn’t count in a small space).':'Pace walking: pushes a little above your usual.',blocks:fin(),canJog};
+}
+/** A meal logged during a walk, eaten inside its wait (m from jogWait): from now (sec of moving time), the jogs still
+ *  to come become one fast walk up to the cool-down; the part already walked stays as it was. null: nothing to change. */
+function trainAfterMeal(plan,sec,m){
+  const bl=plan&&plan.blocks;if(!bl||!bl.length||plan.race||!m)return null;
+  let i=0;for(let k=0;k<bl.length;k++)if(bl[k].from<=sec)i=k;
+  if(!bl.slice(i).some(b=>b.jog))return null;
+  const c=bl.findIndex((b,k)=>k>i&&(b.kind==='cool'||b.kind==='done'));
+  const from=Math.max(Math.ceil(sec),bl[i].from+1),until=c>=0?bl[c].from:null;
+  if(until!=null&&from>=until)return null;
+  const fw=bl.find(b=>!b.jog&&b.kind==='brisk'&&(b.cadMin||b.kmhMin))||{},t=(m.type||'').toLowerCase(),ate=t&&t!=='snack'?`You’ve had ${t}`:'You’ve just eaten';
+  const say=`${bl[i].jog?'Walk now. ':''}${ate}, so no more jogs on this walk. Fast walking${until!=null?' for '+sayDur(until-from):''}.`;
+  const nb={from,kind:'brisk',label:'Fast walk: no jogs after eating',cadMin:fw.cadMin||null,kmhMin:fw.kmhMin||null,strideMin:fw.strideMin||null,say};
+  const note=`${t&&t!=='snack'?t.charAt(0).toUpperCase()+t.slice(1):'A meal'} logged ${m.min<1?'just now':`(eaten ${minsWords(m.min)} ago)`}: fast walking instead of jogs for the rest of this walk.`;
+  return{...plan,blocks:[...bl.slice(0,i+1),nb,...(c>=0?bl.slice(c):[])],canJog:false,ateSwap:{at:from,type:m.type||null},note};
 }
 /** What the phone says when each block starts (blocks can bring their own). */
 /** Race mode: the whole race as steps by moving time — run / walk / drink — with what to say at each.
@@ -10282,6 +10376,7 @@ function trainNow(plan,sec,now){
   if(!plan||!plan.blocks.length)return null;
   let i=0;for(let k=0;k<plan.blocks.length;k++)if(plan.blocks[k].from<=sec)i=k;
   const b=plan.blocks[i],next=plan.blocks[i+1]||null,left=next?next.from-sec:null,into=sec-b.from;
+  if(b.kind==='done')return{i,b,next,left,cue:'good',msg:'Done: stop and save the walk',done:true};
   // "pick up the pace" goes by the steadier reading (the last ~15 s of steps), so a moment's dip isn't flagged
   const cad=now&&now.cad,scad=now&&now.scad!=null?now.scad:cad,kmh=now&&now.kmh,stride=cad>=40&&kmh>0.5?kmh/3.6*60/cad:null;
   let cue='good',msg='On target';
@@ -10333,7 +10428,7 @@ function trainNow(plan,sec,now){
     last={t,x:e.clientX,y:e.clientY,el,txt,s};
   },true);
 })();
-if(typeof window!=='undefined'){window.__lmTrainPlan=c=>trainPlan(c);window.__lmTrainNow=(p,s,n)=>trainNow(p,s,n);window.__lmLiveAbove=(b,n,a)=>liveAbove(b,n,a);window.__lmRacePlan=(r,o)=>racePlan(r,o);window.__lmRaceView=(p,s,m,n)=>raceView(p,s,m,n);}   // for the tests
+if(typeof window!=='undefined'){window.__lmTrainPlan=c=>trainPlan(c);window.__lmJogWait=(x,n)=>jogWait(x,n);window.__lmTrainAfterMeal=(p,s,m)=>trainAfterMeal(p,s,m);window.__lmTrainNow=(p,s,n)=>trainNow(p,s,n);window.__lmLiveAbove=(b,n,a)=>liveAbove(b,n,a);window.__lmRacePlan=(r,o)=>racePlan(r,o);window.__lmRaceView=(p,s,m,n)=>raceView(p,s,m,n);}   // for the tests
 function recNow(pts,spm,sspm){
   let cad=spm!=null?Math.round(spm):null,kmh=null;const scad=sspm!=null?Math.round(sspm):null;
   if(pts&&pts.length>=2){
@@ -10496,7 +10591,7 @@ const PRIVACY_URL='https://github.com/yashgumaste/fitness-tracker/blob/main/PRIV
 const AI_FEATURES={
   ai:[['🍽️','Meal calories & macros from what you type'],['🧠','Ask the coach: day review & tomorrow’s plan'],['🥗','What to eat next'],['📈','Weekly coaching'],
     ['📄','Reading prescriptions & reports'],['🏃','Describing an activity: the right details and calories'],['🔍','Search: asking the AI when the app’s own search finds nothing'],['🩺','Health notes on meals'],['🏁','Finding a race by its name']],
-  free:[['👟','Steps counted by your phone, floors, charts & widgets'],['🚶','Walks, hikes & race mode, on your watch too'],['🏋️','Walk training cues & workouts'],['💧','Water, sleep, weight & feelings'],
+  free:[['👟','Steps counted by your phone, floors, charts & widgets'],['🚶','Walks, hikes & race mode, on your watch too'],['🏋️','Walk training cues (no jogs soon after eating) & workouts'],['💧','Water, sleep, weight & feelings'],
     ['🩸','BP, sugar & health conditions'],['🔥','Calories burned, In & out, trends'],['📄','Report for your doctor'],['🏆','Celebrations, reminders, backup & app size']]};
 function AiSplit(){
   const col=(title,tone,list)=><div style={{flex:'1 1 150px',minWidth:0,display:'flex',flexDirection:'column',gap:6,padding:'12px 14px',borderRadius:22,background:`var(--${tone}-c)`,color:`var(--on-${tone}-c)`}}>

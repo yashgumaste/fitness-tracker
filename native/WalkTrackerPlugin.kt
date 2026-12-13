@@ -754,7 +754,7 @@ class WalkService : Service(), LocationListener, SensorEventListener {
         val nx = if (i + 1 < bl.size) bl[i + 1].from - sec else -1L
         val togo = if (WalkState.race && WalkState.goalM > 0) " · " + String.format(Locale.US, "%.1f", Math.max(0.0, (WalkState.goalM - WalkState.confirmedM()) / 1000)) + " km to go" else ""
         if (WalkState.race && bl[i].word.isNotEmpty()) return bl[i].word + (if (nx > 0) " · " + String.format(Locale.US, "%d:%02d", nx / 60, nx % 60) + " left" else "") + togo
-        if (nx <= 0) return bl[i].label
+        if (nx <= 0 || bl[i].kind == "done") return bl[i].label   // the plan's end: no countdown, just "stop now"
         val m = nx / 60; val sc = nx % 60
         val left = (if (m > 0) "$m min" + (if (m > 1) "s" else "") else "") + (if (sc > 0) (if (m > 0) " " else "") + "$sc sec" + (if (sc > 1) "s" else "") else "")
         return bl[i].label + " · " + left + " left"
