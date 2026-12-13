@@ -1,4 +1,4 @@
-Yash Fit brings your food, steps, walks, workouts, water and sleep together in one app, with an AI coach that looks at your whole day. Made in India, with Indian food in mind.
+Yash Fit brings your food, steps, walks, workouts, water and sleep together in one app, with an AI coach that looks at your whole day, and Tummy, which shows how full you are and when to eat next. Made in India, with Indian food in mind.
 
 FOOD
 • Type what you ate in your own words ("2 chapati, dal, kobi sabji") and the AI works out calories, protein, carbs and fat
@@ -6,13 +6,21 @@ FOOD
 • "Rest of today" suggests what to eat next to land on your target
 • Week and month views of calories and protein
 
+TUMMY: WHEN TO EAT NEXT
+• A stomach that fills up with what you eat and empties as it digests: see how full you are, when you'll be light and when you'll likely be hungry
+• Works out from what you logged and when, without the AI
+• Times your snack: before you get hungry, a bit later if you're still full, or skipped when dinner comes soon after
+• With a late dinner, the snack gets the bigger share, with protein, and dinner stays light
+• Tell it "Hungry" or "Still full" and it learns your pace
+• A Tummy widget for your home screen: a pencil cell that empties as you digest, at any size
+
 STEPS AND WALKS
 • Your phone counts your steps all day, even with the app closed, using almost no battery
 • Steps from a watch or another app come in through Health Connect, and are never counted twice
 • Record walks, hikes and runs with GPS: route on a map, distance, pace, climb and steps
 • Race mode with pace cues, and walk training plans
 • Floors climbed, with a daily goal
-• Home-screen widgets for steps, calories burned, calories eaten and In & out
+• Home-screen widgets for steps, calories burned, calories eaten, In & out and Tummy
 
 WORKOUTS
 • A weekly workout plan for your goal

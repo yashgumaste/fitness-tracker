@@ -69,8 +69,8 @@ The long poles are ID verification and the 14-day test. Starting the account ear
       An organization account has no tester rule, but needs a registered business and a D-U-N-S number.
 - [ ] A **support email** for the listing (it's shown publicly).
 - [ ] Government ID for verification; a card for the $25.
-- [x] Phone screenshots and the feature graphic: `docs/play/` (6 screenshots, 1080×2160, from the Play build with
-      sample data: Today, Food, the coach, Steps, by the hour, Pro; and `feature-graphic.png`, 1024×500).
+- [x] Phone screenshots and the feature graphic: `docs/play/` (8 screenshots, 1080×1920, from the Play build with
+      sample data: Today, Tummy, Tummy's day picture, Food, the coach, Steps, by the hour, Pro; and `feature-graphic.png`, 1024×500).
 - [ ] Testers who use the GitHub version now: when Play is ready they install from Play over it (same key, data kept).
 - [x] Decided: **all AI features in the Play version**, from the app's own AI server; Pro free during early access.
 
@@ -184,13 +184,15 @@ the 14 days); the script takes another track name if that should change.
 
 ### Store listing
 - **App name:** Yash Fit - AI Fitness Tracker (29 of 30). On the phone (app drawer, Health Connect, notifications) the app is called **Yash Fit**.
-- **Short description (80 max):** Track food, steps, walks, water, sleep and BP, with an AI coach. Made in India.
+- **Short description (80 max):** Food, steps, walks, sleep, and Tummy: when to eat next. AI coach. Made in India.
+  (No BP: the Play version has no medical features.)
 - **Full description:** `docs/play/full-description.txt` (paste as it is). It must include, word for word: *"Yash Fit is not a medical device and does not diagnose,
   treat, cure, or prevent any medical condition. Ask your doctor or another healthcare professional for medical
   advice."* Also say: step counts come from Health Connect; walk tracking needs GPS; the AI features (meal reading,
   the coach, prescription reading) use Claude by Anthropic, are part of Pro, and are free during early access, with a
   daily allowance; AI answers can be wrong.
-- **Graphics:** `docs/play/screenshot-1.png` … `screenshot-6.png` (phone screenshots, 1080×1920, 9:16 as Play asks), `docs/play/feature-graphic.png`
+- **Graphics:** `docs/play/screenshot-1.png` … `screenshot-8.png` (phone screenshots, 1080×1920, 9:16 as Play asks; Today, Tummy,
+  Tummy's day picture, Food, the coach, Steps, by the hour, Pro; made by `scripts/store-shots.cjs`, cropped to 1920 high), `docs/play/feature-graphic.png`
   (feature graphic), `docs/play/icon-512.png` (app icon, 512×512).
 - **Category:** Health & Fitness. **Contact:** the support email. **Privacy policy URL:**
   https://github.com/yashgumaste/fitness-tracker/blob/main/PRIVACY.md

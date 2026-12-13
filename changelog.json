@@ -1,5 +1,13 @@
 {
-  "unreleased": [],
+  "unreleased": [
+    {
+      "icon": "gastroenterology",
+      "title": "Tummy in the tour",
+      "sub": "The quick tour points it out",
+      "text": "The quick tour's Food page now mentions Tummy: how full you are and when to eat next. Replay the tour from Settings → About.",
+      "where": "diet"
+    }
+  ],
   "releases": [
     {
       "version": "1.125",

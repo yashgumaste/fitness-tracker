@@ -1,6 +1,6 @@
 # Yash Fit (Android)
 
-A personal diet, walking, workout, sleep and water tracker with an AI coach, built in Material 3 Expressive and packaged as an Android app with [Capacitor](https://capacitorjs.com).
+A personal diet, walking, workout, sleep and water tracker with an AI coach, and Tummy: how full you are and when to eat next. Built in Material 3 Expressive and packaged as an Android app with [Capacitor](https://capacitorjs.com).
 
 **[⬇ Download the latest APK](https://github.com/yashgumaste/fitness-tracker/releases/latest)** · Android 8.0 or newer · free, no account needed
 
@@ -26,6 +26,17 @@ The Food page shows each meal of the day with its macros. The coach reads your d
 | Today | Coach | History |
 |:-:|:-:|:-:|
 | <img src="docs/screenshots/food.png" width="200"> | <img src="docs/screenshots/coach.png" width="200"> | <img src="docs/screenshots/food_history.png" width="200"> |
+
+### Tummy: how full you are, and when to eat next
+A stomach that fills up with what you eat and empties as it digests. It shows how full you are, when you'll be light and when you'll likely be hungry, worked out from what you logged and when, without the AI: a meal leaves the stomach at about 4 kcal a minute, oily food slower, and 100% is about a full plate.
+
+It also times your snack. The snack comes before you get hungry: at your usual time if you're light by then, a bit later if you'd still be full, earlier if you'd be hungry first. It's skipped only when dinner comes within about an hour of getting hungry. With a late dinner, the snack gets the bigger share, with protein, and dinner stays light. Tap the stomach to see your day in one picture, and tell it "Hungry" or "Still full" so it learns your pace. It's in Rest of today and on Home's Fuel card.
+
+The **Tummy widget** is a pencil cell with 5 slots that keeps emptying with the app closed and turns amber when you're nearly empty. It's one widget you can make any size: even 1×1 shows how full you are, and bigger sizes add what to do next and why.
+
+| Rest of today | Your day in one picture | The widget, at every size |
+|:-:|:-:|:-:|
+| <img src="docs/screenshots/tummy.png" width="200"> | <img src="docs/screenshots/tummy_sheet.png" width="200"> | <img src="docs/screenshots/tummy_widget.png" width="300"> |
 
 ### Fitness and progress
 The Fitness page shows a workout plan that adapts to what you ate, along with your walks and steps. History has day, week, month and year views. Progress covers body fat (US Navy method), your weight trend, and charts for steps, sleep and water, plus an AI weekly review.

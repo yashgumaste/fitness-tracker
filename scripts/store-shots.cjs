@@ -1,7 +1,7 @@
 // Google Play store screenshots (1080×2160, light and dark) from a built www/ with the smoke test's sample data,
 // and a fuller coach review. Build the Play version first (STORE=play node scripts/build-web.cjs), then:
 //   PW_PATH=… CHROME=… node scripts/store-shots.cjs . /tmp/store
-// docs/play/ holds the ones in the listing (dark: Today, Food, coach, Steps, by the hour, Pro).
+// docs/play/ holds the ones in the listing (dark: Today, Tummy, Food, coach, Steps, by the hour, Pro, the Tummy sheet).
 const path=require('path'),fs=require('fs');
 const {chromium}=require(process.env.PW_PATH||'playwright');
 const repo=process.argv[2],out=process.argv[3];fs.mkdirSync(out,{recursive:true});
@@ -18,19 +18,15 @@ const initSrc=src.slice(a,b).replace(/\);\s*$/,'');   // the ()=>{…} sample da
     await p.route(/tile\.openstreetmap\.org|raw\.githubusercontent\.com/,r=>r.fulfill({status:200,contentType:'image/png',body:blank}));
     await p.clock.setFixedTime(new Date('2026-11-09T20:30:00+05:30'));
     await p.addInitScript(eval(initSrc));
+    // set up already, as the first-time setup leaves it (its screens change too often to drive here)
     await p.addInitScript(theme=>{localStorage.setItem('lm-seen-version','1.99');window.__lmNoCheer=true;
-      localStorage.setItem('lm-prefs-v1',JSON.stringify({theme,proIntro:1}));},theme);
+      localStorage.setItem('lm-prefs-v1',JSON.stringify({theme,proIntro:1,setupDone:true,dayStart:'07:00',aiShare:true,aiShareAt:Date.now(),
+        profile:{name:'Aditi',gender:'female',goal:'lose',activity:'light'},goalsSet:true,
+        goals:{calMin:1500,calMax:1700,protein:100,steps:10000,floors:10,walkSteps:3400,walkKm:2,walkMin:30,water:2500}}));},theme);
     await p.goto('file://'+path.join(repo,'www','index.html'));await p.waitForTimeout(1500);
     const W=ms=>p.waitForTimeout(ms||400);
     const click=async(sel,txt)=>{await p.evaluate(([s,t])=>{const e=[...document.querySelectorAll(s)].find(e=>e.textContent.includes(t));e&&e.click();},[sel,txt]);await W();};
-    // the setup, as a new person would
-    await click('.x-btn','Let’s go');await p.fill('input[placeholder="Your name"]','Aditi');await click('.x-card','A woman');await click('.x-btn','Next');
-    await p.fill('input[placeholder="170"]','160');await p.fill('input[placeholder="75"]','64');await click('.x-btn','Next');
-    await p.fill('input[placeholder="36"]','33');await p.fill('input[placeholder="90"]','80');await p.fill('input[placeholder="100"]','100');await click('.x-btn','Next');
-    await click('.x-card','Lose fat');await click('.x-btn','Next');await click('.x-btn','Next');
-    await click('.x-card','Suggested for you');await click('.x-btn','Next');
-    await click('[data-setup-share] .x-seg button','Allow');await click('.x-btn','Next');
-    await click('.x-btn','Next');await click('.x-btn','Start tracking');await W(1200);
+    await W(1200);
     await p.evaluate(()=>{const x=document.querySelector('.top-pill [aria-label^="Not now"],.top-pill [aria-label="Dismiss"]');x&&x.click();});
     // passing prompts (the floating pills, island tips) aren't part of the screens; a fuller coach review
     await p.addStyleTag({content:'.top-pill,.fab-tip,.x-snack{display:none!important}'});
@@ -57,6 +53,16 @@ const initSrc=src.slice(a,b).replace(/\);\s*$/,'');   // the ()=>{…} sample da
     await p.evaluate(()=>window.scrollTo(0,0));await p.click('[aria-label="Back"]');await W(600);
     await tab(3);await snap('6-progress');
     await tab(4);await p.click('[data-pro-banner]');await W(800);await snap('7-pro');
+    // Tummy, just after lunch: how full you are, when you'll be hungry and when to have the snack
+    await p.evaluate(()=>{const b=document.querySelector('[aria-label="Back to settings"]');b&&b.click();});await W(400);
+    await p.evaluate(()=>{const f0=window.fetch;window.fetch=async(u,o)=>{const body=String(o&&o.body||'');
+      if(/Rest of today plan/.test(body)){const t=JSON.stringify({headline:'A protein snack before you get hungry, then a light dinner',
+        meals:[{meal:'Snack',by:'5:00 PM',eat:'1 bowl sprouts chaat, 1 glass buttermilk',kcal:270,protein:16},{meal:'Dinner',by:'8:30 PM',eat:'1 chapati, 1 katori dal, small katori paneer bhurji, salad',kcal:330,protein:24}],tip:'Water through the afternoon keeps hunger honest'});
+        return{ok:true,status:200,clone(){return this;},text:async()=>t,json:async()=>/generativelanguage/.test(String(u))?{candidates:[{content:{parts:[{text:t}]}}],usageMetadata:{promptTokenCount:1,candidatesTokenCount:1}}:({content:[{type:'text',text:t}],usage:{input_tokens:1,output_tokens:1}})};}
+      return f0(u,o);};});
+    await p.clock.setFixedTime(new Date('2026-11-09T14:15:00+05:30'));await tab(1);await W(1500);
+    await p.evaluate(()=>{const e=document.querySelector('[data-rod]');if(e){window.scrollTo(0,e.getBoundingClientRect().top+window.scrollY-90);}});await snap('8-tummy');
+    await p.click('[data-tummy-gauge]');await W(900);await snap('9-tummy-sheet');
     await ctx.close();
   }
   await br.close();
