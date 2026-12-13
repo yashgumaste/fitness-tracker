@@ -37,6 +37,21 @@
       "text": "Training walks no longer run on after the last stage. While you walk, the training card shows a suggested end time and how long is left. When all the stages are done, a buzz and the voice tell you to stop and save the walk, with one reminder 5 mins later. Two or three walks spread over the day are better than one long one.",
       "img": "docs/whatsnew/walk-suggested-end.png",
       "where": "settings:train"
+    },
+    {
+      "icon": "gastroenterology",
+      "title": "Tummy",
+      "sub": "How full you are, and when to eat next",
+      "text": "Rest of today now shows Tummy: a stomach that fills up with what you eat and empties as it digests, with how full you are and when you’ll likely be hungry. It works this out from what you logged and when, without the AI: a meal leaves the stomach at about 4 kcal a minute, oily food slower, and 100% is about a full plate. It times your snack too: at your usual time if you’re light by then, a bit later if you’d still be full, earlier if you’d be hungry first, and skipped only when dinner comes soon after you get hungry. With a late dinner, the snack gets the bigger share, with protein, and dinner stays light. Tap the stomach for your day in one picture, and tell it “Hungry” or “Still full” so it learns your pace. It’s on Home’s Fuel card too, and you can turn it off in Settings → Goals.",
+      "img": "docs/whatsnew/tummy.png",
+      "where": "diet"
+    },
+    {
+      "icon": "widgets",
+      "title": "Tummy widget",
+      "sub": "A pencil cell that empties as you digest",
+      "text": "A new home-screen widget, Tummy: a pencil cell with 5 slots that empties as your food digests, even with the app closed, and turns amber when you’re nearly empty. Make it any size: even 1×1 shows how full you are, and bigger sizes add what to do next, like “Snack at 6 PM” or “Skip the snack”, and why. Tap it to open Tummy in the app.",
+      "img": "docs/whatsnew/tummy-widget.png"
     }
   ],
   "releases": [

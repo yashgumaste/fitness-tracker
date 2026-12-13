@@ -298,7 +298,8 @@ if(!m.includes('LogAlarmReceiver')){
 // Each kind: [class, name in the widget list, default cells w×h, smallest it can be resized to (dp), preview]
 const WIDGETS=[['StepsWidget','Steps',2,2,40,40,'steps'],['BurnWidget','Calories burned',2,2,40,40,'burn'],
   ['FoodWidget','Calories eaten',2,2,40,40,'food'],['InOutWidget','In & out',4,2,110,110,'io'],
-  ['InTodayWidget','In & out today',2,2,40,40,'today'],['EatWidget','What to eat',4,2,40,40,'eat']];
+  ['InTodayWidget','In & out today',2,2,40,40,'today'],['EatWidget','What to eat',4,2,40,40,'eat'],
+  ['TummyWidget','Tummy',2,2,40,40,'tummy']];
 {const res=path.join(app,'src/main/res');
   for(const d of ['layout','layout-night','xml','drawable-nodpi'])fs.mkdirSync(path.join(res,d),{recursive:true});
   // two pictures, dark (lm_img) and light (lm_img_l): the phone's dark/light mode picks the layout, so widgets switch by themselves

@@ -849,6 +849,10 @@ button.x-card{transition:border-radius .3s var(--spring)!important}
 .lm-cheer-pop{animation:lm-cheer-pop .95s cubic-bezier(.34,1.9,.5,1) .12s both}
 @keyframes lm-cheer-pop{0%{transform:scale(.15) rotate(-30deg)}100%{transform:none}}
 @media (prefers-reduced-motion:reduce){.lm-cheer-burst{display:none}.lm-cheer-spin,.lm-cheer-pop,.lm-cheer-card{animation:none!important}}
+/* Tummy: the food inside the stomach gauge sways gently */
+.tummy-wave{animation:tummy-wave 4.5s linear infinite}
+@keyframes tummy-wave{to{transform:translateX(-66.667px)}}
+@media (prefers-reduced-motion:reduce){.tummy-wave{animation:none}}
 .lm-hscroll{scrollbar-width:none;-webkit-overflow-scrolling:touch}.lm-hscroll::-webkit-scrollbar{display:none}
 button.x-card:active{border-radius:20px!important}
 .top-pill{transition:border-radius .3s var(--spring)}
@@ -1640,6 +1644,78 @@ function mealTime(e){ // {ts, approx}
   const t=typical(localDate(d));
   if(MEAL_HOUR[e.mealType]&&d.getTime()-t>4*3600000)return {ts:t,approx:true};
   return {ts:d.getTime(),approx:false};
+}
+// ── Tummy: how full you are, worked out from what you logged and when (no AI). Food leaves the stomach at a fairly
+// steady rate: about 4 kcal a minute for a mixed meal (an 870 kcal meal takes 3 to 4 hours), slower when it's oily.
+// There's one stomach, so meals queue. 100% is about a full plate still inside (650 kcal). k is your own pace, learnt
+// from the "Hungry" / "Still full" taps. Levels: Empty 0 · Light up to 20% · Half full to 60% · Full to 100% · Stuffed.
+const TUMMY_FULL=650,TUMMY_RATE=4;
+const TUMMY_LEVELS=[[0,'Empty'],[20,'Light'],[60,'Half full'],[100,'Full'],[Infinity,'Stuffed']];
+function tummyMealRate(m,k){const fs=m.cal>0?m.fat*9/m.cal:0;return TUMMY_RATE*(k||1)*(1-0.6*(Math.min(0.6,Math.max(0.25,fs))-0.25));}
+// meals [{ts, cal, fat, pro}] → the tummy at time t (ms): kcal still inside, % of a full plate, level, slots (5, about
+// 20% each; any food shows one), when it's light (20%) and empty, and when you'll likely be hungry: 45 mins after
+// it's empty, an hour after a protein-rich meal
+function tummyAt(meals,t,k=1){
+  let left=0,last=null,rate=TUMMY_RATE*k,lm=null;
+  for(const m of meals.filter(x=>x.cal>0&&x.ts<=t).sort((a,b)=>a.ts-b.ts)){
+    if(last!=null)left=Math.max(0,left-rate*(m.ts-last)/60000);
+    left+=m.cal;rate=tummyMealRate(m,k);last=m.ts;lm=m;}
+  if(last==null)return{kcal:0,pct:0,level:'Empty',slots:0,stuffed:false,low:true,lastMs:null,left:0,rate,emptyMs:null,lightMs:null,hungryMs:null,delay:45};
+  const kcal=Math.max(0,left-rate*(t-last)/60000),pct=Math.round(kcal*100/TUMMY_FULL);
+  const when=v=>last+Math.max(0,left-v)/rate*60000,delay=lm.pro*4>=lm.cal*0.25?60:45,emptyMs=when(0);
+  return{kcal,pct,level:TUMMY_LEVELS.find(([x])=>pct<=x)[1],slots:pct<=0?0:Math.min(5,Math.ceil(pct/20-1e-9)),stuffed:pct>100,low:pct<=20,
+    lastMs:last,left,rate,emptyMs,lightMs:when(TUMMY_FULL*0.2),hungryMs:emptyMs+delay*60000,delay};
+}
+// What to do about the snack and dinner still ahead (minutes since midnight). The snack comes before you get hungry:
+// at its usual time if you're light by then, a bit later if you'd still be fairly full, earlier if you'd be hungry
+// first. It's skipped only when dinner comes within about an hour of getting hungry. Dinner stays within 45 mins of
+// its usual time (the snack covers a long wait); the longer the wait, the bigger the snack's share and the more
+// protein in it; a dinner within 2 hrs of bedtime stays light. Never two skips in a day (noSkip), never skipping
+// dinner with protein still to get. pctAt(min) is the tummy then, with nothing more eaten.
+function tummyPlan({nowM,ahead,lightM,hungryM,pctAt,kcalLeft,proLeft,inRange,bedM,noSkip}){
+  const S=ahead.find(a=>a.meal==='Snack'),D=ahead.find(a=>a.meal==='Dinner'),out={};
+  if(hungryM==null||!ahead.length||!['Snack','Dinner'].includes(ahead[0].meal))return out;   // only once lunch is behind you
+  const late=!!(D&&bedM!=null&&bedM-D.at<120),q=m=>Math.round(m/5)*5,soon=nowM+10;
+  if(S&&D){
+    if(D.at-hungryM<=60&&!noSkip){out.Snack={skip:true,dinnerAt:D.at,usualAt:S.at};if(late)out.Dinner={at:D.at,light:true};return out;}
+    let at=S.at,how='usual';
+    if(pctAt(S.at)>20){at=Math.max(lightM,hungryM-30);how='later';}
+    else if(S.at>hungryM){at=hungryM-15;how='earlier';}
+    at=q(Math.max(soon,Math.min(at,D.at-60)));if(how!=='usual'&&Math.abs(at-S.at)<10)how='usual';
+    const gap=D.at-at,share=Math.min(0.55,(gap>=180?0.45:0.3)+(late?0.1:0)),kc=Math.max(0,kcalLeft);
+    const sk=Math.min(300,Math.round(kc*share/10)*10);   // a snack, not a meal: 300 kcal at most
+    out.Snack={at,how,kcal:sk,protein:gap>=180};
+    out.Dinner={at:D.at,kcal:Math.round((kc-sk)/10)*10,light:late};
+    return out;
+  }
+  if(D){
+    const f=pctAt(D.at);
+    if(f>60&&inRange&&!noSkip&&proLeft<=20)out.Dinner={skip:true,full:f};
+    else if(f>60){const at=q(Math.min(D.at+45,bedM!=null?bedM-120:D.at+45));out.Dinner=at>D.at+5?{at,how:'later',full:f,light:late}:{at:D.at,small:true,full:f,light:late};}
+    else if(hungryM<D.at-60){const at=q(Math.max(D.at-45,hungryM,soon));out.Dinner=at<D.at-5?{at,how:'earlier',light:late}:{at:D.at,light:late};}
+    else if(late)out.Dinner={at:D.at,light:true};
+  }
+  return out;
+}
+// "6 PM" / "6:30 PM" from minutes since midnight
+const tShort=m=>{m=((Math.round(m)%1440)+1440)%1440;const h=Math.floor(m/60),mi=m%60;return `${h%12||12}${mi?':'+String(mi).padStart(2,'0'):''} ${h>=12?'PM':'AM'}`;};
+// The plan in words: [title, why, amber?] for the app, and short forms for the widget's sizes
+const tNum=x=>Math.round(x||0).toLocaleString('en-IN');
+function tummyWords(plan,proLeft){
+  const S=plan.Snack,D=plan.Dinner,rows=[];let act='',act1='',act2='';
+  if(S&&S.skip){rows.push(['Skip the snack',`Dinner at ${tShort(S.dinnerAt)} comes soon after you get hungry`,true]);act='Skip snack';act1='Skip the snack';}
+  else if(S){const t=tShort(S.at),big=S.protein?(D&&D.kcal!=null&&S.kcal>=D.kcal?', the bigger share, with protein':', with protein'):'';
+    rows.push(S.how==='later'?[`Snack a bit later, ~${t}`,`You’d still be fairly full at your usual time${S.kcal?` · about ${tNum(S.kcal)} kcal`:''}`,false]
+      :S.how==='earlier'?[`Snack earlier, ~${t}`,`Before you get hungry${S.kcal?` · about ${tNum(S.kcal)} kcal${big}`:''}`,false]
+      :[`Snack at ${t}`,`Before you get hungry${S.kcal?` · about ${tNum(S.kcal)} kcal${big}`:''}`,false]);
+    act=`Snack ${S.how==='usual'?'':'~'}${t}`;act1=S.how==='usual'?`Snack at ${t}`:`Snack ${S.how}, ~${t}`;}
+  if(D&&D.skip){rows.push(['Skip dinner?',`You’re in range and still ${D.full}% full. Buttermilk if you want something`,true]);act=act||'Skip dinner?';act1=act1||'Skip dinner?';}
+  else if(D){const t=tShort(D.at),light=D.light||D.small;
+    const why=[D.how==='later'&&`You’d still be ${D.full}% full at your usual time`,D.how==='earlier'&&'You’ll be hungry well before your usual time',
+      D.light&&'It’s close to bedtime',D.small&&!D.light&&'You’ll still be fairly full',D.kcal&&`about ${tNum(D.kcal)} kcal`].filter(Boolean).join(' · ');
+    rows.push([`Dinner ${D.how?`a bit ${D.how}, ~${t}`:`at ${t}`}${light?', light':''}`,why.charAt(0).toUpperCase()+why.slice(1),false]);
+    act2=`Dinner ${tShort(D.at)}${light?', light':''}`;act=act||`Dinner ${D.how?'~':''}${t}`;act1=act1||act2;}
+  return{rows,act,act1,act2};
 }
 // "9:10 am, 3 h before pain started" / "1:40 pm, AFTER pain started — cannot be the cause"
 function mealTag(e,painSince){
@@ -5291,6 +5367,7 @@ Reply with ONLY this JSON:
     if(k==='w-today'){setEnergyPage({view:'day',date:TODAY,sel:null});widgetBgCheck(1);return;}
     if(k==='w-eat'){setTab('diet');setDietView('today');widgetBgCheck(1);return;}
     if(k==='w-food'){setTab('diet');setDietView('today');return;}
+    if(k==='w-tummy'){setTab('diet');setDietView('today');widgetBgCheck(1);setTimeout(()=>openSheet('tummy'),450);return;}
     if(k==='sleep'){const U=usualTimes(),w=isWeekend(TODAY)?U.sleep.we:U.sleep.wd;const sl=sleepLog[TODAY]||{};
       openSheet('sleep',{date:TODAY},{bed:sl.bed||'23:00',wake:sl.wake||m2hm(w),q:sl.q||0,wakes:sl.wakes||0,open:null});}
     else openFood(TODAY,k);};
@@ -5321,10 +5398,47 @@ Reply with ONLY this JSON:
     // meals still to come: not logged yet and not long past their usual time; nothing after 10:30 PM
     let ahead=nowM>=22*60+30?[]:MEAL_TYPES.filter(t=>!logged.has(t)&&at(t)>=nowM-75).map(t=>({meal:t,at:Math.max(at(t),nowM+10)}));
     if(!ahead.length&&nowM<21*60&&eat<lo)ahead=[{meal:'Snack',at:nowM+30}];
-    const b=burnDay(TODAY);
+    const b=burnDay(TODAY),proLeft=Math.max(0,Math.round(GOALS.protein.target-pro));
+    // Tummy: how full you are now, and the snack and dinner times (and shares) that follow from it
+    let tummy=null;
+    if(tummyCfg.on){
+      const nowMs=nd.getTime(),d0=new Date(TODAY+'T00:00:00').getTime(),mm=ms=>ms==null?null:(ms-d0)/60000,k=tummyCfg.k||1;
+      const meals=tummyMeals(nowMs),t=tummyAt(meals,nowMs,k);
+      const noSkip=(MED&&health.conds.includes('diabetes'))||ents.some(e=>e.skip);   // never two skips in a day
+      const plan=t.lastMs!=null&&ahead.length?tummyPlan({nowM,ahead,lightM:mm(t.lightMs),hungryM:mm(t.hungryMs),pctAt:x=>tummyAt(meals,d0+x*60000,k).pct,
+        kcalLeft:Math.max(0,mid-eat),proLeft,inRange:eat>=lo,bedM:mm(bedPlan(TODAY).bedMs),noSkip}):{};
+      if(plan.Snack&&plan.Snack.skip)ahead=ahead.filter(a=>a.meal!=='Snack');
+      ahead=ahead.map(a=>plan[a.meal]&&plan[a.meal].at!=null?{...a,at:plan[a.meal].at}:a);
+      tummy={t,plan,words:tummyWords(plan,proLeft),nowMs,d0,meals,k};
+    }
     return{eat,pro,lo,hi,left:Math.max(0,mid-eat),loLeft:Math.max(0,lo-eat),hiLeft:Math.max(0,hi-eat),over:Math.max(0,eat-hi),
-      proLeft:Math.max(0,Math.round(GOALS.protein.target-pro)),ahead,burned:b.total,nowM};
+      proLeft,ahead,burned:b.total,nowM,tummy};
   }
+  // ── Tummy (see tummyAt): on unless turned off in Settings → Goals; k is your pace, learnt from your taps ──
+  const tummyCfg={on:true,k:1,...(prefs.tummy||{})};
+  // what you ate in the last 24 hours, when (skipped meals and zero-calorie drinks don't count)
+  function tummyMeals(nowMs){
+    const from=nowMs-24*3600000,out=[];
+    [calAddDays(TODAY,-1),TODAY].forEach(k=>(dietGrouped[k]||[]).forEach(e=>{if(e.skip)return;const ts=mealTime(e).ts;if(ts<from||ts>nowMs)return;
+      const x=entryMacros(e);if(x.cal>0)out.push({ts,cal:x.cal,fat:x.fat,pro:x.pro});}));
+    return out;
+  }
+  // "Light by 5:30 PM · hungry by ~6:50 PM" (times rounded to 5 mins: it's an estimate)
+  function tummyWhen(tm){
+    const t=tm.t,c=ms=>tShort(Math.round((ms-tm.d0)/60000/5)*5);
+    if(t.lastMs==null)return'Nothing logged in the last 24 hrs';
+    if(t.pct>20)return`Light by ${c(t.lightMs)} · hungry by ~${c(t.hungryMs)}`;
+    if(t.pct>0)return`Empty by ${c(t.emptyMs)} · hungry by ~${c(t.hungryMs)}`;
+    return t.hungryMs>tm.nowMs?`Empty · hungry by ~${c(t.hungryMs)}`:`Empty since ${c(t.emptyMs)} · likely hungry now`;
+  }
+  const tummyLevel=t=>t.pct<=0?'Empty':`${t.level} ${t.pct}%`;
+  // "Hungry" / "Still full": Tummy learns your pace (a little faster or slower each time, within limits)
+  function tummyFeel(kind){
+    setPrefs(p=>{const c={on:true,k:1,...(p.tummy||{})},k=Math.min(1.7,Math.max(0.6,(c.k||1)*(kind==='hungry'?1.12:1/1.12)));
+      return{...p,tummy:{...c,k:+k.toFixed(3),fb:{at:Date.now(),kind}}};});
+    showToast(kind==='hungry'?'Got it: Tummy will empty a bit faster for you':'Got it: Tummy will empty a bit slower for you','var(--ok)');
+  }
+  if(typeof window!=='undefined')window.__lmTummy={at:tummyAt,plan:tummyPlan,words:tummyWords};   // for the tests
   const rodN=storageReady?rodNumbers():null;
   const rodSig=rodN?JSON.stringify([TODAY,(dietGrouped[TODAY]||[]).map(e=>e.mealType+Math.round(entryMacros(e).cal)).join(),rodN.lo,rodN.hi,rodN.ahead.map(a=>a.meal).join(),racePhase(TODAY),(symptomLog[TODAY]||[]).length,HEALTH_BRIEF.text,HG.fluidMl]):'';
   const rodCur=prefs.rod&&prefs.rod.date===TODAY?prefs.rod:null;
@@ -5343,7 +5457,7 @@ ${ents.length?ents.map(fmtE).join('\n'):'nothing yet'}
 - Left to eat: about ${n.loLeft}–${n.hiLeft} kcal${n.over?` (already ${n.over} kcal over the top of the target)`:''} and ${n.proLeft} g protein.
 - Tonight: lights out ~${(b=>fmtTime(b.bedMs))(bedPlan(TODAY))} (up at ${(b=>fmtTime(b.wakeMs))(bedPlan(TODAY))}). Dinner should be done at least 2 hours before lights out; never suggest a time after it.
 - Burned so far today: ${n.burned} kcal. Resting burn is ${Math.round(bmrOf(TODAY))} kcal for the whole day; never suggest ending the day below it.
-- Meals still ahead and roughly when: ${n.ahead.map(a=>`${a.meal} ~${fmt12(m2hm(a.at))}`).join(', ')}. Suggest ONLY these, one each, in this order${MEAL_TYPES.filter(t=>!n.ahead.some(a=>a.meal===t)&&(dietGrouped[TODAY]||[]).some(e=>e.mealType===t)).length?` (${MEAL_TYPES.filter(t=>!n.ahead.some(a=>a.meal===t)&&(dietGrouped[TODAY]||[]).some(e=>e.mealType===t)).join(', ').toLowerCase()} already eaten: don't suggest another)`:''}. Their kcal should add up to ${n.loLeft}–${n.hiLeft}.
+- Meals still ahead and roughly when: ${n.ahead.map(a=>`${a.meal} ~${fmt12(m2hm(a.at))}`).join(', ')}. Suggest ONLY these, one each, in this order${MEAL_TYPES.filter(t=>!n.ahead.some(a=>a.meal===t)&&(dietGrouped[TODAY]||[]).some(e=>e.mealType===t)).length?` (${MEAL_TYPES.filter(t=>!n.ahead.some(a=>a.meal===t)&&(dietGrouped[TODAY]||[]).some(e=>e.mealType===t)).join(', ').toLowerCase()} already eaten: don't suggest another)`:''}. Their kcal should add up to ${n.loLeft}–${n.hiLeft}.${n.tummy&&n.tummy.t.lastMs!=null?`\n- Tummy (worked out from what they ate and when): ${n.tummy.t.pct}% full now; ${tummyWhen(n.tummy).toLowerCase()}.${n.tummy.words.rows.length?` Timing: ${n.tummy.words.rows.map(r=>r[0]+' ('+r[1]+')').join('; ')}. Keep to these times and amounts; a snack before a long wait should have protein.`:''}`:''}
 - Foods they often eat: ${fav||'typical Indian home food'}.${plan?`\n- The coach's plan for today: ${Object.entries(plan).filter(([k,v])=>typeof v==='string'&&MEAL_TYPES.includes(k)).map(([k,v])=>k+': '+v).join(' | ')}`:''}${syms?`\n- Feeling today: ${syms}. Suit the food to it.`:''}${raceCtx(TODAY)?'\n'+raceCtx(TODAY):''}
 Rules: Indian home food they can actually get; specific amounts (e.g. "2 chapati, 1 katori dal, 1 katori paneer bhurji"); protein first; lighter and earlier for dinner; if they're far under target, say to eat enough rather than skip; if already over, keep the rest small and filling. Split the remaining calories sensibly over the meals ahead.
 Reply with ONLY this JSON:
@@ -5357,28 +5471,81 @@ Reply with ONLY this JSON:
       setRodErr(off?'No internet connection. Check your mobile data or Wi-Fi, then tap ↻.':(e&&e.message?String(e.message).slice(0,160):'Couldn’t reach the coach — tap ↻ to try again'));}
     rodGo.current=false;setRodBusy(false);setRodTry(x=>x+1);   // something logged meanwhile? the effect asks again
   }
+  // Tummy in Rest of today: the level (tap for the day's picture), then what follows for the snack and dinner
+  function renderTummyGroup(tm,coach){
+    // with the coach's meals showing, their rows carry Tummy's reasons; only a "skip" stays here
+    const rows=coach?tm.words.rows.filter(r=>r[2]):tm.words.rows,nn=rows.length+1,R=i=>nn===1?22:i===0?'22px 22px 8px 8px':i===nn-1?'8px 8px 22px 22px':8;
+    return(<div data-tummy="" style={{display:'flex',flexDirection:'column',gap:3}}>
+      <button onClick={()=>openSheet('tummy')} aria-label={`Tummy ${tummyLevel(tm.t)}: more`} style={{display:'flex',alignItems:'center',gap:12,textAlign:'left',border:'none',background:'var(--s3)',color:'var(--fg)',borderRadius:R(0),padding:'10px 12px 10px 14px',minHeight:56}}>
+        <span style={{flex:1,minWidth:0}}><b style={{display:'block',fontSize:15}}>Tummy · <span style={{color:tm.t.low?'var(--amber)':'var(--on-pri-c)'}}>{tummyLevel(tm.t)}</span></b>
+          <span className="x-sub" style={{display:'block'}}>{tummyWhen(tm)}</span></span>
+        <Ico d={ICON.right} size={22} style={{color:'var(--fg3)'}}/>
+      </button>
+      {rows.map(([a,b,amber],i)=><div key={a} data-tummy-row="" style={{display:'flex',gap:12,alignItems:'flex-start',background:'var(--s3)',borderRadius:R(i+1),padding:'10px 14px'}}>
+        <span style={{fontSize:19,lineHeight:1.25,color:amber?'var(--amber)':'var(--on-pri-c)'}}>{amber?'⏭':/^Snack/.test(a)?'🍪':'🍽'}</span>
+        <span style={{flex:1,minWidth:0}}><b style={{display:'block',fontSize:14.5,color:amber?'var(--amber)':'var(--fg)'}}>{a}</b><span className="x-sub" style={{display:'block'}}>{b}</span></span>
+      </div>)}
+    </div>);
+  }
+  // The day in one picture: how full you were (solid) and will be with nothing more eaten (dashed), your meals as
+  // marks, and the snack and dinner times Tummy suggests (a skipped snack is crossed out)
+  function renderTummyStrip(tm){
+    const d0=tm.d0,st=6*60,bedM=Math.round((bedPlan(TODAY).bedMs-d0)/60000),en=Math.min(24*60,Math.max(22*60,bedM)),nowM=Math.min(en,(tm.nowMs-d0)/60000);
+    const W=320,H=92,pts=[];for(let m=st;m<=en;m+=10)pts.push([m,tummyAt(tm.meals,d0+m*60000,tm.k).pct]);
+    const top=Math.max(120,...pts.map(p=>p[1])),X=m=>(m-st)/(en-st)*W,Y=v=>H-Math.min(v,top)/top*(H-6);
+    const past=pts.filter(p=>p[0]<=nowM),fut=pts.filter(p=>p[0]>=nowM-10),line=a=>a.map((p,i)=>(i?'L':'M')+X(p[0]).toFixed(1)+' '+Y(p[1]).toFixed(1)).join('');
+    const area=a=>a.length?`M${X(a[0][0]).toFixed(1)} ${H}`+a.map(p=>'L'+X(p[0]).toFixed(1)+' '+Y(p[1]).toFixed(1)).join('')+`L${X(a[a.length-1][0]).toFixed(1)} ${H}Z`:'';
+    const marks=[];
+    (dietGrouped[TODAY]||[]).forEach(e=>{if(e.skip||!MEAL_TYPES.includes(e.mealType))return;const m=(mealTime(e).ts-d0)/60000;if(m>=st&&m<=en)marks.push({m,l:e.mealType[0],k:'done'});});
+    (rodN?rodN.ahead:[]).forEach(a=>{if(a.at>=st&&a.at<=en)marks.push({m:a.at,l:a.meal[0],k:tm.plan[a.meal]?'plan':'ahead'});});
+    if(tm.plan.Snack&&tm.plan.Snack.skip&&tm.plan.Snack.usualAt>=st)marks.push({m:tm.plan.Snack.usualAt,l:'S',k:'skip'});
+    const ticks=[[st,'6 AM'],[12*60,'12 PM'],[18*60,'6 PM'],[en,tShort(en)]],tx={fontSize:11,fontWeight:650,fill:'var(--fg2)'};
+    return(<svg viewBox={`-10 -4 ${W+20} ${H+46}`} width="100%" role="img" aria-label={`How full your tummy is through the day: ${tummyLevel(tm.t)} now. ${tummyWhen(tm)}`} style={{display:'block'}}>
+      <line x1="0" x2={W} y1={Y(100)} y2={Y(100)} style={{stroke:'var(--line)'}} strokeWidth="1" strokeDasharray="2 4"/>
+      <text x={W} y={Y(100)-5} textAnchor="end" style={tx}>a full plate</text>
+      <path d={area(fut)} style={{fill:'var(--pri)',opacity:.1}}/>
+      <path d={line(fut)} fill="none" style={{stroke:'var(--pri)'}} strokeWidth="1.6" strokeDasharray="3 4"/>
+      <path d={area(past)} style={{fill:'var(--pri)',opacity:.28}}/>
+      <path d={line(past)} fill="none" style={{stroke:'var(--pri)'}} strokeWidth="2" strokeLinejoin="round"/>
+      <line x1="0" x2={W} y1={H} y2={H} style={{stroke:'var(--line)'}} strokeWidth="1"/>
+      {nowM>st&&<><line x1={X(nowM)} x2={X(nowM)} y1="2" y2={H} style={{stroke:'var(--fg)',opacity:.5}} strokeWidth="1"/>
+        <circle cx={X(nowM)} cy={Y(tm.t.pct)} r="4.5" style={{fill:'var(--pri)',stroke:'var(--s2)'}} strokeWidth="2"/>
+        <text x={X(nowM)+(X(nowM)>W-40?-5:5)} y="10" textAnchor={X(nowM)>W-40?'end':'start'} style={{...tx,fill:'var(--fg)',fontWeight:750}}>Now</text></>}
+      {marks.map((k,i)=><g key={i}>
+        <circle cx={X(k.m)} cy={H+15} r="9" style={k.k==='done'?{fill:'var(--s4)'}:k.k==='plan'?{fill:'var(--pri)'}:k.k==='skip'?{fill:'none',stroke:'var(--amber)'}:{fill:'none',stroke:'var(--pri)'}}
+          strokeWidth="1.5" strokeDasharray={k.k==='skip'||k.k==='ahead'?'2.5 2.5':undefined}/>
+        {k.k==='skip'?<line x1={X(k.m)-6} y1={H+21} x2={X(k.m)+6} y2={H+9} style={{stroke:'var(--amber)'}} strokeWidth="1.5"/>
+          :<text x={X(k.m)} y={H+19} textAnchor="middle" style={{fontSize:11,fontWeight:800,fill:k.k==='plan'?'var(--on-pri)':k.k==='done'?'var(--fg2)':'var(--on-pri-c)'}}>{k.l}</text>}
+      </g>)}
+      {ticks.map(([m,l],i)=><text key={i} x={X(m)} y={H+40} textAnchor={i===0?'start':i===ticks.length-1?'end':'middle'} style={tx}>{l}</text>)}
+    </svg>);
+  }
   function renderRestOfDay(){
     const n=rodN;if(!n)return null;
+    const tWhy=n.tummy?Object.fromEntries(n.tummy.words.rows.filter(r=>!r[2]&&!/^About /.test(r[1])).map(r=>[/^Snack/.test(r[0])?'Snack':'Dinner',r[1].split(' · ')[0]])):{};
     const fresh=rodCur&&rodCur.sig===rodSig,showMeals=rodCur&&rodCur.meals?rodMeals(rodCur.meals,n.ahead):[],show=showMeals.length?{...rodCur,meals:showMeals}:null;
     // the same "to go" as the Fuel card: up to the bottom of the target, then how far you can go
     const big=n.over?`${fmtN(n.over)} kcal over`:n.loLeft>0?`${fmtN(n.loLeft)}–${fmtN(n.hiLeft)} kcal more`:'You’re in range';
     const sub=n.over?'Keep anything else small: fruit, buttermilk, salad.':n.loLeft>0?`to land in ${fmtN(n.lo)}–${fmtN(n.hi)} kcal${n.proLeft?` · ${n.proLeft} g protein to go`:' · protein done ✓'}`:`${n.hiLeft?`up to ${fmtN(n.hiLeft)} kcal more is fine`:'that’s the day done'}${n.proLeft?` · ${n.proLeft} g protein to go`:''}`;
     return(<div className="x-card sb" data-rod="" style={{display:'flex',flexDirection:'column',gap:12}}>
       <div style={{display:'flex',alignItems:'center',gap:10}}>
-        <Shape kind="cookie9" size={44} fill="var(--pri-c)" color="var(--on-pri-c)" font={20}>🍽️</Shape>
+        {n.tummy?<button data-tummy-gauge="" aria-label={`Tummy ${tummyLevel(n.tummy.t)}: more`} onClick={()=>openSheet('tummy')} style={{border:'none',background:'transparent',padding:0,flex:'none'}}>
+            <TummyGauge pct={n.tummy.t.pct} size={44}/></button>
+          :<Shape kind="cookie9" size={44} fill="var(--pri-c)" color="var(--on-pri-c)" font={20}>🍽️</Shape>}
         <span style={{flex:1,minWidth:0}}><span className="x-eyebrow" style={{display:'block'}}>Rest of today</span>
           <b style={{fontSize:22,lineHeight:1.15,color:n.over?'var(--amber)':'var(--fg)'}}>{big}</b></span>
         {n.ahead.length>0&&<button className="x-ibtn tonal" aria-label="Refresh suggestions" disabled={rodBusy} onClick={()=>{rodFail.current='';fetchRod();}}
           style={{width:44,height:44,borderRadius:16,opacity:rodBusy?.5:1}}>{rodBusy?'⏳':'↻'}</button>}
       </div>
       <div className="x-sub" style={{marginTop:-6}}>{sub}</div>
+      {n.tummy&&renderTummyGroup(n.tummy,!!show&&n.ahead.length>0)}
       {!n.ahead.length?<div className="x-sub">{n.nowM>=22*60+30?'Kitchen’s closed for today. Water if you’re hungry, and an early night.':'All meals logged for today.'}</div>
       :show?<>
         {show.headline&&<div style={{fontWeight:780}}>{show.headline}</div>}
         {show.meals.map((x,i)=><div key={i} style={{display:'flex',gap:12,alignItems:'flex-start',background:'var(--s2)',borderRadius:i===0?'22px 22px 8px 8px':i===show.meals.length-1?'8px 8px 22px 22px':8,padding:'12px 14px'}}>
           <span style={{fontSize:22,lineHeight:1.2}}>{MEAL_ICONS[x.meal]||'🍽️'}</span>
           <span style={{flex:1,minWidth:0}}><b style={{display:'block'}}>{x.meal}{x.by?<span className="x-sub" style={{fontWeight:700}}> · by {x.by}</span>:null}</b>
-            <span style={{fontSize:14.5,lineHeight:1.4}}>{x.eat}</span></span>
+            <span style={{fontSize:14.5,lineHeight:1.4}}>{x.eat}</span>{tWhy[x.meal]&&<span className="x-sub" data-tummy-why="" style={{display:'block',fontSize:12.5,marginTop:3}}>{tWhy[x.meal]}</span>}</span>
           <span style={{textAlign:'right',flex:'none'}}><b className="x-num" style={{fontSize:17}}>{fmtN(x.kcal)}</b><span className="x-sub" style={{display:'block',fontSize:11.5}}>kcal · {x.protein} g</span></span>
         </div>)}
         {show.tip&&<div className="x-sub">💡 {show.tip}</div>}
@@ -5426,7 +5593,13 @@ Reply with ONLY this JSON:
         rod:rodN?{left:rodN.left,loLeft:rodN.loLeft,over:rodN.over,pro:rodN.proLeft,done:!rodN.ahead.length,closed:rodN.nowM>=22*60+30,
           next:rodN.ahead.map(a=>[a.meal,fmt12(m2hm(a.at))]),
           head:rodCur&&rodCur.sig===rodSig?rodCur.headline||'':'',tip:rodCur&&rodCur.sig===rodSig?rodCur.tip||'':'',
-          meals:rodCur&&rodCur.meals?rodMeals(rodCur.meals,rodN.ahead).map(x=>[x.meal,x.by,x.eat,x.kcal,x.protein]):[]}:null}};
+          meals:rodCur&&rodCur.meals?rodMeals(rodCur.meals,rodN.ahead).map(x=>[x.meal,x.by,x.eat,x.kcal,x.protein]):[]}:null,
+        // Tummy: the widget works out how full you are at each redraw from these (food left after the last meal, and how
+        // fast it goes), so it keeps emptying while the app is closed; the advice shows until its time has passed
+        tummy:rodN&&rodN.tummy?(tm=>{const t=tm.t,pl=tm.plan,tt=[pl.Snack&&(pl.Snack.skip?pl.Snack.dinnerAt:pl.Snack.at),pl.Dinner&&pl.Dinner.at].filter(x=>x!=null);
+          return{on:true,last:t.lastMs||0,left:Math.round(t.left),rate:+t.rate.toFixed(3),full:TUMMY_FULL,hungryAt:t.hungryMs?Math.round(t.hungryMs):0,
+            hungry:t.hungryMs?tShort(Math.round((t.hungryMs-tm.d0)/60000/5)*5):'',act:tm.words.act,act1:tm.words.act1,act2:tm.words.act2,
+            rows:tm.words.rows.map(r=>[r[0],r[1],r[2]?1:0]),until:tt.length?tm.d0+(Math.min(...tt)+30)*60000:0};})(rodN.tummy):{on:false}}};
   }
   const wgRef=useRef({t:0,last:''});
   window.__lmWidgetSnap=()=>widgetSnap();
@@ -5609,6 +5782,13 @@ Reply with ONLY this JSON:
               <WavyBar value={v} max={t} color={c} track="rgba(0,0,0,.32)" h={11}/>
             </div>))}
         </div>
+        {onClick&&d===TODAY&&rodN&&rodN.tummy&&(tm=>{const w=tm.words.act1;   // Tummy on Home: the card opens Food, where the rest is
+          return <span data-fuel-tummy="" style={{display:'flex',alignItems:'center',gap:10,marginTop:16,padding:'10px 12px',borderRadius:18,background:'var(--bg)',color:'var(--fg)',textAlign:'left'}}>
+            <TummyGauge pct={tm.t.pct} size={34}/>
+            <span style={{flex:1,minWidth:0}}><span style={{display:'block',fontSize:14,fontWeight:800}}>Tummy · <span style={{color:tm.t.low?'var(--amber)':'var(--on-pri-c)'}}>{tummyLevel(tm.t)}</span></span>
+              <span style={{display:'block',fontSize:12.5,fontWeight:600,color:'var(--fg2)'}}>{tm.t.lastMs==null?'Nothing logged in the last 24 hrs':`${tummyWhen(tm).split(' · ').pop().replace(/^./,c=>c.toUpperCase())}${w?` · ${w.charAt(0).toLowerCase()+w.slice(1)}`:''}`}</span></span>
+            <Ico d={ICON.right} size={20} style={{color:'var(--fg2)'}}/>
+          </span>;})(rodN.tummy)}
       </Tag>);
   }
 
@@ -7776,6 +7956,15 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
         {sugCard}
         <div className="x-eyebrow" style={{margin:'6px 2px 0'}}>Daily goals</div>
         <div className="x-list">{goalRows.map(([em,l,k,u])=>row(em,l,show(k,G[k]),k==='water'?'':u,k))}</div>
+        <div className="x-eyebrow" style={{margin:'6px 2px 0'}}>Food</div>
+        <button className="x-card" data-tummy-setting="" onClick={()=>setPrefs(p=>({...p,tummy:{...tummyCfg,on:!tummyCfg.on}}))} role="switch" aria-checked={tummyCfg.on}
+            style={{display:'flex',alignItems:'center',gap:14,textAlign:'left',border:'none',color:'var(--fg)',cursor:'pointer'}}>
+          <TummyGauge pct={tummyCfg.on?60:0} size={48}/>
+          <span style={{flex:1,minWidth:0}}><b style={{display:'block',fontSize:16}}>Tummy</b>
+            <span className="x-sub" style={{display:'block'}}>{tummyCfg.on?'How full you are and when you’ll be hungry, from what you log. It times your snack and dinner: in Rest of today, on Home and as a widget.':'Off: no fullness, and your snack and dinner keep their usual times.'}{tummyCfg.on&&Math.abs((tummyCfg.k||1)-1)>0.01?` From your taps, you empty ${tummyCfg.k>1?'faster':'slower'} than most.`:''}</span></span>
+          <span className={`m3-switch${tummyCfg.on?' on':''}`} aria-hidden="true"><span className="m3-switch-thumb"/></span>
+        </button>
+        {tummyCfg.on&&Math.abs((tummyCfg.k||1)-1)>0.01&&<button className="x-btn ghost sm" style={{alignSelf:'flex-start'}} onClick={()=>{setPrefs(p=>({...p,tummy:{...tummyCfg,k:1,fb:null}}));showToast('Tummy’s pace is back to the usual','var(--ok)');}}>Reset Tummy’s pace</button>}
       </div>
       :<div className="x-wrap" style={{paddingTop:0}}>
         <div style={{position:'sticky',top:8,zIndex:5,display:'flex',gap:8,alignItems:'center',padding:'8px 10px',borderRadius:28,background:'var(--s3)',boxShadow:'0 6px 18px rgba(0,0,0,.25)'}}>
@@ -8596,6 +8785,32 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
             style={{fontSize:34,fontWeight:850,textAlign:'center',width:180}}/><b style={{fontSize:20}}>kg</b></div>
         {prevK&&<div className="x-sub" style={{textAlign:'center',marginTop:10}}>Last: {weightLog[prevK]} kg on {dateNice(prevK)}{v>20?` · ${v-weightLog[prevK]>0?'+':''}${(v-weightLog[prevK]).toFixed(1)} kg`:''}</div>}</>;
       headAct=topBtn('Save',save,!(v>20));foot=has?delBtn('Delete',()=>{setWeightLog(p=>{const n={...p};delete n[date];return n;});close();}):null;
+    }
+    else if(s.type==='tummy'){
+      const tm=rodN&&rodN.tummy,fb=tummyCfg.fb,recent=fb&&Date.now()-fb.at<30*60000;
+      title='Tummy';sub='How full you are and when you’ll be hungry';
+      lead=<TummyGauge pct={tm?tm.t.pct:0} size={52}/>;
+      body=!tm?<div style={{fontSize:15,lineHeight:1.5}}>Tummy is off. Turn it on in Settings → Goals to see how full you are and when you’ll be hungry.</div>
+      :<div data-tummy-sheet="" style={{display:'flex',flexDirection:'column',gap:14}}>
+        <div><b style={{fontSize:24,fontStretch:'118%',color:tm.t.low?'var(--amber)':'var(--on-pri-c)'}}>{tm.t.pct<=0?'Empty':tm.t.level}</b>
+          {tm.t.pct>0&&<span className="x-num" style={{fontSize:22,marginLeft:8}}>{tm.t.pct}%</span>}
+          <div className="x-sub" style={{fontSize:13.5,marginTop:2}}>{tummyWhen(tm)}</div></div>
+        <div style={{padding:'12px 10px 6px',borderRadius:22,background:'var(--s2)'}}>{renderTummyStrip(tm)}</div>
+        {tm.words.rows.length>0&&<div style={{display:'flex',flexDirection:'column',gap:3}}>
+          {tm.words.rows.map(([a,b,amber],i,all)=><div key={a} style={{display:'flex',gap:12,alignItems:'flex-start',background:'var(--s2)',padding:'10px 14px',
+            borderRadius:all.length===1?22:i===0?'22px 22px 8px 8px':i===all.length-1?'8px 8px 22px 22px':8}}>
+            <span style={{fontSize:19,lineHeight:1.25,color:amber?'var(--amber)':'var(--on-pri-c)'}}>{amber?'⏭':/^Snack/.test(a)?'🍪':'🍽'}</span>
+            <span style={{flex:1,minWidth:0}}><b style={{display:'block',fontSize:14.5,color:amber?'var(--amber)':'var(--fg)'}}>{a}</b><span className="x-sub" style={{display:'block'}}>{b}</span></span>
+          </div>)}</div>}
+        <div style={{display:'flex',alignItems:'center',gap:8,flexWrap:'wrap'}}>
+          {recent?<span className="x-sub" data-tummy-noted="">Thanks, noted at {fmtTime(fb.at)}. Tummy is learning your pace.</span>
+          :<><span className="x-sub" style={{flex:1,minWidth:110}}>Feel different?</span>
+            <button className="x-chip" data-tummy-feel="hungry" onClick={()=>tummyFeel('hungry')} style={{minHeight:40}}>Hungry</button>
+            <button className="x-chip" data-tummy-feel="full" onClick={()=>tummyFeel('full')} style={{minHeight:40}}>Still full</button></>}
+        </div>
+        <div className="x-sub" style={{fontSize:12.5,lineHeight:1.5}}>Worked out from what you logged and when, without the AI: a meal leaves the stomach at about 4 kcal a minute, oily food slower, and 100% is about a full plate still inside. It’s an estimate, and your taps make it fit you. Turn it off in Settings → Goals.</div>
+      </div>;
+      foot=<button className="x-btn" onClick={close}>OK</button>;
     }
     else if(s.type==='aiconsent'){
       const pv=window.LMNative?.provider?.()||'gemini';
@@ -9925,6 +10140,7 @@ const SEARCH_INDEX=[
   ['body','Height, weight and measurements','Settings → Body','s:body','','height weight waist hip chest neck arm measurements body fat percent bmi lambai vajan wajan inch cm kg feet'],
   ['goals','Calorie and protein goals','Settings → Goals','s:goals','Daily goals','goal target calories kcal protein how much eat diet limit lose weight gain muscle maintain kitna khana deficit surplus change target'],
   ['goal-kind','Lose, build or keep','Settings → Goals','s:goals','Working towards','lose fat weight loss build muscle gain maintain keep goal aim objective patla mota'],
+  ['tummy','Tummy: how full you are','Settings → Goals','s:goals','Tummy','tummy stomach full fullness hungry hunger when to eat snack time skip snack skip meal dinner time digest digestion pet pot bhook bhuk bhukh pet bhara pot bharla bhook lagi bhuk lagli widget'],
   ['steps-goal','Step goal','Settings → Goals','s:goals','Steps per day','steps goal 10000 daily steps target kadam chalna'],
   ['floors-goal','Floors goal','Settings → Goals','s:goals','Floors per day','floors stairs goal climb jine sidhi'],
   ['water-goal','Water goal','Settings → Goals','s:goals','Water','water goal litres how much water drink paani pani'],
@@ -10592,7 +10808,7 @@ const AI_FEATURES={
   ai:[['🍽️','Meal calories & macros from what you type'],['🧠','Ask the coach: day review & tomorrow’s plan'],['🥗','What to eat next'],['📈','Weekly coaching'],
     ['📄','Reading prescriptions & reports'],['🏃','Describing an activity: the right details and calories'],['🔍','Search: asking the AI when the app’s own search finds nothing'],['🩺','Health notes on meals'],['🏁','Finding a race by its name']],
   free:[['👟','Steps counted by your phone, floors, charts & widgets'],['🚶','Walks, hikes & race mode, on your watch too'],['🏋️','Walk training cues (no jogs soon after eating) & workouts'],['💧','Water, sleep, weight & feelings'],
-    ['🩸','BP, sugar & health conditions'],['🔥','Calories burned, In & out, trends'],['📄','Report for your doctor'],['🏆','Celebrations, reminders, backup & app size']]};
+    ['🩸','BP, sugar & health conditions'],['🔥','Calories burned, In & out, trends'],['📄','Report for your doctor'],['🫗','Tummy: how full you are, when you’ll be hungry, snack & dinner times'],['🏆','Celebrations, reminders, backup & app size']]};
 function AiSplit(){
   const col=(title,tone,list)=><div style={{flex:'1 1 150px',minWidth:0,display:'flex',flexDirection:'column',gap:6,padding:'12px 14px',borderRadius:22,background:`var(--${tone}-c)`,color:`var(--on-${tone}-c)`}}>
     <b style={{fontSize:14.5,color:'var(--fg)',display:'flex',alignItems:'center',gap:6,flexWrap:'wrap'}}>{title}{tone==='violet'&&<ProChip label="Pro · free now"/>}</b>
@@ -10702,6 +10918,21 @@ function ScrollBars({items,per,start,onView,onPick,max,goal,line,label,H=184,val
   </div>);
 }
 // Wavy bar for amounts (steps, calories, sleep…): a still wave, stretched to the width.
+// Tummy: a stomach that fills like a glass, with a wavy top (Material 3 Expressive). Amber when it's 20% or less (eat
+// soon); past 100% the food climbs into the food pipe. Drawn on a 100×100 box.
+const TUMMY_PATH='M49 5A6 6 0 0 1 61 5V18C69 12 85 12 90 27C95 43 92 66 78 80C66 92 45 97 30 90C23 87 16 86 10 86A5.5 5.5 0 0 1 10 75C18 75 23 75 28 77C40 81 54 76 58 62C61 50 52 37 49 20Z';
+function TummyGauge({pct=0,size=44,style}){
+  const id=useRef('tg'+Math.random().toString(36).slice(2,9)).current;
+  const f=Math.max(0,pct)/100,y0=f<=1?94-f*80:Math.max(1,14-(f-1)*20),low=pct<=20;
+  let d=`M-70 ${y0.toFixed(1)}`;for(let x=-70;x<=172;x+=4)d+=`L${x} ${(y0+2.2*Math.sin(x/100*3*Math.PI)).toFixed(1)}`;d+='L172 104L-70 104Z';
+  const c=low?['var(--amber-c)','var(--amber)','var(--on-amber-c)']:['var(--pri-c)','var(--pri)','var(--on-pri-c)'];
+  return(
+    <svg viewBox="0 0 100 100" width={size} height={size} role="img" aria-label={pct>0?`Tummy ${pct}% full`:'Tummy empty'} style={{display:'block',flex:'none',overflow:'visible',...style}}>
+      <defs><clipPath id={id}><path d={TUMMY_PATH}/></clipPath></defs>
+      <g clipPath={`url(#${id})`}><rect width="100" height="100" style={{fill:c[0]}}/>{pct>0&&<path className="tummy-wave" d={d} style={{fill:c[1]}}/>}</g>
+      <path d={TUMMY_PATH} fill="none" style={{stroke:c[2]}} strokeWidth={Math.max(2,150/size)} strokeLinejoin="round"/>
+    </svg>);
+}
 function WavyBar({value=0,max=1,color='var(--pri)',track='rgba(255,255,255,.12)',h=14,over=false,moving=false}){
   if(moving)return <FlowBar value={value} max={max} color={color} track={track} h={h}/>;
   const W=300,p=Math.max(0,Math.min(1,max?value/max:0)),x=p*W,mid=h/2,amp=h*.2,wl=22,sw=Math.max(3.5,h*.3);

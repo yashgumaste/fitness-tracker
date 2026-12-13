@@ -146,6 +146,7 @@ class FoodWidget : LmWidget("food")
 class InOutWidget : LmWidget("io")
 class InTodayWidget : LmWidget("today")
 class EatWidget : LmWidget("eat")
+class TummyWidget : LmWidget("tummy")
 
 /** Every 15 minutes: today's steps from Health Connect (if allowed in the background), then redraw. */
 class WidgetWorker(c: Context, p: WorkerParameters) : CoroutineWorker(c, p) {
@@ -161,7 +162,8 @@ object Widgets {
     const val WORK = "lm_widgets"
     private const val PREFS = "lm_widgets"
     private val KINDS = linkedMapOf("steps" to StepsWidget::class.java, "burn" to BurnWidget::class.java,
-        "food" to FoodWidget::class.java, "io" to InOutWidget::class.java, "today" to InTodayWidget::class.java, "eat" to EatWidget::class.java)
+        "food" to FoodWidget::class.java, "io" to InOutWidget::class.java, "today" to InTodayWidget::class.java, "eat" to EatWidget::class.java,
+        "tummy" to TummyWidget::class.java)
 
     fun save(c: Context, s: String) { c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("snap", s).apply() }
     private fun snap(c: Context): JSONObject? = try { c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("snap", null)?.let { JSONObject(it) } } catch (e: Exception) { null }
@@ -264,13 +266,18 @@ object Widgets {
     class Rod(val left: Int, val loLeft: Int, val over: Int, val pro: Int, val done: Boolean, val closed: Boolean,
               val next: List<Pair<String, String>>, val head: String, val tip: String, val meals: List<RodMeal>)
     class RodMeal(val meal: String, val by: String, val eat: String, val kcal: Int, val pro: Int)
+    /** Tummy: food left in the stomach after the last meal (left, kcal at last, a time in ms) and how fast it goes (rate,
+     *  kcal a minute), so the widget keeps emptying while the app is closed; 100% = full kcal. The app's advice in short
+     *  forms (act: 1×2, act1: 2×1, act2: a second line) and rows [title, why, amber], shown until `until` (ms). */
+    class Tummy(val on: Boolean, val last: Long, val left: Double, val rate: Double, val full: Double, val hungryAt: Long, val hungry: String,
+                val act: String, val act1: String, val act2: String, val rows: List<Triple<String, String, Boolean>>, val until: Long)
 
     class Model(
         val ok: Boolean, val accent: Int, val goal: String, val stepGoal: Int, val lo: Int, val hi: Int,
         val steps: Int, val hours: IntArray, val walkHours: Set<Int>, val km: Double, val walks: List<Pair<String, Double>>, val nowH: Int,
         val rest: Int, val restDay: Int, val walkKcal: Int, val walkN: Int, val everyday: Int, val workout: Int, val digest: Int,
         val eat: Int, val pro: Int, val carbs: Int, val fat: Int, val tPro: Int, val tCarbs: Int, val tFat: Int,
-        val meals: List<Triple<String, String, Int>>, val week: List<Day>, val weekTitle: String, val rod: Rod?
+        val meals: List<Triple<String, String, Int>>, val week: List<Day>, val weekTitle: String, val rod: Rod?, val tummy: Tummy?
     ) { val move get() = walkKcal + everyday + workout + digest; val out get() = rest + move }
 
     /**
@@ -318,11 +325,19 @@ object Widgets {
             val nx = ArrayList<Pair<String, String>>(); r.optJSONArray("next")?.let { a -> for (i in 0 until a.length()) a.optJSONArray(i)?.let { nx.add(it.optString(0) to it.optString(1)) } }
             val ml = ArrayList<RodMeal>(); r.optJSONArray("meals")?.let { a -> for (i in 0 until a.length()) a.optJSONArray(i)?.let { ml.add(RodMeal(it.optString(0), it.optString(1), it.optString(2), it.optInt(3), it.optInt(4))) } }
             Rod(r.optInt("left"), r.optInt("loLeft"), r.optInt("over"), r.optInt("pro"), r.optBoolean("done"), r.optBoolean("closed"), nx, r.optString("head"), r.optString("tip"), ml) }
+        // Tummy carries over midnight (last night's dinner), so it's read from any day's snapshot
+        val tummy = s.optJSONObject("today")?.optJSONObject("tummy")?.let { o ->
+            val rows = ArrayList<Triple<String, String, Boolean>>()
+            o.optJSONArray("rows")?.let { a -> for (i in 0 until a.length()) a.optJSONArray(i)?.let { rows.add(Triple(it.optString(0), it.optString(1), it.optInt(2) == 1)) } }
+            val today0 = t != null
+            Tummy(o.optBoolean("on", true), o.optLong("last"), o.optDouble("left", 0.0), o.optDouble("rate", 4.0), o.optDouble("full", 650.0),
+                o.optLong("hungryAt"), o.optString("hungry"), if (today0) o.optString("act") else "", if (today0) o.optString("act1") else "",
+                if (today0) o.optString("act2") else "", if (today0) rows else emptyList(), o.optLong("until")) }
         return Model(s.has("at"), parse(s.optString("accent"), 0xFF00FFFF.toInt()), s.optString("goal", "lose"), s.optInt("stepGoal", 10000),
             s.optInt("lo", 1700), s.optInt("hi", 1850), steps, hours, wh, km, walks, now.hour,
             rest, restDay, walkKcal, walks.size, everyday, workout, digest,
             eat, pro, t?.optInt("carbs") ?: 0, t?.optInt("fat") ?: 0, s.optInt("tPro", 100), s.optInt("tCarbs", 200), s.optInt("tFat", 70),
-            meals, week, "${mon.format(f)} – ${mon.plusDays(6).format(f)}", rod)
+            meals, week, "${mon.format(f)} – ${mon.plusDays(6).format(f)}", rod, tummy)
     }
 
     private fun parse(h: String, d: Int) = try { if (Regex("^#[0-9a-fA-F]{6}$").matches(h)) android.graphics.Color.parseColor(h) else d } catch (e: Exception) { d }
@@ -442,7 +457,7 @@ class Draw(private val cv: Canvas, private val m: Widgets.Model, private val W0:
         if (!m.ok) { card(); text("Open Yash Fit", W / 2, H / 2 - 2, 13f, C.FG, 820, Paint.Align.CENTER, W - 20)
             text("once to set up", W / 2, H / 2 + 16, 12f, C.FG2, 720, Paint.Align.CENTER, W - 20); return "Open Yash Fit once to set up this widget" }
         val size = when { W0 < 150 && H0 < 150 -> "1"; H0 < 130 -> "w"; W0 < 260 -> "s"; H0 < 270 -> "m"; else -> "l" }
-        return when (kind) { "steps" -> steps(size); "burn" -> burn(size); "food" -> food(size); "today" -> today(size); "eat" -> eat(size); else -> io(if (size == "1" || size == "w") "s" else size) }
+        return when (kind) { "steps" -> steps(size); "burn" -> burn(size); "food" -> food(size); "today" -> today(size); "eat" -> eat(size); "tummy" -> tummy(); else -> io(if (size == "1" || size == "w") "s" else size) }
     }
 
     // ═══ STEPS ═══
@@ -832,6 +847,100 @@ class Draw(private val cv: Canvas, private val m: Widgets.Model, private val W0:
                 if (r != null && r.head.isNotEmpty()) text(r.head, pad, pad + 86, 12.5f, C.FG, 800, maxW = bw)
                 val y = pad + 100; fill(pad, y, bw, H - pad - y, 20f, C.S3)
                 eatList(pad + 14, y + 24, bw - 28, H - pad - y - 32, 4) }
+        }
+        return desc
+    }
+
+    // ═══ TUMMY: a pencil cell with 5 slots (about 20% each) that empties as food digests; amber when it's nearly
+    // empty, and past 100% the cap band and the + end light up. One widget: the layout follows its shape. ═══
+    private fun tummyPct(t: Widgets.Tummy): Int {
+        if (t.last <= 0L || t.full <= 0.0) return 0
+        val k = max(0.0, t.left - t.rate * (System.currentTimeMillis() - t.last) / 60000.0)
+        return (k * 100 / t.full).roundToInt()
+    }
+    private fun outline(x: Float, y: Float, w: Float, h: Float, r: Float, color: Int, sw: Float) {
+        p.style = Paint.Style.STROKE; p.strokeWidth = sw; p.color = color; p.pathEffect = null
+        cv.drawRoundRect(RectF(x + sw / 2, y + sw / 2, x + w - sw / 2, y + h - sw / 2), r, r, p)
+    }
+    private fun alpha(c: Int, a: Int): Int = (c and 0x00FFFFFF) or (a shl 24)
+    /** The pencil cell at (x, y): len along it, thick across; the + end on top when standing, on the right when lying */
+    private fun cell(x: Float, y: Float, len: Float, thick: Float, standing: Boolean, pct: Int) {
+        val low = pct <= 20; val col = if (low) C.AMBER else acc; val box = if (low) C.AMBER_C else accC
+        val lit = if (pct <= 0) 0 else min(5, kotlin.math.ceil(pct / 20.0 - 1e-9).toInt()); val stuffed = pct > 100
+        val nubL = thick * 0.09f + 2f; val nubT = thick * 0.42f; val bodyL = len - nubL; val r = max(3f, thick * 0.2f)
+        val pad = max(2.5f, thick * 0.09f); val cap = bodyL * 0.13f; val g = max(1.5f, thick * 0.06f); val sr = max(1.5f, min(4f, thick * 0.08f))
+        val sl = (bodyL - 2 * pad - cap - 4 * g) / 5
+        if (standing) {
+            val by = y + nubL; val nx = x + (thick - nubT) / 2
+            fill(nx, y, nubT, nubL + 2f, 2f, if (stuffed) col else box); outline(nx, y, nubT, nubL + 2f, 2f, col, 1.5f)
+            fill(x, by, thick, bodyL, r, box); outline(x, by, thick, bodyL, r, col, 1.5f)
+            if (stuffed) fill(x + pad, by + pad, thick - 2 * pad, cap - pad - g, sr, alpha(col, 0x99))
+            fill(x + 1.5f, by + cap, thick - 3f, 1f, 0f, alpha(col, 0x8C))
+            for (i in 0 until 5) { val sy = by + bodyL - pad - (i + 1) * sl - i * g; fill(x + pad, sy, thick - 2 * pad, sl, sr, if (i < lit) col else C.S4) }
+        } else {
+            val ny = y + (thick - nubT) / 2
+            fill(x + bodyL - 3f, ny, nubL + 3f, nubT, 2f, if (stuffed) col else box); outline(x + bodyL - 3f, ny, nubL + 3f, nubT, 2f, col, 1.5f)
+            fill(x, y, bodyL, thick, r, box); outline(x, y, bodyL, thick, r, col, 1.5f)
+            if (stuffed) fill(x + bodyL - cap + g, y + pad, cap - pad - g, thick - 2 * pad, sr, alpha(col, 0x99))
+            fill(x + bodyL - cap, y + 1.5f, 1f, thick - 3f, 0f, alpha(col, 0x8C))
+            for (i in 0 until 5) fill(x + pad + i * (sl + g), y + pad, sl, thick - 2 * pad, sr, if (i < lit) col else C.S4)
+        }
+    }
+    private fun tummy(): String {
+        val t = m.tummy
+        if (t == null || !t.on) { card(); text("Tummy is off", W / 2, H / 2 - 2, 13f, C.FG, 820, Paint.Align.CENTER, W - 20)
+            text("Settings → Goals", W / 2, H / 2 + 16, 11.5f, C.FG2, 720, Paint.Align.CENTER, W - 20); return "Tummy is off. Turn it on in Settings, Goals." }
+        val now = System.currentTimeMillis(); val pct = tummyPct(t); val col = if (pct <= 20) C.AMBER else acc
+        val level = when { pct <= 0 -> "Empty"; pct <= 20 -> "Light"; pct <= 60 -> "Half full"; pct <= 100 -> "Full"; else -> "Stuffed" }
+        val full = if (pct <= 0) "Empty" else "$pct% full"
+        val live = t.until == 0L || now < t.until
+        val act = if (live) t.act else ""; val act1 = if (live) t.act1 else ""; val act2 = if (live) t.act2 else ""
+        val amber = live && t.rows.firstOrNull()?.third == true; val actCol = if (amber) C.AMBER else C.FG2
+        val hungry = when { t.last <= 0L -> "Nothing logged lately"; t.hungryAt in 1..now -> "Likely hungry now"; t.hungry.isNotEmpty() -> "Hungry by ~${t.hungry}"; else -> "" }
+        val desc = "Tummy: $full" + (if (act1.isNotEmpty()) ". $act1" else if (hungry.isNotEmpty()) ". $hungry" else "")
+        when {
+            W0 < 150 && H0 < 150 -> { fit(88f, 88f); card(); val cx = W / 2
+                text("Tummy", cx, 22f, 11.5f, C.FG, 820, Paint.Align.CENTER, W - 14)
+                cell(cx - 31f, 31f, 62f, 20f, false, pct)
+                num(full, cx, 70f, 13f, col, Paint.Align.CENTER, W - 12) }
+            W0 < 150 -> { fit(88f, 184f); card(); val cx = W / 2; val len = H - 86f
+                text("Tummy", cx, 22f, 11.5f, C.FG, 820, Paint.Align.CENTER, W - 14)
+                cell(cx - 15f, 30f, len, 30f, true, pct)
+                num(full, cx, 30f + len + 20f, 13f, col, Paint.Align.CENTER, W - 10)
+                if (act.isNotEmpty()) text(act, cx, 30f + len + 36f, 11f, actCol, 760, Paint.Align.CENTER, W - 10) }
+            H0 < 130 && W0 < 260 -> { fit(184f, 88f); card(); val pad = 14f
+                val lw = text("Tummy", pad, 26f, 14f, C.FG, 820, maxW = 70f)
+                num(full, W - pad, 26f, 14f, col, Paint.Align.RIGHT, W - 2 * pad - lw - 8)
+                cell(pad, 35f, W - 2 * pad, 22f, false, pct)
+                text(act1.ifEmpty { hungry }, pad, 75f, 12f, if (act1.isNotEmpty()) actCol else C.FG2, 760, maxW = W - 2 * pad) }
+            H0 < 130 -> { fit(376f, 88f); card(); val pad = 16f
+                val lw = text("Tummy · ", pad, 30f, 16f, C.FG, 820); val fw = num(full, pad + lw, 30f, 16f, col, maxW = 130f)
+                val room = W - 2 * pad - lw - fw - 12
+                val both = listOf(act1, act2).filter { it.isNotEmpty() }.joinToString(" · ")
+                val right = (if (both.isNotEmpty() && width(both, 12.5f, 760) <= room) both else act1).ifEmpty { hungry }   // never tiny: the first one alone
+                text(right, W - pad, 30f, 12.5f, if (act1.isNotEmpty()) actCol else C.FG2, 760, Paint.Align.RIGHT, room)
+                cell(pad, 44f, W - 2 * pad, 26f, false, pct) }
+            W0 < 260 -> { fit(184f, 184f); card(); val pad = 16f; val len = H - 36f
+                cell(pad, 18f, len, 40f, true, pct)
+                val x = pad + 56f; val w = W - x - pad
+                text("Tummy", x, 34f, 13f, C.FG, 820, maxW = w)
+                if (pct > 0) { num("$pct%", x, 70f, 30f, col, maxW = w); text("full", x, 90f, 14f, C.FG, 720, maxW = w) }
+                else num("Empty", x, 70f, 24f, col, maxW = w)
+                if (act.isNotEmpty()) { text(act, x, 124f, 13.5f, if (amber) C.AMBER else C.FG, 800, maxW = w)
+                    if (act2.isNotEmpty() && act2 != act) text(act2, x, 142f, 12f, C.FG2, 650, maxW = w) }
+                else if (hungry.isNotEmpty()) wrapN(hungry, x, 124f, w, 12f, C.FG2, 2) }
+            else -> { fit(376f, 184f); card(); val pad = 16f; val len = min(H - 36f, 240f)
+                cell(pad, 18f, len, 44f, true, pct)
+                val x = pad + 60f; val w = W - x - pad
+                val lw = text("Tummy · ", x, 38f, 16f, C.FG, 820); num(full, x + lw, 38f, 16f, col, maxW = w - lw)
+                text(if (hungry.isNotEmpty()) hungry else level, x, 58f, 12.5f, C.FG2, 650, maxW = w)
+                var y = 70f; val rows = if (live) t.rows.take(2) else emptyList(); val two = H > 250; val rh = if (two) 66f else 48f
+                for (row in rows) {
+                    fill(x, y, w, rh, if (rows.size == 1) 14f else 10f, C.S3)
+                    text(row.first, x + 10f, y + 20f, 13.5f, if (row.third) C.AMBER else C.FG, 800, maxW = w - 20f)
+                    wrapN(row.second, x + 10f, y + 38f, w - 20f, 11.5f, C.FG2, if (two) 2 else 1)
+                    y += rh + 4f }
+            }
         }
         return desc
     }

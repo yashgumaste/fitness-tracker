@@ -902,6 +902,42 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     await tab(0);await W(300);await p.evaluate(()=>{const b=[...document.querySelectorAll('button')].find(e=>/Burned/.test(e.getAttribute('aria-label')||'')||/In & out/.test(e.getAttribute('aria-label')||''));b&&b.click();});await W(800);
     await p.clock.setFixedTime(new Date('2026-11-09T22:45:00+05:30'));await tab(1);await W(1200);await expect('Kitchen’s closed');
     await p.clock.setFixedTime(t0);await W(300);});
+  await step('Tummy: how full, when hungry, snack and dinner timing; the sheet, Home, the widget, the setting',async()=>{
+    // the rules: a snack before you get hungry, skipped only when dinner comes soon after; never two skips
+    const r=await p.evaluate(()=>{const T=window.__lmTummy,d0=new Date('2026-12-13T00:00:00+05:30').getTime(),H=(h,m=0)=>d0+(h*60+m)*60000;
+      const meals=[{ts:H(8,30),cal:380,fat:12,pro:14},{ts:H(13,15),cal:1050,fat:47,pro:35}],now=H(15,30),t=T.at(meals,now),mm=ms=>(ms-d0)/60000;
+      const plan=(ahead,noSkip)=>T.plan({nowM:mm(now),ahead,lightM:mm(t.lightMs),hungryM:mm(t.hungryMs),pctAt:x=>T.at(meals,d0+x*60000).pct,kcalLeft:470,proLeft:30,inRange:false,bedM:23*60+30,noSkip});
+      return{t:[t.pct,t.level,t.slots],late:plan([{meal:'Snack',at:1080},{meal:'Dinner',at:1320}]),soon:plan([{meal:'Snack',at:1020},{meal:'Dinner',at:1170}]),
+        no:plan([{meal:'Snack',at:1020},{meal:'Dinner',at:1170}],true),empty:T.at([],now).level};});
+    if(r.t[0]<80||r.t[0]>92||r.t[1]!=='Full'||r.t[2]!==5)throw new Error('a 1,050 kcal lunch 2 hrs 15 mins ago should be about 86% full: '+r.t);
+    if(!r.late.Snack||r.late.Snack.skip||r.late.Snack.at!==1080||!r.late.Dinner.light||!(r.late.Snack.kcal<=300))throw new Error('dinner at 10: snack at 6, before hungry, and a light dinner: '+JSON.stringify(r.late));
+    if(!r.soon.Snack||!r.soon.Snack.skip)throw new Error('dinner at 7:30, soon after getting hungry: skip the snack: '+JSON.stringify(r.soon));
+    if(r.no.Snack&&r.no.Snack.skip)throw new Error('no skip when skipping isn’t allowed');
+    if(r.empty!=='Empty')throw new Error('nothing eaten should be Empty');
+    // in the app (sample lunch 620 kcal at 1:40 PM, now 5 PM)
+    const t0=await p.evaluate(()=>Date.now());await p.clock.setFixedTime(new Date('2026-11-09T17:00:00+05:30'));
+    try{
+    await tab(1);await W(600);
+    const rod=await p.evaluate(()=>document.querySelector('[data-rod]')?.innerText||'');
+    if(!/Tummy · /.test(rod)||!/hungry/i.test(rod))throw new Error('Rest of today should show Tummy: '+rod.slice(0,200));
+    await p.click('[data-tummy-gauge]');await W(700);await expect('Feel different?');await expect('a full plate');
+    await p.click('[data-tummy-feel="hungry"]');await W(500);await expect('Tummy is learning your pace');await W(1500);   // saved a moment later
+    const k=await p.evaluate(()=>JSON.parse(localStorage.getItem('lm-prefs-v1')||'{}').tummy||{});if(!(k.k>1))throw new Error('“Hungry” should make Tummy empty faster: '+JSON.stringify(k));
+    await close();
+    const snap=await p.evaluate(()=>window.__lmWidgetSnap().today.tummy);
+    if(!snap||!snap.on||!(snap.left>0)||!(snap.rate>0)||!snap.hungry)throw new Error('widget snapshot has no Tummy: '+JSON.stringify(snap));
+    await tab(0);await W(500);if(!(await p.$('[data-fuel-tummy]')))throw new Error('Home’s Fuel card should have the Tummy row');
+    // Settings → Goals: off hides it everywhere, on brings it back (and the pace can be reset)
+    const goals=async()=>{await tab(4);if(await p.$('[aria-label="Back to settings"]')){await p.click('[aria-label="Back to settings"]');await W();}await click('.x-item','Goals');await W(400);};
+    await goals();await expect('Reset Tummy’s pace');
+    await p.click('[data-tummy-setting]');await W(400);await tab(1);await W(500);
+    if(await p.evaluate(()=>/Tummy · /.test(document.querySelector('[data-rod]')?.innerText||'')))throw new Error('Tummy off should hide it');
+    if((await p.evaluate(()=>window.__lmWidgetSnap().today.tummy)).on)throw new Error('the widget should know Tummy is off');
+    await goals();await p.click('[data-tummy-setting]');await W(300);
+    await click('.x-btn','Reset Tummy’s pace');await W(1800);
+    if((await p.evaluate(()=>(JSON.parse(localStorage.getItem('lm-prefs-v1')||'{}').tummy||{}).k))!==1)throw new Error('reset should bring the pace back');
+    await p.click('[aria-label="Back to settings"]');await W();
+    }finally{await p.clock.setFixedTime(t0);await W(300);}});
   await step('Injury: where, side, how, walking; walk training goes easy',async()=>{
     await p.evaluate(()=>window.__lmLogSymptom('injury'));await W(400);
     await tab(0);await p.evaluate(()=>document.querySelector('.dock-add').click());await W(600);await click('.x-sheet button','Feeling');await W(600);
