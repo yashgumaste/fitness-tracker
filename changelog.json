@@ -1,45 +1,50 @@
 {
-  "unreleased": [
-    {
-      "icon": "directions_run",
-      "title": "Walks adapt to skipped jogs",
-      "sub": "No jog? The plan follows you",
-      "text": "Don't start a jog on a training walk and the walk adapts, instead of repeating “Jog now”: that jog becomes a longer break and the jogs still to come get a third shorter, and the voice tells you so. Skip another and it's fast walking for the rest. The walk keeps its length, and your next walks follow what you managed: when the jogs were dropped, there's one fewer next time.",
-      "img": "docs/whatsnew/jog-skipped.png",
-      "where": "settings:train"
-    },
-    {
-      "icon": "sports_score",
-      "title": "Training for a race?",
-      "sub": "A nudge after a long early walk",
-      "text": "After a walk of 4 km or more in one go, early in the morning and longer than your usual one, Home asks if you're training for a race and explains race mode. Show me opens the Add a race form in Settings → Profile: the race's name is enough. On race day, a long walk that wasn't in race mode gets a note on how to use it next time. Not for me stops these.",
-      "img": "docs/whatsnew/race-nudge.png",
-      "where": "home"
-    },
-    {
-      "icon": "distance",
-      "title": "Find races near me",
-      "sub": "Race morning: running it today?",
-      "text": "Turn on Find races near me in Settings → Profile, and once a week the app looks up running races in your city for the next 2 weeks. Only the city's name goes to the AI, and you can fill it in from your last walk's area. The races found are listed there, each one a tap from Add a race. On a race morning, when you open the app or start a walk before the start, it asks if you're running, with the distances and start times filled in. Close to the start, Yes starts race mode; earlier, it saves the race and Start race mode waits for you at the start line, so the walk there doesn't count. Needs the AI.",
-      "img": "docs/whatsnew/race-ask.png",
-      "where": "settings:profile"
-    },
-    {
-      "icon": "cookie",
-      "title": "Evening snack, not dinner",
-      "sub": "Meals go by the clock",
-      "text": "Food you log without picking a meal now goes by normal meal hours, the same every day, never worked out from when you woke up: breakfast 5 to 11:30 AM, lunch 11:30 AM to 4 PM, evening snack 4 to 7:30 PM, dinner from 7:30 PM. So 5:30 PM is your evening snack. A meal logged for later goes at its normal time (breakfast 9, lunch 1:30, snack 5, dinner 8:30). You can still tap a meal to choose it.",
-      "where": "diet"
-    },
-    {
-      "icon": "gastroenterology",
-      "title": "Tummy knows dinner time",
-      "sub": "Slower at night, faster for drinks",
-      "text": "Tummy now follows how your stomach really works through the day. It's quickest from morning to late afternoon and slows through the evening, to about half pace at night, so dinner keeps you full for longer than the same meal at lunch. Drinks like tea, milk, juice, lassi and soup leave sooner, and don't slow down at night. Solid food starts slowly for the first half hour on an empty stomach, and when you eat again before you're empty, the pace follows the mix of what's inside. Your snack and dinner timing, the day's picture and the widget all follow the new pace.",
-      "where": "diet"
-    }
-  ],
+  "unreleased": [],
   "releases": [
+    {
+      "version": "1.129",
+      "date": "2026-12-14",
+      "items": [
+        {
+          "icon": "directions_run",
+          "title": "Walks adapt to skipped jogs",
+          "sub": "No jog? The plan follows you",
+          "text": "Don't start a jog on a training walk and the walk adapts, instead of repeating “Jog now”: that jog becomes a longer break and the jogs still to come get a third shorter, and the voice tells you so. Skip another and it's fast walking for the rest. The walk keeps its length, and your next walks follow what you managed: when the jogs were dropped, there's one fewer next time.",
+          "img": "docs/whatsnew/jog-skipped.png",
+          "where": "settings:train"
+        },
+        {
+          "icon": "sports_score",
+          "title": "Training for a race?",
+          "sub": "A nudge after a long early walk",
+          "text": "After a walk of 4 km or more in one go, early in the morning and longer than your usual one, Home asks if you're training for a race and explains race mode. Show me opens the Add a race form in Settings → Profile: the race's name is enough. On race day, a long walk that wasn't in race mode gets a note on how to use it next time. Not for me stops these.",
+          "img": "docs/whatsnew/race-nudge.png",
+          "where": "home"
+        },
+        {
+          "icon": "distance",
+          "title": "Find races near me",
+          "sub": "Race morning: running it today?",
+          "text": "Turn on Find races near me in Settings → Profile, and once a week the app looks up running races in your city for the next 2 weeks. Only the city's name goes to the AI, and you can fill it in from your last walk's area. The races found are listed there, each one a tap from Add a race. On a race morning, when you open the app or start a walk before the start, it asks if you're running, with the distances and start times filled in. Close to the start, Yes starts race mode; earlier, it saves the race and Start race mode waits for you at the start line, so the walk there doesn't count. Needs the AI.",
+          "img": "docs/whatsnew/race-ask.png",
+          "where": "settings:profile"
+        },
+        {
+          "icon": "cookie",
+          "title": "Evening snack, not dinner",
+          "sub": "Meals go by the clock",
+          "text": "Food you log without picking a meal now goes by normal meal hours, the same every day, never worked out from when you woke up: breakfast 5 to 11:30 AM, lunch 11:30 AM to 4 PM, evening snack 4 to 7:30 PM, dinner from 7:30 PM. So 5:30 PM is your evening snack. A meal logged for later goes at its normal time (breakfast 9, lunch 1:30, snack 5, dinner 8:30). You can still tap a meal to choose it.",
+          "where": "diet"
+        },
+        {
+          "icon": "gastroenterology",
+          "title": "Tummy knows dinner time",
+          "sub": "Slower at night, faster for drinks",
+          "text": "Tummy now follows how your stomach really works through the day. It's quickest from morning to late afternoon and slows through the evening, to about half pace at night, so dinner keeps you full for longer than the same meal at lunch. Drinks like tea, milk, juice, lassi and soup leave sooner, and don't slow down at night. Solid food starts slowly for the first half hour on an empty stomach, and when you eat again before you're empty, the pace follows the mix of what's inside. Your snack and dinner timing, the day's picture and the widget all follow the new pace.",
+          "where": "diet"
+        }
+      ]
+    },
     {
       "version": "1.127",
       "date": "2026-12-14",
