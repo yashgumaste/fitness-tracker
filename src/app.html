@@ -1649,25 +1649,72 @@ function mealTime(e){ // {ts, approx}
   return {ts:d.getTime(),approx:false};
 }
 // ── Tummy: how full you are, worked out from what you logged and when (no AI). Food leaves the stomach at a fairly
-// steady rate: about 4 kcal a minute for a mixed meal (an 870 kcal meal takes 3 to 4 hours), slower when it's oily.
-// There's one stomach, so meals queue. 100% is about a full plate still inside (650 kcal). k is your own pace, learnt
-// from the "Hungry" / "Still full" taps. Levels: Empty 0 · Light up to 20% · Half full to 60% · Full to 100% · Stuffed.
-const TUMMY_FULL=650,TUMMY_RATE=4;
+// steady rate: about 4 kcal a minute for a mixed meal in the daytime (an 870 kcal meal takes 3 to 4 hours), slower when
+// it's oily, a quarter faster when it's a drink (tea, milk, juice, lassi, soup). The pace also changes with:
+//  · the time of day: quickest from 7 AM to 5 PM, slowing through the evening (by 9 PM it's about two-thirds: a dinner
+//    takes about 1.5× as long as the same meal in the morning) to half pace from 11 PM to 5 AM, while you sleep.
+//    Drinks don't slow down at night
+//  · a slow start: solid food eaten on a nearly empty stomach is ground down first, so for the first half hour little
+//    leaves (a third of the pace, rising to full); drinks start straight away
+//  · what's inside: there's one stomach, so meals queue and mix, and the pace follows the mix (by kcal), not just the
+//    last thing eaten (a cup of tea after lunch doesn't speed up the lunch)
+// 100% is about a full plate still inside (650 kcal). k is your own pace, learnt from the "Hungry" / "Still full" taps.
+// Levels: Empty 0 · Light up to 20% · Half full to 60% · Full to 100% · Stuffed.
+const TUMMY_FULL=650,TUMMY_RATE=4,TUMMY_LAG=30,TUMMY_STEP=5*60000;
 const TUMMY_LEVELS=[[0,'Empty'],[20,'Light'],[60,'Half full'],[100,'Full'],[Infinity,'Stuffed']];
-function tummyMealRate(m,k){const fs=m.cal>0?m.fat*9/m.cal:0;return TUMMY_RATE*(k||1)*(1-0.6*(Math.min(0.6,Math.max(0.25,fs))-0.25));}
-// meals [{ts, cal, fat, pro}] → the tummy at time t (ms): kcal still inside, % of a full plate, level, slots (5, about
-// 20% each; any food shows one), when it's light (20%) and empty, and when you'll likely be hungry: 45 mins after
-// it's empty, an hour after a protein-rich meal
+// the pace by the clock: [minutes from midnight, × the daytime pace], straight lines in between
+const TUMMY_CLOCK=[[0,0.5],[5*60,0.5],[7*60,1],[17*60,1],[21*60,0.65],[23*60,0.5],[24*60,0.5]];
+function tummyClock(min){min=((min%1440)+1440)%1440;
+  for(let i=1;i<TUMMY_CLOCK.length;i++){const [a,x]=TUMMY_CLOCK[i-1],[b,y]=TUMMY_CLOCK[i];if(min<=b)return x+(y-x)*(min-a)/(b-a);}return 1;}
+// drinks, by name (a "tea biscuit" or "milk powder" isn't one)
+const TUMMY_DRINK=/\b(chai|tea|coffee|latte|cappuccino|espresso|milk|milkshake|lassi|chaas|chhaas|buttermilk|taak|juice|shake|smoothie|coconut water|nariyal pani|sharbat|soda|cola|lemonade|nimbu pani|kokum|aam panna|soup|rasam|kadha|horlicks|bournvita|whey)\b(?!\s*(?:cake|biscuits?|rusks?|powder|bread|toast|peda|barfi|burfi|cookies?))/i;
+// a meal's own daytime pace (kcal a minute): oily food slower (down to about four-fifths), drinks a quarter faster
+function tummyMealRate(m,k){const fs=m.cal>0?m.fat*9/m.cal:0;return TUMMY_RATE*(k||1)*(1-0.6*(Math.min(0.6,Math.max(0.25,fs))-0.25))*(1+0.25*(m.liq||0));}
+// the pace (kcal a minute) at time ms for what's inside, s: {base (its daytime pace), liq (the drink share), lagAt (when
+// solid food went into a nearly empty stomach), lagSolid (its solid share)}; off is the time zone (ms, as getTimezoneOffset)
+function tummyPace(s,ms,off){
+  const clock=1-(1-tummyClock((ms-off)/60000))*(1-s.liq),m=s.lagAt==null?TUMMY_LAG:(ms-s.lagAt)/60000;
+  const lag=m>=TUMMY_LAG?1:1-(0.65-0.65*Math.max(0,m)/TUMMY_LAG)*s.lagSolid;
+  return s.base*clock*lag;
+}
+// kcal left at `to`, from `left` at `from` (in 5-minute steps, so the clock and the slow start are followed)
+function tummyDrain(left,from,to,s,off){
+  for(let t=from;t<to&&left>0;){const dt=Math.min(TUMMY_STEP,to-t);left-=tummyPace(s,t+dt/2,off)*dt/60000;t+=dt;}
+  return Math.max(0,left);
+}
+// when `left` (at `from`) comes down to v kcal (ms; at most 2 days on)
+function tummyReach(left,from,v,s,off){
+  if(left<=v)return from;
+  for(let t=from,end=from+48*3600000;t<end;t+=TUMMY_STEP){const p=tummyPace(s,t+TUMMY_STEP/2,off)*TUMMY_STEP/60000;
+    if(left-p<=v)return t+(left-v)/p*TUMMY_STEP;left-=p;}
+  return from+48*3600000;
+}
+// meals [{ts, cal, fat, pro, liq (the share that's a drink, 0–1)}] → the tummy at time t (ms): kcal still inside, % of a
+// full plate, level, slots (5, about 20% each; any food shows one), when it's light (20%) and empty, and when you'll
+// likely be hungry: 45 mins after it's empty, an hour after a protein-rich meal. left/rate: the kcal right after the
+// last meal and the mix's daytime pace; mix/off carry on from there (tummyCurve)
 function tummyAt(meals,t,k=1){
-  let left=0,last=null,rate=TUMMY_RATE*k,lm=null;
+  const off=new Date(t).getTimezoneOffset()*60000,s={base:TUMMY_RATE*k,liq:0,lagAt:null,lagSolid:0};
+  let left=0,last=null,lm=null;
   for(const m of meals.filter(x=>x.cal>0&&x.ts<=t).sort((a,b)=>a.ts-b.ts)){
-    if(last!=null)left=Math.max(0,left-rate*(m.ts-last)/60000);
-    left+=m.cal;rate=tummyMealRate(m,k);last=m.ts;lm=m;}
-  if(last==null)return{kcal:0,pct:0,level:'Empty',slots:0,stuffed:false,low:true,lastMs:null,left:0,rate,emptyMs:null,lightMs:null,hungryMs:null,delay:45};
-  const kcal=Math.max(0,left-rate*(t-last)/60000),pct=Math.round(kcal*100/TUMMY_FULL);
-  const when=v=>last+Math.max(0,left-v)/rate*60000,delay=lm.pro*4>=lm.cal*0.25?60:45,emptyMs=when(0);
+    if(last!=null)left=tummyDrain(left,last,m.ts,s,off);
+    const liq=Math.min(1,Math.max(0,m.liq||0)),tot=left+m.cal;
+    if(left<TUMMY_FULL*0.2&&liq<1){s.lagAt=m.ts;s.lagSolid=1-liq;}   // food into a nearly empty stomach: the slow start
+    s.base=(s.base*left+tummyMealRate(m,k)*m.cal)/tot;s.liq=(s.liq*left+liq*m.cal)/tot;
+    left=tot;last=m.ts;lm=m;}
+  if(last==null)return{kcal:0,pct:0,level:'Empty',slots:0,stuffed:false,low:true,lastMs:null,left:0,rate:s.base,emptyMs:null,lightMs:null,hungryMs:null,delay:45,mix:s,off};
+  const kcal=tummyDrain(left,last,t,s,off),pct=Math.round(kcal*100/TUMMY_FULL);
+  const delay=lm.pro*4>=lm.cal*0.25?60:45,emptyMs=tummyReach(left,last,0,s,off);
   return{kcal,pct,level:TUMMY_LEVELS.find(([x])=>pct<=x)[1],slots:pct<=0?0:Math.min(5,Math.ceil(pct/20-1e-9)),stuffed:pct>100,low:pct<=20,
-    lastMs:last,left,rate,emptyMs,lightMs:when(TUMMY_FULL*0.2),hungryMs:emptyMs+delay*60000,delay};
+    lastMs:last,left,rate:s.base,emptyMs,lightMs:tummyReach(left,last,TUMMY_FULL*0.2,s,off),hungryMs:emptyMs+delay*60000,delay,mix:s,off};
+}
+// kcal inside every `step` mins from the last meal until it's empty (at most a day), for the widget: it reads the
+// level off this while the app is closed, since the pace changes through the day
+function tummyCurve(t,step=15){
+  if(t.lastMs==null)return[];
+  const out=[Math.round(t.left)];let left=t.left,at=t.lastMs;
+  while(left>0&&out.length<=24*60/step){left=tummyDrain(left,at,at+step*60000,t.mix,t.off);at+=step*60000;out.push(Math.round(left));}
+  return out;
 }
 // What to do about the snack and dinner still ahead (minutes since midnight). The snack comes before you get hungry:
 // at its usual time if you're light by then, a bit later if you'd still be fairly full, earlier if you'd be hungry
@@ -5508,12 +5555,18 @@ Reply with ONLY this JSON:
   }
   // ── Tummy (see tummyAt): on unless turned off in Settings → Goals; k is your pace, learnt from your taps ──
   const tummyCfg={on:true,k:1,...(prefs.tummy||{})};
-  // what you ate in the last 24 hours, when (skipped meals and zero-calorie drinks don't count)
+  // what you ate in the last 24 hours, when, and how much of it was a drink (skipped meals and zero-calorie drinks don't count)
   function tummyMeals(nowMs){
     const from=nowMs-24*3600000,out=[];
     [calAddDays(TODAY,-1),TODAY].forEach(k=>(dietGrouped[k]||[]).forEach(e=>{if(e.skip)return;const ts=mealTime(e).ts;if(ts<from||ts>nowMs)return;
-      const x=entryMacros(e);if(x.cal>0)out.push({ts,cal:x.cal,fat:x.fat,pro:x.pro});}));
+      const x=entryMacros(e);if(x.cal>0)out.push({ts,cal:x.cal,fat:x.fat,pro:x.pro,liq:tummyLiquid(e,x.cal)});}));
     return out;
+  }
+  // the share of an entry's kcal that's a drink (0–1): by its items, or the whole entry when it's only a drink ("masala chai")
+  function tummyLiquid(e,cal){
+    const its=(e.items||[]).filter(it=>!isSummaryName(it.name));
+    if(its.length)return cal>0?Math.min(1,its.reduce((a,it)=>a+(TUMMY_DRINK.test(it.name||'')?(parseFloat(it.calories)||0):0),0)/cal):0;
+    const f=String(e.food||'');return TUMMY_DRINK.test(f)&&!/[,+&]|\b(and|with|aur|ani|sobat)\b/i.test(f)?1:0;
   }
   // "Light by 5:30 PM · hungry by ~6:50 PM" (times rounded to 5 mins: it's an estimate)
   function tummyWhen(tm){
@@ -5686,10 +5739,11 @@ Reply with ONLY this JSON:
           next:rodN.ahead.map(a=>[a.meal,fmt12(m2hm(a.at))]),
           head:rodCur&&rodCur.sig===rodSig?rodCur.headline||'':'',tip:rodCur&&rodCur.sig===rodSig?rodCur.tip||'':'',
           meals:rodCur&&rodCur.meals?rodMeals(rodCur.meals,rodN.ahead).map(x=>[x.meal,x.by,x.eat,x.kcal,x.protein]):[]}:null,
-        // Tummy: the widget works out how full you are at each redraw from these (food left after the last meal, and how
-        // fast it goes), so it keeps emptying while the app is closed; the advice shows until its time has passed
+        // Tummy: the widget works out how full you are at each redraw from these (food left after the last meal, and the
+        // kcal inside every 15 mins from then, since the pace changes with the time of day; older widgets use left and
+        // rate), so it keeps emptying while the app is closed; the advice shows until its time has passed
         tummy:rodN&&rodN.tummy?(tm=>{const t=tm.t,pl=tm.plan,tt=[pl.Snack&&(pl.Snack.skip?pl.Snack.dinnerAt:pl.Snack.at),pl.Dinner&&pl.Dinner.at].filter(x=>x!=null);
-          return{on:true,last:t.lastMs||0,left:Math.round(t.left),rate:+t.rate.toFixed(3),full:TUMMY_FULL,hungryAt:t.hungryMs?Math.round(t.hungryMs):0,
+          return{on:true,last:t.lastMs||0,left:Math.round(t.left),rate:+t.rate.toFixed(3),curve:tummyCurve(t),full:TUMMY_FULL,hungryAt:t.hungryMs?Math.round(t.hungryMs):0,
             hungry:t.hungryMs?tShort(Math.round((t.hungryMs-tm.d0)/60000/5)*5):'',act:tm.words.act,act1:tm.words.act1,act2:tm.words.act2,
             rows:tm.words.rows.map(r=>[r[0],r[1],r[2]?1:0]),until:tt.length?tm.d0+(Math.min(...tt)+30)*60000:0};})(rodN.tummy):{on:false}}};
   }
@@ -8900,7 +8954,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
             <button className="x-chip" data-tummy-feel="hungry" onClick={()=>tummyFeel('hungry')} style={{minHeight:40}}>Hungry</button>
             <button className="x-chip" data-tummy-feel="full" onClick={()=>tummyFeel('full')} style={{minHeight:40}}>Still full</button></>}
         </div>
-        <div className="x-sub" style={{fontSize:12.5,lineHeight:1.5}}>Worked out from what you logged and when, without the AI: a meal leaves the stomach at about 4 kcal a minute, oily food slower, and 100% is about a full plate still inside. It’s an estimate, and your taps make it fit you. Turn it off in Settings → Goals.</div>
+        <div className="x-sub" style={{fontSize:12.5,lineHeight:1.5}}>Worked out from what you logged and when, without the AI: a meal leaves the stomach at about 4 kcal a minute in the daytime, oily food slower and drinks faster. Solid food starts slowly for the first half hour, and the stomach slows through the evening to about half pace at night, so dinner stays with you longer. 100% is about a full plate still inside. It’s an estimate, and your taps make it fit you. Turn it off in Settings → Goals.</div>
       </div>;
       foot=<button className="x-btn" onClick={close}>OK</button>;
     }

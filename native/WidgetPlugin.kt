@@ -267,10 +267,13 @@ object Widgets {
               val next: List<Pair<String, String>>, val head: String, val tip: String, val meals: List<RodMeal>)
     class RodMeal(val meal: String, val by: String, val eat: String, val kcal: Int, val pro: Int)
     /** Tummy: food left in the stomach after the last meal (left, kcal at last, a time in ms) and how fast it goes (rate,
-     *  kcal a minute), so the widget keeps emptying while the app is closed; 100% = full kcal. The app's advice in short
+     *  kcal a minute), so the widget keeps emptying while the app is closed; 100% = full kcal. curve: the kcal inside every
+     *  15 mins from the last meal, worked out by the app (slower in the evening and at night); left and rate are used
+     *  without it, and past its end. The app's advice in short
      *  forms (act: 1×2, act1: 2×1, act2: a second line) and rows [title, why, amber], shown until `until` (ms). */
     class Tummy(val on: Boolean, val last: Long, val left: Double, val rate: Double, val full: Double, val hungryAt: Long, val hungry: String,
-                val act: String, val act1: String, val act2: String, val rows: List<Triple<String, String, Boolean>>, val until: Long)
+                val act: String, val act1: String, val act2: String, val rows: List<Triple<String, String, Boolean>>, val until: Long,
+                val curve: DoubleArray = DoubleArray(0))
 
     class Model(
         val ok: Boolean, val accent: Int, val goal: String, val stepGoal: Int, val lo: Int, val hi: Int,
@@ -332,7 +335,8 @@ object Widgets {
             val today0 = t != null
             Tummy(o.optBoolean("on", true), o.optLong("last"), o.optDouble("left", 0.0), o.optDouble("rate", 4.0), o.optDouble("full", 650.0),
                 o.optLong("hungryAt"), o.optString("hungry"), if (today0) o.optString("act") else "", if (today0) o.optString("act1") else "",
-                if (today0) o.optString("act2") else "", if (today0) rows else emptyList(), o.optLong("until")) }
+                if (today0) o.optString("act2") else "", if (today0) rows else emptyList(), o.optLong("until"),
+                o.optJSONArray("curve")?.let { a -> DoubleArray(a.length()) { i -> a.optDouble(i, 0.0) } } ?: DoubleArray(0)) }
         return Model(s.has("at"), parse(s.optString("accent"), 0xFF00FFFF.toInt()), s.optString("goal", "lose"), s.optInt("stepGoal", 10000),
             s.optInt("lo", 1700), s.optInt("hi", 1850), steps, hours, wh, km, walks, now.hour,
             rest, restDay, walkKcal, walks.size, everyday, workout, digest,
@@ -855,7 +859,13 @@ class Draw(private val cv: Canvas, private val m: Widgets.Model, private val W0:
     // empty, and past 100% the cap band and the + end light up. One widget: the layout follows its shape. ═══
     private fun tummyPct(t: Widgets.Tummy): Int {
         if (t.last <= 0L || t.full <= 0.0) return 0
-        val k = max(0.0, t.left - t.rate * (System.currentTimeMillis() - t.last) / 60000.0)
+        val now = System.currentTimeMillis(); val c = t.curve
+        // the app's curve: kcal inside every 15 mins from the last meal (the pace changes with the time of day)
+        val k = if (c.isNotEmpty() && now >= t.last) {
+            val f = (now - t.last) / 900000.0; val i = f.toInt()
+            if (i < c.size - 1) c[i] + (c[i + 1] - c[i]) * (f - i)
+            else max(0.0, c[c.size - 1] - t.rate * (now - t.last - (c.size - 1) * 900000.0) / 60000.0)
+        } else max(0.0, t.left - t.rate * (now - t.last) / 60000.0)
         return (k * 100 / t.full).roundToInt()
     }
     private fun outline(x: Float, y: Float, w: Float, h: Float, r: Float, color: Int, sw: Float) {

@@ -30,6 +30,13 @@
       "sub": "Meals go by the clock",
       "text": "Food you log without picking a meal now goes by normal meal hours, the same every day, never worked out from when you woke up: breakfast 5 to 11:30 AM, lunch 11:30 AM to 4 PM, evening snack 4 to 7:30 PM, dinner from 7:30 PM. So 5:30 PM is your evening snack. A meal logged for later goes at its normal time (breakfast 9, lunch 1:30, snack 5, dinner 8:30). You can still tap a meal to choose it.",
       "where": "diet"
+    },
+    {
+      "icon": "gastroenterology",
+      "title": "Tummy knows dinner time",
+      "sub": "Slower at night, faster for drinks",
+      "text": "Tummy now follows how your stomach really works through the day. It's quickest from morning to late afternoon and slows through the evening, to about half pace at night, so dinner keeps you full for longer than the same meal at lunch. Drinks like tea, milk, juice, lassi and soup leave sooner, and don't slow down at night. Solid food starts slowly for the first half hour on an empty stomach, and when you eat again before you're empty, the pace follows the mix of what's inside. Your snack and dinner timing, the day's picture and the widget all follow the new pace.",
+      "where": "diet"
     }
   ],
   "releases": [

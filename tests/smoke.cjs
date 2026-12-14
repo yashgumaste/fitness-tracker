@@ -907,9 +907,20 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     const r=await p.evaluate(()=>{const T=window.__lmTummy,d0=new Date('2026-12-13T00:00:00+05:30').getTime(),H=(h,m=0)=>d0+(h*60+m)*60000;
       const meals=[{ts:H(8,30),cal:380,fat:12,pro:14},{ts:H(13,15),cal:1050,fat:47,pro:35}],now=H(15,30),t=T.at(meals,now),mm=ms=>(ms-d0)/60000;
       const plan=(ahead,noSkip)=>T.plan({nowM:mm(now),ahead,lightM:mm(t.lightMs),hungryM:mm(t.hungryMs),pctAt:x=>T.at(meals,d0+x*60000).pct,kcalLeft:470,proLeft:30,inRange:false,bedM:23*60+30,noSkip});
+      // the pace: dinner stays longer than the same meal at breakfast (slower in the evening, half pace at night), a drink
+      // leaves sooner than the same kcal of food, a meal starts slowly, and a cup of tea doesn't hurry the lunch before it
+      const plate=h=>[{ts:H(h),cal:650,fat:22,pro:20}],dur=h=>(T.at(plate(h),H(h)).emptyMs-H(h))/60000;
+      const tea=T.at([{ts:H(20),cal:150,fat:5,pro:5,liq:1}],H(20)),food=T.at([{ts:H(20),cal:150,fat:5,pro:5}],H(20));
+      const lunchTea=T.at([...meals,{ts:H(14),cal:90,fat:3,pro:3,liq:1}],now).emptyMs-T.at(meals,now).emptyMs;
       return{t:[t.pct,t.level,t.slots],late:plan([{meal:'Snack',at:1080},{meal:'Dinner',at:1320}]),soon:plan([{meal:'Snack',at:1020},{meal:'Dinner',at:1170}]),
-        no:plan([{meal:'Snack',at:1020},{meal:'Dinner',at:1170}],true),empty:T.at([],now).level};});
-    if(r.t[0]<80||r.t[0]>92||r.t[1]!=='Full'||r.t[2]!==5)throw new Error('a 1,050 kcal lunch 2 hrs 15 mins ago should be about 86% full: '+r.t);
+        no:plan([{meal:'Snack',at:1020},{meal:'Dinner',at:1170}],true),empty:T.at([],now).level,
+        morn:dur(8),eve:dur(20),night:dur(23),tea:tea.emptyMs-H(20),food:food.emptyMs-H(20),lunchTea,
+        start:100-T.at(plate(8),H(8,15)).pct,later:T.at(plate(8),H(9)).pct-T.at(plate(8),H(9,15)).pct};});
+    if(r.t[0]<84||r.t[0]>96||r.t[1]!=='Full'||r.t[2]!==5)throw new Error('a 1,050 kcal lunch 2 hrs 15 mins ago (after a slow start) should be about 91% full: '+r.t);
+    if(!(r.eve>=r.morn*1.4)||!(r.night>r.eve))throw new Error('a dinner should stay longer than the same breakfast, and later at night longer still: '+[r.morn,r.eve,r.night].map(Math.round));
+    if(!(r.tea<r.food*0.7))throw new Error('a drink should leave sooner than the same kcal of food at night: '+[r.tea,r.food].map(x=>Math.round(x/60000)));
+    if(!(r.start<r.later))throw new Error('a meal should start slowly: '+[r.start,r.later]);
+    if(!(r.lunchTea>0))throw new Error('tea after lunch adds a little, it doesn’t empty the lunch sooner: '+Math.round(r.lunchTea/60000));
     if(!r.late.Snack||r.late.Snack.skip||r.late.Snack.at!==1080||!r.late.Dinner.light||!(r.late.Snack.kcal<=300))throw new Error('dinner at 10: snack at 6, before hungry, and a light dinner: '+JSON.stringify(r.late));
     if(!r.soon.Snack||!r.soon.Snack.skip)throw new Error('dinner at 7:30, soon after getting hungry: skip the snack: '+JSON.stringify(r.soon));
     if(r.no.Snack&&r.no.Snack.skip)throw new Error('no skip when skipping isn’t allowed');
@@ -926,6 +937,8 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     await close();
     const snap=await p.evaluate(()=>window.__lmWidgetSnap().today.tummy);
     if(!snap||!snap.on||!(snap.left>0)||!(snap.rate>0)||!snap.hungry)throw new Error('widget snapshot has no Tummy: '+JSON.stringify(snap));
+    if(!Array.isArray(snap.curve)||snap.curve[0]!==snap.left||snap.curve.some((v,i)=>i&&v>snap.curve[i-1])||snap.curve[snap.curve.length-1]!==0)
+      throw new Error('the widget’s Tummy curve should run down from the last meal to empty: '+JSON.stringify(snap.curve));
     await tab(0);await W(500);if(!(await p.$('[data-fuel-tummy]')))throw new Error('Home’s Fuel card should have the Tummy row');
     // Settings → Goals: off hides it everywhere, on brings it back (and the pace can be reset)
     const goals=async()=>{await tab(4);if(await p.$('[aria-label="Back to settings"]')){await p.click('[aria-label="Back to settings"]');await W();}await click('.x-item','Goals');await W(400);};
