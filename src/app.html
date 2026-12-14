@@ -1624,27 +1624,18 @@ function symptomText(e,dayKey){
   return t;
 }
 // Meal times. Meals added to past days have no real time → typical time for the meal type, flagged approximate.
-const MEAL_HOUR={Breakfast:'09:00',Lunch:'13:30',Snack:'17:00',Dinner:'20:30'};   // for a day that starts at 7 AM
+const MEAL_HOUR={Breakfast:'09:00',Lunch:'13:30',Snack:'17:00',Dinner:'20:30'};   // each meal's normal time, by the clock
 // a meal's usual time after the day starts (MEAL_HOUR is for a 7 AM start); and which meal a time is, by the day's start:
 // breakfast up to 4 h after waking, lunch up to 9 h, a snack up to 12 h, then dinner; before the day starts, a snack
-const MEAL_AFTER_START=Object.fromEntries(Object.entries(MEAL_HOUR).map(([k,v])=>[k,hm2m(v)-7*60]));
 // a meal named in what you typed ("poha for breakfast", "nashta", "raat ka khana"): it goes there, whatever the time
 const MEAL_WORDS=[['Breakfast',/\b(breakfast|brekkie|na+sh?ta|nasta)\b/i],['Lunch',/\b(lunch|dupar(?:che)?|dopahar|dophar)\b/i],
   ['Snack',/\b(snacks?|tea[ -]?time|chai[ -]?time|evening tea)\b/i],['Dinner',/\b(dinner|supper|raat(?:ri)?(?: ?(?:ka|che|cha) ?(?:khana|jevan))?|ratri)\b/i]];
 const mealFromWords=t=>{t=String(t||'');for(const [m,rx] of MEAL_WORDS){const x=t.match(rx);if(x)return{meal:m,word:x[0]};}return null;};
-const mealAtMin=(min,start)=>{const m=min-start;return m<0?'Snack':m<240?'Breakfast':m<540?'Lunch':m<720?'Snack':'Dinner';};
-/** Which meal a time of day (minutes) is, by your usual meal times (u: {Breakfast,Lunch,Snack,Dinner} in minutes): the
- *  one whose usual time is nearest, so with dinner usually at 10 PM, 5:30 PM is the evening snack. Never dinner before
- *  6:30 PM, never breakfast after noon; before the day starts (start), a snack. */
-function mealAtUsual(min,start,u){
-  if(min<start)return 'Snack';
-  const ts=['Breakfast','Lunch','Snack','Dinner'].map(m=>[m,u&&u[m]]).filter(x=>x[1]!=null);
-  if(ts.length<4)return mealAtMin(min,start);
-  let best=ts[0][0],bd=1e9;for(const [m,t] of ts){const dd=Math.abs(min-t);if(dd<bd){bd=dd;best=m;}}
-  if(best==='Dinner'&&min<18*60+30)best=min<11*60?'Breakfast':min<15*60?'Lunch':'Snack';
-  if(best==='Breakfast'&&min>=12*60)best=min<16*60?'Lunch':'Snack';
-  return best;
-}
+// Which meal a time of day is (minutes from midnight), by the clock, the same every day (nothing worked out from
+// when you wake): breakfast 5 to 11:30 AM, lunch 11:30 AM to 4 PM, evening snack 4 to 7:30 PM, dinner 7:30 to midnight;
+// after midnight, a snack
+const MEAL_WINDOWS=[['Breakfast',5*60,11*60+30],['Lunch',11*60+30,16*60],['Snack',16*60,19*60+30],['Dinner',19*60+30,24*60]];
+const mealByClock=min=>{const w=MEAL_WINDOWS.find(([,a,b])=>min>=a&&min<b);return w?w[0]:'Snack';};
 function pastMealTs(dayKey,meal){return new Date(dayKey+'T'+(MEAL_HOUR[meal]||'12:00')+':00').toISOString();}
 function mealTime(e){ // {ts, approx}
   const d=new Date(e.timestamp);
@@ -4905,9 +4896,7 @@ Reply with ONLY this JSON:
       `${fl&&(fl._dayComplete||Object.keys(fl).some(k=>!k.startsWith('_')&&fl[k]?.done)||(fl._custom||[]).length)?` · workout ${fl._dayComplete?'done':'partly done'}`:''}`+
       `${sleepMin(sl)?` · slept ${sleepText(sl)}`:''}${waterMl(day)?` · water ${fmtL(waterMl(day))}`:''}${weightLog[day]?` · ${weightLog[day]} kg`:''}${sy.length?` · felt: ${sy.map(s=>symptomText(s,day)).join(', ')}`:''}`;}
   // the meal for now, by when today started (see dayStart)
-  const defaultMeal=()=>{const d=new Date(),U=usualTimes(),we=isWeekend(TODAY),u={};
-    ['Breakfast','Lunch','Snack','Dinner'].forEach(m=>{u[m]=U[m]?(we?U[m].we:U[m].wd):null;});
-    return mealAtUsual(d.getHours()*60+d.getMinutes(),dayStart(TODAY).min,u);};
+  const defaultMeal=()=>{const d=new Date();return mealByClock(d.getHours()*60+d.getMinutes());};
   function openSheet(type,params={},d={}){if(!sheet)sheetBack.current={y:window.scrollY,k:tab+dietView+fitView};setSheet({type,...params});setDraft(d);setArm(false);}
   // the sheet and its contents go together inside the transition, so it never draws once with its contents cleared
   const sheetUnsaved=()=>!!(sheet&&sheet.type==='food'&&String(draft.text||'').trim());
@@ -5213,7 +5202,7 @@ Reply with ONLY this JSON:
     MEAL_TYPES.forEach(mt=>{const wk=[],we=[];
       dietEntries.forEach(e=>{if(e.mealType!==mt)return;const {ts,approx}=mealTime(e);if(approx)return;const d=new Date(ts),k=localDate(d);if(k<from||k>TODAY)return;
         (isWeekend(k)?we:wk).push(d.getHours()*60+d.getMinutes());});
-      const def=DS+MEAL_AFTER_START[mt];out[mt]=pick(wk,we,def,def+(mt==='Breakfast'?60:30));});
+      const def=hm2m(MEAL_HOUR[mt]);out[mt]=pick(wk,we,def,def+(mt==='Breakfast'?60:30));});
     {const wk=[],we=[];Object.entries(sleepLog).forEach(([k,s])=>{if(k<from||!s||!s.wake||!sleepMin(s))return;(isWeekend(k)?we:wk).push(hm2m(s.wake));});
       // wake-up: the day start you set (weekends an hour later); not set: 6:30 on weekdays, 7:30 at weekends, as before
       out.sleep=pick(wk,we,prefs.dayStart?DS:390,prefs.dayStart?DS+60:450);}
@@ -6909,12 +6898,12 @@ Reply with ONLY this JSON:
 
   /* ═══ FOOD ═══ */
   // One box for any meal: type what you ate and Save. Which meal: one you tap (it lights up; tap again for auto), else
-  // one named in the words ("poha for breakfast"), else by the time, from when your day started (dayStart). A meal that
-  // isn't now goes at its usual time unless you set one
+  // one named in the words ("poha for breakfast"), else by the clock (MEAL_WINDOWS, never from when you woke). A meal
+  // that isn't now goes at its normal time (MEAL_HOUR) unless you set one
   function renderEatBox(){
     const b=eatBox,set=o=>setEatBox(p=>({...p,...o})),text=b.text||'',nowHm=hmOf(Date.now());
     const words=mealFromWords(text),auto=defaultMeal(),meal=b.meal||(words&&words.meal)||auto;
-    const usual=m2hm(Math.min(1439,dayStart(TODAY).min+MEAL_AFTER_START[meal]));
+    const usual=MEAL_HOUR[meal];
     const isNow=meal===auto,tv=b.time||(isNow||usual>nowHm?nowHm:usual),timeNote=b.time?'':isNow||usual>nowHm?'now':'usual time';
     const why=b.meal?<>Goes to <b>{meal}</b>, you chose it · tap it again for auto</>
       :words?<>Goes to <b>{meal}</b>, you wrote “{words.word}”</>
@@ -10853,7 +10842,7 @@ function trainNow(plan,sec,now){
     last={t,x:e.clientX,y:e.clientY,el,txt,s};
   },true);
 })();
-if(typeof window!=='undefined'){window.__lmTrainPlan=c=>trainPlan(c);window.__lmMealAt=(m,st,u)=>mealAtUsual(m,st,u);window.__lmRacesSoon=(l,n)=>racesStartingSoon(l,n);window.__lmJogWait=(x,n)=>jogWait(x,n);window.__lmTrainAfterMeal=(p,s,m)=>trainAfterMeal(p,s,m);window.__lmTrainNow=(p,s,n)=>trainNow(p,s,n);window.__lmLiveAbove=(b,n,a)=>liveAbove(b,n,a);window.__lmRacePlan=(r,o)=>racePlan(r,o);window.__lmRaceView=(p,s,m,n)=>raceView(p,s,m,n);}   // for the tests
+if(typeof window!=='undefined'){window.__lmTrainPlan=c=>trainPlan(c);window.__lmMealAt=m=>mealByClock(m);window.__lmRacesSoon=(l,n)=>racesStartingSoon(l,n);window.__lmJogWait=(x,n)=>jogWait(x,n);window.__lmTrainAfterMeal=(p,s,m)=>trainAfterMeal(p,s,m);window.__lmTrainNow=(p,s,n)=>trainNow(p,s,n);window.__lmLiveAbove=(b,n,a)=>liveAbove(b,n,a);window.__lmRacePlan=(r,o)=>racePlan(r,o);window.__lmRaceView=(p,s,m,n)=>raceView(p,s,m,n);}   // for the tests
 function recNow(pts,spm,sspm){
   let cad=spm!=null?Math.round(spm):null,kmh=null;const scad=sspm!=null?Math.round(sspm):null;
   if(pts&&pts.length>=2){

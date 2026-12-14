@@ -27,8 +27,8 @@
     {
       "icon": "cookie",
       "title": "Evening snack, not dinner",
-      "sub": "Meals go by your usual times",
-      "text": "When you log food without picking a meal, it now goes to the meal whose usual time is nearest, from your own logs. So with dinner usually late, food at 5:30 PM is your evening snack, not dinner. It's never dinner before 6:30 PM or breakfast after noon. You can still tap a meal to choose it.",
+      "sub": "Meals go by the clock",
+      "text": "Food you log without picking a meal now goes by normal meal hours, the same every day, never worked out from when you woke up: breakfast 5 to 11:30 AM, lunch 11:30 AM to 4 PM, evening snack 4 to 7:30 PM, dinner from 7:30 PM. So 5:30 PM is your evening snack. A meal logged for later goes at its normal time (breakfast 9, lunch 1:30, snack 5, dinner 8:30). You can still tap a meal to choose it.",
       "where": "diet"
     }
   ],

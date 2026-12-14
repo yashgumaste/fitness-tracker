@@ -126,10 +126,10 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     const pr=await p.evaluate(()=>JSON.parse(localStorage.getItem('lm-prefs-v1')||'{}'));
     if(pr.dayStart!=='07:00')throw new Error('the day start from the setup was not saved: '+pr.dayStart);
     if(pr.cloth&&pr.cloth.on)throw new Error('the scrolling effect should be off');});
-  await step('Day start: meals go by it, and it shows in Settings → Reminders',async()=>{
-    // 6:30 AM start: 10:00 is breakfast (3.5 h in), 10:45 lunch (4.25 h in)
-    const r=await p.evaluate(()=>[mealAtMin(600,390),mealAtMin(645,390),mealAtMin(60,390),mealAtMin(20*60,390)]);
-    if(r.join()!=='Breakfast,Lunch,Snack,Dinner')throw new Error('meals by the day start: '+r);
+  await step('Day start: shows in Settings → Reminders; meals go by the clock, not by it',async()=>{
+    // meals by the clock, whenever the day started: 10:00 and 10:45 breakfast, 1 AM a snack, 8 PM dinner
+    const r=await p.evaluate(()=>[mealByClock(600),mealByClock(645),mealByClock(60),mealByClock(20*60)]);
+    if(r.join()!=='Breakfast,Breakfast,Snack,Dinner')throw new Error('meals by the clock: '+r);
     // last week's wake-up counts only as a habit: a 4 AM race Sunday isn't every Sunday
     const hw=await p.evaluate(()=>{const L=(w,b='22:30')=>({bed:b,wake:w});const D='2026-12-13';
       return [habitWake(D,{'2026-12-06':L('04:00','21:00')},390),             // one-off, usual 6:30: no
@@ -1001,10 +1001,9 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
       &&mw.midJogs===2&&/^Walk now\. You’ve had breakfast, so no more jogs on this walk\. Fast walking for /.test(mw.midSay)&&mw.midCool&&mw.midAte&&/^Breakfast logged \(eaten 10 mins ago\)/.test(mw.midNote)
       &&mw.beforeJogs===0&&mw.after===null&&mw.end.join()==='180,480'&&mw.allEnd&&mw.done.done&&/stop and save/.test(mw.done.msg);
     if(!okMW)throw new Error('eating and jogs, plan end: '+JSON.stringify(mw));
-    // which meal by the time: your usual times (dinner usually late → 5:28 PM is the snack); never dinner before 6:30 PM
-    const ma=await p.evaluate(()=>{const M=window.__lmMealAt,h=(x,y)=>x*60+y,late={Breakfast:h(8,30),Lunch:h(13,30),Snack:h(17,30),Dinner:h(22,0)},early={Breakfast:h(7,0),Lunch:h(12,0),Snack:h(16,0),Dinner:h(19,0)};
-      return[M(h(17,28),h(5,0),late),M(h(20,30),h(5,0),late),M(h(17,28),h(5,0),early),M(h(18,45),h(5,0),early),M(h(9,0),h(5,0),late),M(h(13,10),h(5,0),late),M(h(2,0),h(5,0),late)].join();});
-    if(ma!=='Snack,Dinner,Snack,Dinner,Breakfast,Lunch,Snack')throw new Error('meal by the time: '+ma);
+    // which meal by the time: the clock, the same every day (5:28 PM is the evening snack, whenever you woke)
+    const ma=await p.evaluate(()=>{const M=window.__lmMealAt,h=(x,y)=>x*60+y;return[h(7,0),h(11,29),h(11,30),h(15,59),h(16,0),h(17,28),h(19,29),h(19,30),h(23,0),h(1,0)].map(M).join();});
+    if(ma!=='Breakfast,Breakfast,Lunch,Lunch,Snack,Snack,Snack,Dinner,Dinner,Snack')throw new Error('meal by the time: '+ma);
     // races near you: which start soon (2 hrs 30 mins ahead to 20 mins ago); a start time not found counts as 6 AM
     const rs=await p.evaluate(()=>{const S=window.__lmRacesSoon,at=t=>Date.parse('2026-11-08T'+t+':00+05:30'),nm=l=>l.map(x=>x.race.name+':'+x.events.map(e=>e.km).join('/')).join();
       const list=[{name:'Thane Half',date:'2026-11-08',city:'Thane',events:[{label:'Half Marathon',km:21.1,start:'06:00'},{label:'10K',km:10,start:'07:30'}]},
