@@ -1633,6 +1633,18 @@ const MEAL_WORDS=[['Breakfast',/\b(breakfast|brekkie|na+sh?ta|nasta)\b/i],['Lunc
   ['Snack',/\b(snacks?|tea[ -]?time|chai[ -]?time|evening tea)\b/i],['Dinner',/\b(dinner|supper|raat(?:ri)?(?: ?(?:ka|che|cha) ?(?:khana|jevan))?|ratri)\b/i]];
 const mealFromWords=t=>{t=String(t||'');for(const [m,rx] of MEAL_WORDS){const x=t.match(rx);if(x)return{meal:m,word:x[0]};}return null;};
 const mealAtMin=(min,start)=>{const m=min-start;return m<0?'Snack':m<240?'Breakfast':m<540?'Lunch':m<720?'Snack':'Dinner';};
+/** Which meal a time of day (minutes) is, by your usual meal times (u: {Breakfast,Lunch,Snack,Dinner} in minutes): the
+ *  one whose usual time is nearest, so with dinner usually at 10 PM, 5:30 PM is the evening snack. Never dinner before
+ *  6:30 PM, never breakfast after noon; before the day starts (start), a snack. */
+function mealAtUsual(min,start,u){
+  if(min<start)return 'Snack';
+  const ts=['Breakfast','Lunch','Snack','Dinner'].map(m=>[m,u&&u[m]]).filter(x=>x[1]!=null);
+  if(ts.length<4)return mealAtMin(min,start);
+  let best=ts[0][0],bd=1e9;for(const [m,t] of ts){const dd=Math.abs(min-t);if(dd<bd){bd=dd;best=m;}}
+  if(best==='Dinner'&&min<18*60+30)best=min<11*60?'Breakfast':min<15*60?'Lunch':'Snack';
+  if(best==='Breakfast'&&min>=12*60)best=min<16*60?'Lunch':'Snack';
+  return best;
+}
 function pastMealTs(dayKey,meal){return new Date(dayKey+'T'+(MEAL_HOUR[meal]||'12:00')+':00').toISOString();}
 function mealTime(e){ // {ts, approx}
   const d=new Date(e.timestamp);
@@ -4893,7 +4905,9 @@ Reply with ONLY this JSON:
       `${fl&&(fl._dayComplete||Object.keys(fl).some(k=>!k.startsWith('_')&&fl[k]?.done)||(fl._custom||[]).length)?` · workout ${fl._dayComplete?'done':'partly done'}`:''}`+
       `${sleepMin(sl)?` · slept ${sleepText(sl)}`:''}${waterMl(day)?` · water ${fmtL(waterMl(day))}`:''}${weightLog[day]?` · ${weightLog[day]} kg`:''}${sy.length?` · felt: ${sy.map(s=>symptomText(s,day)).join(', ')}`:''}`;}
   // the meal for now, by when today started (see dayStart)
-  const defaultMeal=()=>{const d=new Date();return mealAtMin(d.getHours()*60+d.getMinutes(),dayStart(TODAY).min);};
+  const defaultMeal=()=>{const d=new Date(),U=usualTimes(),we=isWeekend(TODAY),u={};
+    ['Breakfast','Lunch','Snack','Dinner'].forEach(m=>{u[m]=U[m]?(we?U[m].we:U[m].wd):null;});
+    return mealAtUsual(d.getHours()*60+d.getMinutes(),dayStart(TODAY).min,u);};
   function openSheet(type,params={},d={}){if(!sheet)sheetBack.current={y:window.scrollY,k:tab+dietView+fitView};setSheet({type,...params});setDraft(d);setArm(false);}
   // the sheet and its contents go together inside the transition, so it never draws once with its contents cleared
   const sheetUnsaved=()=>!!(sheet&&sheet.type==='food'&&String(draft.text||'').trim());
@@ -10839,7 +10853,7 @@ function trainNow(plan,sec,now){
     last={t,x:e.clientX,y:e.clientY,el,txt,s};
   },true);
 })();
-if(typeof window!=='undefined'){window.__lmTrainPlan=c=>trainPlan(c);window.__lmRacesSoon=(l,n)=>racesStartingSoon(l,n);window.__lmJogWait=(x,n)=>jogWait(x,n);window.__lmTrainAfterMeal=(p,s,m)=>trainAfterMeal(p,s,m);window.__lmTrainNow=(p,s,n)=>trainNow(p,s,n);window.__lmLiveAbove=(b,n,a)=>liveAbove(b,n,a);window.__lmRacePlan=(r,o)=>racePlan(r,o);window.__lmRaceView=(p,s,m,n)=>raceView(p,s,m,n);}   // for the tests
+if(typeof window!=='undefined'){window.__lmTrainPlan=c=>trainPlan(c);window.__lmMealAt=(m,st,u)=>mealAtUsual(m,st,u);window.__lmRacesSoon=(l,n)=>racesStartingSoon(l,n);window.__lmJogWait=(x,n)=>jogWait(x,n);window.__lmTrainAfterMeal=(p,s,m)=>trainAfterMeal(p,s,m);window.__lmTrainNow=(p,s,n)=>trainNow(p,s,n);window.__lmLiveAbove=(b,n,a)=>liveAbove(b,n,a);window.__lmRacePlan=(r,o)=>racePlan(r,o);window.__lmRaceView=(p,s,m,n)=>raceView(p,s,m,n);}   // for the tests
 function recNow(pts,spm,sspm){
   let cad=spm!=null?Math.round(spm):null,kmh=null;const scad=sspm!=null?Math.round(sspm):null;
   if(pts&&pts.length>=2){
