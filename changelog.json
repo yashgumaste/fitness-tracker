@@ -15,6 +15,14 @@
       "text": "After a walk of 4 km or more in one go, early in the morning and longer than your usual one, Home asks if you're training for a race and explains race mode. Show me opens the Add a race form in Settings → Profile: the race's name is enough. On race day, a long walk that wasn't in race mode gets a note on how to use it next time. Not for me stops these.",
       "img": "docs/whatsnew/race-nudge.png",
       "where": "home"
+    },
+    {
+      "icon": "distance",
+      "title": "Find races near me",
+      "sub": "Race morning: running it today?",
+      "text": "Turn on Find races near me in Settings → Profile, and once a week the app looks up running races in your city for the next 2 weeks. Only the city's name goes to the AI, and you can fill it in from your last walk's area. The races found are listed there, each one a tap from Add a race. On a race morning, when you open the app or start a walk before the start, it asks if you're running, with the distances and start times filled in. Close to the start, Yes starts race mode; earlier, it saves the race and Start race mode waits for you at the start line, so the walk there doesn't count. Needs the AI.",
+      "img": "docs/whatsnew/race-ask.png",
+      "where": "settings:profile"
     }
   ],
   "releases": [

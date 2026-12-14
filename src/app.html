@@ -4157,11 +4157,59 @@ Reply ONLY with valid JSON (no markdown):
       <div className="x-sub" style={{fontSize:12.5,textAlign:'center'}}>{START_MODES[m].hint}</div>
     </div>);
   }
+  // ── Find races near me: the weekly lookup (a failed one is tried again the next day) ──
+  const raceFind=prefs.raceFind||{};
+  useEffect(()=>{if(!storageReady||!raceFind.on||!raceFind.city)return;
+    const R=prefs.racesNear,now=Date.now(),same=R&&R.city===raceFind.city;
+    if(same&&R.at&&now-R.at<7*864e5)return;
+    if(same&&R.tried&&now-R.tried<864e5)return;
+    let dead=false;const city=raceFind.city;
+    setPrefs(p=>({...p,racesNear:{...(p.racesNear&&p.racesNear.city===city?p.racesNear:{city}),tried:Date.now()}}));
+    findRacesNear(city,localDate(new Date())).then(list=>{if(!dead)setPrefs(p=>({...p,racesNear:{city,at:Date.now(),list}}));}).catch(e=>console.warn('races near',e));
+    return()=>{dead=true;};
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[storageReady,raceFind.on,raceFind.city]);
+  // ── race morning: a race near you starts within 2 hrs 30 mins (or did up to 20 mins ago), you haven't said, and
+  // it isn't already your race. Where you are is checked on the phone only: far from its start (over 25 km), no question. ──
+  async function raceMorning(){
+    if(!raceFind.on||!prefs.racesNear)return null;
+    const asked=prefs.raceAsk||{},same=(a,b)=>{a=String(a||'').toLowerCase();b=String(b||'').toLowerCase();return !!a&&!!b&&(a.includes(b)||b.includes(a));};
+    const c=racesStartingSoon(prefs.racesNear.list,Date.now()).find(x=>!asked[x.key]&&!(RACE&&RACE.date===x.race.date&&same(RACE.name,x.race.name)));
+    if(!c)return null;
+    let near=null;const W=window.LMNative?.walk;
+    if(W&&W.here&&c.race.lat!=null){const h=await W.here().catch(()=>null);
+      if(h){const dm=distM([h.lat,h.lng],[c.race.lat,c.race.lng]);if(dm>25000)return null;near=dm<=3000;}}
+    return{...c,near};
+  }
+  const sheetRef=useRef(null),tourRef=useRef(null);sheetRef.current=sheet||(setupOpen?'setup':null);   // a sheet, the setup or the tour: not now
+  useEffect(()=>{if(!storageReady||!raceFind.on||!prefs.racesNear)return;let busy=false;
+    const check=async()=>{if(busy||sheetRef.current||tourRef.current!=null||recRef.current||document.visibilityState!=='visible')return;busy=true;
+      try{const c=await raceMorning();if(c&&!sheetRef.current&&tourRef.current==null&&!recRef.current)openSheet('raceAsk',{c});}finally{busy=false;}};
+    check();const vis=()=>{if(document.visibilityState==='visible')check();};
+    document.addEventListener('visibilitychange',vis);const id=setInterval(check,5*60000);
+    return()=>{document.removeEventListener('visibilitychange',vis);clearInterval(id);};
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[storageReady,raceFind.on,prefs.racesNear,prefs.raceAsk,RACE&&RACE.date]);
+  // Yes on race morning: the race is saved with what was found, and Start becomes Start race mode. Within 15 mins of
+  // the flag-off race mode starts now (with its countdown); earlier, it waits for you at the start line, so the walk
+  // there doesn't count as race distance.
+  function raceAskYes(c,ev,how){
+    const r={name:c.race.name,date:c.race.date,start:ev.start||'06:00',km:+(+ev.km).toFixed(2),timed:!!ev.cutoff_min,cutoffMin:ev.cutoff_min||null,
+      how:how||'walk',goalMin:null,place:c.race.place||'',course:null,url:c.race.url||null,found:true};
+    const soon=!ev.at||ev.at-Date.now()<=15*60000;
+    setPrefs(p=>({...p,race:r,startMode:'race',raceAsk:{...(p.raceAsk||{}),[c.key]:'yes'}}));closeSheet();
+    if(!soon){showToast(`${r.name} saved. At the start line, just before ${fmtTime(ev.at)}, tap Start race mode (the + on Fitness)`,'var(--ok)');return;}
+    showToast(`${r.name} saved: race mode is starting`,'var(--ok)');
+    setTimeout(()=>startRecRef.current&&startRecRef.current('walk',{race:true,raceAsked:true}),700);
+  }
+  const startRecRef=useRef(null);startRecRef.current=startRecording;
   async function startRecording(kind,opts={}){
     kind=kind==='hike'?'hike':'walk';
     if(opts.race&&!RACE){showToast('Add your race in Profile first','var(--warn)');return;}
     const W=window.LMNative?.walk;
     if(!W||!W.available()){showToast(`Recording a ${kind} works in the Android app`,'var(--warn)');return;}
+    // race morning, a race near you about to start: "Running it today?" first
+    if(kind==='walk'&&!opts.race&&!opts.raceAsked){const c=await raceMorning().catch(()=>null);if(c){openSheet('raceAsk',{c,from:{kind,opts}});return;}}
     // walk training would plan jogs, but it's around lunch or dinner and that meal isn't logged: ask first
     if(kind==='walk'&&!opts.race&&opts.meal===undefined&&trainCfg.on){const due=mealDue();
       if(due&&makeTrain().blocks.some(b=>b.jog)){openSheet('hadMeal',{meal:due,kind,opts});return;}}
@@ -8868,6 +8916,50 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
       foot=<><button className="x-btn outline" onClick={()=>{setAiShare(false);aiAgain.current=null;close();}}>Not now</button>
         <button className="x-btn" onClick={()=>{setAiShare(true);const f=aiAgain.current;aiAgain.current=null;close();if(f)setTimeout(f,350);}}>Allow</button></>;
     }
+    else if(s.type==='raceFind'){
+      // the one-time OK for Find races near me: what goes where, and your city
+      const city=d.city!=null?d.city:(raceFind.city||'');
+      const last=Object.values(tracks).filter(t=>t&&t.pts&&t.pts.length).sort((a,b)=>b.start-a.start)[0];
+      const fromWalk=async()=>{const p0=last.pts[0];set({busy:true});
+        try{const r=await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=10&lat=${(+p0[1]).toFixed(1)}&lon=${(+p0[2]).toFixed(1)}`,{headers:{accept:'application/json'}});
+          const j=r.ok?await r.json():null,a=(j&&j.address)||{},c=a.city||a.town||a.municipality||a.county||a.state_district||'';
+          set({busy:false,city:c||city});if(!c)showToast('Couldn’t tell the area: type your city','var(--warn)');}
+        catch(_){set({busy:false});showToast('Couldn’t reach the map: type your city','var(--warn)');}};
+      const ok=city.trim().length>=2;
+      title='Find races near you';sub='Only your city’s name is sent, once a week';
+      lead=<Shape kind="cookie9" size={52} fill="var(--amber-c)" font={24}>📍</Shape>;
+      headAct=topBtn(raceFind.on?'Save':'Turn on',()=>{const cy=city.trim();setPrefs(p=>({...p,raceFind:{on:true,city:cy,ok:Date.now()}}));close();showToast('Looking up races near '+cy+'…','var(--ok)');},!ok);
+      body=<div data-race-find-sheet="" style={{display:'flex',flexDirection:'column',gap:12}}>
+        <div style={{fontSize:15,lineHeight:1.5}}>Once a week, the app looks up running races in your city for the next 2 weeks, on the web with the AI. On a race morning, when you open the app or start a walk before the start, it asks if you’re running it, with the details filled in. Say yes and race mode takes you through it.</div>
+        <label className="x-lab">Your city<input className="x-field" value={city} placeholder="e.g. Thane" onChange={e=>set({city:e.target.value.slice(0,60)})} autoComplete="address-level2"/></label>
+        {last&&<button className="x-btn tonal" disabled={!!d.busy} onClick={fromWalk}>{d.busy?<><BtnSpinner size={18}/>Looking…</>:'📍 Use my last walk’s area'}</button>}
+        <div className="x-sub" style={{fontSize:13,lineHeight:1.45}}>Only the city’s name goes to the AI.{last?' “Use my last walk’s area” looks the area up on OpenStreetMap, rounded to about 10 km.':''} On race morning, whether you’re near the start is checked on the phone, and only if location is already allowed. Needs the AI and internet.</div>
+      </div>;
+    }
+    else if(s.type==='raceAsk'){
+      // race morning: "Running it today?" with what was found on the web; Yes saves the race and starts race mode
+      const c=s.c,r=c.race,evs=c.events.filter(e=>+e.km>0);
+      const choices=evs.length?evs:[5,10,21.1,42.2].map(km=>({label:raceKmLabel(km),km,start:c.events[0].start,guess:c.events[0].guess,at:c.events[0].at,cutoff_min:null}));
+      const pick=d.pick!=null?d.pick:(evs.length===1?0:null),ev=pick!=null?choices[pick]:null,how=d.how||(prefs.race&&prefs.race.how)||'walk';
+      const early=!!(ev&&ev.at&&ev.at-Date.now()>15*60000);
+      const no=()=>{setPrefs(p=>({...p,raceAsk:{...(p.raceAsk||{}),[c.key]:'no'}}));close();
+        if(s.from)setTimeout(()=>startRecRef.current&&startRecRef.current(s.from.kind,{...(s.from.opts||{}),raceAsked:true}),300);};
+      title=`Running ${r.name} today?`;
+      sub=c.near?'You’re near the start':`In ${r.city}${c.events[0].guess?'':', starting '+fmtTime(c.at)}`;
+      lead=<Shape kind="cookie9" size={52} fill="var(--amber-c)" font={24}>🏁</Shape>;
+      body=<div data-race-ask="" style={{display:'flex',flexDirection:'column',gap:10}}>
+        {r.place&&<div className="x-sub">📍 {r.place}</div>}
+        <div className="x-eyebrow">{evs.length===1?'Distance':'Which one are you running?'}</div>
+        <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>{choices.map((e,i)=><button key={i} className={`x-chip${pick===i?' on':''}`} aria-pressed={pick===i} onClick={()=>set({pick:i})}>
+          {e.label||raceKmLabel(e.km)}{evs.length&&!e.guess?' · '+fmtTime(e.at):''}</button>)}</div>
+        <div className="x-eyebrow">You’ll</div>
+        <Seg items={[['walk','🚶 Walk'],['run','🏃 Run'],['mix','Run-walk']]} value={how} onChange={v=>set({how:v})}/>
+        <div style={{fontSize:14.5,lineHeight:1.5,padding:'10px 14px',borderRadius:18,background:'var(--s2)'}}>Race mode takes you through it: run, walk and drink steps on a big screen, the km to go, and voice cues with the screen off. {early?`It’s more than 15 mins to the start, so say yes now, and at the start line, just before ${fmtTime(ev.at)}, tap Start race mode (the + on Fitness): the walk there won’t count.`:'Say yes and it starts, with a countdown.'}</div>
+        <div className="x-sub" style={{fontSize:13}}>Found on the web{c.events.some(e=>e.guess)?'; its start time wasn’t found, so 6 AM is a guess':''}. You can change the details later in Settings → Profile.</div>
+      </div>;
+      foot=<div style={{display:'flex',gap:8}}><button className="x-btn tonal" style={{flex:1}} onClick={no}>No</button>
+        <button className="x-btn" data-race-yes="" style={{flex:2}} disabled={!ev} onClick={()=>raceAskYes(c,ev,how)}>{early?'🏁 Yes, it’s my race':'🏁 Yes, start race mode'}</button></div>;
+    }
     else if(s.type==='hadMeal'){
       // before a training walk with jogs, around lunch or dinner with that meal not logged: jogs wait after eating
       const w=s.meal.toLowerCase(),go=ans=>{close();setTimeout(()=>startRecording(s.kind,{...(s.opts||{}),meal:ans}),300);};
@@ -9302,7 +9394,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
     return()=>{clearTimeout(t);window.removeEventListener('scroll',chk);window.removeEventListener('resize',chk);};
   },[setupOpen,setupStep,setupDraft]);
   // A short, friendly tour of where everything is: after setup, and again from Settings → About
-  const [tourAt,setTourAt]=useState(null);
+  const [tourAt,setTourAt]=useState(null);tourRef.current=tourAt;
   const tourX=useRef(null);
   const TOUR=[
     {t:'home',emoji:'🏠',tone:'pri',title:'Home: your day at a glance',text:'Food eaten, energy burned, steps and today’s workout, all on one screen. Tap any card to see more.'},
@@ -9744,6 +9836,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
       <div className="x-sub" data-fit-level="">{fitGentle?'Gentle: walking, chair and wall exercises, balance and stretches. No planks, sprints or heavy weights.':'Standard: gym and home workouts with weights, intervals and core work.'}
         {(prefs.fitLevel||'auto')==='auto'?' Chosen by your age (gentle from 50) and health conditions.':''}</div>
       {renderRaceSection()}
+      {renderRaceFind()}
       <button className="x-btn tonal" onClick={()=>startSetup('welcome')}>🔁 Run the setup again</button>
     </div>);
   }
@@ -9804,6 +9897,35 @@ Only facts you actually found; use null when unsure; never guess times, cutoffs 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[racePrev&&racePrev.t0]);
   function previewRace(){const pl=makeRace(false);setRacePrev({plan:pl,t0:Date.now(),x:30,sec:0,m:0});}
+  // Find races near me: on/off (the first time, the sheet says what's sent and asks your city), and what was found,
+  // each one a tap from the race form, filled in
+  function renderRaceFind(){
+    const F=raceFind,R=prefs.racesNear,list=(R&&R.city===F.city&&R.list)||[];
+    const use=r=>{const ev=r.events.length===1?r.events[0]:null;
+      setRaceDraft({...raceToDraft(null),name:r.name,date:r.date,place:r.place||'',url:r.url||null,events:r.events.length>1?r.events:null,
+        ...(ev?{km:String(ev.km),start:ev.start||'06:00',...(ev.cutoff_min?{timed:true,cutH:String(Math.floor(ev.cutoff_min/60)),cutM:String(ev.cutoff_min%60)}:{})}:{})});
+      setTimeout(()=>{const el=[...document.querySelectorAll('.x-wrap .x-eyebrow')].find(x=>/^add a race/i.test((x.textContent||'').trim()));el&&el.scrollIntoView({block:'start',behavior:'smooth'});},250);};
+    return(<>
+      <button className="x-card" data-race-find="" role="switch" aria-checked={!!F.on} onClick={()=>F.on?setPrefs(p=>({...p,raceFind:{...F,on:false}})):openSheet('raceFind')}
+        style={{display:'flex',alignItems:'center',gap:14,textAlign:'left',border:'none',color:'var(--fg)',cursor:'pointer'}}>
+        <Shape kind="cookie9" size={48} fill="var(--amber-c)" font={22}>📍</Shape>
+        <span style={{flex:1,minWidth:0}}><b style={{display:'block',fontSize:16}}>Find races near me</b>
+          <span className="x-sub" style={{display:'block'}}>{F.on?`Races in ${F.city}, looked up once a week. On a race morning, the app asks if you’re running.`:'Off. On: races in your city are looked up once a week, and on a race morning the app asks if you’re running.'}</span></span>
+        <span className={`m3-switch${F.on?' on':''}`} aria-hidden="true"><span className="m3-switch-thumb"/></span>
+      </button>
+      {F.on&&<div className="x-card" data-races-near="" style={{display:'flex',flexDirection:'column',gap:10}}>
+        <div style={{display:'flex',alignItems:'center',gap:8}}><b style={{flex:1,fontSize:15}}>Races near {F.city} · next 2 weeks</b>
+          <button className="x-btn sm tonal" onClick={()=>openSheet('raceFind',{},{city:F.city})}>Change city</button></div>
+        {!(R&&R.city===F.city&&R.at)?<div className="x-sub">{R&&R.tried&&Date.now()-R.tried>120000?'Couldn’t look them up: it tries again tomorrow (needs the AI and internet).':'Looking them up…'}</div>
+          :!list.length?<div className="x-sub">None found for the next 2 weeks.</div>
+          :list.map(r=><div key={r.date+r.name} style={{display:'flex',alignItems:'center',gap:10}}>
+            <span style={{flex:1,minWidth:0}}><b style={{display:'block',fontSize:14.5}}>{r.name}</b>
+              <span className="x-sub">{fmtDate(r.date)}{r.events.length?' · '+r.events.map(e=>raceKmLabel(e.km)).join(', '):''}</span></span>
+            {!(RACE&&RACE.date===r.date&&RACE.name===r.name)&&<button className="x-btn sm tonal" onClick={()=>use(r)}>Add</button>}</div>)}
+        {R&&R.at&&<div className="x-sub" style={{fontSize:12.5}}>Looked up {fmtDate(localDate(new Date(R.at)))}, from the web: check the details before you rely on them.</div>}
+      </div>}
+    </>);
+  }
   function renderRaceSection(){
     const r=prefs.race&&prefs.race.date?prefs.race:null,d=raceDraft;
     if(!d){
@@ -10178,6 +10300,7 @@ const SEARCH_INDEX=[
   ['age','Age','Settings → Profile','s:profile','Age','age umar umra years old birthday vay'],
   ['plan','Workout plan: gentle or standard','Settings → Profile','s:profile','Workout plan','workout plan gentle easy easier lighter harder exercises too hard old age senior knee pain joints heart standard plank dumbbell vyayam kasrat'],
   ['race','Upcoming race','Settings → Profile','s:profile','Upcoming race','race marathon 5k 10k half marathon event run competition taper daud'],
+  ['racefind','Find races near me','Settings → Profile','s:profile','Find races near me','find races near me nearby city marathon race day auto detect location शर्यत मॅरेथॉन जवळ दौड़ पास'],
   ['body','Height, weight and measurements','Settings → Body','s:body','','height weight waist hip chest neck arm measurements body fat percent bmi lambai vajan wajan inch cm kg feet'],
   ['goals','Calorie and protein goals','Settings → Goals','s:goals','Daily goals','goal target calories kcal protein how much eat diet limit lose weight gain muscle maintain kitna khana deficit surplus change target'],
   ['goal-kind','Lose, build or keep','Settings → Goals','s:goals','Working towards','lose fat weight loss build muscle gain maintain keep goal aim objective patla mota'],
@@ -10371,6 +10494,37 @@ function Shape({kind='cookie9',size=44,fill='var(--s3)',color,children,style,fon
 }
 
 // Wavy linear progress (M3 Expressive): wavy active track + flat remaining track
+// ── Races near you (Settings → Profile → Find races near me). Once a week the AI looks up, on the web, the races in
+// your city for the next 2 weeks: only the city's name is sent. Where each starts is looked up on OpenStreetMap,
+// so on race morning the app can tell (on the phone) that you're near the start. ──
+async function findRacesNear(city,today){
+  const until=calAddDays(today,14);
+  const raw=await callAI(`Search the web for running races (5K, 10K, half marathon, marathon or longer) held in or near ${city} from ${today} to ${until}, both days included.
+Reply with ONLY this JSON (no words around it):
+{"races":[{"name":"official event name","date":"YYYY-MM-DD","city":"city","place":"start venue and area","url":"official page or null","events":[{"label":"Half Marathon","km":21.1,"start":"HH:MM flag-off in 24 h or null","cutoff_min":number or null}]}]}
+Only races you actually found with a confirmed date in that range, at most 8; use null when unsure; never guess dates or times. None found: {"races":[]}.`,1600,'smart',true,{search:true});
+  const j=JSON.parse(raw);
+  const races=(Array.isArray(j&&j.races)?j.races:[]).filter(r=>r&&r.name&&/^\d{4}-\d{2}-\d{2}$/.test(r.date||'')&&r.date>=today&&r.date<=until).slice(0,8).map(r=>({
+    name:String(r.name).slice(0,80),date:r.date,city:r.city?String(r.city):city,place:r.place?String(r.place).slice(0,120):'',url:/^https?:\/\//.test(r.url||'')?r.url:null,
+    events:(Array.isArray(r.events)?r.events:[]).filter(e=>e&&+e.km>0).slice(0,6).map(e=>({label:String(e.label||raceKmLabel(+e.km)),km:+(+e.km).toFixed(2),
+      start:/^\d{1,2}:\d{2}$/.test(e.start||'')?String(e.start).padStart(5,'0'):null,cutoff_min:+e.cutoff_min>0?Math.round(+e.cutoff_min):null}))}));
+  for(const r of races){if(!r.place)continue;   // one lookup a second, as OpenStreetMap's rules ask
+    try{const q=r.place.toLowerCase().includes(r.city.toLowerCase())?r.place:r.place+', '+r.city;
+      const res=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q='+encodeURIComponent(q),{headers:{accept:'application/json'}});
+      const g=res.ok?await res.json():null;if(g&&g[0]){r.lat=+(+g[0].lat).toFixed(5);r.lng=+(+g[0].lon).toFixed(5);}}catch(_){}
+    await new Promise(z=>setTimeout(z,1100));}
+  return races;
+}
+/** Race morning: the races (from findRacesNear) with a flag-off from 2 hrs 30 mins ahead to 20 mins ago, at nowMs.
+ *  A start time not found counts as 6 AM. → [{race, events (in that window, earliest first), at (ms of the first), key}] */
+function racesStartingSoon(list,nowMs){
+  const day=localDate(new Date(nowMs)),out=[];
+  for(const r of list||[]){if(!r||r.date!==day)continue;
+    const evs=(r.events&&r.events.length?r.events:[{label:'',km:null,start:null}]).map(e=>{const t=e.start||'06:00',[h,m]=t.split(':').map(Number);
+      return{...e,guess:!e.start,at:new Date(day+'T00:00:00').getTime()+(h*60+m)*60000};}).filter(e=>nowMs>=e.at-150*60000&&nowMs<=e.at+20*60000).sort((a,b)=>a.at-b.at);
+    if(evs.length)out.push({race:r,events:evs,at:evs[0].at,key:r.date+'|'+r.name});}
+  return out.sort((a,b)=>a.at-b.at);
+}
 // A race course from the places along it (what the AI found on the web): each is looked up on OpenStreetMap
 // (Nominatim, one a second as its rules ask), then a walking route through them (OSRM's foot router).
 // Returns {pts:[[lat,lon]…], km, found, tried} or null. An approximation: good for the shape, not to the metre.
@@ -10685,7 +10839,7 @@ function trainNow(plan,sec,now){
     last={t,x:e.clientX,y:e.clientY,el,txt,s};
   },true);
 })();
-if(typeof window!=='undefined'){window.__lmTrainPlan=c=>trainPlan(c);window.__lmJogWait=(x,n)=>jogWait(x,n);window.__lmTrainAfterMeal=(p,s,m)=>trainAfterMeal(p,s,m);window.__lmTrainNow=(p,s,n)=>trainNow(p,s,n);window.__lmLiveAbove=(b,n,a)=>liveAbove(b,n,a);window.__lmRacePlan=(r,o)=>racePlan(r,o);window.__lmRaceView=(p,s,m,n)=>raceView(p,s,m,n);}   // for the tests
+if(typeof window!=='undefined'){window.__lmTrainPlan=c=>trainPlan(c);window.__lmRacesSoon=(l,n)=>racesStartingSoon(l,n);window.__lmJogWait=(x,n)=>jogWait(x,n);window.__lmTrainAfterMeal=(p,s,m)=>trainAfterMeal(p,s,m);window.__lmTrainNow=(p,s,n)=>trainNow(p,s,n);window.__lmLiveAbove=(b,n,a)=>liveAbove(b,n,a);window.__lmRacePlan=(r,o)=>racePlan(r,o);window.__lmRaceView=(p,s,m,n)=>raceView(p,s,m,n);}   // for the tests
 function recNow(pts,spm,sspm){
   let cad=spm!=null?Math.round(spm):null,kmh=null;const scad=sspm!=null?Math.round(sspm):null;
   if(pts&&pts.length>=2){
@@ -10847,7 +11001,7 @@ const PRIVACY_URL='https://github.com/yashgumaste/fitness-tracker/blob/main/PRIV
 // KEEP THIS UP TO DATE: every new feature goes in one of the two lists (see CLAUDE.md).
 const AI_FEATURES={
   ai:[['🍽️','Meal calories & macros from what you type'],['🧠','Ask the coach: day review & tomorrow’s plan'],['🥗','What to eat next'],['📈','Weekly coaching'],
-    ['📄','Reading prescriptions & reports'],['🏃','Describing an activity: the right details and calories'],['🔍','Search: asking the AI when the app’s own search finds nothing'],['🩺','Health notes on meals'],['🏁','Finding a race by its name']],
+    ['📄','Reading prescriptions & reports'],['🏃','Describing an activity: the right details and calories'],['🔍','Search: asking the AI when the app’s own search finds nothing'],['🩺','Health notes on meals'],['🏁','Finding a race by its name, and races near you']],
   free:[['👟','Steps counted by your phone, floors, charts & widgets'],['🚶','Walks, hikes & race mode, on your watch too'],['🏋️','Walk training that adapts to meals and skipped jogs, & workouts'],['💧','Water, sleep, weight & feelings'],
     ['🩸','BP, sugar & health conditions'],['🔥','Calories burned, In & out, trends'],['📄','Report for your doctor'],['🫗','Tummy: how full you are, when you’ll be hungry, snack & dinner times'],['🏆','Celebrations, reminders, backup & app size']]};
 function AiSplit(){

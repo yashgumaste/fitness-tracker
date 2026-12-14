@@ -452,6 +452,15 @@
     voices:()=>WT&&WT.voices?WT.voices():Promise.reject(new Error('Voices work in the Android app')),
     sayTest:(voice,text)=>WT&&WT.sayTest?WT.sayTest({voice:voice||'',text:text||''}).catch(()=>{}):Promise.resolve(),
     status:from=>WT?WT.status({from:from||0}):Promise.resolve({state:'idle'}),
+    // where you are now, roughly, for "you're near the race start" (race morning, Find races near me). Only when
+    // location is already allowed, so it never asks; it stays on the phone. null if it can't tell within 5 s.
+    async here(){
+      if(!WT||!WT.checkPermissions||!navigator.geolocation)return null;
+      try{const w=await WT.checkPermissions();if(!w||w.location!=='granted')return null;}catch(_){return null;}
+      return new Promise(res=>{const t=setTimeout(()=>res(null),5500);
+        navigator.geolocation.getCurrentPosition(p=>{clearTimeout(t);res({lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy});},
+          ()=>{clearTimeout(t);res(null);},{enableHighAccuracy:false,maximumAge:15*60000,timeout:5000});});
+    },
     stop:()=>WT.stop(),discard:()=>WT.discard()
   };
 

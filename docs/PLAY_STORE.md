@@ -227,14 +227,17 @@ the 14 days); the script takes another track name if that should change.
   - Write sleep: save the sleep you log.
   - Write floors climbed: save the floors you add, and the climb of walks you record.
 - **Advertising ID:** No (the app has no ads and no AD_ID permission).
-- **Location permissions** (Play's precise-location declaration, required from January 2027; only walk recording uses
-  location):
+- **Location permissions** (Play's precise-location declaration, required from January 2027; walk recording needs
+  precise location; *Find races near me* only uses a location the app already may use, once, on race mornings):
   - *Which features need ACCESS_FINE_LOCATION?* **Live tracking**: recording a walk, hike, run or race. The route is
     drawn on a map and distance, pace and climb are measured while it records; it starts only when the person taps
     **Start a walk** and stops at **Finish**, with a notification while it runs. Routes are never sent to us.
   - *Why isn't coarse location or the location button enough?* Coarse location is only accurate to 1–3 km, too rough
     to measure a 2 km walk or draw its route. The location button gives location once, but a walk needs a precise
     position every few seconds for as long as it lasts (often 30–90 minutes, screen off), and nothing else.
+  - *Find races near me* (optional, Settings → Profile) asks for no permission: on a race morning, if location is
+    already allowed, it checks once (in the foreground, while the app is open) whether the person is near the start;
+    that stays on the phone. No background location.
 - **Foreground services** (each needs a description, the effect of a delay or pause, and a video link; record the
   screen and upload it to YouTube as *Unlisted*). Declared on 8 Dec 2026 with these videos:
   walk https://www.youtube.com/watch?v=x-dKEKp6Pc4, live steps https://www.youtube.com/watch?v=stJRm3NKxaE
@@ -262,7 +265,13 @@ the 14 days); the script takes another track name if that should change.
   - Collected, optional (only when the person taps **Report** on an error), for **analytics** (fixing the app):
     **App info and performance → Diagnostics** (the error message without any food or key, where it happened, the app
     version, Android and WebView versions, screen size). Kept 30 days on the server; filed as a GitHub issue.
-  - Not collected: name, email, location (routes stay on the phone), contacts, financial info.
+  - Collected, optional (only with **Find races near me** on), for **app functionality**: **Location → Approximate
+    location** (the name of the person's city, sent to the AI once a week to look up races; and, if they tap *Use my
+    last walk's area*, a point rounded to about 10 km sent to OpenStreetMap to name the city). Precise location: not
+    collected (routes and the race-morning check stay on the phone).
+  - Not collected: name, email, precise location, contacts, financial info.
+  - **Update the Data safety form in Play Console** to match (Location → Approximate location: collected, optional,
+    app functionality, not shared) before the release that has Find races near me goes to production.
   - Encrypted in transit: Yes. Users can delete their data: Yes (Delete all my data; uninstalling; the server's counts
     are deleted after 30 days).
   - No data sold, no ads.

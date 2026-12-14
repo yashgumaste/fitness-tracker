@@ -1001,6 +1001,12 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
       &&mw.midJogs===2&&/^Walk now\. You’ve had breakfast, so no more jogs on this walk\. Fast walking for /.test(mw.midSay)&&mw.midCool&&mw.midAte&&/^Breakfast logged \(eaten 10 mins ago\)/.test(mw.midNote)
       &&mw.beforeJogs===0&&mw.after===null&&mw.end.join()==='180,480'&&mw.allEnd&&mw.done.done&&/stop and save/.test(mw.done.msg);
     if(!okMW)throw new Error('eating and jogs, plan end: '+JSON.stringify(mw));
+    // races near you: which start soon (2 hrs 30 mins ahead to 20 mins ago); a start time not found counts as 6 AM
+    const rs=await p.evaluate(()=>{const S=window.__lmRacesSoon,at=t=>Date.parse('2026-11-08T'+t+':00+05:30'),nm=l=>l.map(x=>x.race.name+':'+x.events.map(e=>e.km).join('/')).join();
+      const list=[{name:'Thane Half',date:'2026-11-08',city:'Thane',events:[{label:'Half Marathon',km:21.1,start:'06:00'},{label:'10K',km:10,start:'07:30'}]},
+        {name:'Other day',date:'2026-11-15',city:'Thane',events:[{label:'5K',km:5,start:'06:30'}]},{name:'No time',date:'2026-11-08',city:'Thane',events:[]}];
+      return{early:nm(S(list,at('03:00'))),a:nm(S(list,at('05:00'))),b:nm(S(list,at('07:45'))),late:nm(S(list,at('08:00')))};});
+    if(rs.early!==''||rs.a!=='Thane Half:21.1/10,No time:'||rs.b!=='Thane Half:10'||rs.late!=='')throw new Error('races starting soon: '+JSON.stringify(rs));
     // switch it on, start a walk: the plan goes to the recorder and the card shows the block and the cue
     await tab(4);await p.click('[aria-label="Back to settings"]').catch(()=>{});await W();await click('.x-item','Walk training');await W(300);
     await click('.x-seg button','On');await W(300);await expect('The buzzes');await expect('Jogs next time: 3 ×');

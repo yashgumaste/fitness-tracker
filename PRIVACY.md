@@ -51,7 +51,9 @@ When something goes wrong, the message has a **Report** button. Only if you tap 
 If you turn on **Back up to Google Drive**, the app saves a backup file of your data in the hidden app data folder of **your own** Google Drive (`drive.appdata` access). The app can only see the backup files it created there, not any other file in your Drive. You can delete the backups in Google Drive (Storage → Backups) or turn the backup off in the app.
 
 ## Location
-Your location is used **only while you're recording a walk, hike or race** (Start → Finish), to draw the route and measure distance and pace. Routes are stored on your phone (and in Health Connect and your Drive backup if you use them), never sent anywhere else. Map pictures come from OpenStreetMap, which sees the map area being shown, not who you are.
+Your location is used **while you're recording a walk, hike or race** (Start → Finish), to draw the route and measure distance and pace. Routes are stored on your phone (and in Health Connect and your Drive backup if you use them), never sent anywhere else. Map pictures come from OpenStreetMap, which sees the map area being shown, not who you are.
+
+**Find races near me** (optional, off until you turn it on in Settings → Profile): once a week, the **name of your city** (which you type or confirm) is sent to the AI to look up races on the web, never where you are. If you tap *Use my last walk's area*, the area of your last walk, rounded to about 10 km, is looked up on OpenStreetMap to fill in the city's name. On a race morning, the app checks once whether you're near a race's start, only if location is already allowed; that stays on your phone. Turn it off any time.
 
 ## Notifications and the live step count
 Reminders, the live step notification and celebrations are made on your phone from your own data. Update checks (in versions installed from GitHub) ask GitHub for the latest version number; nothing about you is sent.
