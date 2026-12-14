@@ -270,8 +270,8 @@ the 14 days); the script takes another track name if that should change.
     last walk's area*, a point rounded to about 10 km sent to OpenStreetMap to name the city). Precise location: not
     collected (routes and the race-morning check stay on the phone).
   - Not collected: name, email, precise location, contacts, financial info.
-  - **Update the Data safety form in Play Console** to match (Location → Approximate location: collected, optional,
-    app functionality, not shared) before the release that has Find races near me goes to production.
+  - Data safety form updated to match (Location → Approximate location: collected, optional, app functionality,
+    not shared) and sent for review on 14 Dec 2026.
   - Encrypted in transit: Yes. Users can delete their data: Yes (Delete all my data; uninstalling; the server's counts
     are deleted after 30 days).
   - No data sold, no ads.
