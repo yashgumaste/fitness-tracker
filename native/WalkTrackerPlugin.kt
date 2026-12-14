@@ -245,7 +245,23 @@ object WalkState {
             out.add(Block(b.optLong("from"), b.optString("kind"), b.optString("label"), b.optDouble("cadMin", 0.0).let { if (it.isNaN()) 0.0 else it },
                 b.optDouble("kmhMin", 0.0).let { if (it.isNaN()) 0.0 else it }, b.optDouble("strideMin", 0.0).let { if (it.isNaN()) 0.0 else it },
                 b.optDouble("cadMax", 0.0).let { if (it.isNaN()) 0.0 else it }, b.optBoolean("jog", false), b.optString("say", ""), b.optString("word", ""))) }
-        trainJson = p.toString(); blocks = out; race = p.optBoolean("race", false); goalM = p.optDouble("goalM", 0.0).let { if (it.isNaN()) 0.0 else it }; cueLog.clear(); planShift = 0L; trainVib = p.optBoolean("vib", true); trainVoice = p.optBoolean("voice", true); kmVoice = p.optBoolean("kmVoice", true); voiceName = p.optString("voiceName", "")
+        trainJson = p.toString(); blocks = out; jogSkips = 0; race = p.optBoolean("race", false); goalM = p.optDouble("goalM", 0.0).let { if (it.isNaN()) 0.0 else it }; cueLog.clear(); planShift = 0L; trainVib = p.optBoolean("vib", true); trainVoice = p.optBoolean("voice", true); kmVoice = p.optBoolean("kmVoice", true); voiceName = p.optString("voiceName", "")
+    }
+    // walk training: jogs skipped on this walk (the plan eases off; see JogAdapt)
+    @Volatile var jogSkips = 0
+    /** The plan changed while walking (a skipped jog): the new blocks, also in the plan the app reads back. */
+    @Synchronized fun replaceBlocks(out: List<Block>, eased: Boolean, note: String) {
+        blocks = out
+        try {
+            val p = JSONObject(trainJson ?: return); val a = JSONArray()
+            for (b in out) a.put(JSONObject().put("from", b.from).put("kind", b.kind).put("label", b.label)
+                .put("cadMin", if (b.cadMin > 0) b.cadMin else JSONObject.NULL).put("kmhMin", if (b.kmhMin > 0) b.kmhMin else JSONObject.NULL)
+                .put("strideMin", if (b.strideMin > 0) b.strideMin else JSONObject.NULL).put("cadMax", if (b.cadMax > 0) b.cadMax else JSONObject.NULL)
+                .put("jog", b.jog).put("say", b.say).put("word", b.word))
+            p.put("blocks", a).put("jogSkips", jogSkips).put("adaptNote", note)
+            if (eased) { p.put("eased", true); p.put("canJog", false) }
+            trainJson = p.toString()
+        } catch (e: Exception) { }
     }
     /** Speed over the last ~15 s of fixes (km/h); 0 if no fix for 6 s; null before there are two. */
     @Synchronized fun recentKmh(): Double? {
@@ -615,7 +631,7 @@ class WalkService : Service(), LocationListener, SensorEventListener {
         val b = bl[i]; val now = SystemClock.elapsedRealtime()
         if (i != trainIdx) {
             val prevJog = trainIdx >= 0 && trainIdx < bl.size && bl[trainIdx].jog
-            val first = trainIdx < 0; trainIdx = i; offTicks = 0; onTicks = 0; blockAt = now
+            val first = trainIdx < 0; trainIdx = i; offTicks = 0; onTicks = 0; blockAt = now; jogOn = 0; notJog = 0
             if (!first || sec > 5) cue(if (b.kind == "drink") "drink" else if (b.jog) "jog" else if (prevJog) "walk" else if (b.kind == "push" || b.kind == "race") "faster" else if (b.kind == "cool" || b.kind == "easy") "easy" else "block")
             say(b.say); if (WalkState.race) WalkState.logCue("say", b.say)
             return
@@ -638,6 +654,13 @@ class WalkService : Service(), LocationListener, SensorEventListener {
             if (b.jog && into >= 45 && spm != null && spm in 110.0..125.0) { if (++offTicks >= 20 && now - lastTired > 300_000) { lastTired = now; offTicks = 0; cue("tired", b) } }
             else offTicks = 0
             return
+        }
+        // a jog that isn't happening: cued at its start, and still walking (not standing, not jogging at all in it) for
+        // 40 s, or 60% of a short jog → the plan eases off to what you can do today (JogAdapt)
+        if (b.jog) {
+            if (spm != null && spm >= 135) { jogOn++; notJog = 0 } else if (spm != null && spm >= 40 && spm < 130) notJog++
+            val dur = (if (i + 1 < bl.size) bl[i + 1].from else b.from + 120) - b.from
+            if (jogOn < 10 && notJog >= minOf(40L, maxOf(20L, dur * 6 / 10))) { skipJog(i, sec); return }
         }
         val sspm = WalkState.steadySpm() ?: spm
         val stride = if (spm != null && spm >= 40 && kmh != null && kmh > 0.5) kmh / 3.6 * 60 / spm else null
@@ -666,6 +689,18 @@ class WalkService : Service(), LocationListener, SensorEventListener {
         } else if (c != null) onTicks = 0
         if (c == null) { offTicks = 0; return }
         if (++offTicks >= 15 && now - lastCue > 60_000) { cue(c, b); offTicks = 0 }   // off target for 15 s (1 tick a second)
+    }
+    private var jogOn = 0; private var notJog = 0
+    /** The jog that isn't happening: the plan eases off (JogAdapt), and the voice says what changed */
+    private fun skipJog(i: Int, sec: Long) {
+        val bl = WalkState.blocks ?: return
+        WalkState.jogSkips++
+        val r = JogAdapt.skip(bl, i, sec, WalkState.jogSkips) ?: return
+        WalkState.replaceBlocks(r.blocks, r.eased, r.line)
+        trainIdx = i; jogOn = 0; notJog = 0; offTicks = 0; onTicks = 0; blockAt = SystemClock.elapsedRealtime()
+        lastCue = blockAt; lastKind = "walk"
+        if (WalkState.trainVib) Cues.buzz(this, "walk")
+        say(r.line)
     }
     private fun cue(kind: String, b: WalkState.Block? = null) {
         lastCue = SystemClock.elapsedRealtime(); lastKind = kind; if (WalkState.trainVib) Cues.buzz(this, kind)
@@ -881,4 +916,54 @@ object WatchNote {
     fun cancel(c: Context) { try { NotificationManagerCompat.from(c).cancel(ID) } catch (e: Exception) { }; lastPost = 0L; lastKm = 0 }
     /** The walk's service stopped without a stop or discard (the app was closed): take it off the watch. */
     fun leftOver(c: Context) { if (lastPost != 0L) cancel(c) }
+}
+
+/**
+ * Walk training: a jog the person didn't do. The plan follows what they can do today, and the walk keeps its length.
+ * First skip: this jog becomes a longer break, and the jogs still to come get a third shorter (never under 30 s),
+ * their time going to the walk after each. A second skip (or no jogs left): no more jogs on this walk, fast walking
+ * up to the cool-down. Pure (no Android), so it can be checked on its own.
+ */
+object JogAdapt {
+    class Result(val blocks: List<WalkState.Block>, val line: String, val eased: Boolean)
+    fun sayDur(s: Long): String { val m = s / 60; val x = s % 60
+        return listOfNotNull(if (m > 0) "$m minute" + (if (m != 1L) "s" else "") else null, if (x > 0) "$x seconds" else null).joinToString(" ").ifEmpty { "a minute" } }
+    private fun copy(b: WalkState.Block, from: Long = b.from, kind: String = b.kind, label: String = b.label, jog: Boolean = b.jog, say: String = b.say,
+                     aims: WalkState.Block = b) =
+        WalkState.Block(from, kind, label, aims.cadMin, aims.kmhMin, aims.strideMin, if (jog) b.cadMax else 0.0, jog, say, b.word)
+
+    fun skip(bl: List<WalkState.Block>, i: Int, sec: Long, skips: Int): Result? {
+        if (i !in bl.indices || !bl[i].jog) return null
+        // the fast-walk aims come from the plan's own fast walking
+        val fw = bl.firstOrNull { !it.jog && it.kind == "brisk" && (it.cadMin > 0 || it.kmhMin > 0) } ?: bl[i]
+        val end = (i + 1 until bl.size).firstOrNull { bl[it].kind == "cool" || bl[it].kind == "done" }
+        val later = (i + 1 until (end ?: bl.size)).filter { bl[it].jog }
+        // jogged a few minutes ago: the last jog ended within 6 minutes
+        val recent = (i - 1 downTo 0).firstOrNull { bl[it].jog }?.let { k -> sec - bl[k + 1].from <= 360 } ?: false
+        if (skips >= 2 || later.isEmpty()) {
+            val out = ArrayList<WalkState.Block>(bl.subList(0, i))
+            out.add(copy(bl[i], kind = "brisk", label = "Fast walk: no more jogs today", jog = false, say = "", aims = fw))
+            if (end != null) out.addAll(bl.subList(end, bl.size))
+            val left = end?.let { bl[it].from - sec } ?: 0L
+            val why = if (skips >= 2) "No jog again? That's fine, let's leave the jogs for today." else "No jog this time? That's fine."
+            return Result(out, why + (if (left > 30) " Fast walking for ${sayDur(left)}, then cool down." else " Keep fast walking."), true)
+        }
+        val out = ArrayList<WalkState.Block>(bl)
+        out[i] = copy(bl[i], kind = "brisk", label = "Fast walk: a longer break", jog = false, say = "", aims = fw)
+        // the walk after it joins the longer break: one stage, so no "walk now" while you're already walking
+        if (i + 1 < out.size && !out[i + 1].jog && out[i + 1].kind == "brisk") out.removeAt(i + 1)
+        val ahead = (i + 1 until out.size).takeWhile { out[it].kind != "cool" && out[it].kind != "done" }.filter { out[it].jog }
+        for (k in ahead) {
+            val nx = out.getOrNull(k + 1) ?: continue
+            val dur = nx.from - out[k].from; val nd = maxOf(30L, Math.round(dur * 2 / 3.0 / 15.0) * 15)
+            if (nd >= dur) continue
+            val walkFor = (out.getOrNull(k + 2)?.from ?: (nx.from + 60)) - (out[k].from + nd)
+            out[k] = copy(out[k], say = "Start jogging for ${sayDur(nd)}. A shorter one.")
+            out[k + 1] = copy(nx, from = out[k].from + nd, say = if (nx.jog) nx.say else "Walk now. Fast walking for ${sayDur(walkFor)}.")
+        }
+        val nextIn = out[ahead.first()].from - sec
+        val line = (if (recent) "You jogged a few minutes ago, so take a longer break." else "No jog this time? That's fine, take a longer break.") +
+            " Fast walking now. The next jog in ${sayDur(maxOf(0L, nextIn))}, and a shorter one."
+        return Result(out, line, false)
+    }
 }

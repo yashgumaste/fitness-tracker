@@ -3997,8 +3997,12 @@ Reply ONLY with valid JSON (no markdown):
     return out;
   }
   // jogs grow as you manage them: one more each time you finish them all, then longer jogs
+  // jogs grow with what you manage: one more each time you finish them all; a walk where the jogs were dropped
+  // (skipped twice) takes one off, and shorter jogs once you're down to 2
   function trainProg(){let reps=3,jogSec=60;
-    for(const x of (trainCfg.log||[]).filter(x=>x.mode==='jog'))if(x.done){reps++;if(reps>6&&jogSec<180){jogSec+=30;reps=4;}}
+    for(const x of (trainCfg.log||[]).filter(x=>x.mode==='jog')){
+      if(x.done){reps++;if(reps>6&&jogSec<180){jogSec+=30;reps=4;}}
+      else if(x.eased){if(reps>2)reps--;else if(jogSec>60)jogSec-=30;}}
     return{reps:Math.min(8,reps),jogSec};}
   // what you ate and when, for jogs: meals with real times from today (and last night), plus the answer to
   // “Had lunch?” at Start until that meal is logged. Calories still being worked out count as a normal meal.
@@ -4053,6 +4057,7 @@ Reply ONLY with valid JSON (no markdown):
       {T.next&&!T.done&&<div className="x-sub">Then: {T.next.label}</div>}
       {endSec!=null&&!T.done&&<div className="x-sub" data-train-end="" style={{fontWeight:750}}>🏁 Suggested end: {fmtTime(Date.now()+(endSec-sec)*1000)} · {minsWords(Math.ceil((endSec-sec)/60))} to go</div>}
       {T.done&&<div className="x-sub" data-train-end="">Another walk later is better than one long one. Tap Finish to save this one.</div>}
+      {pl.adaptNote&&!T.done&&!pl.note&&<div className="x-sub" data-train-adapt="" style={{fontSize:12.5}}>🏃 {pl.adaptNote}</div>}
       {pl.note?!T.done&&<div className="x-sub" style={{fontSize:12.5}}>🍽 {pl.note}</div>:sec<60&&pl.why&&<div className="x-sub" style={{fontSize:12.5}}>{pl.why}</div>}
     </div>);
   }
@@ -4113,7 +4118,7 @@ Reply ONLY with valid JSON (no markdown):
           {['morning','lunch','evening','dinner'].map(sl=>{const wd=rowTxt(sl+'|wd'),we=rowTxt(sl+'|we');if(!wd&&!we)return null;
             return <div key={sl} className="x-sub"><b style={{color:'var(--fg)'}}>{TRAIN_SLOT_L[sl][0].toUpperCase()+TRAIN_SLOT_L[sl].slice(1)}</b>{wd?<><br/>Weekdays: {wd}</>:null}{we?<><br/>Weekends: {we}</>:null}</div>;})}
           {!H.all&&<div className="x-sub">Nothing yet: record a few walks and it learns when you walk indoors or outdoors, and your usual pace.</div>}
-          <div className="x-sub">Jogs only outdoors, and not too soon after eating: 45 mins after a light snack, 1 hr 30 mins after a meal, 2 hrs after a big or oily one; until then it’s fast walking. Log a meal during a walk and the jogs still to come turn into fast walking. If GPS can’t find you in the first 3 minutes, it switches to an indoor plan. Each walk has a suggested end: when the plan is done, save it and walk again later.</div>
+          <div className="x-sub">Jogs only outdoors, and not too soon after eating: 45 mins after a light snack, 1 hr 30 mins after a meal, 2 hrs after a big or oily one; until then it’s fast walking. Log a meal during a walk and the jogs still to come turn into fast walking. Don’t start a jog and the walk adapts: that jog becomes a longer break and the next ones get shorter; skip another and it’s fast walking for the rest. Next time’s jogs follow what you managed. If GPS can’t find you in the first 3 minutes, it switches to an indoor plan. Each walk has a suggested end: when the plan is done, save it and walk again later.</div>
         </div>
         <div className="x-eyebrow" style={{margin:'6px 2px 0'}}>The buzzes</div>
         <div className="x-card" style={{display:'flex',flexDirection:'column',gap:6}}>
@@ -4214,7 +4219,8 @@ Reply ONLY with valid JSON (no markdown):
     if(st.train&&st.train.blocks){const pl=st.train,js=trackStats(pts).jogSec||0,jb=pl.blocks.filter(b=>b.jog),plannedJog=jb.reduce((a,b,i)=>{const nx=pl.blocks[pl.blocks.indexOf(b)+1];return a+(nx?nx.from-b.from:0);},0);
       const reached=jb.filter(b=>b.from<(st.movingMs||0)/1000).length;
       const entry={date:localDate(new Date(start)),slot:pl.slot,mode:pl.mode,min:Math.round((st.movingMs||0)/60000),reps:jb.length,jogSec:jb.length?Math.round(plannedJog/jb.length):0,
-        jogDone:Math.round(js),done:pl.mode==='jog'&&!pl.ateSwap&&reached===jb.length&&js>=plannedJog*0.8,...(pl.ateSwap?{ateSwap:true}:{})};
+        jogDone:Math.round(js),done:pl.mode==='jog'&&!pl.ateSwap&&!pl.jogSkips&&reached===jb.length&&js>=plannedJog*0.8,...(pl.ateSwap?{ateSwap:true}:{}),
+        ...(pl.jogSkips?{skips:pl.jogSkips}:{}),...(pl.eased&&!pl.ateSwap?{eased:true}:{})};
       setPrefs(p=>({...p,train:{...trainCfg,...(p.train||{}),log:[...((p.train&&p.train.log)||[]),entry].slice(-60)}}));}
     // the screens closing here would put back where Home was scrolled, under the new walk's page: it opens at the
     // top, on its map (a long Home used to open it scrolled down, past the map)
@@ -4584,6 +4590,37 @@ Reply with ONLY this JSON:
   // a race reminder's title, short enough for a pill: "Race tomorrow, Yash 🏁 Kit check" → "Kit check", "Carb-up day 🍚 …" → "Carb-up day"
   const raceNudgeShort=t=>{const x=String(t||'Race').replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]\uFE0F?/gu,'|').split('|').map(v=>v.trim()).filter(Boolean);
     return(x.length>1&&/^Race tomorrow/.test(x[0])?x[x.length-1]:x[0]||'Race').replace(/[.!]$/,'').slice(0,32);};
+  // ── "Training for a race?" A walk of 4 km or more in one go, started between 4 and 8:30 AM today or yesterday,
+  // that isn't your usual morning walk (half as long again, or half an hour earlier, or no usual one yet), with no
+  // race set up; or on race day, a long walk that wasn't in race mode. It explains race mode, and Show me opens
+  // Settings → Profile at the race. ──
+  function raceHint(){
+    if(prefs.noRaceHint||!storageReady)return null;
+    const upcoming=RACE&&RACE.date&&daysBetween(TODAY,RACE.date)>=0;
+    const wKm=w=>+w.km>0?+w.km:(w.steps||0)*kmPerStep();
+    for(const day of [TODAY,calAddDays(TODAY,-1)]){
+      const raceDay=!!(RACE&&RACE.date===day);if(upcoming&&!raceDay)continue;
+      const w=moveDay(day).walks.find(x=>!x.race&&x.start!=null&&x.start>=4*60&&x.start<8.5*60&&wKm(x)>=4
+        &&(x.end==null||!x.min||x.end-x.start<=x.min*1.25+5));   // in one go: hardly any stops
+      if(!w)continue;
+      const km=wKm(w),past=[];
+      for(let i=2;i<=22;i++)moveDay(calAddDays(TODAY,-i)).walks.forEach(x=>{if(x.start!=null&&x.start<11*60&&wKm(x)>0.5)past.push(wKm(x));});
+      const usualKm=past.length>=3?[...past].sort((a,b)=>a-b)[Math.floor(past.length/2)]:null,U=usualWalks();
+      if(!raceDay&&!(usualKm==null||km>=usualKm*1.5||(U.am!=null&&w.start<U.am-30)))continue;
+      const id=`racehint-${day}-${Math.round(w.start)}`,at=fmtTime(new Date(day+'T00:00:00').getTime()+w.start*60000);
+      // Show me: Settings → Profile at the race, with the Add a race form open when there's none
+      const goRace=()=>{hidePill(id,60*86400000);goSearch(SEARCH_INDEX.find(e=>e[0]==='race'));if(!raceDay){setTimeout(()=>setRaceDraft(d=>d||raceToDraft(null)),450);
+        setTimeout(()=>{const el=[...document.querySelectorAll('.x-wrap .x-eyebrow')].find(x=>/^add a race/i.test((x.textContent||'').trim()));el&&el.scrollIntoView({block:'start',behavior:'smooth'});},800);}};
+      const MODE='Race mode takes you through it: run, walk and drink steps on a big screen, the km to go, and voice cues with the screen off.';
+      return raceDay?{id,tone:'amber',icon:'🏁',text:'Was that your race?',
+          detail:{title:`Was that ${RACE.name||'your race'}?`,body:`${km.toFixed(1)} km at ${at}, but not in race mode. ${MODE} Next time, pick Race on the Start button; try it first with Preview or Rehearse.`},
+          btns:[['Got it',()=>hidePill(id,60*86400000)],['Show me',goRace]]}
+        :{id,tone:'amber',icon:'🏁',text:'Training for a race?',
+          detail:{title:'Training for a race? Add it',body:`${km.toFixed(1)} km at ${at}${day===TODAY?'':' yesterday'}, more than your usual morning walk. Getting ready for a marathon or another race? Add it: its name is enough. ${MODE}`},
+          btns:[['Not for me',()=>{hidePill(id,60*86400000);setPrefs(p=>({...p,noRaceHint:true}));}],['Show me',goRace]]};
+    }
+    return null;
+  }
   function allPills(pagePills){
     const out=[],now=Date.now();
     if(rec&&!recOpen)out.push({id:'rec',tone:'err',icon:<span className={`rec-dot${rec.state==='paused'?' paused':''}`}/>,
@@ -4616,6 +4653,7 @@ Reply with ONLY this JSON:
           btns:[['Still hurts',()=>hurtAnswer(h,false)],['Walking fine now',()=>hurtAnswer(h,true)]]});}}
     if(tab==='home'&&!stepsPage&&!actPage&&!energyPage&&!coachPage&&cheerDay.rec){const r=stepRecs.find(x=>x[0]===cheerDay.rec);
       out.push({id:'steprec-'+TODAY,tone:'amber',icon:'🏅',text:recName(cheerDay.rec),tap:()=>setCheerShow({steps:todaySteps,goal:WALK_GOAL.day,goalNew:false,rec:r||[cheerDay.rec,0],at:Date.now()})});}
+    if(tab==='home'&&!stepsPage&&!actPage&&!energyPage&&!coachPage){let h=null;try{h=raceHint();}catch(e){console.warn(e);}if(h)out.push(h);}
     if(tab==='home'&&!stepsPage&&!actPage&&!energyPage&&!coachPage&&update&&!updSkipped)out.push({id:'upd',tone:'pri',icon:'🎁',text:update.play?`Update ${update.latest} on Google Play`:`Version ${update.latest} is out`,
       tap:()=>update.play?window.LMNative.openStore():goSettings('app'),
       close:()=>{try{localStorage.setItem('lm-update-skip',JSON.stringify({v:update.latest,at:Date.now()}));}catch(_){}setUpdate({...update});}});
@@ -9772,7 +9810,7 @@ Only facts you actually found; use null when unsure; never guess times, cutoffs 
       if(!r)return(<><div className="x-eyebrow" style={{margin:'6px 2px 0'}}>Upcoming race</div>
         <button className="x-card" onClick={()=>setRaceDraft(raceToDraft(null))} aria-label="Add a race" style={{display:'flex',gap:14,alignItems:'center',textAlign:'left'}}>
           <Shape kind="cookie9" size={48} fill="var(--amber-c)" font={22}>🏁</Shape>
-          <span style={{flex:1}}><b style={{display:'block',fontSize:16}}>Add a race</b><span className="x-sub">Its name is enough: the date, distance, start and route get looked up. The coach, your targets, workouts and reminders then plan around it.</span></span>
+          <span style={{flex:1}}><b style={{display:'block',fontSize:16}}>Add a race</b><span className="x-sub">Its name is enough: the date, distance, start and route get looked up. The coach, your targets, workouts and reminders then plan around it, and on the day race mode takes you through it: run, walk and drink steps, the km to go and voice cues, screen off too.</span></span>
         </button></>);
       const dl=daysBetween(TODAY,r.date),ph=racePhase(TODAY,r);
       const PH={build:'Building up',taper:'Easy week before the race: lighter workouts, no heavy legs',load:'Carb-up days: eat to maintenance, more carbs',eve:'Race tomorrow: rest, early dinner, early night',race:'Race day! 🏁',recover:'Recovering: easy walks, extra protein',after:'Done'};
@@ -10810,7 +10848,7 @@ const PRIVACY_URL='https://github.com/yashgumaste/fitness-tracker/blob/main/PRIV
 const AI_FEATURES={
   ai:[['🍽️','Meal calories & macros from what you type'],['🧠','Ask the coach: day review & tomorrow’s plan'],['🥗','What to eat next'],['📈','Weekly coaching'],
     ['📄','Reading prescriptions & reports'],['🏃','Describing an activity: the right details and calories'],['🔍','Search: asking the AI when the app’s own search finds nothing'],['🩺','Health notes on meals'],['🏁','Finding a race by its name']],
-  free:[['👟','Steps counted by your phone, floors, charts & widgets'],['🚶','Walks, hikes & race mode, on your watch too'],['🏋️','Walk training cues (no jogs soon after eating) & workouts'],['💧','Water, sleep, weight & feelings'],
+  free:[['👟','Steps counted by your phone, floors, charts & widgets'],['🚶','Walks, hikes & race mode, on your watch too'],['🏋️','Walk training that adapts to meals and skipped jogs, & workouts'],['💧','Water, sleep, weight & feelings'],
     ['🩸','BP, sugar & health conditions'],['🔥','Calories burned, In & out, trends'],['📄','Report for your doctor'],['🫗','Tummy: how full you are, when you’ll be hungry, snack & dinner times'],['🏆','Celebrations, reminders, backup & app size']]};
 function AiSplit(){
   const col=(title,tone,list)=><div style={{flex:'1 1 150px',minWidth:0,display:'flex',flexDirection:'column',gap:6,padding:'12px 14px',borderRadius:22,background:`var(--${tone}-c)`,color:`var(--on-${tone}-c)`}}>

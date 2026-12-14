@@ -1,5 +1,22 @@
 {
-  "unreleased": [],
+  "unreleased": [
+    {
+      "icon": "directions_run",
+      "title": "Walks adapt to skipped jogs",
+      "sub": "No jog? The plan follows you",
+      "text": "Don't start a jog on a training walk and the walk adapts, instead of repeating “Jog now”: that jog becomes a longer break and the jogs still to come get a third shorter, and the voice tells you so. Skip another and it's fast walking for the rest. The walk keeps its length, and your next walks follow what you managed: when the jogs were dropped, there's one fewer next time.",
+      "img": "docs/whatsnew/jog-skipped.png",
+      "where": "settings:train"
+    },
+    {
+      "icon": "sports_score",
+      "title": "Training for a race?",
+      "sub": "A nudge after a long early walk",
+      "text": "After a walk of 4 km or more in one go, early in the morning and longer than your usual one, Home asks if you're training for a race and explains race mode. Show me opens the Add a race form in Settings → Profile: the race's name is enough. On race day, a long walk that wasn't in race mode gets a note on how to use it next time. Not for me stops these.",
+      "img": "docs/whatsnew/race-nudge.png",
+      "where": "home"
+    }
+  ],
   "releases": [
     {
       "version": "1.127",

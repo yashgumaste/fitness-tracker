@@ -1027,6 +1027,10 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
       return{hit:A(b,{cad:117,kmh:5.7},avg),miss:A(b,{cad:125,kmh:5.5},avg),warm:A({kind:'warm'},{cad:130,kmh:6.5},avg),free:A(null,{cad:117,kmh:5.7},avg)};});
     if(JSON.stringify(la.hit)!=='{"speed":true,"cadence":false,"stride":true}'||JSON.stringify(la.miss)!=='{"speed":false,"cadence":true,"stride":false}'
       ||Object.values(la.warm).some(Boolean)||la.free.cadence||la.free.speed||!la.free.stride)throw new Error('amber marks: '+JSON.stringify(la));
+    // a jog not started: the phone's walk service rewrites the plan (a longer break, shorter jogs) and says why; the card follows it
+    await p.evaluate(()=>{const w=window.LMNative.walk,t=w._train;w._train={...t,blocks:t.blocks.map(b=>b.jog?{...b,jog:false,kind:'brisk',label:'Fast walk: a longer break'}:b),
+      jogSkips:1,adaptNote:"No jog this time? That's fine, take a longer break. Fast walking now. The next jog in 3 minutes, and a shorter one."};});
+    await W(1800);if(!(await p.$('[data-train-adapt]')))throw new Error('the card should say how the walk adapted to a skipped jog');await expect('take a longer break');
     await p.click('[aria-label="Stop training cues"]');await W(1500);if(await p.$('[data-train]'))throw new Error('training card should go when switched off');
     await click('button','Finish');await expect('Finish this walk');await click('button','Discard');await click('button','Tap again to discard');await W(800);
     await p.click('[aria-label="Back"]').catch(()=>{});await W(600);
