@@ -1,6 +1,13 @@
 {
   "unreleased": [
     {
+      "icon": "schedule",
+      "title": "Late meals keep their time",
+      "sub": "Logged at 5 PM, saved at lunchtime",
+      "text": "Logging lunch late from the + button showed your usual lunch time but saved it at the time you logged it. It's now saved at the time it shows (you can still change it, or pick another time first), the same usual time as the Food box.",
+      "where": "diet"
+    },
+    {
       "icon": "edit_note",
       "title": "Keyboard behaves in Food",
       "sub": "Closes after Save, no jump on tap",

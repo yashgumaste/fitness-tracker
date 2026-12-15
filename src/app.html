@@ -3286,11 +3286,12 @@ function App(){
     // eslint-disable-next-line react-hooks/exhaustive-deps
   },[storageReady]);
 
-  async function handleDietAdd(text,at){
+  // at: a time picked (timeSet), or the meal's usual time when it's logged late (approx: you can change it)
+  async function handleDietAdd(text,at,approx){
     const food=(text||'').trim();
     if(!food)return false;
     const now=new Date(at||Date.now()).toISOString();
-    const e=logFood({food,mealType,timestamp:now,day:getDayKey(now),...(at?{timeSet:true}:{})});
+    const e=logFood({food,mealType,timestamp:now,day:getDayKey(now),...(at?(approx?{approxTime:true}:{timeSet:true}):{})});
     showToast(e.skip?`Noted: ${e.mealType.toLowerCase()} skipped`:'Logged · working out macros…');
   }
 
@@ -8511,12 +8512,13 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
       title=s.date?(isT?'Log food':'Add food'):'Log a past day';
       sub=target?dateLong(target):null;
       lead=<Shape kind="cookie9" size={52} fill="var(--pri-c)" color="var(--pri)" font={24}>{MEAL_ICONS[mealType]||'🍽'}</Shape>;
-      // logging lunch at 9 PM starts at the usual lunch time, not "now"
+      // logging lunch at 5 PM starts at the usual lunch time (the same as the Food box), not "now", and it's saved at
+      // the time shown
       const nowHm=hmOf(Date.now()),auto=isT?(inTimeWin(mealType,+nowHm.slice(0,2))||MEAL_HOUR[mealType]>nowHm?nowHm:MEAL_HOUR[mealType]):MEAL_HOUR[mealType];
-      const tv=d.time||auto;
+      const tv=d.time||auto,atUsual=isT&&!d.time&&auto!==nowHm;
       const submit=async()=>{if(!d.text?.trim()||busy||!target)return;
-        const at=d.time?Math.min(Date.now(),new Date(target+'T'+d.time+':00').getTime()):null;
-        if(isT){const r=await handleDietAdd(d.text,at);if(r===false)return;}else await handleAddToDay(target,d.text.trim(),mealType,at);
+        const at=d.time||atUsual?Math.min(Date.now(),new Date(target+'T'+tv+':00').getTime()):null;
+        if(isT){const r=await handleDietAdd(d.text,at,atUsual);if(r===false)return;}else await handleAddToDay(target,d.text.trim(),mealType,at);
         close();};
       onSave=submit;
       const keep=e=>e.preventDefault(); // tapping a chip must not close the keyboard

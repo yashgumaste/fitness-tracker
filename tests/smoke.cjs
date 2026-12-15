@@ -1388,6 +1388,18 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     const any='.x-entry[data-lp]';if(await p.$(any)){await p.click(any);await W(500);
       if(await p.$('[data-item-menu]'))throw new Error('a tap should open the meal, not the actions');await p.click('.x-sheet [aria-label="Close"]');await W(400);}
     await tab(0);});
+  await step('Lunch logged late from + goes at the usual lunch time it shows, not now',async()=>{
+    const t0=await p.evaluate(()=>Date.now());await p.clock.setFixedTime(new Date('2026-11-09T17:00:00+05:30'));
+    try{await tab(1);await p.evaluate(()=>document.querySelector('.dock-add').click());await W();await expect('Log food');
+      await click('.x-sheet .x-chip','Lunch');await W(300);
+      const shown=await p.evaluate(()=>document.querySelector('.x-sheet')?.innerText||'');
+      if(!/usual time/.test(shown))throw new Error('the sheet should show the usual lunch time: '+shown.slice(0,200));
+      await p.fill('.x-sheet textarea','1 plate late test lunch');await click('.x-sheet-head button','Save');await W(1800);
+      const e=await p.evaluate(()=>(JSON.parse(localStorage.getItem('lm-diet-v1')||'[]')).find(x=>x.food==='1 plate late test lunch'));
+      if(!e)throw new Error('not saved');
+      const h=+new Date(e.timestamp).toLocaleString('en-GB',{timeZone:'Asia/Kolkata',hour:'2-digit',hour12:false});
+      if(!(h>=11&&h<=15)||!e.approxTime||e.timeSet)throw new Error('should be saved at the usual lunch time (approx), got '+e.timestamp+' '+JSON.stringify({a:e.approxTime,t:e.timeSet}));
+    }finally{await close();await p.clock.setFixedTime(t0);await W(300);}});
   await step('Saved to storage',async()=>{await W(1200);const ok=await p.evaluate(()=>Object.keys(localStorage).some(k=>k.startsWith('fs:')));if(!ok)throw new Error('nothing was saved');});
 
   await b.close();
