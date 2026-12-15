@@ -1,5 +1,13 @@
 {
-  "unreleased": [],
+  "unreleased": [
+    {
+      "icon": "edit_note",
+      "title": "Keyboard behaves in Food",
+      "sub": "Closes after Save, no jump on tap",
+      "text": "After you save in the “What did you eat?” box, the keyboard goes down. And tapping a box to type no longer scrolls the page up when the keyboard wouldn't cover it; the page only moves when it has to, so you can see what you type.",
+      "where": "diet"
+    }
+  ],
   "releases": [
     {
       "version": "1.129",

@@ -3175,11 +3175,23 @@ function App(){
     },350);};
     vv.addEventListener('resize',nudge);
     window.addEventListener('focusout',nudge);
+    // Tapping a box on a page (not in a sheet): the page stays put while the keyboard comes up, unless the keyboard
+    // would cover the box; then the phone's own scroll is kept, so you can see what you type
+    let keepY=null,keepEl=null,keepT;
+    const holdFrom=e=>{const t=e.target;if(!t||!/^(TEXTAREA|INPUT)$/.test(t.tagName)||t.closest('.x-sheet'))return;
+      keepY=window.scrollY;keepEl=t;clearTimeout(keepT);keepT=setTimeout(()=>{keepEl=null;},1000);};
+    const hold=()=>{if(!keepEl||keepY==null)return;const dy=window.scrollY-keepY;if(Math.abs(dy)<2)return;
+      const r=keepEl.getBoundingClientRect();
+      if(r.top+dy>=0&&r.bottom+dy<=vv.height-12)window.scrollTo(0,keepY);};
+    const holdLater=()=>requestAnimationFrame(hold);
+    const letGo=()=>{keepEl=null;};   // you scroll yourself: that wins
+    window.addEventListener('focusin',holdFrom,true);window.addEventListener('scroll',hold,{passive:true});vv.addEventListener('resize',holdLater);window.addEventListener('touchmove',letGo,{passive:true});
     vv.addEventListener('resize',update);
     window.addEventListener('focusin',update);
     window.addEventListener('focusout',onBlur);
     window.addEventListener('orientationchange',onBlur);
-    return()=>{clearTimeout(nudgeT);vv.removeEventListener('resize',nudge);window.removeEventListener('focusout',nudge);
+    return()=>{clearTimeout(nudgeT);clearTimeout(keepT);window.removeEventListener('focusin',holdFrom,true);window.removeEventListener('touchmove',letGo);window.removeEventListener('scroll',hold);vv.removeEventListener('resize',holdLater);
+      vv.removeEventListener('resize',nudge);window.removeEventListener('focusout',nudge);
       vv.removeEventListener('resize',update);window.removeEventListener('focusin',update);
       window.removeEventListener('focusout',onBlur);window.removeEventListener('orientationchange',onBlur);};
   },[]);
@@ -6966,7 +6978,9 @@ Reply with ONLY this JSON:
       const fixed=b.time||timeNote==='usual time'?new Date(TODAY+'T'+tv+':00').getTime():null,at=fixed?Math.min(Date.now(),fixed):Date.now();
       const iso=new Date(at).toISOString();
       const e=logFood({food,mealType:meal,timestamp:iso,day:getDayKey(iso),...(b.time?{timeSet:true}:timeNote==='usual time'?{approxTime:true}:{})});
-      setEatBox({text:'',meal:null,time:null,timeOpen:false});showToast(e.skip?`Noted: ${e.mealType.toLowerCase()} skipped`:`${meal} logged · working out macros…`);};
+      setEatBox({text:'',meal:null,time:null,timeOpen:false});
+      const a=document.activeElement;if(a&&a.blur)a.blur();   // saved: the keyboard goes down
+      showToast(e.skip?`Noted: ${e.mealType.toLowerCase()} skipped`:`${meal} logged · working out macros…`);};
     const keep=e=>e.preventDefault();   // tapping a chip keeps the keyboard up
     return(
       <div className="x-card" data-eat-box="" style={{padding:16,borderRadius:28,background:'var(--s2)',border:`2px solid ${text?'var(--pri)':'transparent'}`,marginBottom:14}}>

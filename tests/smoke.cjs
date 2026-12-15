@@ -1314,6 +1314,7 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     const before=await p.evaluate(()=>[...document.querySelectorAll('.x-meal')].find(s=>/Breakfast/.test(s.innerText)).querySelectorAll('.x-entry,[data-entry]').length);
     await p.click('[data-eat-save]');await W(800);
     if(await p.$eval('[data-eat-text]',e=>e.value))throw new Error('the box should empty after Save');
+    if(await p.evaluate(()=>document.activeElement&&document.activeElement.matches('[data-eat-text]')))throw new Error('after Save the box should let go (the keyboard goes down)');
     const bf=await p.evaluate(()=>[...document.querySelectorAll('.x-meal')].find(s=>/Breakfast/.test(s.innerText)).innerText);
     if(!/idli/i.test(bf))throw new Error('the meal should be under Breakfast: '+bf.slice(0,200));
     await tab(0);});
