@@ -1,28 +1,33 @@
 {
-  "unreleased": [
-    {
-      "icon": "gastroenterology",
-      "title": "Tummy empties on a curve",
-      "sub": "Like stomach scans show, not a straight line",
-      "text": "Tummy now follows the curve stomach scans show. Solid food leaves slowly at first while it’s ground down, then quickest, then trails off. Drinks go quickly and then slow down. Oily food and big meals stay longer, food still slows through the evening, and a cup of tea after lunch soon goes without hurrying the lunch. Tap the stomach to see your day’s curve.",
-      "where": "diet"
-    },
-    {
-      "icon": "schedule",
-      "title": "Late meals keep their time",
-      "sub": "Logged at 5 PM, saved at lunchtime",
-      "text": "Logging lunch late from the + button showed your usual lunch time but saved it at the time you logged it. It's now saved at the time it shows (you can still change it, or pick another time first), the same usual time as the Food box.",
-      "where": "diet"
-    },
-    {
-      "icon": "edit_note",
-      "title": "Keyboard behaves in Food",
-      "sub": "Closes after Save, no jump on tap",
-      "text": "After you save in the “What did you eat?” box, the keyboard goes down. And tapping a box to type no longer scrolls the page up when the keyboard wouldn't cover it; the page only moves when it has to, so you can see what you type.",
-      "where": "diet"
-    }
-  ],
+  "unreleased": [],
   "releases": [
+    {
+      "version": "1.131",
+      "date": "2026-12-16",
+      "items": [
+        {
+          "icon": "gastroenterology",
+          "title": "Tummy empties on a curve",
+          "sub": "Like stomach scans show, not a straight line",
+          "text": "Tummy now follows the curve stomach scans show. Solid food leaves slowly at first while it’s ground down, then quickest, then trails off. Drinks go quickly and then slow down. Oily food and big meals stay longer, food still slows through the evening, and a cup of tea after lunch soon goes without hurrying the lunch. Tap the stomach to see your day’s curve.",
+          "where": "diet"
+        },
+        {
+          "icon": "schedule",
+          "title": "Late meals keep their time",
+          "sub": "Logged at 5 PM, saved at lunchtime",
+          "text": "Logging lunch late from the + button showed your usual lunch time but saved it at the time you logged it. It's now saved at the time it shows (you can still change it, or pick another time first), the same usual time as the Food box.",
+          "where": "diet"
+        },
+        {
+          "icon": "edit_note",
+          "title": "Keyboard behaves in Food",
+          "sub": "Closes after Save, no jump on tap",
+          "text": "After you save in the “What did you eat?” box, the keyboard goes down. And tapping a box to type no longer scrolls the page up when the keyboard wouldn't cover it; the page only moves when it has to, so you can see what you type.",
+          "where": "diet"
+        }
+      ]
+    },
     {
       "version": "1.129",
       "date": "2026-12-14",
