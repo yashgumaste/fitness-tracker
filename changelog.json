@@ -1,6 +1,13 @@
 {
   "unreleased": [
     {
+      "icon": "gastroenterology",
+      "title": "Tummy empties on a curve",
+      "sub": "Like stomach scans show, not a straight line",
+      "text": "Tummy now follows the curve stomach scans show. Solid food leaves slowly at first while it’s ground down, then quickest, then trails off. Drinks go quickly and then slow down. Oily food and big meals stay longer, food still slows through the evening, and a cup of tea after lunch soon goes without hurrying the lunch. Tap the stomach to see your day’s curve.",
+      "where": "diet"
+    },
+    {
       "icon": "schedule",
       "title": "Late meals keep their time",
       "sub": "Logged at 5 PM, saved at lunchtime",

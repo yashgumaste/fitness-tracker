@@ -28,7 +28,7 @@ The Food page shows each meal of the day with its macros. The coach reads your d
 | <img src="docs/screenshots/food.png" width="200"> | <img src="docs/screenshots/coach.png" width="200"> | <img src="docs/screenshots/food_history.png" width="200"> |
 
 ### Tummy: how full you are, and when to eat next
-A stomach that fills up with what you eat and empties as it digests. It shows how full you are, when you'll be light and when you'll likely be hungry, worked out from what you logged and when, without the AI: a meal leaves the stomach at about 4 kcal a minute, oily food slower, and 100% is about a full plate.
+A stomach that fills up with what you eat and empties as it digests. It shows how full you are, when you'll be light and when you'll likely be hungry, worked out from what you logged and when, without the AI, on the curve stomach scans show: solid food leaves slowly at first, then quickest, then trails off; drinks go quickly and then slow down. Oily food and big meals stay longer, and food slows in the evening. 100% is about a full plate.
 
 It also times your snack. The snack comes before you get hungry: at your usual time if you're light by then, a bit later if you'd still be full, earlier if you'd be hungry first. It's skipped only when dinner comes within about an hour of getting hungry. With a late dinner, the snack gets the bigger share, with protein, and dinner stays light. Tap the stomach to see your day in one picture, and tell it "Hungry" or "Still full" so it learns your pace. It's in Rest of today and on Home's Fuel card.
 
