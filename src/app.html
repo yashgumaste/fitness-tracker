@@ -5639,11 +5639,12 @@ Reply with ONLY this JSON:
       </div>)}
     </div>);
   }
-  // The day in one picture: how full you were (solid) and will be with nothing more eaten (dashed), your meals as
-  // marks, and the snack and dinner times Tummy suggests (a skipped snack is crossed out)
+  // The day in one picture, midnight to midnight: how full you were (solid) and will be with nothing more eaten
+  // (dashed), last night's dinner included, your meals as marks, and the snack and dinner times Tummy suggests (a
+  // skipped snack is crossed out)
   function renderTummyStrip(tm){
-    const d0=tm.d0,st=6*60,bedM=Math.round((bedPlan(TODAY).bedMs-d0)/60000),en=Math.min(24*60,Math.max(22*60,bedM)),nowM=Math.min(en,(tm.nowMs-d0)/60000);
-    const W=320,H=92,pts=[];for(let m=st;m<=en;m+=10)pts.push([m,tummyAt(tm.meals,d0+m*60000,tm.k).pct]);
+    const d0=tm.d0,st=0,en=24*60,nowM=Math.min(en,(tm.nowMs-d0)/60000),pc=v=>v<=TUMMY_EMPTY?0:v*100/TUMMY_FULL;
+    const W=320,H=92,pts=[];for(let m=st;m<=en;m+=10)pts.push([m,pc(tm.t.kcalAt(d0+m*60000))]);
     const top=Math.max(120,...pts.map(p=>p[1])),X=m=>(m-st)/(en-st)*W,Y=v=>H-Math.min(v,top)/top*(H-6);
     const past=pts.filter(p=>p[0]<=nowM),fut=pts.filter(p=>p[0]>=nowM-10),line=a=>a.map((p,i)=>(i?'L':'M')+X(p[0]).toFixed(1)+' '+Y(p[1]).toFixed(1)).join('');
     const area=a=>a.length?`M${X(a[0][0]).toFixed(1)} ${H}`+a.map(p=>'L'+X(p[0]).toFixed(1)+' '+Y(p[1]).toFixed(1)).join('')+`L${X(a[a.length-1][0]).toFixed(1)} ${H}Z`:'';
@@ -5651,7 +5652,7 @@ Reply with ONLY this JSON:
     (dietGrouped[TODAY]||[]).forEach(e=>{if(e.skip||!MEAL_TYPES.includes(e.mealType))return;const m=(mealTime(e).ts-d0)/60000;if(m>=st&&m<=en)marks.push({m,l:e.mealType[0],k:'done'});});
     (rodN?rodN.ahead:[]).forEach(a=>{if(a.at>=st&&a.at<=en)marks.push({m:a.at,l:a.meal[0],k:tm.plan[a.meal]?'plan':'ahead'});});
     if(tm.plan.Snack&&tm.plan.Snack.skip&&tm.plan.Snack.usualAt>=st)marks.push({m:tm.plan.Snack.usualAt,l:'S',k:'skip'});
-    const ticks=[[st,'6 AM'],[12*60,'12 PM'],[18*60,'6 PM'],[en,tShort(en)]],tx={fontSize:11,fontWeight:650,fill:'var(--fg2)'};
+    const ticks=[[0,'12 AM'],[6*60,'6 AM'],[12*60,'12 PM'],[18*60,'6 PM'],[en,'12 AM']],tx={fontSize:11,fontWeight:650,fill:'var(--fg2)'};
     return(<svg viewBox={`-10 -4 ${W+20} ${H+46}`} width="100%" role="img" aria-label={`How full your tummy is through the day: ${tummyLevel(tm.t)} now. ${tummyWhen(tm)}`} style={{display:'block'}}>
       <line x1="0" x2={W} y1={Y(100)} y2={Y(100)} style={{stroke:'var(--line)'}} strokeWidth="1" strokeDasharray="2 4"/>
       <text x={W} y={Y(100)-5} textAnchor="end" style={tx}>a full plate</text>
