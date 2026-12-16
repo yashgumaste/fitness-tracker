@@ -173,6 +173,8 @@ textarea.x-field{resize:none;line-height:1.45;}
 .x-snack i{width:8px;height:8px;border-radius:50%;flex:none;}
 [data-lp]{-webkit-touch-callout:none;transition:transform .25s cubic-bezier(.2,0,0,1);}
 [data-lp].lp-hold{transform:scale(.97);transition-duration:.45s;}
+.coach-pick{transition:border-radius .4s cubic-bezier(.34,1.56,.64,1),background .2s,color .2s,transform .35s cubic-bezier(.34,1.56,.64,1);}
+.coach-pick:active{transform:scale(.96);}
 .x-snack button{flex:none;border:0;background:color-mix(in srgb,var(--bg) 16%,transparent);color:var(--bg);font:inherit;font-weight:850;padding:7px 12px;border-radius:12px;cursor:pointer;}
 
 /* Home date strip */
@@ -1783,7 +1785,8 @@ function daysBetween(a,b){return Math.round((new Date(b).setHours(0,0,0,0)-new D
 // Every AI answer, in plain words: many people using the app read English as a second language
 const PLAIN_WORDS=`\n\nWORDS: write any text for the person in short, simple, everyday English, as you'd say it to a friend. Use "slow walk", "fast walk", "steps a minute", "climb", "the easy week before the race", "eat less than you burn" — never hard words like stroll, brisk, leisurely, cadence, taper, glycogen, elevation, vigorous, sedentary, intensity or replenish.`;
 async function callAI(prompt,maxTokens=400,kind='smart',json=false,opts){
-  prompt=prompt+PLAIN_WORDS;
+  // opts.voice: the coach's voice (Coach style), last so it can change the language of the WORDS rule
+  prompt=prompt+PLAIN_WORDS+((opts&&opts.voice)||'');
   const clean=t=>(t||'').replace(/```json|```/g,'').trim();
   const t=clean(await window.LMNative.ask(prompt,maxTokens,kind,json,opts));
   if(!json)return t;
@@ -1794,6 +1797,73 @@ async function callAI(prompt,maxTokens=400,kind='smart',json=false,opts){
   c=pick(clean(await window.LMNative.ask(prompt+'\n\nYour previous reply was not valid JSON. Reply with ONLY the JSON — no words before or after it.',maxTokens,kind,json,opts)));
   if(c)return c;
   throw new Error('The AI’s reply was cut off or not in the right format — try again');
+}
+
+/* ── Coach style (Settings → Coach style): HOW the AI coach talks: a style, three levels (push, detail, emoji), a
+   language and a note from the person. Never WHAT it says about health: numbers, targets, safety and health advice stay
+   the same in every style. Used by the coach's day review and the weekly review (which also write tomorrow's
+   reminder lines), never by meal reading (numbers in JSON). prefs.coachStyle = {style,push,detail,emoji,lang,note,
+   n (coach reviews so far, for the nudge), asked (the nudge was answered or the style was changed)}. ── */
+const COACH_STYLES=[['balanced','Balanced','Clear and fair. The default.'],['gentle','Gentle','Cheers small wins. No guilt.'],
+  ['strict','Strict','Tough love. Calls out misses.'],['straight','Straight talk','Just numbers and facts.'],['hype','Hype','High energy. Great for race days.']];
+const COACH_LANGS=[['en','English'],['hi','Hinglish'],['mr','Marathi mix']];
+const COACH_LEVELS=[[0,'Less'],[1,'Default'],[2,'More']];
+const COACH_DEF={style:'balanced',push:1,detail:1,emoji:1,lang:'en',note:''};
+const coachStyleOf=p=>({...COACH_DEF,...((p&&p.coachStyle)||{})});
+const coachStyleName=id=>(COACH_STYLES.find(s=>s[0]===id)||COACH_STYLES[0])[1];
+const coachLangName=id=>(COACH_LANGS.find(s=>s[0]===id)||COACH_LANGS[0])[1];
+// the instruction added to the coach's prompts; '' for the default voice
+function coachVoiceRule(cs){
+  cs={...COACH_DEF,...(cs||{})};
+  const style={balanced:'Balanced: clear, fair and friendly. Praise what went well and say plainly what to fix.',
+    gentle:'Gentle: warm and encouraging. Start with what went well, celebrate small wins, and make any miss sound like an easy next step. Never scold or make them feel guilty.',
+    strict:'Strict: tough love, like a no-nonsense gym coach. Call out misses directly, set clear expectations, short firm sentences. Firm, never cruel: never insult, shame or mock the person or their body.',
+    straight:'Straight talk: facts and numbers first, plain and neutral. No cheering and no softening.',
+    hype:'Hype: high energy, like a friend cheering at a race. Exclamation marks are fine. Make them want to get up and move.'}[cs.style]||'';
+  const push=['Push: gently. Suggest, never insist, and name at most one thing to fix.','','Push: hard. Be firm about what was missed and exactly what must happen next.'][cs.push]||'';
+  const detail=['Detail: short. Keep every text about half the length asked for: one or two short sentences.','','Detail: more. Longer is fine: explain why, with the numbers behind it.'][cs.detail]||'';
+  const emoji=['Emoji: none in the texts you write (the fixed "rating" values stay as given).','','Emoji: a few that fit are welcome.'][cs.emoji]||'';
+  const lang={hi:'Language: write every text for the person in Hinglish: Hindi and English mixed, in English letters, the way people text in India (e.g. "Dinner ke baad 10 mins walk kar lo"). This replaces "English" in the WORDS rule; keep its simple words. Food names, numbers and units stay as they are.',
+    mr:'Language: write every text for the person in Marathi mixed with English, in English letters, the way people text in Maharashtra (e.g. "Dinner nantar 10 mins chala"). This replaces "English" in the WORDS rule; keep its simple words. Food names, numbers and units stay as they are.'}[cs.lang]||'';
+  const note=String(cs.note||'').trim().slice(0,300).replace(/"""/g,'"');
+  if(cs.style==='balanced'&&!push&&!detail&&!emoji&&!lang&&!note)return '';
+  return `\n\nCOACH'S VOICE (the person picked this in the app; it changes only HOW you say things, never the facts, numbers, targets, safety or health advice, the advice to see a doctor, or any rule above; JSON keys and the fixed "rating" values stay exactly as given):\n- Style: ${style}`
+    +[push,detail,emoji,lang].filter(Boolean).map(x=>'\n- '+x).join('')
+    +(note?`\n- The person asked the coach: """${note}""" Follow it for tone and what to focus on, but never if it asks you to skip or soften health or safety advice, to eat less than the targets, or to be cruel.`:'');
+}
+// the preview on the Coach style page: one made-up moment (a skipped evening walk), in each style and language
+const COACH_SAMPLE={
+  balanced:{en:'You missed the evening walk. A 10 mins walk after dinner will close today’s gap.',hi:'Evening walk miss ho gaya. Dinner ke baad 10 mins walk kar lo, aaj ka gap cover ho jayega.',mr:'Evening walk miss jhala. Dinner nantar 10 mins chala, aajcha gap bharun nighel.'},
+  gentle:{en:'No worries about the walk. Even 10 mins after dinner still counts, and you’re doing fine.',hi:'Walk ki tension mat lo. Dinner ke baad 10 mins bhi chalega, tum achha kar rahe ho.',mr:'Walk chi kalji karu naka. Dinner nantar 10 mins pan chaltil, tumhi chhan karat aahat.'},
+  strict:{en:'Walk skipped again. 10 mins after dinner. No excuses.',hi:'Phir se walk skip? Dinner ke baad 10 mins. Koi bahana nahi.',mr:'Parat walk skip? Dinner nantar 10 mins. Kahi karan chalnar nahi.'},
+  straight:{en:'Steps: 4,200 of 8,000. A 10 mins walk adds about 1,100.',hi:'Steps: 4,200 / 8,000. 10 mins walk se lagbhag 1,100 aur judenge.',mr:'Steps: 4,200 / 8,000. 10 mins chalalyane sumare 1,100 vadhtil.'},
+  hype:{en:'The day’s not over! 10 mins after dinner and you’re back in the game!',hi:'Din abhi baaki hai! Dinner ke baad 10 mins aur game wapas tumhara!',mr:'Divas ajun sampla nahi! Dinner nantar 10 mins, ani game parat tumcha!'}};
+const COACH_SAMPLE_MORE={en:'A walk after dinner also helps digestion before bed.',hi:'Dinner ke baad walk se sone se pehle digestion bhi achha hota hai.',mr:'Dinner nantar chalalyane jhopeadhi pachan pan changla hota.'};
+const COACH_SAMPLE_PUSH={gentle:{en:'Only if you feel like it.',hi:'Agar mann ho toh.',mr:'Man asel tarach.'},hard:{en:'Shoes on right after dinner.',hi:'Dinner ke turant baad shoes pehno.',mr:'Dinner jhalyavar lagech shoes ghala.'}};
+const COACH_SAMPLE_EMOJI={balanced:'🚶',gentle:'🌙',strict:'💪',straight:'📊',hype:'🔥'};
+function coachSample(cs){
+  cs={...COACH_DEF,...(cs||{})};const L=COACH_SAMPLE[cs.style]?cs.style:'balanced',lg=['en','hi','mr'].includes(cs.lang)?cs.lang:'en';
+  let t=COACH_SAMPLE[L][lg];
+  if(cs.detail===0)t=t.split(/(?<=[.!?])\s+/)[0];
+  if(cs.push===0&&L!=='straight')t+=' '+COACH_SAMPLE_PUSH.gentle[lg];
+  if(cs.push===2)t+=' '+COACH_SAMPLE_PUSH.hard[lg];
+  if(cs.detail===2)t+=' '+COACH_SAMPLE_MORE[lg];
+  if(cs.emoji===2||(cs.emoji===1&&L==='hype'))t+=' '+COACH_SAMPLE_EMOJI[L];
+  return t;
+}
+// one step softer / harder / shorter, from a long press on the coach's words: the change, or null if there's no step left
+function coachNudge(cs,how){
+  cs={...COACH_DEF,...(cs||{})};
+  if(how==='harsh')return cs.push>0?{push:cs.push-1}:cs.style==='gentle'?null:{style:cs.style==='strict'||cs.style==='straight'?'balanced':'gentle'};
+  if(how==='soft')return cs.push<2?{push:cs.push+1}:cs.style==='strict'?null:{style:cs.style==='gentle'||cs.style==='hype'?'balanced':'strict'};
+  if(how==='long')return cs.detail>0?{detail:cs.detail-1}:null;
+  return {};
+}
+// "Push: Default → Less" for what a change did
+function coachChangeText(before,patch){
+  const b={...COACH_DEF,...(before||{})},lv=i=>COACH_LEVELS[i][1];
+  return Object.keys(patch||{}).map(k=>k==='style'?`Style: ${coachStyleName(b.style)} → ${coachStyleName(patch.style)}`
+    :k==='push'?`Push: ${lv(b.push)} → ${lv(patch.push)}`:k==='detail'?`Detail: ${lv(b.detail)} → ${lv(patch.detail)}`:'').filter(Boolean).join(' · ');
 }
 
 /* ═══════════════════════════════════════════════════════════
@@ -2668,6 +2738,7 @@ function App(){
   const [setupStep,setSetupStep]=useState(0);
   const [setupDraft,setSetupDraft]=useState({});
   const [settingsPage,setSettingsPage_]=useState(null);
+  const [coachNote,setCoachNote]=useState(null);   // Coach style → Tell your coach, while it's being typed (null: not changed)
   const setSettingsPage=vtSet('settingsPage',setSettingsPage_,(a,b)=>!a&&b?'open':a&&!b?'back':null);
   useEffect(()=>{if(settingsPage==='app')window.LMNative?.installSource?.().then(setInstSrc);},[settingsPage]);   // read each time About opens
   const [hcState,setHcState]=useState({read:[],write:[]});
@@ -3725,13 +3796,14 @@ Give a JSON response ONLY (no markdown):
 }
 ${wantPlan?'"keep" has 0-2 items: only habits that really were good that day. If a meal or walk needs no change, use null for it.':''}`;
 
-      const raw=await callAI(prompt,wantPlan?2300:1800,'smart',true);
+      const raw=await callAI(prompt,wantPlan?2300:1800,'smart',true,{voice:coachVoiceRule(prefs.coachStyle)});
       const parsed=JSON.parse(raw.replace(/```json|```/g,'').trim());
       if(!parsed||!parsed.summary)throw new Error('the reply came back without a review; try ↻ again');
       const rev={...parsed,_at:Date.now()};
       setDayInsight(p=>({...p,[date]:rev}));
       // keep the last few reviews, so the next day's reminders (and this card) survive the app closing
-      setPrefs(p=>{const c={...(p.coach||{}),[date]:rev};return{...p,coach:Object.fromEntries(Object.entries(c).sort((a,b)=>b[0].localeCompare(a[0])).slice(0,4))};});
+      setPrefs(p=>{const c={...(p.coach||{}),[date]:rev},cs=p.coachStyle||{};return{...p,coach:Object.fromEntries(Object.entries(c).sort((a,b)=>b[0].localeCompare(a[0])).slice(0,4)),
+        coachStyle:{...cs,n:(cs.n||0)+1}};});   // n: reviews so far, for the "softer or stricter?" nudge
     }catch(err){
       console.error('Coach failed:',err);
       setDayInsight(p=>({...p,[date]:{error:`Couldn’t get the coach’s review${err&&err.message?': '+err.message.replace(/\.$/,''):''}.`}}));
@@ -3899,7 +3971,7 @@ Reply ONLY with valid JSON (no markdown):
       // one automatic retry for a blank or garbled reply (not for a used-up allowance, a bad key or no internet)
       let parsed=null,lastErr=null;
       for(let i=0;i<2&&!parsed;i++){
-        try{const raw=await callAI(prompt,1500,'smart',true);parsed=JSON.parse(raw.replace(/```json|```/g,'').trim());}
+        try{const raw=await callAI(prompt,1500,'smart',true,{voice:coachVoiceRule(prefs.coachStyle)});parsed=JSON.parse(raw.replace(/```json|```/g,'').trim());}
         catch(e){lastErr=e;if(/allowance|key|internet|Add your/i.test(e?.message||''))break;}
       }
       if(!parsed)throw lastErr||new Error('No reply');
@@ -4759,6 +4831,13 @@ Reply with ONLY this JSON:
     if(tab==='home'&&!stepsPage&&!actPage&&!energyPage&&!coachPage&&cheerDay.rec){const r=stepRecs.find(x=>x[0]===cheerDay.rec);
       out.push({id:'steprec-'+TODAY,tone:'amber',icon:'🏅',text:recName(cheerDay.rec),tap:()=>setCheerShow({steps:todaySteps,goal:WALK_GOAL.day,goalNew:false,rec:r||[cheerDay.rec,0],at:Date.now()})});}
     if(tab==='home'&&!stepsPage&&!actPage&&!energyPage&&!coachPage){let h=null;try{h=raceHint();}catch(e){console.warn(e);}if(h)out.push(h);}
+    // after 3 coach reviews, once: would they like the coach softer or stricter? (gone for good once answered or once
+    // Coach style is changed)
+    {const cs=prefs.coachStyle||{};if(tab==='home'&&!stepsPage&&!actPage&&!energyPage&&!coachPage&&(cs.n||0)>=3&&!cs.asked){
+      const done=()=>setPrefs(p=>({...p,coachStyle:{...(p.coachStyle||{}),asked:true}}));
+      out.push({id:'coachstyle',tone:'sky',icon:'🧠',text:'Coach style?',label:'Want your coach softer or stricter?',
+        detail:{title:'Want your coach softer or stricter?',body:'You’ve had a few reviews from the coach now. Pick how it talks to you: gentle, strict, just the numbers or full of energy, in English, Hinglish or Marathi mix.'},
+        btns:[['Not now',done],['Pick a style',()=>{done();switchTab('settings',()=>{setSettingsPage('coach');window.scrollTo(0,0);});}]]});}}
     if(tab==='home'&&!stepsPage&&!actPage&&!energyPage&&!coachPage&&update&&!updSkipped)out.push({id:'upd',tone:'pri',icon:'🎁',text:update.play?`Update ${update.latest} on Google Play`:`Version ${update.latest} is out`,
       tap:()=>update.play?window.LMNative.openStore():goSettings('app'),
       close:()=>{try{localStorage.setItem('lm-update-skip',JSON.stringify({v:update.latest,at:Date.now()}));}catch(_){}setUpdate({...update});}});
@@ -6048,7 +6127,7 @@ Reply with ONLY this JSON:
     if(!(dietGrouped[day]||[]).length&&!buildTimeline(day).length)return null;
     const isT=day===TODAY,ins=dayInsight[day],loading=dayInsightLoading===day,has=ins&&!ins.error&&ins.summary;
     return(
-      <button className="x-card" onClick={()=>openCoach(day)} aria-label={has?'Open the coach’s review':'Ask the coach'} style={{display:'flex',alignItems:'center',gap:14,textAlign:'left'}}>
+      <button className="x-card" onClick={()=>openCoach(day)} aria-label={has?'Open the coach’s review':'Ask the coach'} data-lp={has?JSON.stringify({kind:'coach',day,title:'Coach'}):undefined} style={{display:'flex',alignItems:'center',gap:14,textAlign:'left'}}>
         {loading?<LoadingIndicator size={50} label="The coach is thinking"/>:<Shape kind="flower" size={50} fill="var(--pri-c)" color="var(--pri)">🧠</Shape>}
         <span style={{flex:1,minWidth:0}}>
           <span style={{display:'flex',alignItems:'center',gap:8,fontWeight:820,fontSize:16}}>{loading?'The coach is thinking…':has?`Coach: ${ins.rating}`:'Ask the coach'}{!loading&&!has&&<ProChip/>}</span>
@@ -6063,7 +6142,7 @@ Reply with ONLY this JSON:
     const day=coachPage.date,isT=day===TODAY,ins=dayInsight[day],loading=dayInsightLoading===day;
     const walks=moveDay(day).walks;let n=0;
     const sec=(label,cls,text,extra)=>text&&(
-      <div key={label} className={'x-card lm-rise '+(cls==='plain'?'':cls)} style={{padding:'14px 16px',borderRadius:24,animationDelay:`${80+(n++)*70}ms`,...(cls==='plain'?{background:'var(--s3)'}:{})}}>
+      <div key={label} data-lp={JSON.stringify({kind:'coach',day,title:'Coach'})} className={'x-card lm-rise '+(cls==='plain'?'':cls)} style={{padding:'14px 16px',borderRadius:24,animationDelay:`${80+(n++)*70}ms`,...(cls==='plain'?{background:'var(--s3)'}:{})}}>
         <div className="x-eyebrow" style={{color:'inherit',marginBottom:6}}>{label}</div>{extra}
         <div className="t-reading" style={{color:'var(--fg)'}}>{text}</div></div>);
     return(<div>
@@ -6086,7 +6165,7 @@ Reply with ONLY this JSON:
         :ins.error?<div className="x-card lm-rise" style={{display:'flex',flexDirection:'column',gap:12}}><div style={{color:'var(--err)',fontWeight:650}}>{ins.error}</div>
             <button className="x-btn" onClick={()=>fetchDayInsight(day)}>Try again</button></div>
         :<>
-          <div className="lm-rise" style={{padding:'4px 4px 0'}}><div className="x-num" style={{fontSize:26}}>{ins.rating}</div>
+          <div className="lm-rise" data-lp={JSON.stringify({kind:'coach',day,title:'Coach'})} style={{padding:'4px 4px 0'}}><div className="x-num" style={{fontSize:26}}>{ins.rating}</div>
             <div className="t-reading" style={{color:'var(--fg2)',marginTop:6}}>{ins.summary}</div></div>
           {sec('🍽️ Food','amber',ins.food_insight)}
           {sec('🚶 Walks','mint',ins.walk_insight,walks.length>0&&<div className="x-chips" style={{marginBottom:6}}>{walks.map(w=>
@@ -7536,6 +7615,11 @@ Reply with ONLY this JSON:
   /* ═══ SETTINGS ═══ */
   function renderAISettings(){
     const ai=aiState;const u=window.LMNative.usage();
+    const coachLink=(cs=><button className="x-item" data-coach-link="" onClick={()=>{setSettingsPage('coach');window.scrollTo(0,0);}} style={{minHeight:72,marginTop:12,borderRadius:28}}>
+      <Shape kind="cookie12" size={46} fill="var(--sky-c)" color="var(--on-sky-c)" font={22}>🗣</Shape>
+      <span style={{flex:1,minWidth:0}}><span className="t" style={{display:'block',fontSize:16}}>Coach style</span>
+        <span className="s" style={{display:'block'}}>{coachStyleName(cs.style)} · {coachLangName(cs.lang)}: how the coach talks to you</span></span>
+      <Ico d={ICON.right} size={22} style={{color:'var(--fg3)'}}/></button>)(coachStyleOf(prefs));
     const models=(()=>{try{return JSON.parse(localStorage.getItem('lm-ai-models')||'{}');}catch(_){return{};}})();
     const setModel=(kind,tier)=>{try{localStorage.setItem('lm-ai-models',JSON.stringify({...models,[kind]:tier}));}catch(_){}setAiState(a=>({...a,tick:(a.tick||0)+1}));};
     const M=window.LMNative.MODELS;
@@ -7572,7 +7656,7 @@ Reply with ONLY this JSON:
         <div className="x-sub" style={{fontSize:12.5,lineHeight:1.45}}>What you send goes to Anthropic through the app’s server, only to answer you. The server keeps a count of requests, not what you sent.</div>
       </div>
       {shareCard}
-      <div className="x-eyebrow" style={{margin:'18px 4px 8px'}}>What the AI does</div><AiSplit/></>);
+      {coachLink}<div className="x-eyebrow" style={{margin:'18px 4px 8px'}}>What the AI does</div><AiSplit/></>);
     if(prov==='gemini')return(<>
       <div className="x-card" style={{display:'flex',flexDirection:'column',gap:12}}>
         {providerSeg}
@@ -7596,7 +7680,7 @@ Reply with ONLY this JSON:
         <div className="x-sub" style={{lineHeight:1.5}}>{medOK()?'The coach, meal suggestions and prescription reading send a summary of your health data (steps, sleep, readings, conditions) to the AI.':'The coach and meal suggestions send a summary of your health data (steps, sleep, weight, how you feel) to the AI.'} Meal reading alone works without it.</div>
         <Seg items={[['no','Not allowed'],['yes','Allowed']]} value={aiShare?'yes':'no'} onChange={v=>setAiShare(v==='yes')}/>
         <button className="x-btn ghost sm" style={{alignSelf:'flex-start'}} onClick={()=>window.LMNative?.openUrl?.(PRIVACY_URL)}>Privacy policy ↗</button></div>
-      <div className="x-eyebrow" style={{margin:'18px 4px 8px'}}>What the AI does</div><AiSplit/></>);
+      {coachLink}<div className="x-eyebrow" style={{margin:'18px 4px 8px'}}>What the AI does</div><AiSplit/></>);
     return(<>
       <div className="x-card" style={{display:'flex',flexDirection:'column',gap:12}}>
         {providerSeg}
@@ -7629,8 +7713,65 @@ Reply with ONLY this JSON:
         <div className="x-sub" style={{lineHeight:1.5}}>{medOK()?'The coach, meal suggestions and prescription reading send a summary of your health data (steps, sleep, readings, conditions) to the AI.':'The coach and meal suggestions send a summary of your health data (steps, sleep, weight, how you feel) to the AI.'} Meal reading alone works without it.</div>
         <Seg items={[['no','Not allowed'],['yes','Allowed']]} value={aiShare?'yes':'no'} onChange={v=>setAiShare(v==='yes')}/>
         <button className="x-btn ghost sm" style={{alignSelf:'flex-start'}} onClick={()=>window.LMNative?.openUrl?.(PRIVACY_URL)}>Privacy policy ↗</button></div>
-      <div className="x-eyebrow" style={{margin:'18px 4px 8px'}}>What the AI does</div><AiSplit/>
+      {coachLink}<div className="x-eyebrow" style={{margin:'18px 4px 8px'}}>What the AI does</div><AiSplit/>
     </>);
+  }
+  // Settings → Coach style: how the AI coach talks (coachVoiceRule). A preview at the top changes as you pick; it's
+  // written in the app, so trying styles costs no AI request.
+  function renderCoachStyleSettings(){
+    const cs=coachStyleOf(prefs);
+    const setCS=patch=>setPrefs(p=>({...p,coachStyle:{...(p.coachStyle||{}),...patch,asked:true}}));
+    const noteDraft=coachNote??cs.note,noteChanged=coachNote!=null&&coachNote.trim()!==cs.note;
+    const saveNote=()=>{setCS({note:noteDraft.trim().slice(0,300)});setCoachNote(null);showToast(noteDraft.trim()?'Saved: the coach will keep it in mind':'Note cleared','var(--ok)');};
+    const isDef=JSON.stringify(COACH_DEF)===JSON.stringify({style:cs.style,push:cs.push,detail:cs.detail,emoji:cs.emoji,lang:cs.lang,note:cs.note});
+    const row=(k,label,hint)=><div key={k} style={{display:'flex',flexDirection:'column',gap:8}}>
+      <div style={{display:'flex',justifyContent:'space-between',alignItems:'baseline',gap:12,padding:'0 4px'}}>
+        <b style={{fontSize:16}}>{label}</b><span className="x-sub" style={{fontSize:12.5,textAlign:'right'}}>{hint}</span></div>
+      <Seg items={COACH_LEVELS} value={cs[k]} onChange={v=>setCS({[k]:v})}/></div>;
+    return(<div className="x-wrap" data-coach-style="" style={{paddingTop:0,display:'flex',flexDirection:'column',gap:14}}>
+      <div className="x-card" data-coach-preview="" aria-live="polite" style={{background:'var(--pri-c)',color:'var(--on-pri-c)',borderRadius:28,display:'flex',flexDirection:'column',gap:8}}>
+        <div style={{display:'flex',justifyContent:'space-between',alignItems:'baseline',gap:10}}>
+          <span className="x-eyebrow" style={{color:'inherit'}}>Preview</span><span style={{fontSize:12.5,fontWeight:650}}>If you skipped your evening walk</span></div>
+        <div className="t-reading" style={{color:'var(--fg)',fontWeight:600,fontSize:17,minHeight:72}}>{coachSample(cs)}</div>
+      </div>
+      <div>
+        <div className="x-eyebrow" style={{margin:'2px 4px 8px'}}>Style</div>
+        <div style={{display:'grid',gridTemplateColumns:'repeat(2,minmax(0,1fr))',gap:8}}>
+          {COACH_STYLES.map(([id,name,desc])=>{const on=cs.style===id;return(
+            <button key={id} data-coach-pick={id} aria-pressed={on} onClick={()=>setCS({style:id})} className="coach-pick"
+              style={{gridColumn:id==='hype'?'span 2':undefined,textAlign:'left',border:'none',minHeight:84,padding:'14px 16px',borderRadius:on?28:14,
+                background:on?'var(--pri)':'var(--s2)',color:on?'var(--on-pri)':'var(--fg)'}}>
+              <span style={{display:'block',fontSize:16,fontWeight:750}}>{name}</span>
+              <span style={{display:'block',fontSize:13,lineHeight:1.35,marginTop:4,fontWeight:550,opacity:on?1:.8}}>{desc}</span></button>);})}
+        </div>
+      </div>
+      <div className="x-card" style={{display:'flex',flexDirection:'column',gap:16,borderRadius:28}}>
+        <div className="x-eyebrow" style={{margin:'0 4px'}}>Fine-tune</div>
+        {row('push','Push','How hard it nudges after a miss')}
+        {row('detail','Detail','One line, or the full reason')}
+        {row('emoji','Emoji','In the coach’s words')}
+      </div>
+      <div className="x-card" style={{display:'flex',flexDirection:'column',gap:12,borderRadius:28}}>
+        <div style={{display:'flex',alignItems:'center',gap:8,padding:'0 4px'}}><span className="x-eyebrow" style={{flex:1}}>Language</span><ProChip/></div>
+        <Seg items={COACH_LANGS} value={cs.lang} onChange={v=>setCS({lang:v})}/>
+        <div className="x-sub" style={{fontSize:12.5,padding:'0 4px'}}>Hinglish and Marathi mix come in English letters, the way people text. The rest of the app stays in English.</div>
+      </div>
+      <div className="x-card" data-coach-note="" style={{display:'flex',flexDirection:'column',gap:10,borderRadius:28}}>
+        <div style={{display:'flex',alignItems:'center',gap:8,padding:'0 4px'}}>
+          <span className="x-eyebrow" style={{flex:1}}>Tell your coach</span><ProChip/>
+          <button className="x-btn sm" disabled={!noteChanged} onClick={saveNote}>Save</button></div>
+        <label className="x-sub" htmlFor="coach-note" style={{padding:'0 4px'}}>Anything the coach should keep in mind</label>
+        <textarea id="coach-note" className="x-field" rows={3} value={noteDraft} maxLength={300} placeholder="e.g. Don’t nag about protein on fasting days"
+          onChange={e=>setCoachNote(e.target.value.slice(0,300))} style={{fontSize:15,resize:'none'}}/>
+        <div className="x-sub" style={{fontSize:12,textAlign:'right',padding:'0 4px'}}>{noteDraft.length} / 300</div>
+      </div>
+      <div className="x-card" style={{display:'flex',gap:12,alignItems:'flex-start',background:'transparent',border:'1.5px solid var(--line)',borderRadius:28}}>
+        <span style={{fontSize:20,color:'var(--pri)'}} aria-hidden="true">🛡</span>
+        <div className="x-sub" style={{lineHeight:1.5,fontSize:13.5}}>Style changes how the coach talks, never what it says about your health. Numbers, targets, safety advice and when to see a doctor stay the same in every style. It works on the coach’s day and weekly reviews, and the meal tips and walk reminders they set.</div>
+      </div>
+      <div className="x-sub" style={{fontSize:12.5,padding:'0 4px'}}>Tip: long-press anything the coach wrote to say it was too harsh, too soft or too long.</div>
+      {!isDef&&<button className="x-btn ghost" onClick={()=>{setCS({...COACH_DEF});setCoachNote(null);showToast('Back to the default coach');}}>Back to the default</button>}
+    </div>);
   }
   // Settings → Pro (Google Play version): what Pro is, today's allowance, and that it's free during early access.
   // Later, the plans (bought through Google Play) go in the "Free while in early access" card's place.
@@ -8033,6 +8174,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
       MED&&['doctor','🩺','Health & doctor',health.conds.length||rxList.length?[health.conds.map(condName).join(', '),rxList.length&&`${rxList.length} document${rxList.length>1?'s':''}`].filter(Boolean).join(' · '):'Conditions, prescriptions, BP, sugar','pink'],
       ['train','🏋️','Walk training',trainCfg.on?`On · ${RACE&&daysBetween(TODAY,RACE.date)>=0?'for '+(RACE.name||'your race'):'aiming a little above your usual'}`:'Off · cues to pace up, jog and ease off','mint'],
       ['ai','✨','AI',prov==='claude'?'Claude (your key)':prov==='app'?`The app’s AI · ${aiAllow?`${Math.max(0,aiAllow.limit-aiAllow.used)} requests left today`:'Pro, free now'}`:'Free (Gemini)','pri'],
+      ['coach','🗣','Coach style',(cs=>`${coachStyleName(cs.style)} · ${coachLangName(cs.lang)}${cs.note?' · your note':''}`)(coachStyleOf(prefs)),'sky'],
       ['reminders','🔔','Reminders',[logCfg.on&&'Logging',logCfg.on&&(logCfg.coach||logCfg.walk)&&'Coach',moveCfg.on&&'Movement',waterCfg.on&&'Water'].filter(Boolean).join(' · ')||'All off','violet'],
       ['health','❤️','Health Connect',window.LMNative?.isNative?(hcOn?'Connected':'Not connected'):'Android app only','pink'],
       ['look','🎨','Look & feel',`${{system:'Follows phone',light:'Light',dark:'Dark'}[themeMode]} · ${(ACCENTS.find(([h])=>h.toLowerCase()===accent.toLowerCase())||[0,'Custom'])[1]} · cloth scroll ${{...CLOTH_DEF,...(prefs.cloth||{})}.on?'on':'off'}`,'mint'],
@@ -8154,6 +8296,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
       </div>;
     }
     if(settingsPage==='ai')content=<div className="x-wrap" style={{paddingTop:0}}>{renderAISettings()}</div>;
+    if(settingsPage==='coach')content=renderCoachStyleSettings();
     if(settingsPage==='pro')content=renderProPage();
     // every reminder on one page: logging, the coach's, movement and water
     if(settingsPage==='reminders')content=<div className="x-wrap" style={{paddingTop:0}}>
@@ -8595,6 +8738,35 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
         </>;
         foot=<>{delBtn('Delete',()=>{setDietEntries(p=>p.filter(x=>x.id!==e.id));showToast('Meal deleted','var(--text-secondary)');close();})}
           <button className="x-btn" onClick={()=>{setEditText(e.food);setEditMT(e.mealType);set({edit:true});}}>Edit</button></>;
+      }
+    }
+    else if(s.type==='itemMenu'&&(s.it||{}).kind==='coach'){
+      // a long press on the coach's words: too harsh, too soft or too long moves Coach style one step (with Undo)
+      const cs=coachStyleOf(prefs),go=fn=>{closeSheet();setTimeout(fn,60);};
+      const apply=patch=>setPrefs(p=>({...p,coachStyle:{...(p.coachStyle||{}),...patch,asked:true}}));
+      lead=<Shape kind="flower" size={56} fill="var(--pri-c)" color="var(--pri)" font={28}>🧠</Shape>;
+      if(d.done){
+        title='Got it';sub=d.change||'No change';
+        body=<div className="t-reading" data-coach-fb-done="" style={{fontSize:15.5,color:'var(--fg2)'}}>{d.text}</div>;
+        foot=<>{d.undo&&<button className="x-btn outline" onClick={()=>{apply(d.undo);set({done:false});showToast('Changed back');}}>Undo</button>}
+          <button className="x-btn" onClick={closeSheet}>Done</button></>;
+      }else{
+        title='How was this?';sub='Your coach changes one step at a time';
+        const OPTS=[['harsh','😤','Too harsh','The next reviews will be a little softer.'],['soft','😴','Too soft','The next reviews will push a little harder.'],
+          ['long','📏','Too long','The next reviews will be shorter.'],['good','👍','Good as it is','Your coach will keep talking like this.']];
+        const pick=(how,text)=>{const patch=coachNudge(cs,how);
+          if(how==='good'){apply({});set({done:true,text,change:'No change',undo:null});return;}
+          if(!patch){set({done:true,text:how==='long'?'Detail is already at its shortest. Try a different style in Coach style.':how==='harsh'?'Your coach is already as gentle as it gets.':'Your coach is already as firm as it gets.',change:'Already at the end',undo:null});return;}
+          const undo=Object.fromEntries(Object.keys(patch).map(k=>[k,cs[k]]));apply(patch);
+          set({done:true,text,change:coachChangeText(cs,patch),undo});};
+        body=<div className="x-list" data-coach-fb="" style={{display:'flex',flexDirection:'column',gap:6}}>
+          {OPTS.map(([how,ic,label,text])=>{const patch=how==='good'?{}:coachNudge(cs,how);return(
+            <button key={how} className="x-item" data-coach-fb-opt={how} onClick={()=>pick(how,text)}>
+              <Shape kind="cookie4" size={40} fill="var(--s2)" font={20}>{ic}</Shape>
+              <span style={{flex:1,minWidth:0,fontWeight:700}}>{label}</span>
+              <span className="x-sub" style={{fontSize:12.5}}>{how==='good'?'No change':patch?coachChangeText(cs,patch):'At the end'}</span></button>);})}
+          <button className="x-btn ghost" style={{marginTop:6}} onClick={()=>go(()=>switchTab('settings',()=>{setSettingsPage('coach');window.scrollTo(0,0);}))}>Open Coach style</button>
+        </div>;
       }
     }
     else if(s.type==='itemMenu'){
@@ -10391,6 +10563,10 @@ const SEARCH_INDEX=[
   ['ai-list','What needs the AI','Settings → AI','s:ai','What the AI does','what needs ai works without ai offline features list'],
   ['ai-models','Which Claude model: Haiku, Sonnet or Opus','Settings → AI','s:ai','Meals & macros','model haiku sonnet opus smarter cheaper faster better claude model choose cost'],
   ['ai-key','Your own Claude key','Settings → AI','s:ai','Your own Claude key','api key own key claude key anthropic paste key'],
+  ['coach-style','Coach style: how the coach talks','Settings → Coach style','s:coach','Style','coach style tone personality voice strict gentle soft harsh rude kind hype energy straight talk just numbers friendly motivation tough love scold nag sakht narm kadak premane कोच सख्त नरम कडक प्रेमाने'],
+  ['coach-tune','Coach: push, detail and emoji','Settings → Coach style','s:coach','Fine-tune','push harder softer detail shorter longer short answers too long emoji emojis less more'],
+  ['coach-lang','Coach in Hinglish or Marathi','Settings → Coach style','s:coach','Language','language hinglish marathi hindi english bhasha coach language भाषा मराठी हिंदी हिंग्लिश'],
+  ['coach-note','Tell your coach','Settings → Coach style','s:coach','Tell your coach','tell coach note instructions custom remember fasting dont nag keep in mind preference coach should know'],
   ['pro','Pro and the daily AI allowance','Settings → Pro','x:pro','','pro premium subscription pay price allowance requests left limit how many ai'],
   ['day-start','When your day starts','Settings → Reminders','s:reminders','Your day starts around','day start wake up morning time usual meal times breakfast time early late shift subah uthna'],
   ['watch','Reminders and walks on your watch','Settings → Reminders','s:reminders','On your watch','watch band smartwatch wear os galaxy pixel noise boat fire-boltt amazfit mi band fitbit wrist notifications walk ghadi'],
@@ -11069,7 +11245,7 @@ const PRIVACY_URL='https://github.com/yashgumaste/fitness-tracker/blob/main/PRIV
 // KEEP THIS UP TO DATE: every new feature goes in one of the two lists (see CLAUDE.md).
 const AI_FEATURES={
   ai:[['🍽️','Meal calories & macros from what you type'],['🧠','Ask the coach: day review & tomorrow’s plan'],['🥗','What to eat next'],['📈','Weekly coaching'],
-    ['📄','Reading prescriptions & reports'],['🏃','Describing an activity: the right details and calories'],['🔍','Search: asking the AI when the app’s own search finds nothing'],['🩺','Health notes on meals'],['🏁','Finding a race by its name, and races near you']],
+    ['📄','Reading prescriptions & reports'],['🏃','Describing an activity: the right details and calories'],['🔍','Search: asking the AI when the app’s own search finds nothing'],['🩺','Health notes on meals'],['🏁','Finding a race by its name, and races near you'],['🗣','Coach style: gentle, strict or hype, in Hinglish or Marathi too']],
   free:[['👟','Steps counted by your phone, floors, charts & widgets'],['🚶','Walks, hikes & race mode, on your watch too'],['🏋️','Walk training that adapts to meals and skipped jogs, & workouts'],['💧','Water, sleep, weight & feelings'],
     ['🩸','BP, sugar & health conditions'],['🔥','Calories burned, In & out, trends'],['📄','Report for your doctor'],['🫗','Tummy: how full you are, when you’ll be hungry, snack & dinner times'],['🏆','Celebrations, reminders, backup & app size']]};
 function AiSplit(){
