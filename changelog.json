@@ -7,6 +7,13 @@
       "text": "Your water, get-moving, phone and walk reminders now follow Settings → Coach style. Gentle reminders are kind, Strict ones are short and firm, Straight talk gives just the facts, and Balanced and Hype keep the fun ones. Pick Hinglish or Marathi mix and the reminders switch too, and Emoji: Less takes the emoji out. The Coach style page shows a sample reminder as you pick. Health reminders, walk tracking and race-day reminders stay as they are.",
       "where": "settings:coach",
       "img": "docs/whatsnew/coach-reminders.png"
+    },
+    {
+      "icon": "bedtime",
+      "title": "Meal and sleep reminders too",
+      "sub": "They follow Coach style as well",
+      "text": "The breakfast, lunch, snack and dinner reminders, the morning sleep log and the bedtime reminder now talk in your Coach style and language too, with the same facts: protein and calories left, and when to switch off the lights.",
+      "where": "settings:coach"
     }
   ],
   "releases": [

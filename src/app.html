@@ -1965,6 +1965,76 @@ const REM_LINES={
     mBig:['{Meal}: {kcal} kcal 🍛','10 minute walk ne pachan changla.'],mGym:['Workout done 💪','Chhotya walk ne recovery.'],
     am:['Morning walk 🚶','Walk reminder 🚶'],amB:'Roj chi vel: {t}. Target 100+ steps per minute.',
     pmL:'Lunch nantar walk 🚶',pm2:'Dusri walk 🚶'}};
+// the logging reminders (morning sleep log, bedtime, breakfast, lunch, snack, dinner) in each voice; the facts
+// (times, kcal and protein left) are the same as in the playful English ones in logMessage()
+const REM_LOG={
+  'gentle-en':{slT:'Good morning{n} ☀️',slB:'How did you sleep? No rush, tap to log it when you’re ready.',
+    bedT:'Time to wind down{n} 🌙',bedB:'To be up at {wake} with {need} of sleep, lights out by {bed}. Dim the screens and take it easy 📵',bedDebt:'Last night was short ({last}), so an early night will feel good. ',
+    bf:['Breakfast time{n}? 🍳','Log what you had when you get a moment.'],bfP:'A protein start ({foods}) makes {target} g easier. Log it when you can.',
+    lu:'How was lunch{n}? 🍛',luP:'{pro} g protein so far, {proLeft} g to go. Log your lunch when you can.',luB:'Log your lunch whenever you get a moment.',
+    sn:'Little snack{n}? 🍎',snP:'About {left} kcal left today. If you had something, log it.',snB:'If you had something, log it. If not, no worries.',
+    di:'How was dinner{n}? 🍽️',diP:'Log it to close the day. You had about {left} kcal and {proLeft} g protein left.',diB:'Log your dinner and the coach will tell you how today went.'},
+  'firm-en':{slT:'Morning{n}. Log your sleep ⏰',slB:'How many hours? Log it now.',
+    bedT:'Lights out soon{n} 🌙',bedB:'Up at {wake}. You need {need} of sleep. Lights out by {bed}. Screens off now 📵',bedDebt:'Last night was only {last}. Not again. ',
+    bf:['Breakfast. Log it{n} 🍳','Log it now so the coach can plan your day.'],bfP:'Protein first: {foods}. {target} g is the target. Log it now.',
+    lu:'Lunch. Log it{n} 🍛',luP:'{pro} g protein so far. {proLeft} g still to go. Log lunch now.',luB:'Log your lunch now.',
+    sn:'Snack? Log it{n} 🍎',snP:'{left} kcal left today. Had something? Log it.',snB:'Had something? Log it. Every bite counts.',
+    di:'Dinner. Log it{n} 🍽️',diP:'Close the day: {left} kcal and {proLeft} g protein were left. Log dinner now.',diB:'Log dinner now to close the day.'},
+  'plain-en':{slT:'Sleep log ⏰',slB:'Log last night’s sleep.',
+    bedT:'Bedtime soon 🌙',bedB:'Wake-up {wake}, sleep needed {need}. Lights out by {bed}.',bedDebt:'Last night: {last}. ',
+    bf:['Breakfast log 🍳','Log your breakfast.'],bfP:'Protein target: {target} g. Log your breakfast.',
+    lu:'Lunch log 🍛',luP:'Protein: {pro} g so far, {proLeft} g left. Log your lunch.',luB:'Log your lunch.',
+    sn:'Snack log 🍎',snP:'{left} kcal left today. Log any snack.',snB:'Log any snack.',
+    di:'Dinner log 🍽️',diP:'Left today: {left} kcal, {proLeft} g protein. Log your dinner.',diB:'Log your dinner to close the day.'},
+  'playful-hi':{slT:'Good morning{n}! ☀️',slB:'Neend kaisi rahi? Tap karke log karo.',
+    bedT:'Bed bula raha hai{n} 🛏️',bedB:'{wake} baje uthna hai aur {need} neend chahiye, toh {bed} tak lights off. Screens dim karo 📵',bedDebt:'Kal raat sirf {last} soye. Neend ka udhaar chukana hai. ',
+    bf:['Nashta hua{n}? 🍳','Log karo taaki coach din plan kar sake.'],bfP:'Protein se shuru karo ({foods}), {target} g aasaan ho jayega. Log karo.',
+    lu:'Lunch break{n}? 🍛',luP:'Abhi tak {pro} g protein, {proLeft} g baaki. Lunch log karo.',luB:'Thali mein kya tha? Log karo.',
+    sn:'Snack ka time{n}? 🍎',snP:'Aaj lagbhag {left} kcal baaki. Kuch khaya? Log karo. Nahi khaya? Ignore karo 😄',snB:'Kuch khaya? Log karo. Nahi khaya? Ignore karo 😄',
+    di:'Dinner ho gaya{n}? 🍽️',diP:'Din close karo: lagbhag {left} kcal aur {proLeft} g protein baaki the. Log karo.',diB:'Aakhri log: dinner mein kya tha?'},
+  'gentle-hi':{slT:'Good morning{n} ☀️',slB:'Neend kaisi rahi? Jab mann ho, tap karke log karo.',
+    bedT:'Ab dheere dheere wind down{n} 🌙',bedB:'{wake} baje uthne ke liye {need} neend chahiye, {bed} tak lights off. Screens dim karke aaram karo 📵',bedDebt:'Kal raat neend kam hui ({last}), aaj jaldi sona achha lagega. ',
+    bf:['Nashta ho gaya{n}? 🍳','Jab time mile, log kar lena.'],bfP:'Protein wala nashta ({foods}) {target} g aasaan banata hai. Jab ho sake, log karo.',
+    lu:'Lunch kaisa tha{n}? 🍛',luP:'Abhi tak {pro} g protein, {proLeft} g baaki. Jab ho sake lunch log karo.',luB:'Jab time mile, lunch log kar lo.',
+    sn:'Thoda snack{n}? 🍎',snP:'Aaj lagbhag {left} kcal baaki. Kuch khaya ho toh log karo.',snB:'Kuch khaya ho toh log karo. Nahi toh koi baat nahi.',
+    di:'Dinner kaisa tha{n}? 🍽️',diP:'Din close karne ke liye log karo. Lagbhag {left} kcal aur {proLeft} g protein baaki the.',diB:'Dinner log karo, coach batayega aaj ka din kaisa raha.'},
+  'firm-hi':{slT:'Morning{n}. Neend log karo ⏰',slB:'Kitne ghante? Abhi log karo.',
+    bedT:'Jaldi lights off{n} 🌙',bedB:'{wake} baje uthna hai. {need} neend chahiye. {bed} tak lights off. Screens abhi band 📵',bedDebt:'Kal raat sirf {last}. Phir se nahi. ',
+    bf:['Nashta. Log karo{n} 🍳','Abhi log karo taaki coach din plan kare.'],bfP:'Pehle protein: {foods}. Target {target} g. Abhi log karo.',
+    lu:'Lunch. Log karo{n} 🍛',luP:'{pro} g protein ab tak. {proLeft} g baaki. Lunch abhi log karo.',luB:'Lunch abhi log karo.',
+    sn:'Snack? Log karo{n} 🍎',snP:'Aaj {left} kcal baaki. Kuch khaya? Log karo.',snB:'Kuch khaya? Log karo. Har bite count hota hai.',
+    di:'Dinner. Log karo{n} 🍽️',diP:'Din close karo: {left} kcal aur {proLeft} g protein baaki the. Dinner abhi log karo.',diB:'Din close karne ke liye dinner abhi log karo.'},
+  'plain-hi':{slT:'Neend log ⏰',slB:'Kal raat ki neend log karo.',
+    bedT:'Sone ka time paas hai 🌙',bedB:'Uthna {wake}, neend chahiye {need}. Lights off {bed} tak.',bedDebt:'Kal raat: {last}. ',
+    bf:['Nashta log 🍳','Nashta log karo.'],bfP:'Protein target: {target} g. Nashta log karo.',
+    lu:'Lunch log 🍛',luP:'Protein: {pro} g ab tak, {proLeft} g baaki. Lunch log karo.',luB:'Lunch log karo.',
+    sn:'Snack log 🍎',snP:'Aaj {left} kcal baaki. Snack log karo.',snB:'Snack log karo.',
+    di:'Dinner log 🍽️',diP:'Aaj baaki: {left} kcal, {proLeft} g protein. Dinner log karo.',diB:'Din close karne ke liye dinner log karo.'},
+  'playful-mr':{slT:'Good morning{n}! ☀️',slB:'Jhop kashi jhali? Tap karun log kara.',
+    bedT:'Bed bolavtay{n} 🛏️',bedB:'{wake} la uthaycha aahe ani {need} jhop havi, mhanun {bed} paryant lights off. Screens dim kara 📵',bedDebt:'Kaal ratri fakt {last} jhoplat. Jhopecha karj fedaycha aahe. ',
+    bf:['Nashta jhala{n}? 🍳','Log kara mhanje coach divas plan karel.'],bfP:'Protein ne suruvat kara ({foods}), {target} g sopa hoil. Log kara.',
+    lu:'Lunch break{n}? 🍛',luP:'Atta paryant {pro} g protein, {proLeft} g baaki. Lunch log kara.',luB:'Tatat kay hota? Log kara.',
+    sn:'Snack chi vel{n}? 🍎',snP:'Aaj sumare {left} kcal baaki. Kahi khalla? Log kara. Nahi? Ignore kara 😄',snB:'Kahi khalla? Log kara. Nahi? Ignore kara 😄',
+    di:'Dinner jhala{n}? 🍽️',diP:'Divas close kara: sumare {left} kcal ani {proLeft} g protein baaki hote. Log kara.',diB:'Shevatcha log: dinner la kay hota?'},
+  'gentle-mr':{slT:'Good morning{n} ☀️',slB:'Jhop kashi jhali? Man asel tevha tap karun log kara.',
+    bedT:'Ata halu halu wind down{n} 🌙',bedB:'{wake} la uthnyasathi {need} jhop havi, {bed} paryant lights off. Screens dim karun aaram kara 📵',bedDebt:'Kaal ratri jhop kami jhali ({last}), aaj lavkar jhopla tar bara vatel. ',
+    bf:['Nashta jhala ka{n}? 🍳','Vel milel tevha log kara.'],bfP:'Protein wala nashta ({foods}) {target} g sopa karto. Jamel tevha log kara.',
+    lu:'Lunch kasa hota{n}? 🍛',luP:'Atta paryant {pro} g protein, {proLeft} g baaki. Jamel tevha lunch log kara.',luB:'Vel milel tevha lunch log kara.',
+    sn:'Thoda snack{n}? 🍎',snP:'Aaj sumare {left} kcal baaki. Kahi khalla asel tar log kara.',snB:'Kahi khalla asel tar log kara. Nahi tar harkat nahi.',
+    di:'Dinner kasa hota{n}? 🍽️',diP:'Divas close karayla log kara. Sumare {left} kcal ani {proLeft} g protein baaki hote.',diB:'Dinner log kara, coach sangel aajcha divas kasa gela.'},
+  'firm-mr':{slT:'Morning{n}. Jhop log kara ⏰',slB:'Kiti taas? Atta log kara.',
+    bedT:'Lavkar lights off{n} 🌙',bedB:'{wake} la uthaycha aahe. {need} jhop havi. {bed} paryant lights off. Screens atta band 📵',bedDebt:'Kaal ratri fakt {last}. Parat nahi. ',
+    bf:['Nashta. Log kara{n} 🍳','Atta log kara mhanje coach divas plan karel.'],bfP:'Aadhi protein: {foods}. Target {target} g. Atta log kara.',
+    lu:'Lunch. Log kara{n} 🍛',luP:'{pro} g protein atta paryant. {proLeft} g baaki. Lunch atta log kara.',luB:'Lunch atta log kara.',
+    sn:'Snack? Log kara{n} 🍎',snP:'Aaj {left} kcal baaki. Kahi khalla? Log kara.',snB:'Kahi khalla? Log kara. Pratyek ghas mojla jato.',
+    di:'Dinner. Log kara{n} 🍽️',diP:'Divas close kara: {left} kcal ani {proLeft} g protein baaki hote. Dinner atta log kara.',diB:'Divas close karayla dinner atta log kara.'},
+  'plain-mr':{slT:'Jhop log ⏰',slB:'Kaal ratrichi jhop log kara.',
+    bedT:'Jhopaychi vel javal aali 🌙',bedB:'Uthne {wake}, jhop havi {need}. Lights off {bed} paryant.',bedDebt:'Kaal ratri: {last}. ',
+    bf:['Nashta log 🍳','Nashta log kara.'],bfP:'Protein target: {target} g. Nashta log kara.',
+    lu:'Lunch log 🍛',luP:'Protein: {pro} g atta paryant, {proLeft} g baaki. Lunch log kara.',luB:'Lunch log kara.',
+    sn:'Snack log 🍎',snP:'Aaj {left} kcal baaki. Snack log kara.',snB:'Snack log kara.',
+    di:'Dinner log 🍽️',diP:'Aaj baaki: {left} kcal, {proLeft} g protein. Dinner log kara.',diB:'Divas close karayla dinner log kara.'}};
+for(const k in REM_LOG)Object.assign(REM_LINES[k],REM_LOG[k]);
 // the reminders' voice from Coach style: key into REM_LINES ('playful-en' = the original lines), and emoji on or off
 function remVoiceOf(cs){cs={...COACH_DEF,...(cs||{})};
   const voice={gentle:'gentle',strict:'firm',straight:'plain'}[cs.style]||'playful',lang=['hi','mr'].includes(cs.lang)?cs.lang:'en';
@@ -5476,7 +5546,25 @@ Reply with ONLY this JSON:
     return out;
   }
   // The message for each reminder: playful, and about your day when the app knows something worth saying
+  // a logging reminder in Coach style's voice: the playful English lines below (logMessage0), or the same facts in
+  // REM_LINES' words; Emoji: Less takes the emoji out
   function logMessage(kind,day,at){
+    const RV=remVoiceOf(prefs.coachStyle),RB=REM_LINES[RV.key];
+    if(!RB||!RB.slT)return remNoEmoji(logMessage0(kind,day,at),RV.emoji);
+    const nm=(profile.name||'').trim().split(/\s+/)[0],N=nm?', '+nm:'',f=(t,v)=>fillRem(t,{n:N,...(v||{})});
+    let r;
+    if(kind==='bedtime'){const b=bedPlan(day);
+      r={title:f(RB.bedT),body:(b.debt?f(RB.bedDebt,{last:fmtHM(b.last)}):'')+f(RB.bedB,{wake:fmtTime(b.wakeMs),need:fmtHM(b.need),bed:fmtTime(b.bedMs)})};}
+    else if(kind==='sleep')r={title:f(RB.slT),body:f(RB.slB)};
+    else{const m=macrosOf(day),known=day===TODAY&&m.cal>0,v={left:fmtN(Math.max(0,GOALS.calories.max-rnd(m.cal))),proLeft:Math.max(0,GOALS.protein.target-rnd(m.pro)),pro:rnd(m.pro),target:GOALS.protein.target,
+        foods:illnessFoodRule(day)?'warm eggs, moong dal chilla, paneer bhurji':'eggs, paneer, dahi'};
+      r=kind==='Breakfast'?{title:f(RB.bf[0]),body:f(isWeekend(day)?RB.bf[1]:RB.bfP,v)}
+        :kind==='Lunch'?{title:f(RB.lu),body:f(known?RB.luP:RB.luB,v)}
+        :kind==='Snack'?{title:f(RB.sn),body:f(known?RB.snP:RB.snB,v)}
+        :{title:f(RB.di),body:f(known?RB.diP:RB.diB,v)};}
+    return remNoEmoji(r,RV.emoji);
+  }
+  function logMessage0(kind,day,at){
     const n=(profile.name||'').trim().split(/\s+/)[0]||'there';
     if(kind==='bedtime'){
       const b=bedPlan(day),wdw=new Date(b.wd+'T12:00:00').getDay();
@@ -7892,7 +7980,7 @@ Reply with ONLY this JSON:
       <div className="x-card" style={{display:'flex',flexDirection:'column',gap:12,borderRadius:28}}>
         <div style={{display:'flex',alignItems:'center',gap:8,padding:'0 4px'}}><span className="x-eyebrow" style={{flex:1}}>Language</span><ProChip/></div>
         <Seg items={COACH_LANGS} value={cs.lang} onChange={v=>setCS({lang:v})}/>
-        <div className="x-sub" style={{fontSize:12.5,padding:'0 4px'}}>Changes the coach’s reviews and your water, get-moving and walk reminders. Hinglish and Marathi mix come in English letters, the way people text. The rest of the app stays in English.</div>
+        <div className="x-sub" style={{fontSize:12.5,padding:'0 4px'}}>Changes the coach’s reviews and your reminders. Hinglish and Marathi mix come in English letters, the way people text. The rest of the app stays in English.</div>
       </div>
       <div className="x-card" data-coach-note="" style={{display:'flex',flexDirection:'column',gap:10,borderRadius:28}}>
         <div style={{display:'flex',alignItems:'center',gap:8,padding:'0 4px'}}>
@@ -7905,7 +7993,7 @@ Reply with ONLY this JSON:
       </div>
       <div className="x-card" style={{display:'flex',gap:12,alignItems:'flex-start',background:'transparent',border:'1.5px solid var(--line)',borderRadius:28}}>
         <span style={{fontSize:20,color:'var(--pri)'}} aria-hidden="true">🛡</span>
-        <div className="x-sub" style={{lineHeight:1.5,fontSize:13.5}}>The coach and your reminders are the same voice: style, language and emoji change the coach’s reviews and your water, get-moving and walk reminders. Push, Detail and Tell your coach change only the reviews. Style changes how the coach talks, never what it says about your health: numbers, targets, safety advice and when to see a doctor stay the same in every style.</div>
+        <div className="x-sub" style={{lineHeight:1.5,fontSize:13.5}}>The coach and your reminders are the same voice: style, language and emoji change the coach’s reviews and your reminders: water, moving, walks, meals, sleep and bedtime. Push, Detail and Tell your coach change only the reviews. Style changes how the coach talks, never what it says about your health: numbers, targets, safety advice and when to see a doctor stay the same in every style.</div>
       </div>
       <div className="x-sub" style={{fontSize:12.5,padding:'0 4px'}}>Tip: long-press anything the coach wrote to say it was too harsh, too soft or too long.</div>
       {!isDef&&<button className="x-btn ghost" onClick={()=>{setCS({...COACH_DEF});setCoachNote(null);showToast('Back to the default coach');}}>Back to the default</button>}
@@ -10704,7 +10792,7 @@ const SEARCH_INDEX=[
   ['coach-style','Coach style: how the coach talks','Settings → Coach style','s:coach','Style','coach style tone personality voice strict gentle soft harsh rude kind hype energy straight talk just numbers friendly motivation tough love scold nag sakht narm kadak premane कोच सख्त नरम कडक प्रेमाने'],
   ['coach-tune','Coach: push, detail and emoji','Settings → Coach style','s:coach','Fine-tune','push harder softer detail shorter longer short answers too long emoji emojis less more'],
   ['coach-lang','Coach in Hinglish or Marathi','Settings → Coach style','s:coach','Language','language hinglish marathi hindi english bhasha coach language भाषा मराठी हिंदी हिंग्लिश'],
-  ['coach-reminders','Reminder words: water, get-moving and walk reminders','Settings → Coach style','s:coach','Reminder','reminder words notification text message tone language hinglish marathi water reminder walk reminder move reminder sitting phone funny jokes plain emoji सूचना रिमाइंडर आठवण'],
+  ['coach-reminders','Reminder words: water, moving, walk, meal and sleep reminders','Settings → Coach style','s:coach','Reminder','reminder words notification text message tone language hinglish marathi water reminder walk reminder move reminder sitting phone meal reminder breakfast lunch dinner snack bedtime sleep reminder funny jokes plain emoji सूचना रिमाइंडर आठवण'],
   ['coach-note','Tell your coach','Settings → Coach style','s:coach','Tell your coach','tell coach note instructions custom remember fasting dont nag keep in mind preference coach should know'],
   ['pro','Pro and the daily AI allowance','Settings → Pro','x:pro','','pro premium subscription pay price allowance requests left limit how many ai'],
   ['day-start','When your day starts','Settings → Reminders','s:reminders','Your day starts around','day start wake up morning time usual meal times breakfast time early late shift subah uthna'],
