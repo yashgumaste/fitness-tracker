@@ -1859,6 +1859,122 @@ function coachNudge(cs,how){
   if(how==='long')return cs.detail>0?{detail:cs.detail-1}:null;
   return {};
 }
+/* ── Reminders in the coach's voice: the water, get-moving, phone and walk reminders follow Coach style (the coach
+   and the reminders are the same person). Style → 4 voices (Balanced and Hype keep the playful lines), in English,
+   Hinglish or Marathi mix; Emoji: Less takes the emoji out. Written in the app, not by the AI: reminders fire on
+   time, offline and free. Detail and the note change only the coach's reviews. playful-en is the original fun
+   lines in funLines() and planNudges(), so it isn't repeated here. {sat}: the native side fills the time sitting;
+   {n}: ", Name" or ''. ── */
+const REM_LINES={
+  'gentle-en':{cw:'Coach’s tip 💧',cm:'Coach’s tip 🚶',tip:'Coach’s {meal} tip',
+    w:[['Time for some water 💧','A few sips now will keep you going.'],['A gentle water reminder 💧','Have a glass when you get a moment.'],['Water break? 🥛','Small sips count too.']],
+    m:[['A little stretch? 🚶','You’ve been still for {sat}. A few minutes on your feet would feel good.'],['Time for a short walk 🚶','{sat} sitting. Even 5 easy minutes helps.'],['Stand up for a bit? 🪑','You’ve been sitting {sat}. A short walk whenever you’re ready.']],
+    p:[['Maybe a phone break? 📱','{sat} on your phone. A 5-minute walk could be a nice change.'],['Rest your eyes 📱','{sat} of scrolling. A short walk helps your eyes and legs.']],
+    wKm:['{km} km walked today, well done 🚶','Have some water to top up.'],wGym:['Nice workout today 💪','A glass of water helps you recover.'],
+    wBig:['After that {kcal}-kcal {meal} 🍛','A glass of water helps it settle.'],wLow:['Yesterday was {L} 💧','No worries. A glass now is a good start.'],
+    mBig:['A gentle walk after your {meal}? 🍛','10 easy minutes helps digestion.'],mGym:['Workout done, well done 💪','A short easy walk helps your muscles recover.'],
+    am:['Morning walk time, whenever you’re ready 🚶','Your morning walk{n} 🚶'],amB:'Your usual {t} walk. Try for 100+ steps a minute if you can.',
+    pmL:'A short walk after lunch? 🚶',pm2:'Time for a second walk? 🚶'},
+  'firm-en':{cw:'Coach’s orders 💧',cm:'Coach’s orders 🚶',tip:'Coach’s {meal} tip',
+    w:[['Water. Now. 💧','You’re behind. Drink a glass.'],['Drink up 💧','One full glass, right now.'],['Hydrate 🥛','No excuses. A glass of water, now.']],
+    m:[['Up. Now. 🚶','{sat} sitting. Walk 5 minutes.'],['Enough sitting 🪑','{sat} without moving. On your feet.'],['Move 🚶','{sat} still. 5 minutes of walking, now.']],
+    p:[['Phone down 📱','{sat} on your phone. Walk 5 minutes.'],['Stop scrolling 📱','{sat} is plenty. Up and walk.']],
+    wKm:['{km} km walked 🚶','Now refill. A full glass.'],wGym:['Workout done 💪','Refill now. A full glass.'],
+    wBig:['{kcal}-kcal {meal} 🍛','Water now. A full glass.'],wLow:['Yesterday: only {L} 💧','Not again. Start with a glass now.'],
+    mBig:['{kcal}-kcal {meal}. Walk it off 🍛','10 minutes. Go.'],mGym:['Gym done. Not finished 💪','Short walk now for recovery.'],
+    am:['Morning walk. Go{n} 🚶','Shoes on. Walk 🚶'],amB:'Your {t} walk. 100+ steps a minute. No skipping.',
+    pmL:'Walk after lunch. Go 🚶',pm2:'Second walk. Go 🚶'},
+  'plain-en':{cw:'Coach’s tip 💧',cm:'Coach’s tip 🚶',tip:'Coach’s {meal} tip',
+    w:[['Water reminder 💧','Have a glass of water.'],['Water 💧','Time for a glass.'],['Drink water 🥛','A glass now keeps you on track.']],
+    m:[['Move reminder 🚶','{sat} sitting. A 5-minute walk is due.'],['Sitting: {sat} 🪑','Walk for 5 minutes.'],['Time to move 🚶','{sat} without moving.']],
+    p:[['Phone time: {sat} 📱','A 5-minute walk is due.'],['Screen time 📱','{sat} on the phone. Walk for 5 minutes.']],
+    wKm:['Walked {km} km today 🚶','Have a glass of water.'],wGym:['Workout done 💪','Have a glass of water.'],
+    wBig:['{Meal}: {kcal} kcal 🍛','Have a glass of water.'],wLow:['Yesterday: {L} of water 💧','Below goal. Start with a glass.'],
+    mBig:['{Meal}: {kcal} kcal 🍛','A 10-minute walk helps digestion.'],mGym:['Workout done 💪','A short walk helps recovery.'],
+    am:['Morning walk 🚶','Walk reminder 🚶'],amB:'Usual time: {t}. Target 100+ steps a minute.',
+    pmL:'Walk after lunch 🚶',pm2:'Second walk 🚶'},
+  'playful-hi':{cw:'Coach bolta hai 💧',cm:'Coach bolta hai 🚶',tip:'Coach ki {meal} tip',
+    w:[['Paani break! 💧','Body bol rahi hai: refill please.'],['Dimaag ~75% paani hai 🧠','Use 60 pe mat chalao. Ek glass piyo.'],['Sip happens 💧','Abhi ek glass ho jaye.']],
+    m:[['Kursi ko bhi break chahiye 🪑','{sat} se baithe ho. 5 minute chal lo?'],['Legs airplane mode pe ✈️','{sat} se hile nahi. Chhoti si walk se on karo.'],['Chalo thoda ghoom lo 🚶','{sat} baithe baithe. 5 minute walk.']],
+    p:[['Thumbs: 10,000 steps. Legs: 0 👍','{sat} phone pe. Ab barabar karo.'],['Phone ko bhi walk pe le jao 📱','{sat} scrolling kaafi hai.']],
+    wKm:['Aaj {km} km chale 🚶','Paseene ka bill aaya hai. Paani se chukao 💧'],wGym:['Workout ke baad pyaas 💪','Muscles refill maang rahe hain.'],
+    wBig:['Woh {kcal}-kcal {meal} 🍛','Pet mein abhi kaam chal raha hai. Paani se jaldi hoga.'],wLow:['Kal sirf {L} 🥲','Aaj ka comeback is glass se shuru.'],
+    mBig:['{kcal}-kcal {meal} ko walk chahiye 🍛','10 aasaan minute, digestion achha hoga.'],mGym:['Gym ho gaya, par baithna workout nahi 💪','Chhoti walk se recovery achhi hogi.'],
+    am:['Fast walk ka time{n} 🚶','Shoes pehno, morning walk 👟'],amB:'Roz ki {t} wali walk. 100+ steps per minute rakho, brisk.',
+    pmL:'Lunch ke baad walk 🚶',pm2:'Doosri fast walk 🚶'},
+  'gentle-hi':{cw:'Coach ki tip 💧',cm:'Coach ki tip 🚶',tip:'Coach ki {meal} tip',
+    w:[['Thoda paani pee lo 💧','Kuch sips bhi kaafi hain.'],['Paani ka chhota sa reminder 💧','Jab time mile, ek glass.'],['Water break? 🥛','Thoda thoda bhi chalega.']],
+    m:[['Thoda stretch? 🚶','{sat} se baithe ho. Kuch minute chal lo, achha lagega.'],['Chhoti si walk? 🚶','{sat} baithe. 5 aasaan minute bhi madad karte hain.'],['Thoda uth jao? 🪑','{sat} se baithe ho. Jab ready ho, chhoti walk.']],
+    p:[['Phone se break? 📱','{sat} phone pe. 5 minute walk achha change hoga.'],['Aankhon ko aaram do 📱','{sat} scrolling. Chhoti walk se aankhein aur legs dono khush.']],
+    wKm:['Aaj {km} km chale, shabaash 🚶','Thoda paani pee lo.'],wGym:['Achha workout tha 💪','Ek glass paani recovery mein madad karega.'],
+    wBig:['{kcal}-kcal {meal} ke baad 🍛','Ek glass paani se aaram milega.'],wLow:['Kal {L} hua tha 💧','Koi baat nahi. Abhi ek glass se shuru karo.'],
+    mBig:['{meal} ke baad halki walk? 🍛','10 aasaan minute digestion ke liye achhe hain.'],mGym:['Workout ho gaya, shabaash 💪','Halki walk se muscles ko aaram milega.'],
+    am:['Morning walk ka time, jab ready ho 🚶','Aapki morning walk{n} 🚶'],amB:'Roz ki {t} wali walk. Ho sake toh 100+ steps per minute.',
+    pmL:'Lunch ke baad chhoti walk? 🚶',pm2:'Doosri walk ka time? 🚶'},
+  'firm-hi':{cw:'Coach ka order 💧',cm:'Coach ka order 🚶',tip:'Coach ki {meal} tip',
+    w:[['Paani. Abhi. 💧','Peeche chal rahe ho. Ek glass piyo.'],['Piyo 💧','Poora ek glass, abhi.'],['Hydrate karo 🥛','Koi bahana nahi. Ek glass paani, abhi.']],
+    m:[['Utho. Abhi. 🚶','{sat} se baithe ho. 5 minute chalo.'],['Bas, bahut baith liye 🪑','{sat} bina hile. Khade ho jao.'],['Chalo 🚶','{sat} se ruke ho. 5 minute walk, abhi.']],
+    p:[['Phone neeche 📱','{sat} phone pe. 5 minute chalo.'],['Scrolling band 📱','{sat} kaafi hai. Utho aur chalo.']],
+    wKm:['{km} km chale 🚶','Ab refill. Poora glass.'],wGym:['Workout done 💪','Abhi refill. Poora glass.'],
+    wBig:['{kcal}-kcal {meal} 🍛','Paani abhi. Poora glass.'],wLow:['Kal sirf {L} 💧','Phir se nahi. Abhi ek glass se shuru.'],
+    mBig:['{kcal}-kcal {meal}. Chalo 🍛','10 minute. Jao.'],mGym:['Gym done. Kaam baaki hai 💪','Recovery ke liye abhi chhoti walk.'],
+    am:['Morning walk. Chalo{n} 🚶','Shoes pehno. Walk 🚶'],amB:'{t} wali walk. 100+ steps per minute. Skip nahi.',
+    pmL:'Lunch ke baad walk. Chalo 🚶',pm2:'Doosri walk. Chalo 🚶'},
+  'plain-hi':{cw:'Coach ki tip 💧',cm:'Coach ki tip 🚶',tip:'Coach ki {meal} tip',
+    w:[['Paani reminder 💧','Ek glass paani piyo.'],['Paani 💧','Ek glass ka time.'],['Paani piyo 🥛','Abhi ek glass se track pe rahoge.']],
+    m:[['Chalne ka reminder 🚶','{sat} baithe. 5 minute walk.'],['Baithe: {sat} 🪑','5 minute chalo.'],['Chalne ka time 🚶','{sat} bina hile.']],
+    p:[['Phone time: {sat} 📱','5 minute walk.'],['Screen time 📱','{sat} phone pe. 5 minute chalo.']],
+    wKm:['Aaj {km} km chale 🚶','Ek glass paani piyo.'],wGym:['Workout done 💪','Ek glass paani piyo.'],
+    wBig:['{Meal}: {kcal} kcal 🍛','Ek glass paani piyo.'],wLow:['Kal: {L} paani 💧','Goal se kam. Ek glass se shuru karo.'],
+    mBig:['{Meal}: {kcal} kcal 🍛','10 minute walk se digestion achha.'],mGym:['Workout done 💪','Chhoti walk se recovery.'],
+    am:['Morning walk 🚶','Walk reminder 🚶'],amB:'Roz ka time: {t}. Target 100+ steps per minute.',
+    pmL:'Lunch ke baad walk 🚶',pm2:'Doosri walk 🚶'},
+  'playful-mr':{cw:'Coach mhanto 💧',cm:'Coach mhanto 🚶',tip:'Coach chi {meal} tip',
+    w:[['Paani break! 💧','Body mhanatey: refill please.'],['Mendu ~75% paani aahe 🧠','Tyala 60 var chalvu naka. Ek glass pya.'],['Sip happens 💧','Atta ek glass hou dya.']],
+    m:[['Khurchila pan break hava 🪑','{sat} basle aahat. 5 minute chalaycha?'],['Pay airplane mode var ✈️','{sat} hallat nahi. Chhotya walk ne on kara.'],['Chala, jara phirun ya 🚶','{sat} basun basun. 5 minute walk.']],
+    p:[['Thumbs: 10,000 steps. Pay: 0 👍','{sat} phone var. Atta barobar kara.'],['Phone la pan walk la nya 📱','{sat} scrolling purey.']],
+    wKm:['Aaj {km} km chalalat 🚶','Ghamacha bill aalay. Paanyane bhara 💧'],wGym:['Workout nantar tahan 💪','Muscles refill magtayt.'],
+    wBig:['To {kcal}-kcal {meal} 🍛','Potat kaam chalu aahe. Paanyane lavkar hoil.'],wLow:['Kaal fakt {L} 🥲','Aajcha comeback ya glass pasun.'],
+    mBig:['{kcal}-kcal {meal} la walk havi 🍛','10 sope minute, pachan changla hoil.'],mGym:['Gym jhala, pan basna mhanje workout nahi 💪','Chhotya walk ne recovery chhan hoil.'],
+    am:['Fast walk chi vel{n} 🚶','Shoes ghala, morning walk 👟'],amB:'Roj chi {t} chi walk. 100+ steps per minute theva, brisk.',
+    pmL:'Lunch nantar walk 🚶',pm2:'Dusri fast walk 🚶'},
+  'gentle-mr':{cw:'Coach chi tip 💧',cm:'Coach chi tip 🚶',tip:'Coach chi {meal} tip',
+    w:[['Thoda paani pya 💧','Kahi sips pan purey.'],['Paanyacha chhota reminder 💧','Vel milel tevha ek glass.'],['Water break? 🥛','Thoda thoda pan chalel.']],
+    m:[['Jara stretch? 🚶','{sat} basle aahat. Kahi minute chala, bara vatel.'],['Chhoti walk? 🚶','{sat} basle. 5 sope minute pan madat kartat.'],['Jara utha? 🪑','{sat} basle aahat. Tayar asal tevha chhoti walk.']],
+    p:[['Phone pasun break? 📱','{sat} phone var. 5 minute walk chhan badal hoil.'],['Dolyanna aaram dya 📱','{sat} scrolling. Chhotya walk ne dole ani pay donhi khush.']],
+    wKm:['Aaj {km} km chalalat, shabbas 🚶','Thoda paani pya.'],wGym:['Chhan workout jhala 💪','Ek glass paani recovery la madat karel.'],
+    wBig:['{kcal}-kcal {meal} nantar 🍛','Ek glass paanyane aaram milel.'],wLow:['Kaal {L} jhala hota 💧','Kahi harkat nahi. Atta ek glass ne suruvat kara.'],
+    mBig:['{meal} nantar halki walk? 🍛','10 sope minute pachanasathi changle.'],mGym:['Workout jhala, shabbas 💪','Halkya walk ne muscles la aaram milel.'],
+    am:['Morning walk chi vel, tayar asal tevha 🚶','Tumchi morning walk{n} 🚶'],amB:'Roj chi {t} chi walk. Jamla tar 100+ steps per minute.',
+    pmL:'Lunch nantar chhoti walk? 🚶',pm2:'Dusrya walk chi vel? 🚶'},
+  'firm-mr':{cw:'Coach cha order 💧',cm:'Coach cha order 🚶',tip:'Coach chi {meal} tip',
+    w:[['Paani. Atta. 💧','Maage aahat. Ek glass pya.'],['Pya 💧','Purna ek glass, atta.'],['Hydrate kara 🥛','Kahi karan nahi. Ek glass paani, atta.']],
+    m:[['Utha. Atta. 🚶','{sat} basle aahat. 5 minute chala.'],['Bas, khup basla 🪑','{sat} na halta. Ubhe raha.'],['Chala 🚶','{sat} thambla aahat. 5 minute walk, atta.']],
+    p:[['Phone khali 📱','{sat} phone var. 5 minute chala.'],['Scrolling band 📱','{sat} purey. Utha ani chala.']],
+    wKm:['{km} km chalalat 🚶','Atta refill. Purna glass.'],wGym:['Workout done 💪','Atta refill. Purna glass.'],
+    wBig:['{kcal}-kcal {meal} 🍛','Paani atta. Purna glass.'],wLow:['Kaal fakt {L} 💧','Parat nahi. Atta ek glass ne suruvat.'],
+    mBig:['{kcal}-kcal {meal}. Chala 🍛','10 minute. Jaa.'],mGym:['Gym done. Kaam baaki aahe 💪','Recovery sathi atta chhoti walk.'],
+    am:['Morning walk. Chala{n} 🚶','Shoes ghala. Walk 🚶'],amB:'{t} chi walk. 100+ steps per minute. Skip nahi.',
+    pmL:'Lunch nantar walk. Chala 🚶',pm2:'Dusri walk. Chala 🚶'},
+  'plain-mr':{cw:'Coach chi tip 💧',cm:'Coach chi tip 🚶',tip:'Coach chi {meal} tip',
+    w:[['Paani reminder 💧','Ek glass paani pya.'],['Paani 💧','Ek glass chi vel.'],['Paani pya 🥛','Atta ek glass ne track var rahal.']],
+    m:[['Chalaycha reminder 🚶','{sat} basle. 5 minute walk.'],['Basle: {sat} 🪑','5 minute chala.'],['Chalaychi vel 🚶','{sat} na halta.']],
+    p:[['Phone vel: {sat} 📱','5 minute walk.'],['Screen time 📱','{sat} phone var. 5 minute chala.']],
+    wKm:['Aaj {km} km chalalat 🚶','Ek glass paani pya.'],wGym:['Workout done 💪','Ek glass paani pya.'],
+    wBig:['{Meal}: {kcal} kcal 🍛','Ek glass paani pya.'],wLow:['Kaal: {L} paani 💧','Goal peksha kami. Ek glass ne suruvat kara.'],
+    mBig:['{Meal}: {kcal} kcal 🍛','10 minute walk ne pachan changla.'],mGym:['Workout done 💪','Chhotya walk ne recovery.'],
+    am:['Morning walk 🚶','Walk reminder 🚶'],amB:'Roj chi vel: {t}. Target 100+ steps per minute.',
+    pmL:'Lunch nantar walk 🚶',pm2:'Dusri walk 🚶'}};
+// the reminders' voice from Coach style: key into REM_LINES ('playful-en' = the original lines), and emoji on or off
+function remVoiceOf(cs){cs={...COACH_DEF,...(cs||{})};
+  const voice={gentle:'gentle',strict:'firm',straight:'plain'}[cs.style]||'playful',lang=['hi','mr'].includes(cs.lang)?cs.lang:'en';
+  return {voice,lang,key:voice+'-'+lang,emoji:cs.emoji!==0};}
+const fillRem=(t,v)=>String(t).replace(/\{(\w+)\}/g,(m,k)=>v&&v[k]!=null?v[k]:m);   // unknown keys ({sat}) stay for the phone
+const noEmoji=s=>String(s).replace(/[\p{Extended_Pictographic}\u{1F3FB}-\u{1F3FF}\uFE0F\u200D]/gu,'').replace(/\s{2,}/g,' ').replace(/\s+([.,!?:])/g,'$1').trim();
+const remNoEmoji=(r,on)=>on?r:{...r,title:noEmoji(r.title),body:noEmoji(r.body)};
+// the sample reminder on the Coach style page
+function remSample(cs){const V=remVoiceOf(cs),B=REM_LINES[V.key],x=B?B.m[1]:['Legs on airplane mode ✈️','{sat} without moving. Switch them back on with a short walk.'];
+  return remNoEmoji({title:fillRem(x[0],{sat:'1 hr 10 mins'}),body:fillRem(x[1],{sat:'1 hr 10 mins'})},V.emoji);}
 // "Push: Default → Less" for what a change did
 function coachChangeText(before,patch){
   const b={...COACH_DEF,...(before||{})},lv=i=>COACH_LEVELS[i][1];
@@ -4559,7 +4675,23 @@ Reply ONLY with valid JSON (no markdown):
     const wY=waterMl(Y),slept=sleepMin(sleepLog[TODAY]);
     const W=[],M=[],P=[];
     // the coach's line for today goes first (from yesterday's review)
-    const cp=planFor(TODAY);
+    const cp=planFor(TODAY),RV=remVoiceOf(prefs.coachStyle),RB=REM_LINES[RV.key];
+    if(RB){
+      // Coach style picked another voice or language: the same facts, in its words (no symptom lines here: the
+      // playful ones joke about them, and health stays plain)
+      const f=(x,v)=>({title:fillRem(x[0],v),body:fillRem(x[1],v)}),meal=x=>x.e.mealType.toLowerCase(),Meal=x=>x.e.mealType;
+      if(cp&&cp.water)W.push({title:RB.cw,body:cp.water});
+      if(cp&&cp.move)M.push({title:RB.cm,body:cp.move});
+      if(big)W.push(f(RB.wBig,{kcal:fmtN(big.kcal),meal:meal(big),Meal:Meal(big)}));
+      if(walkT)W.push(f(RB.wKm,{km:walkT.km.toFixed(1)}));
+      if(gymT)W.push(f(RB.wGym));
+      if(wY&&wY<WATER_GOAL.ml*0.8)W.push(f(RB.wLow,{L:fmtL(wY)}));
+      W.push(...RB.w.map(x=>f(x)));
+      if(big&&big.w==='today')M.push(f(RB.mBig,{kcal:fmtN(big.kcal),meal:meal(big),Meal:Meal(big)}));
+      if(gymT||gymY)M.push(f(RB.mGym));
+      M.push(...RB.m.map(x=>f(x)));
+      P.push(...RB.p.map(x=>f(x)));
+    }else{
     if(cp&&cp.water)W.push({title:'Coach says 💧',body:cp.water});
     if(cp&&cp.move)M.push({title:'Coach says 🚶',body:cp.move});
     // water
@@ -4595,12 +4727,14 @@ Reply ONLY with valid JSON (no markdown):
       {title:'Thumbs: 10,000 steps. Legs: 0 👍',body:'{sat} on the phone. Time to even it out.'},
       {title:'Your phone could use a walk too 📱🚶',body:'Take it for one: {sat} sitting is plenty.'});
     if(big&&big.w==='today')P.unshift({title:`Scrolling after a ${fmtN(big.kcal)}-kcal ${big.e.mealType.toLowerCase()}? 📱🍛`,body:'Walk and scroll later. Your digestion will thank you.'});
-    // facts first, then the evergreen ones; keep a handful so they rotate
-    return {water:W.slice(0,8),move:M.slice(0,7),movePhone:P.slice(0,4),
+    }
+    // facts first, then the evergreen ones; keep a handful so they rotate (Coach style → Emoji: Less takes emoji out)
+    const fin=a=>a.map(r=>remNoEmoji(r,RV.emoji));
+    return {water:fin(W.slice(0,8)),move:fin(M.slice(0,7)),movePhone:fin(P.slice(0,4)),
       btns:(natWater?quickWater:favWater).map(f=>({ml:f.ml,score:+f.score.toFixed(3),label:`${waterEmoji(f.ml)} ${natWater?waterWord(f.ml):fmtL(f.ml)}`}))};
   }
   const funSig=JSON.stringify([TODAY,favWater.map(f=>f.ml).join(),quickWater.map(f=>f.ml).join(),dietEntries.length,Object.values(symptomLog).flat().length,Math.round(moveDay(TODAY).steps/2000),Object.keys(tracks).length,
-    waterMl(calAddDays(TODAY,-1)),fitLogs[TODAY]?._dayComplete,sleepLog[TODAY]?.wake,natWater,profile.name,JSON.stringify(planFor(TODAY)||null).length]);
+    waterMl(calAddDays(TODAY,-1)),fitLogs[TODAY]?._dayComplete,sleepLog[TODAY]?.wake,natWater,profile.name,JSON.stringify(planFor(TODAY)||null).length,remVoiceOf(prefs.coachStyle)]);
   useEffect(()=>{if(!storageReady||!window.LMNative?.reminderExtras)return;
     const run=()=>{try{window.LMNative.reminderExtras(funLines());}catch(e){console.warn(e);}};
     const t=setTimeout(run,1500);window.addEventListener('lm-resume',run);
@@ -5510,11 +5644,12 @@ Reply with ONLY this JSON:
       ||(mv?mv.walks.some(w=>w.start!=null&&(when==='am'?w.start<11*60:w.start>=11*60)):false);
     const W=usualWalks();
     const EM={Breakfast:'🍳',Lunch:'🍛',Snack:'🍎',Dinner:'🍽️'};
+    const RV=remVoiceOf(prefs.coachStyle),RB=REM_LINES[RV.key],ne=t=>RV.emoji?t:noEmoji(t);   // Coach style's voice
     if(logCfg.coach&&plan){
       MEAL_TYPES.forEach((mt,i)=>{if(!plan[mt]||MEAL_TYPES.slice(i).some(x=>logged.has(x)))return;
         // a tip that names its own time ("Eat by 8:30 PM") comes ahead of that time, not only before your usual meal
         const by=Math.min(mealMin(mt),tipMin(plan[mt])??Infinity);
-        add(early(by),mt,'home','meal',`Coach’s ${mt.toLowerCase()} tip ${EM[mt]}`,plan[mt],by);});
+        add(early(by),mt,'home','meal',ne((RB?fillRem(RB.tip,{meal:mt.toLowerCase()}):`Coach’s ${mt.toLowerCase()} tip`)+' '+EM[mt]),plan[mt],by);});
       // no "keep it going" nudges: cheering yesterday's habit told you nothing to do (and came mid-walk);
       // the coach's review still lists them under "Keep it up"
     }
@@ -5525,13 +5660,13 @@ Reply with ONLY this JSON:
     if(logCfg.walk&&!restLegs){
       // morning fast walk: at your usual time, if you usually walk in the morning (or the coach planned one)
       const amAt=W.am!=null?earlyW(W.am):plan&&plan.walk_morning?wake+45:null;
-      if(amAt!=null&&!walked('am'))add(amAt,'walkAM','walk','walk',pickBy(day+'am',[`Fast walk o’clock${n?', '+n:''} 🚶`,'Shoes on, morning walk time 👟','Your morning walk is waiting 🚶']),
-        plan&&plan.walk_morning||`Your usual ${fmt12(m2hm(W.am))} walk. Aim for 100+ steps a minute to make it brisk.`);
+      if(amAt!=null&&!walked('am'))add(amAt,'walkAM','walk','walk',ne(RB?fillRem(pickBy(day+'am',RB.am),{n:n?', '+n:''}):pickBy(day+'am',[`Fast walk o’clock${n?', '+n:''} 🚶`,'Shoes on, morning walk time 👟','Your morning walk is waiting 🚶'])),
+        plan&&plan.walk_morning||ne(RB?fillRem(RB.amB,{t:fmt12(m2hm(W.am))}):`Your usual ${fmt12(m2hm(W.am))} walk. Aim for 100+ steps a minute to make it brisk.`));
       // a second fast walk, when the coach asked for one
       // the second walk: after lunch if that's when you take it (or nothing's known yet), else your usual later walk
       if(logCfg.coach&&plan&&plan.walk_second&&!walked('pm')){
         const L=(day===TODAY?lunchMin(day):null)??(we?U.Lunch.we:U.Lunch.wd),afterLunch=W.lunchOff!=null||W.pm==null;
-        add(earlyW(afterLunch?L+(W.lunchOff??20):W.pm),'walkPM','walk','walk',afterLunch?'Walk after lunch 🚶':'Second fast walk 🚶',plan.walk_second);}
+        add(earlyW(afterLunch?L+(W.lunchOff??20):W.pm),'walkPM','walk','walk',ne(RB?(afterLunch?RB.pmL:RB.pm2):afterLunch?'Walk after lunch 🚶':'Second fast walk 🚶'),plan.walk_second);}
     }
     // one reminder per moment: a "keep it going" that lands within 20 min of the coach's meal tip or a walk reminder
     // would be a second ping about the same thing, and the tip is the more useful one, so the habit one is dropped
@@ -5554,7 +5689,7 @@ Reply with ONLY this JSON:
   const pickBy=(seed,a)=>a[[...String(seed)].reduce((x,c)=>x*31+c.charCodeAt(0)>>>0,7)%a.length];
   const logSig=JSON.stringify([logCfg,TODAY,dietEntries.length,dietEntries.map(e=>e.mealType+e.timestamp).join().length,Object.keys(sleepLog).length,sleepLog[TODAY]?.wake,profile.name,
     fitLogs[TODAY]?._dayComplete,Math.round(moveDay(TODAY).steps/1000),Object.keys(tracks).length,rec&&rec.state&&rec.state!=='idle'?rec.start:0,
-    Object.entries(prefs.coach||{}).map(([d,r])=>d+(r&&r._at)).join(),moveDay(TODAY).walks.length,RACE&&[RACE.date,RACE.start,RACE.km],health.track,(vitals[TODAY]||[]).length]);
+    Object.entries(prefs.coach||{}).map(([d,r])=>d+(r&&r._at)).join(),moveDay(TODAY).walks.length,RACE&&[RACE.date,RACE.start,RACE.km],health.track,(vitals[TODAY]||[]).length,remVoiceOf(prefs.coachStyle)]);
   useEffect(()=>{
     if(!storageReady||!window.LMNative?.planLogs)return;
     let gone=false;
@@ -7618,7 +7753,7 @@ Reply with ONLY this JSON:
     const coachLink=(cs=><button className="x-item" data-coach-link="" onClick={()=>{setSettingsPage('coach');window.scrollTo(0,0);}} style={{minHeight:72,marginTop:12,borderRadius:28}}>
       <Shape kind="cookie12" size={46} fill="var(--sky-c)" color="var(--on-sky-c)" font={22}>🗣</Shape>
       <span style={{flex:1,minWidth:0}}><span className="t" style={{display:'block',fontSize:16}}>Coach style</span>
-        <span className="s" style={{display:'block'}}>{coachStyleName(cs.style)} · {coachLangName(cs.lang)}: how the coach talks to you</span></span>
+        <span className="s" style={{display:'block'}}>{coachStyleName(cs.style)} · {coachLangName(cs.lang)}: how the coach and reminders talk to you</span></span>
       <Ico d={ICON.right} size={22} style={{color:'var(--fg3)'}}/></button>)(coachStyleOf(prefs));
     const models=(()=>{try{return JSON.parse(localStorage.getItem('lm-ai-models')||'{}');}catch(_){return{};}})();
     const setModel=(kind,tier)=>{try{localStorage.setItem('lm-ai-models',JSON.stringify({...models,[kind]:tier}));}catch(_){}setAiState(a=>({...a,tick:(a.tick||0)+1}));};
@@ -7733,6 +7868,9 @@ Reply with ONLY this JSON:
         <div style={{display:'flex',justifyContent:'space-between',alignItems:'baseline',gap:10}}>
           <span className="x-eyebrow" style={{color:'inherit'}}>Preview</span><span style={{fontSize:12.5,fontWeight:650}}>If you skipped your evening walk</span></div>
         <div className="t-reading" style={{color:'var(--fg)',fontWeight:600,fontSize:17,minHeight:72}}>{coachSample(cs)}</div>
+        {(r=><div data-coach-rem="" style={{marginTop:4,background:'var(--s1)',color:'var(--fg)',borderRadius:20,padding:'12px 14px',display:'flex',flexDirection:'column',gap:3}}>
+          <span className="x-eyebrow" style={{color:'var(--pri)',fontSize:11}}>Reminder</span>
+          <b style={{fontSize:15}}>{r.title}</b><span className="x-sub" style={{fontSize:13.5}}>{r.body}</span></div>)(remSample(cs))}
       </div>
       <div>
         <div className="x-eyebrow" style={{margin:'2px 4px 8px'}}>Style</div>
@@ -7754,7 +7892,7 @@ Reply with ONLY this JSON:
       <div className="x-card" style={{display:'flex',flexDirection:'column',gap:12,borderRadius:28}}>
         <div style={{display:'flex',alignItems:'center',gap:8,padding:'0 4px'}}><span className="x-eyebrow" style={{flex:1}}>Language</span><ProChip/></div>
         <Seg items={COACH_LANGS} value={cs.lang} onChange={v=>setCS({lang:v})}/>
-        <div className="x-sub" style={{fontSize:12.5,padding:'0 4px'}}>Hinglish and Marathi mix come in English letters, the way people text. The rest of the app stays in English.</div>
+        <div className="x-sub" style={{fontSize:12.5,padding:'0 4px'}}>Changes the coach’s reviews and your water, get-moving and walk reminders. Hinglish and Marathi mix come in English letters, the way people text. The rest of the app stays in English.</div>
       </div>
       <div className="x-card" data-coach-note="" style={{display:'flex',flexDirection:'column',gap:10,borderRadius:28}}>
         <div style={{display:'flex',alignItems:'center',gap:8,padding:'0 4px'}}>
@@ -7767,7 +7905,7 @@ Reply with ONLY this JSON:
       </div>
       <div className="x-card" style={{display:'flex',gap:12,alignItems:'flex-start',background:'transparent',border:'1.5px solid var(--line)',borderRadius:28}}>
         <span style={{fontSize:20,color:'var(--pri)'}} aria-hidden="true">🛡</span>
-        <div className="x-sub" style={{lineHeight:1.5,fontSize:13.5}}>Style changes how the coach talks, never what it says about your health. Numbers, targets, safety advice and when to see a doctor stay the same in every style. It works on the coach’s day and weekly reviews, and the meal tips and walk reminders they set.</div>
+        <div className="x-sub" style={{lineHeight:1.5,fontSize:13.5}}>The coach and your reminders are the same voice: style, language and emoji change the coach’s reviews and your water, get-moving and walk reminders. Push, Detail and Tell your coach change only the reviews. Style changes how the coach talks, never what it says about your health: numbers, targets, safety advice and when to see a doctor stay the same in every style.</div>
       </div>
       <div className="x-sub" style={{fontSize:12.5,padding:'0 4px'}}>Tip: long-press anything the coach wrote to say it was too harsh, too soft or too long.</div>
       {!isDef&&<button className="x-btn ghost" onClick={()=>{setCS({...COACH_DEF});setCoachNote(null);showToast('Back to the default coach');}}>Back to the default</button>}
@@ -10566,6 +10704,7 @@ const SEARCH_INDEX=[
   ['coach-style','Coach style: how the coach talks','Settings → Coach style','s:coach','Style','coach style tone personality voice strict gentle soft harsh rude kind hype energy straight talk just numbers friendly motivation tough love scold nag sakht narm kadak premane कोच सख्त नरम कडक प्रेमाने'],
   ['coach-tune','Coach: push, detail and emoji','Settings → Coach style','s:coach','Fine-tune','push harder softer detail shorter longer short answers too long emoji emojis less more'],
   ['coach-lang','Coach in Hinglish or Marathi','Settings → Coach style','s:coach','Language','language hinglish marathi hindi english bhasha coach language भाषा मराठी हिंदी हिंग्लिश'],
+  ['coach-reminders','Reminder words: water, get-moving and walk reminders','Settings → Coach style','s:coach','Reminder','reminder words notification text message tone language hinglish marathi water reminder walk reminder move reminder sitting phone funny jokes plain emoji सूचना रिमाइंडर आठवण'],
   ['coach-note','Tell your coach','Settings → Coach style','s:coach','Tell your coach','tell coach note instructions custom remember fasting dont nag keep in mind preference coach should know'],
   ['pro','Pro and the daily AI allowance','Settings → Pro','x:pro','','pro premium subscription pay price allowance requests left limit how many ai'],
   ['day-start','When your day starts','Settings → Reminders','s:reminders','Your day starts around','day start wake up morning time usual meal times breakfast time early late shift subah uthna'],
@@ -11246,7 +11385,7 @@ const PRIVACY_URL='https://github.com/yashgumaste/fitness-tracker/blob/main/PRIV
 const AI_FEATURES={
   ai:[['🍽️','Meal calories & macros from what you type'],['🧠','Ask the coach: day review & tomorrow’s plan'],['🥗','What to eat next'],['📈','Weekly coaching'],
     ['📄','Reading prescriptions & reports'],['🏃','Describing an activity: the right details and calories'],['🔍','Search: asking the AI when the app’s own search finds nothing'],['🩺','Health notes on meals'],['🏁','Finding a race by its name, and races near you'],['🗣','Coach style: gentle, strict or hype, in Hinglish or Marathi too']],
-  free:[['👟','Steps counted by your phone, floors, charts & widgets'],['🚶','Walks, hikes & race mode, on your watch too'],['🏋️','Walk training that adapts to meals and skipped jogs, & workouts'],['💧','Water, sleep, weight & feelings'],
+  free:[['👟','Steps counted by your phone, floors, charts & widgets'],['🗣','Reminders in your coach’s style and language'],['🚶','Walks, hikes & race mode, on your watch too'],['🏋️','Walk training that adapts to meals and skipped jogs, & workouts'],['💧','Water, sleep, weight & feelings'],
     ['🩸','BP, sugar & health conditions'],['🔥','Calories burned, In & out, trends'],['📄','Report for your doctor'],['🫗','Tummy: how full you are, when you’ll be hungry, snack & dinner times'],['🏆','Celebrations, reminders, backup & app size']]};
 function AiSplit(){
   const col=(title,tone,list)=><div style={{flex:'1 1 150px',minWidth:0,display:'flex',flexDirection:'column',gap:6,padding:'12px 14px',borderRadius:22,background:`var(--${tone}-c)`,color:`var(--on-${tone}-c)`}}>
