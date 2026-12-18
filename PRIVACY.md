@@ -44,6 +44,9 @@ Everything is sent over encrypted connections.
 - The AI service uses what's sent to answer you. On **Google's free Gemini tier**, Google may use what's sent to improve its products; with a paid Gemini key, or with Claude (your key or the app's), it isn't used that way (see Google's and Anthropic's own policies).
 - AI answers can be wrong. They aren't medical advice.
 
+## Saying what you ate (optional)
+If you tap 🎤 in **Log food** (or use the *Log meal* shortcut on the app icon), your phone's own speech input (usually Google's) listens and turns what you say into text. The app has no microphone permission and never gets the sound, only the text, which is treated exactly like text you typed. Google's speech input follows Google's own privacy policy.
+
 ## Reporting a problem (optional)
 When something goes wrong, the message has a **Report** button. Only if you tap it, the app sends: the error message (with anything in quotes, like a food's name, and anything like a key taken out), where in the app it happened, the app version, which AI you use, and your phone's Android and WebView versions and screen size. Nothing you logged, no health data and no name. In the Google Play version it goes to the app's server, is kept for 30 days, and is filed as a public issue on the app's GitHub page so the problem can be fixed; in the GitHub version, Report opens a GitHub issue that you can read and send yourself.
 

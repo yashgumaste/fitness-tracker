@@ -31,7 +31,9 @@ import org.json.JSONObject
  */
 @CapacitorPlugin(name = "LogReminder")
 class LogReminderPlugin : Plugin() {
-    private var pending: String? = null
+    private var pending: JSObject? = null
+    private val ACTION_EXERCISE = "com.yashgumaste.fitnesstracker.VOICE_START_EXERCISE"
+    private val ACTION_FOOD = "com.yashgumaste.fitnesstracker.VOICE_LOG_FOOD"
 
     override fun load() { check(activity?.intent); try { UpdateCheck.schedule(context) } catch (e: Exception) { } }   // and the "update ready" check
 
@@ -39,10 +41,31 @@ class LogReminderPlugin : Plugin() {
 
     private fun check(i: Intent?) {
         if (i == null) return
-        val k = i.getStringExtra(Logs.EXTRA_KIND) ?: return
-        i.removeExtra(Logs.EXTRA_KIND)
-        pending = k
-        val o = JSObject(); o.put("kind", k)
+        val o = JSObject()
+        var k: String
+        when (i.action) {
+            // Google's voice commands (res/xml/shortcuts.xml, written by scripts/patch-android.cjs).
+            // "Start a walk on Yash Fit": a hike if that's what was said, otherwise a walk
+            ACTION_EXERCISE -> {
+                val ex = i.getStringExtra("lm_exercise") ?: ""
+                k = if (Regex("hik|trek|trail|climb", RegexOption.IGNORE_CASE).containsMatchIn(ex)) "hike" else "walk"
+            }
+            // "Log that I had poha for breakfast on Yash Fit": Log food with it written in (water: the water amounts)
+            ACTION_FOOD -> {
+                val food = (i.getStringExtra("lm_food") ?: "").trim()
+                val meal = i.getStringExtra("lm_meal") ?: ""
+                k = if (Regex("^(a |some |\\d+ ?\\w* )?(glass(es)? of )?water$", RegexOption.IGNORE_CASE).matches(food)) "water" else "food-say"
+                o.put("text", food)
+                listOf("Breakfast", "Lunch", "Dinner", "Snack").firstOrNull { meal.contains(it, true) }?.let { o.put("meal", it) }
+            }
+            else -> k = i.getStringExtra(Logs.EXTRA_KIND) ?: return
+        }
+        // handled once (not again when the screen turns or the app comes back)
+        i.removeExtra(Logs.EXTRA_KIND); if (i.action == ACTION_EXERCISE || i.action == ACTION_FOOD) i.setAction(Intent.ACTION_MAIN)
+        // already recording (the walk's service keeps the app alive): show that walk instead of starting another
+        if ((k == "walk" || k == "hike") && WalkState.state != "idle") k = "walk-open"
+        o.put("kind", k)
+        pending = o
         notifyListeners("open", o, true)
     }
 
@@ -59,7 +82,7 @@ class LogReminderPlugin : Plugin() {
     /** The kind of log screen to open if the app was opened from a reminder (once). */
     @PluginMethod
     fun takeOpen(call: PluginCall) {
-        val r = JSObject(); r.put("kind", pending); pending = null; call.resolve(r)
+        val r = pending ?: JSObject(); pending = null; call.resolve(r)
     }
 
     /** Clears a reminder that is showing, once its thing has been logged. */

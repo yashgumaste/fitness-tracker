@@ -286,8 +286,12 @@
   }
   // Logging reminders (good-morning sleep check-in, meals): the app writes the messages, the phone posts them
   const LR=plug('LogReminder');
-  const logOpen=k=>{if(!k)return;if(window.__lmLogOpen)window.__lmLogOpen(k);else window.__lmLogOpenQueued=k;};
-  if(LR){LR.addListener('open',e=>logOpen(e&&e.kind));LR.takeOpen().then(r=>logOpen(r&&r.kind)).catch(()=>{});}
+  // e: {kind, text, meal} (text and meal from Google's "log that I had … on Yash Fit"). The same open can come twice
+  // (the event and takeOpen on a cold start), so a repeat within 3 s is dropped
+  let lastOpen={k:null,t:0};
+  const logOpen=e=>{const k=e&&e.kind;if(!k)return;const now=Date.now();if(lastOpen.k===k&&now-lastOpen.t<3000)return;lastOpen={k,t:now};
+    if(window.__lmLogOpen)window.__lmLogOpen(k,e);else window.__lmLogOpenQueued=e;};
+  if(LR){LR.addListener('open',logOpen);LR.takeOpen().then(logOpen).catch(()=>{});}
   // Before Android asks for a permission, the app shows what it's for and exactly what to tap there
   // (window.__lmBeforePerm, set by the app; false = "Not now"). Not when Android won't ask (already allowed,
   // or turned down for good), so nothing nags.
@@ -674,7 +678,17 @@
       return WG.live({on:true}).catch(()=>({on:false}));}
   };
 
-  window.LMNative={hc,phoneSteps,backGesture,widgets,printer,provider,setProvider:p=>{try{localStorage.setItem('lm-ai-provider',p);}catch(_){}},hasFreeKey,
+  /* ── Say what you ate: the phone's speech input turns it into text (native/SpeechPlugin.kt) ── */
+  const SP=plug('Speech');
+  let speechOk=null;
+  const speech={
+    // true once we know the phone has speech input (checked once)
+    available:async()=>{if(!SP)return false;if(speechOk===null)speechOk=await SP.available().then(r=>!!(r&&r.ok)).catch(()=>false);return speechOk;},
+    // what was said, '' if nothing
+    listen:prompt=>SP?SP.listen({prompt}).then(r=>(r&&r.text)||'').catch(()=>''):Promise.resolve('')
+  };
+
+  window.LMNative={hc,speech,phoneSteps,backGesture,widgets,printer,provider,setProvider:p=>{try{localStorage.setItem('lm-ai-provider',p);}catch(_){}},hasFreeKey,
     appAI:{on:IS_PLAY,status:appStatus,allowance},
     setGeminiKey:async k=>{gemKeyCache=k||null;await kv.set('gemini_key',k||null);},hasGeminiKey:async()=>!!(await kv.get('gemini_key')),
 isNative,kv,ask:askChecked,online,usage,MODELS,setKey:async k=>{keyCache=k||null;await kv.set('anthropic_key',k||null);},hasKey:async()=>!!(await apiKey()),

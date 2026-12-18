@@ -45,6 +45,9 @@ if(/<activity[^>]*MainActivity[\s\S]*?category\.LAUNCHER[\s\S]*?<\/activity>/.te
 const HC=['READ_STEPS','READ_FLOORS_CLIMBED','WRITE_FLOORS_CLIMBED','READ_HEALTH_DATA_IN_BACKGROUND','WRITE_NUTRITION','WRITE_HYDRATION','WRITE_EXERCISE','WRITE_WEIGHT','WRITE_SLEEP','WRITE_STEPS','WRITE_DISTANCE','WRITE_EXERCISE_ROUTE'];
 for(const h of HC){const perm='android.permission.health.'+h;
   if(!m.includes(perm))m=m.replace('</manifest>',`    <uses-permission android:name="${perm}" />\n</manifest>`);}
+// the phone's speech input ("Say what you ate", native/SpeechPlugin.kt): Android 11+ hides other apps unless asked for
+if(!m.includes('android.speech.action.RECOGNIZE_SPEECH'))
+  m=m.replace('</manifest>','    <queries>\n        <intent><action android:name="android.speech.action.RECOGNIZE_SPEECH" /></intent>\n    </queries>\n</manifest>');
 if(!m.includes('com.google.android.apps.healthdata'))
   m=m.replace('</manifest>','    <queries>\n        <package android:name="com.google.android.apps.healthdata" />\n    </queries>\n</manifest>');
 if(!m.includes('ACTION_SHOW_PERMISSIONS_RATIONALE'))
@@ -132,6 +135,7 @@ fs.copyFileSync(path.join(__dirname,'..','native','LogReminderPlugin.kt'),path.j
 fs.copyFileSync(path.join(__dirname,'..','native','PrintPlugin.kt'),path.join(javaDir,'PrintPlugin.kt'));
 fs.copyFileSync(path.join(__dirname,'..','native','PhoneStepsPlugin.kt'),path.join(javaDir,'PhoneStepsPlugin.kt'));
 fs.copyFileSync(path.join(__dirname,'..','native','PredictiveBackPlugin.kt'),path.join(javaDir,'PredictiveBackPlugin.kt'));
+fs.copyFileSync(path.join(__dirname,'..','native','SpeechPlugin.kt'),path.join(javaDir,'SpeechPlugin.kt'));
 // the "update ready" check: GitHub's latest release in the GitHub build, Play's in-app updates API in the Play build
 fs.copyFileSync(path.join(__dirname,'..','native',PLAY?'PlayUpdateCheck.kt':'UpdateCheck.kt'),path.join(javaDir,'UpdateCheck.kt'));
 // which store this build is for (the update check stays off in the Play build)
@@ -176,6 +180,7 @@ ${PLAY?'':'        registerPlugin(AppUpdatePlugin.class);\n'}        registerPlu
         registerPlugin(PrintPlugin.class);
         registerPlugin(PhoneStepsPlugin.class);
         registerPlugin(PredictiveBackPlugin.class);
+        registerPlugin(SpeechPlugin.class);
 ${PLAY?'        registerPlugin(AiServerPlugin.class);\n        registerPlugin(PlayUpdatePlugin.class);\n':''}        super.onCreate(savedInstanceState);
         // Android's font size setting enlarges the app's text too. Up to 15% bigger is kept; more than that
         // pushed cards and the dock past the edge of the screen, so the page slid sideways.
@@ -334,5 +339,49 @@ const WIDGETS=[['StepsWidget','Steps',2,2,40,40,'steps'],['BurnWidget','Calories
         </receiver>
 `).join('')+'    </application>');
     fs.writeFileSync(mf,m);}}
+}
+// App shortcuts: long-press the app icon for Start walk, Log meal (speak it) and Log water; each can be dragged onto
+// the home screen. They open the app with lm_log_kind, like a reminder does (LogReminderPlugin → logOpen in app.html).
+// The launcher entries are the icon-colour aliases (app-icons.cjs), so each alias carries the list.
+{const res=path.join(app,'src/main/res'),pkg='com.yashgumaste.fitnesstracker';
+  const SC=[['walk','walk','Start walk','Start recording a walk','ic_large_walk'],
+    ['meal','food-voice','Log meal','Say what you ate','ic_large_meal'],
+    ['water','water','Log water','Add water you drank','ic_large_water']];
+  fs.writeFileSync(path.join(res,'values','lm_shortcuts.xml'),`<?xml version="1.0" encoding="utf-8"?>
+<resources>
+${SC.map(([id,,short,long])=>`    <string name="lm_sc_${id}">${short}</string>\n    <string name="lm_sc_${id}_long">${long}</string>`).join('\n')}
+</resources>
+`);
+  // ...and Google's voice commands (App Actions, English): "Hey Google, start a walk on Yash Fit" and "log that I had
+  // poha for breakfast on Yash Fit". Google reads this list from the Google Play build. Each comes as its own action,
+  // with what was said as extras (LogReminderPlugin.check)
+  const target=`android:targetPackage="${pkg}" android:targetClass="${pkg}.MainActivity"`;
+  fs.writeFileSync(path.join(res,'xml','shortcuts.xml'),`<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <capability android:name="actions.intent.START_EXERCISE">
+        <intent android:action="${pkg}.VOICE_START_EXERCISE" ${target}>
+            <parameter android:name="exercise.name" android:key="lm_exercise" />
+        </intent>
+    </capability>
+    <capability android:name="actions.intent.RECORD_FOOD_OBSERVATION">
+        <intent android:action="${pkg}.VOICE_LOG_FOOD" ${target}>
+            <parameter android:name="foodObservation.aboutFood.name" android:key="lm_food" />
+            <parameter android:name="foodObservation.forMeal" android:key="lm_meal" />
+        </intent>
+    </capability>
+${SC.map(([id,kind,,,icon])=>`    <shortcut android:shortcutId="${id}" android:enabled="true" android:icon="@drawable/${icon}"
+        android:shortcutShortLabel="@string/lm_sc_${id}" android:shortcutLongLabel="@string/lm_sc_${id}_long">
+        <intent android:action="android.intent.action.VIEW" ${target}>
+            <extra android:name="lm_log_kind" android:value="${kind}" />
+        </intent>
+    </shortcut>`).join('\n')}
+</shortcuts>
+`);
+  m=fs.readFileSync(mf,'utf8');
+  if(!m.includes('android.app.shortcuts')){
+    m=m.replace(/(<activity-alias\b[^>]*android:name="[^"]*\.Icon_[^"]*"[\s\S]*?)(\s*<\/activity-alias>)/g,
+      (all,body,end)=>body+'\n            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />'+end);
+    if(!m.includes('android.app.shortcuts'))throw new Error('Could not add the app shortcuts to the launcher icons');
+    fs.writeFileSync(mf,m);}
 }
 console.log('android patched · versionCode',run,PLAY?'· Google Play build':'· GitHub build');
