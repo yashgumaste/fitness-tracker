@@ -1,5 +1,20 @@
 {
-  "unreleased": [],
+  "unreleased": [
+    {
+      "icon": "touch_app",
+      "title": "Shortcuts on the app icon",
+      "sub": "Start walk, Log meal and Log water",
+      "text": "Press and hold the Yash Fit icon for three shortcuts: Start walk goes straight into the 3, 2, 1 countdown (or back to your walk if one is already recording), Log meal opens Log food and listens, and Log water opens the amounts. Drag any of them onto your home screen to get it as its own icon.",
+      "where": "home"
+    },
+    {
+      "icon": "mic",
+      "title": "Say what you ate",
+      "sub": "Tap the mic in Log food",
+      "text": "In Log food, tap the mic and say what you had, like \"two rotis, dal and a bowl of curd\". It's written into the box, and the AI works out the calories and protein as usual. Check it and tap Save. Your phone's own speech input does the listening, so the app doesn't need microphone permission.",
+      "where": "diet"
+    }
+  ],
   "releases": [
     {
       "version": "1.135",

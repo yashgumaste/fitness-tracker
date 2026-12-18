@@ -5799,7 +5799,7 @@ Reply with ONLY this JSON:
   },[storageReady,logSig]);
   // opened by tapping a reminder: go straight to the right log screen
   const logOpenRef=useRef(null);
-  logOpenRef.current=k=>{setTab('home');window.scrollTo(0,0);
+  logOpenRef.current=(k,e)=>{setTab('home');window.scrollTo(0,0);
     if(k==='bedtime')return;
     // the live steps notification (and anything else that says "home"): the Home page itself, whatever was open
     if(k==='home'){if(sheet)closeSheet();setStepsPage(null);setActPage(null);setEnergyPage(null);setCoachPage(null);setSettingsPage(null);return;}
@@ -5807,7 +5807,15 @@ Reply with ONLY this JSON:
     if(k==='cheer'){setTab('home');openStepsPage(TODAY);setCheerTick(x=>x+1);return;}   // step goal / record notification
     if(k==='bp'||k==='sugar'){setTab('home');openVital(k,TODAY);return;}   // "Time to check your BP / sugar"
     if(k==='coach'){openCoach(TODAY,!(prefs.coach||{})[TODAY]);return;}
-    if(k==='walk'){startRecording('walk');return;}
+    // a walk already being recorded: show it rather than start another
+    if(k==='walk-open'||((k==='walk'||k==='hike')&&rec&&rec.state&&rec.state!=='idle')){if(sheet)closeSheet();setRecOpen(true);return;}
+    if(k==='walk'||k==='hike'){startRecording(k);return;}
+    // the app shortcuts (long-press the app icon): Log water opens the amounts, Log meal opens Log food and listens
+    if(k==='water'){if(window.__lmWaterPick)window.__lmWaterPick();return;}
+    // Google's "log that I had poha for breakfast on Yash Fit": Log food with it written in, to check and Save
+    if(k==='food-say'){const m=MEAL_TYPES.includes(e&&e.meal)?e.meal:defaultMeal(),t=String((e&&e.text)||'').trim();
+      setMealType(m);openSheet('food',{date:TODAY},{text:t,date:calAddDays(TODAY,-1)});if(!t&&speechOn)setTimeout(()=>speakFood(m),450);return;}
+    if(k==='food-voice'){const m=defaultMeal();openFood(TODAY,m);if(speechOn)setTimeout(()=>speakFood(m),450);return;}
     // home-screen widgets: open their page
     if(k==='w-steps'){openStepsPage(TODAY);widgetBgCheck(1);return;}
     if(k==='w-burn'){setEnergyPage({view:'day',date:TODAY,sel:null});widgetBgCheck(1);return;}
@@ -5819,8 +5827,9 @@ Reply with ONLY this JSON:
     if(k==='sleep'){const U=usualTimes(),w=isWeekend(TODAY)?U.sleep.we:U.sleep.wd;const sl=sleepLog[TODAY]||{};
       openSheet('sleep',{date:TODAY},{bed:sl.bed||'23:00',wake:sl.wake||m2hm(w),q:sl.q||0,wakes:sl.wakes||0,open:null});}
     else openFood(TODAY,k);};
-  useEffect(()=>{if(!storageReady)return;window.__lmLogOpen=k=>logOpenRef.current(k);
-    if(window.__lmLogOpenQueued){const k=window.__lmLogOpenQueued;window.__lmLogOpenQueued=null;setTimeout(()=>logOpenRef.current(k),500);}
+  useEffect(()=>{if(!storageReady)return;window.__lmLogOpen=(k,e)=>logOpenRef.current(k,e);
+    // queued: {kind, …} (or just the kind, from an older native.js)
+    if(window.__lmLogOpenQueued){const q=window.__lmLogOpenQueued,e=typeof q==='string'?{kind:q}:q;window.__lmLogOpenQueued=null;setTimeout(()=>logOpenRef.current(e.kind,e),500);}
     return()=>{window.__lmLogOpen=null;};},[storageReady]);
   /* ── Home-screen widgets: the app does the sums and hands the widgets a snapshot whenever something changes ── */
   // ── Rest of today: what to eat for the meals still ahead so the day lands in its target. The numbers are instant;
@@ -6171,6 +6180,12 @@ Reply with ONLY this JSON:
     </div>);
   }
   const openFood=(date,meal)=>{setMealType(meal||defaultMeal());openSheet('food',{date},{text:'',date:date||calAddDays(TODAY,-1)});};
+  // Say what you ate (the 🎤 in Log food, and the "Log meal" app shortcut): the phone's speech input writes it into the box
+  const [speechOn,setSpeechOn]=useState(false);
+  useEffect(()=>{window.LMNative?.speech?.available().then(setSpeechOn).catch(()=>{});},[]);
+  const speakFood=async meal=>{const W=window.LMNative?.speech;if(!W)return;
+    const t=await W.listen(`What did you have for ${String(meal||mealType).toLowerCase()}?`);if(!t)return;
+    setDraft(p=>({...p,text:p.text&&p.text.trim()?p.text.trim()+', '+t:t}));};
   const openMeal=id=>openSheet('meal',{id},{edit:false});
   const openWalk=(date,slot)=>{const sl=slot||(new Date().getHours()<15?'morning':'night');const w=walkLog[date]?.[sl]||{};
     openSheet('walk',{date},walkDraft(w,sl));};
@@ -8898,8 +8913,12 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
             quick={[['Yesterday',calAddDays(TODAY,-1)],['2 days ago',calAddDays(TODAY,-2)],['3 days ago',calAddDays(TODAY,-3)]]}/>}
         </div>}
         <div className="x-chips" style={{marginBottom:14}}>{MEAL_TYPES.map(t=><button key={t} className={`x-chip${mealType===t?' on':''}`} onMouseDown={keep} onClick={()=>setMealType(t)}>{MEAL_ICONS[t]} {t}</button>)}</div>
+        <div style={{position:'relative'}}>
         <textarea className="x-field" rows={4} autoFocus value={d.text||''} placeholder={`What did you have for ${mealType.toLowerCase()}? e.g. 2 chapati, dal, a bowl of curd`}
-          onChange={e=>set({text:e.target.value})} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();submit();}}} style={{fontSize:17}}/>
+          onChange={e=>set({text:e.target.value})} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();submit();}}} style={{fontSize:17,paddingRight:speechOn?64:undefined}}/>
+        {speechOn&&<button className="x-ibtn" data-speak="" aria-label="Say what you ate" onMouseDown={keep} onClick={()=>speakFood()}
+          style={{position:'absolute',right:10,bottom:12,background:'var(--pri-c)',color:'var(--on-pri-c)'}}>🎤</button>}
+        </div>
         <button className="x-item" onClick={()=>set({timeOpen:!d.timeOpen})} style={{marginTop:12,borderRadius:24,background:d.timeOpen?'var(--s3)':'var(--s2)'}}>
           <Shape kind="cookie12" size={44} fill="var(--violet-c)" color="var(--on-violet-c)" font={20}>🕐</Shape>
           <span style={{flex:1,minWidth:0}}><span className="s" style={{display:'block',margin:0}}>Eaten at</span>
@@ -8910,7 +8929,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
         {d.timeOpen&&<TimePicker kind={mealType} value={tv} onChange={v=>set({time:v})} max={isT?hmOf(Date.now()):undefined}
           quick={isT?[['Now',hmOf(Date.now())],['30 min ago',hmOf(Date.now()-1800000)],['1 h ago',hmOf(Date.now()-3600000)],[`Usual ${mealType.toLowerCase()}`,MEAL_HOUR[mealType]]]
             :[[`Usual ${mealType.toLowerCase()}`,MEAL_HOUR[mealType]]]}/>}
-        <div className="x-sub" style={{marginTop:10}}>Write it the way you'd say it. The AI splits it into foods and works out calories, protein, carbs and fat.</div>
+        <div className="x-sub" style={{marginTop:10}}>Write it the way you'd say it{speechOn?<>, or tap 🎤 and say it</>:null}. The AI splits it into foods and works out calories, protein, carbs and fat.</div>
       </>;
       // up in the header, which stays on screen, so it's never hidden behind the keyboard or the time picker
       headAct=<button className="x-btn sm" style={{height:44,padding:'0 18px',fontSize:16}} disabled={!d.text?.trim()||busy||!target} onClick={submit} onMouseDown={keep}>{busy?<><BtnSpinner size={18}/>Working…</>:'Save'}</button>;
@@ -11471,10 +11490,10 @@ const PRIVACY_URL='https://github.com/yashgumaste/fitness-tracker/blob/main/PRIV
 // What needs the AI and what works without it: shown in the setup and in Settings → AI.
 // KEEP THIS UP TO DATE: every new feature goes in one of the two lists (see CLAUDE.md).
 const AI_FEATURES={
-  ai:[['🍽️','Meal calories & macros from what you type'],['🧠','Ask the coach: day review & tomorrow’s plan'],['🥗','What to eat next'],['📈','Weekly coaching'],
+  ai:[['🍽️','Meal calories & macros from what you type or say'],['🧠','Ask the coach: day review & tomorrow’s plan'],['🥗','What to eat next'],['📈','Weekly coaching'],
     ['📄','Reading prescriptions & reports'],['🏃','Describing an activity: the right details and calories'],['🔍','Search: asking the AI when the app’s own search finds nothing'],['🩺','Health notes on meals'],['🏁','Finding a race by its name, and races near you'],['🗣','Coach style: gentle, strict or hype, in Hinglish or Marathi too']],
   free:[['👟','Steps counted by your phone, floors, charts & widgets'],['🗣','Reminders in your coach’s style and language'],['🚶','Walks, hikes & race mode, on your watch too'],['🏋️','Walk training that adapts to meals and skipped jogs, & workouts'],['💧','Water, sleep, weight & feelings'],
-    ['🩸','BP, sugar & health conditions'],['🔥','Calories burned, In & out, trends'],['📄','Report for your doctor'],['🫗','Tummy: how full you are, when you’ll be hungry, snack & dinner times'],['🏆','Celebrations, reminders, backup & app size']]};
+    ['🩸','BP, sugar & health conditions'],['🔥','Calories burned, In & out, trends'],['📄','Report for your doctor'],['🫗','Tummy: how full you are, when you’ll be hungry, snack & dinner times'],['🏆','Celebrations, reminders, backup & app size'],['⚡','Shortcuts on the app icon: Start walk, Log meal, Log water']]};
 function AiSplit(){
   const col=(title,tone,list)=><div style={{flex:'1 1 150px',minWidth:0,display:'flex',flexDirection:'column',gap:6,padding:'12px 14px',borderRadius:22,background:`var(--${tone}-c)`,color:`var(--on-${tone}-c)`}}>
     <b style={{fontSize:14.5,color:'var(--fg)',display:'flex',alignItems:'center',gap:6,flexWrap:'wrap'}}>{title}{tone==='violet'&&<ProChip label="Pro · free now"/>}</b>

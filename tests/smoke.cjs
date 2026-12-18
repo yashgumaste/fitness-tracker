@@ -468,6 +468,15 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     await p.evaluate(()=>window.__lmLogOpen('Lunch'));await W(600);
     const on=await p.evaluate(()=>[...document.querySelectorAll('.x-sheet .x-chip.on,.x-sheet [aria-pressed=true],.x-sheet .on')].map(e=>e.textContent).join('|'));
     if(!/Lunch/.test(on))throw new Error('Lunch not picked: '+on);await close();});
+  await step('Google voice command: "log that I had poha for dinner" opens Log food with it written in',async()=>{
+    await p.evaluate(()=>window.__lmLogOpen('food-say',{kind:'food-say',text:'poha and chai',meal:'Dinner'}));await W(600);
+    const v=await p.evaluate(()=>document.querySelector('.x-sheet textarea')?.value);
+    if(v!=='poha and chai')throw new Error('text not filled in: '+v);
+    const on=await p.evaluate(()=>[...document.querySelectorAll('.x-sheet .x-chip.on')].map(e=>e.textContent).join('|'));
+    if(!/Dinner/.test(on))throw new Error('Dinner not picked: '+on);
+    // no speech input in the browser: no mic button
+    if(await p.evaluate(()=>!!document.querySelector('.x-sheet [data-speak]')))throw new Error('mic shown without speech input');
+    await close();});
   await step('Time picker: scrolling wheel, with the clock dial a tap away',async()=>{await p.evaluate(()=>window.__lmLogOpen('sleep'));await W(600);
     await click('.x-item','Went to bed');await W(500);
     if(!(await p.$('[role=listbox][aria-label=Minute]')))throw new Error('the time picker should open as a scrolling wheel');
