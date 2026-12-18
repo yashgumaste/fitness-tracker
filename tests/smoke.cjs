@@ -169,14 +169,16 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     await p.click('[data-floor-row="1"]');await W(200);await click('.x-sheet-foot .x-btn','Delete');await W(200);await click('.x-sheet-foot .x-btn','Confirm delete');await W(400);
     const bu=await p.evaluate(()=>[...document.querySelectorAll('button')].find(b=>/kcal so far today/.test(b.textContent))?.innerText||'');
     if(!/Floors/.test(bu))throw new Error('floors should count in calories burned: '+bu);
-    // the report: every day's food, energy, steps and floors, sleep and feelings; printed (here: caught). GitHub version only
-    if(!(await p.evaluate(()=>window.LMNative.store==='play'))){
-    await tab(4);await click('.x-item','Health & doctor');await click('[data-report-open]','Report for your doctor');await expect('Which days');
+    // the report: every day's food, energy, steps and floors, sleep and feelings; printed (here: caught).
+    // In Health & doctor on GitHub; in Data & backup on Google Play, which has no Health & doctor page
+    {
+    await tab(4);await click('.x-item',PLAY?'Data & backup':'Health & doctor');await click('[data-report-open]','Report for your doctor');await expect('Which days');
     await p.evaluate(()=>{window.__rep=null;window.LMNative.printer.print=async h=>{window.__rep=h;};});
     await click('.x-sheet .x-chip','Last 7 days');await click('[data-sheet-save]','Print / PDF');await W(300);
     const rep=await p.evaluate(()=>window.__rep||'');
     for(const x of ['Daily health log','Food and energy, each day','Activity, sleep and how they felt','<th>Floors</th>','Tester'])if(!rep.includes(x))throw new Error('report is missing '+x);
     if(!/<td>7<\/td>/.test(rep))throw new Error('the report should show the 7 floors');
+    if(PLAY&&/Feverish|Cough|Sore throat|Vomiting|BP|[Ss]ugar|[Pp]rescription/.test(rep))throw new Error('the Play report should have nothing medical');
     await p.evaluate(()=>document.querySelector('.x-sheet [aria-label=Close]')?.click());await W(300);await p.click('[aria-label="Back to settings"]');await W(300);}
     // back to the counted floors
     await tab(0);await p.click('[data-floors-card]');await W(300);await p.click('[data-floor-row="0"]');await W(200);await click('.x-sheet-foot .x-btn','Delete');await W(200);await click('.x-sheet-foot .x-btn','Confirm delete');await W(400);
@@ -1184,7 +1186,7 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     await tab(4);await p.click('[aria-label="Back to settings"]').catch(()=>{});await W();await click('.x-item','Profile');await W(300);
     await click('[data-race] button','Remove');await W(300);await expect('Add a race');
     await p.click('[aria-label="Back to settings"]');await W();});
-  await step('Google Play version: no medical features (health conditions, BP and sugar, prescriptions, the report, illness symptoms)',async()=>{
+  await step('Google Play version: no medical features (health conditions, BP and sugar, prescriptions, illness symptoms); the report is in Data & backup',async()=>{
     if(!(await p.evaluate(()=>window.LMNative.store==='play')))return;
     await tab(4);await p.click('[aria-label="Back to settings"]').catch(()=>{});await W(300);
     if(await has('Health & doctor'))throw new Error('the Play version should have no Health & doctor page');
@@ -1197,6 +1199,8 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     await close();
     await tab(4);await W(300);await p.click('.dock-add[aria-label="Search"]');await W(400);await p.fill('[data-search-q]','blood pressure');await W(250);
     if(await p.$('[data-search-hit]'))throw new Error('search should find nothing medical on the Play version');
+    await p.fill('[data-search-q]','doctor report');await W(250);
+    if(!(await p.evaluate(()=>[...document.querySelectorAll('[data-search-hit]')].some(e=>/Report for your doctor/.test(e.innerText)&&/Data & backup/.test(e.innerText)))))throw new Error('search should find the report for your doctor in Data & backup');
     await close();await tab(0);});
   await step('Health & doctor: conditions, BP and sugar, a prescription read, the coach and meal checks told',async()=>{
     if(await p.evaluate(()=>window.LMNative.store==='play'))return;   // the GitHub version only

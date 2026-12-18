@@ -13,6 +13,14 @@
       "sub": "Tap the mic in Log food",
       "text": "In Log food, tap the mic and say what you had, like \"two rotis, dal and a bowl of curd\". It's written into the box, and the AI works out the calories and protein as usual. Check it and tap Save. Your phone's own speech input does the listening, so the app doesn't need microphone permission.",
       "where": "diet"
+    },
+    {
+      "icon": "description",
+      "title": "Report for your doctor",
+      "sub": "Now in Settings → Data & backup",
+      "text": "The report for your doctor is back. Pick the days (7, 14, 30 or your own dates) and print it or save it as a PDF: every day's calories eaten and burned, protein, carbs, fat, water, steps, floors, walks, workouts, sleep and how you felt, with averages, and each meal if you like. Find it in Settings → Data & backup, or search for \"report\".",
+      "store": "play",
+      "where": "settings:data"
     }
   ],
   "releases": [

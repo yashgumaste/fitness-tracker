@@ -8641,6 +8641,12 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
     </div>;
     if(settingsPage==='data')content=<div className="x-wrap" style={{paddingTop:0}}>
           {renderDriveBackup()}
+          {/* Google Play: Health & doctor isn't there (see medOK), so the report for your doctor lives here. It has only
+              food, activity, sleep and how you felt, nothing medical, and is printed on the phone: nothing is sent. */}
+          {!medOK()&&<button className="x-item" data-report-open="" onClick={()=>openSheet('report',{},{per:'14',meals:false})} style={{borderRadius:24,background:'var(--pri-c)',color:'var(--on-pri-c)'}}>
+            <Shape kind="cookie9" size={44} fill="rgba(0,0,0,.18)" font={20}>📄</Shape>
+            <span style={{flex:1,minWidth:0}}><span className="t" style={{display:'block'}}>Report for your doctor</span><span className="s" style={{color:'inherit',opacity:.85}}>Every day’s food, energy, activity, sleep and how you felt · print or save as PDF</span></span>
+            <Ico d={ICON.right} size={22}/></button>}
           <div className="x-eyebrow" style={{margin:'6px 4px 0'}}>Other ways</div>
           <div className="x-card" style={{display:'flex',flexDirection:'column',gap:10}}>
             <div className="x-sub">Saved on this phone (and in Android's own Google backup) · {dietEntries.length} meals · {fitSessions} workouts · {Object.keys(walkLog).length} walk days · {Object.keys(sleepLog).length} nights · {Object.keys(waterLog).length} water days · {Object.keys(weightLog).length} weigh-ins</div>
@@ -10866,8 +10872,9 @@ const editNear=(a,b)=>{if(Math.abs(a.length-b.length)>1)return false;let i=0,j=0
 /** The closest places for what someone typed: each word matched to the entry's words (exact, start of a word, or one
  *  typo), the title counting double; an entry needs most of the meaningful words to match. */
 // the places search can find; on Google Play, not the medical ones (see medOK)
-const SEARCH_MED=['report','conditions','doc-foods','rx','bp','sugar'];
-const searchIndex=()=>medOK()?SEARCH_INDEX:SEARCH_INDEX.filter(e=>!SEARCH_MED.includes(e[0]));
+const SEARCH_MED=['conditions','doc-foods','rx','bp','sugar'];
+// the report for your doctor is in Data & backup on Google Play
+const searchIndex=()=>medOK()?SEARCH_INDEX:SEARCH_INDEX.filter(e=>!SEARCH_MED.includes(e[0])).map(e=>e[0]==='report'?[e[0],e[1],'Settings → Data & backup',...e.slice(3)]:e);
 function searchApp(q){
   const qs=searchTok(q).filter(w=>!SEARCH_STOP.has(w));if(!qs.length)return[];
   return searchIndex().map(e=>{const tw=searchTok(e[1]),ww=tw.concat(searchTok(e[5]),searchTok(e[2]));let sc=0,hit=0;
@@ -11499,7 +11506,7 @@ function AiSplit(){
     <b style={{fontSize:14.5,color:'var(--fg)',display:'flex',alignItems:'center',gap:6,flexWrap:'wrap'}}>{title}{tone==='violet'&&<ProChip label="Pro · free now"/>}</b>
     {list.map(([e,t])=><div key={t} style={{display:'flex',gap:8,fontSize:13,lineHeight:1.35,fontWeight:650}}><span style={{width:18,textAlign:'center',flex:'none'}}>{e}</span><span>{t}</span></div>)}</div>;
   // Google Play: no medical features (see medOK)
-  const keep=([e])=>medOK()||!['📄','🩺','🩸'].includes(e);
+  const keep=([e,t])=>medOK()||!(['🩺','🩸'].includes(e)||/prescription/i.test(t));
   return(<div data-ai-split="" style={{display:'flex',gap:8,flexWrap:'wrap'}}>{col('✨ Needs AI','violet',AI_FEATURES.ai.filter(keep))}{col('✓ Works without AI','mint',AI_FEATURES.free.filter(keep))}</div>);
 }
 // ── Pro (the Google Play version only). The AI features come from the app's own AI server and are Pro, which is
@@ -11508,7 +11515,8 @@ function AiSplit(){
 // The GitHub version has no Pro: its AI is free Gemini or your own key. ──
 const isPlay=()=>window.LMNative?.store==='play';
 /* Medical features (health conditions, BP and sugar, prescriptions and reports, the report for your doctor, illness
-   symptoms) are in the GitHub version only. On Google Play, medical apps need an organization developer account
+   symptoms) are in the GitHub version only. The report for your doctor is on Play too, in Data & backup: it holds only
+   food, activity, sleep and how you felt (Play's feelings), is printed on the phone and sends nothing. On Google Play, medical apps need an organization developer account
    (Play Console Requirements), so the Play version is a fitness, food and sleep app: it doesn't offer, show, read or send
    any of these. Data from a GitHub backup stays stored, untouched, but unused. */
 const medOK=()=>!isPlay();
