@@ -210,7 +210,9 @@ the 14 days); the script takes another track name if that should change.
   under *Medical*, and not *Diseases and conditions management*: medical apps need an organization account, and the
   first review (11 Dec 2026) was rejected under *Play Console Requirements* for ticking condition tracking. The Play
   build has no medical features since then (`medOK()` in `src/app.html`: no health conditions, BP and sugar,
-  prescriptions, report for your doctor or illness symptoms); the GitHub build keeps them. Not a medical device.
+  prescriptions or illness symptoms); the GitHub build keeps them. Not a medical device. The *report for your
+  doctor* is back in the Play build (Settings → Data & backup, Dec 2026): a printable log of food, energy, activity,
+  sleep and how you felt, with no conditions, readings or prescriptions, made and printed on the phone, nothing sent.
 - **Health Connect data types** (one reason each; only these are requested):
   - Read steps: show today's and past steps, charts, goal celebrations and home-screen widgets.
   - Read floors climbed: show the floors a phone or watch counted, towards the daily floors goal and in calories burned.
