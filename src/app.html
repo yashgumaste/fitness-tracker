@@ -140,6 +140,17 @@ button.x-item:active{background:var(--s3);}
 @keyframes lm-hot{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--pri) 55%,transparent)}50%{box-shadow:0 0 0 10px color-mix(in srgb,var(--pri) 0%,transparent)}}
 .tour-pill{display:inline-flex;gap:10px;align-items:center;padding:10px 16px;border-radius:999px;background:var(--sky-c);color:var(--on-sky-c);font-weight:800;animation:lm-hot 1.4s ease-in-out infinite}
 textarea.x-field{resize:none;line-height:1.45;}
+.hc{position:relative;display:flex;flex-direction:column;gap:12px;padding-bottom:70px;}
+.hc-slot{position:relative;}
+.hc-it{position:relative;will-change:transform;}
+.hc-in>*{margin-bottom:0!important;}
+.hc-pf{position:absolute;left:0;top:0;width:100%;height:48px;border:none;padding:0 10px;display:flex;align-items:center;justify-content:center;gap:6px;font:850 15px/1 var(--font-ui);white-space:nowrap;overflow:hidden;font-variant-numeric:tabular-nums;visibility:hidden;opacity:0;pointer-events:none;}
+.hc-pf small{display:inline-block;overflow:hidden;font-size:12px;font-weight:750;opacity:.85;letter-spacing:.06em;text-transform:uppercase;}
+.hc-pf .vl{display:inline-block;overflow:hidden;}
+.hc-band{position:absolute;left:-16px;right:-16px;z-index:3;pointer-events:none;opacity:0;}
+.hc-band.t{background:linear-gradient(var(--bg) 82%,transparent);}
+.hc-band.b{background:linear-gradient(transparent,var(--bg) 20%);}
+.hc-more{position:absolute;width:0;height:48px;border:none;border-radius:24px;padding:0;background:var(--s3);color:var(--fg);font:850 15px/1 var(--font-ui);display:grid;place-items:center;overflow:hidden;z-index:5;opacity:0;pointer-events:none;}
 .x-grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;}
 .x-grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;}
 
@@ -7231,6 +7242,54 @@ Reply with ONLY this JSON:
     const greet=h<5?'Up late':h<12?'Good morning':h<17?'Good afternoon':'Good evening';
     const week=Array.from({length:7},(_,i)=>calAddDays(TODAY,i-6));
     const bf=currentBF;
+    const homeCards=[
+      {key:'fuel',pill:['var(--pri-c)','var(--on-pri-c)','🍽',fmtN(rnd(m.cal)),'Fuel'],node:renderFuel(m,()=>{setTab('diet');setDietView(isT?'today':'history');},day)},
+      {key:'burn',pill:['var(--amber-c)','var(--on-amber-c)','🔥',fmtN(burnDay(day).total),'Burned'],node:renderBurn(day,()=>{setEnergyPage({view:'day',date:day,sel:null});window.scrollTo(0,0);})},
+      {key:'move',pill:['var(--mint-c)','var(--on-mint-c)','👟',tot.best>=10000?(tot.best/1000).toFixed(1)+'k':fmtN(tot.best),'Steps'],node:<div className="x-grid2">
+            <button className="x-card mint sb" onClick={()=>openStepsPage(day)} aria-label="Steps and walks" style={{display:'flex',flexDirection:'column',alignItems:'center',gap:8,padding:'16px 10px'}}>
+              <span className="x-eyebrow" style={{color:'var(--on-mint-c)',alignSelf:'flex-start',paddingLeft:6}}>Move</span>
+              <WavyRing value={tot.best} max={stepGoalOn(day)} size={124} color="var(--mint)" track="rgba(0,0,0,.32)">
+                <span className="x-num" style={{fontSize:24,color:'var(--fg)',display:'block'}}>{tot.best>=10000?(tot.best/1000).toFixed(1)+'k':fmtN(tot.best)}</span>
+                <span style={{fontSize:11,fontWeight:750}}>of {fmtN(stepGoalOn(day))}</span>
+              </WavyRing>
+              <span style={{fontSize:13,fontWeight:750}}>{tot.km.toFixed(1)} km · {walksN} walk{walksN===1?'':'s'}{mv.kcal?` · ${fmtN(mv.kcal)} kcal`:''}</span>
+            </button>
+            <button className="x-card" onClick={()=>goWorkout(day)} style={{background:cont,color:onc,borderRadius:'18px 40px 18px 40px',display:'flex',flexDirection:'column',gap:8,padding:'16px'}}>
+              <span className="x-eyebrow" style={{color:onc}}>Train</span>
+              <Shape kind="cookie6" size={58} fill={ac} color="var(--on-bright)" font={28}>{info?.icon||'🌿'}</Shape>
+              <span style={{fontWeight:820,fontSize:16,lineHeight:1.2,color:'var(--fg)'}}>{info?.label||'Rest day'}</span>
+              {exs.length?<>
+                <span style={{fontSize:13,fontWeight:700}}>{fl._dayComplete?'Complete ✓':`${exDone} of ${exs.length} done`}</span>
+                <WavyBar value={fl._dayComplete?exs.length:exDone} max={exs.length} color={ac} track="rgba(0,0,0,.3)" h={10}/>
+              </>:<span style={{fontSize:13,fontWeight:700}}>Recovery & stretching</span>}
+            </button>
+          </div>},
+      {key:'floors',pill:['var(--amber-c)','var(--on-amber-c)','🪜',`${floorsDay(day).n}/${floorGoal()}`,'Floors'],node:(()=>{const f=floorsDay(day),g=floorGoal(),fk=floorKcal(day);return(
+            <button className="x-card" data-floors-card="" onClick={()=>openFloors(day)} aria-label="Floors climbed"
+              style={{display:'flex',alignItems:'center',gap:14,padding:'12px 16px',borderRadius:28,background:'var(--amber-c)',color:'var(--on-amber-c)'}}>
+              <WavyRing value={f.n} max={g} size={58} color="var(--amber)" track="rgba(0,0,0,.28)" sw={6} wave={0}><span aria-hidden="true" style={{fontSize:22}}>🪜</span></WavyRing>
+              <span style={{flex:1,minWidth:0,textAlign:'left'}}>
+                <span className="x-eyebrow" style={{color:'inherit',display:'block'}}>Floors</span>
+                <span><b className="x-num" style={{fontSize:24,color:'var(--fg)'}}>{f.n}</b><span style={{fontWeight:750}}> of {g}</span></span>
+                <span style={{display:'block',fontSize:12.5,fontWeight:650}}>{f.n?`${f.src==='manual'?(f.logs&&f.logs.length>1?`Logged ${f.logs.length} times`:'Logged by you'):f.src==='hc'?'From Health Connect':f.src==='phone'?'Counted by this phone':'From your recorded walks'}${fk?` · ${fk} kcal`:''}`:'Tap to add the stairs you climbed'}</span>
+              </span>
+              <Ico d={ICON.right} size={22}/>
+            </button>);})()},
+      {key:'water',pill:['var(--sky-c)','var(--on-sky-c)','💧',`${(waterMl(day)/1000).toFixed(1)} L`,'Water'],node:renderWaterCard(day)},
+      {key:'body',pill:['var(--s3)','var(--fg)','😴',(t=>t?(t/60).toFixed(1)+' h':'—')(sleepTotal(sleepLog[day])),'Sleep'],node:<div className="x-grid2">
+            {(()=>{const sl=sleepLog[day];const m=sleepTotal(sl),night=sleepMin(sl);const q=SLEEP_Q.find(x=>x[0]===sl?.q);return(
+            <button className="x-stat" onClick={()=>openSleep(day)} style={{border:'none',textAlign:'left',color:'var(--fg)'}}>
+              <small>Sleep</small><b style={{color:m&&(m<420||m>570)?'var(--amber)':'var(--night)'}}>{m?(m/60).toFixed(1)+' h':'—'}</b><i>{[night?`${q?q[1]+' ':''}${napMin(sl)?(night/60).toFixed(1)+' h night':q?q[2]:fmt12(sl.bed)+' → '+fmt12(sl.wake)}`:napMin(sl)?null:'tap to log',napMin(sl)?`💤 ${fmtHM(napMin(sl))} nap${napsOf(sl).length>1?'s':''}`:null].filter(Boolean).join(' + ')}</i></button>);})()}
+            <button className="x-stat" onClick={()=>openWeight(day)} style={{border:'none',textAlign:'left',color:'var(--fg)'}}>
+              <small>Weight</small><b style={{color:'var(--violet)'}}>{weightLog[day]||'—'}</b><i>{weightLog[day]?'kg'+(bmiH?` · BMI ${bmiOf(parseFloat(weightLog[day]),bmiH)}`:''):'tap to log'}</i></button>
+            <button className="x-stat" onClick={()=>setTab('progress')} style={{border:'none',textAlign:'left',color:'var(--fg)'}}>
+              <small>Body fat</small><b style={{color:'var(--pink)'}}>{bf?bf+'%':'—'}</b><i>{bf?`goal ${BF_GOAL[0]}–${BF_GOAL[1]}%`:'add measurements'}</i></button>
+            <button className="x-stat" onClick={()=>openFeel(day)} style={{border:'none',textAlign:'left',color:'var(--fg)'}}>
+              <small>Feeling</small><b style={{fontSize:22}}>{(symptomLog[day]||[]).slice(-2).map(e=>SYMPTOMS.find(x=>x.id===e.id)?.emoji).join(' ')||'—'}</b><i>{(symptomLog[day]||[]).length?`${(symptomLog[day]||[]).length} logged`:'tap to add'}</i></button>
+          </div>},
+      {key:'coach',pill:['var(--violet-c)','var(--on-violet-c)','🧠','Coach',''],node:renderCoach(day)},
+      {key:'timeline',pill:['var(--s3)','var(--fg)','🕐',String(buildTimeline(day).length),'Timeline'],node:<div style={{display:'flex',flexDirection:'column',gap:12}}><div className="x-sec"><h2 className="x-h2">Timeline</h2><span className="x-sub">{buildTimeline(day).length} logged</span></div>
+          <div>{renderTimeline(day)}</div></div>}];
     return(
       <div>
         {head(isT?'Today':new Date(day+'T00:00:00').toLocaleDateString('en-IN',{weekday:'long'}),
@@ -7271,53 +7330,7 @@ Reply with ONLY this JSON:
               <span className="s">Meal reading and the coach work straight away, with no key to add. Free during early access.</span></span>
             <button className="x-ibtn sm" aria-label="Hide" style={{alignSelf:'flex-start'}} onClick={e=>{e.stopPropagation();setPrefs(p=>({...p,proIntro:Date.now()}));}}>✕</button>
           </div>}
-          {renderFuel(m,()=>{setTab('diet');setDietView(isT?'today':'history');},day)}
-          {renderBurn(day,()=>{setEnergyPage({view:'day',date:day,sel:null});window.scrollTo(0,0);})}
-          <div className="x-grid2">
-            <button className="x-card mint sb" onClick={()=>openStepsPage(day)} aria-label="Steps and walks" style={{display:'flex',flexDirection:'column',alignItems:'center',gap:8,padding:'16px 10px'}}>
-              <span className="x-eyebrow" style={{color:'var(--on-mint-c)',alignSelf:'flex-start',paddingLeft:6}}>Move</span>
-              <WavyRing value={tot.best} max={stepGoalOn(day)} size={124} color="var(--mint)" track="rgba(0,0,0,.32)">
-                <span className="x-num" style={{fontSize:24,color:'var(--fg)',display:'block'}}>{tot.best>=10000?(tot.best/1000).toFixed(1)+'k':fmtN(tot.best)}</span>
-                <span style={{fontSize:11,fontWeight:750}}>of {fmtN(stepGoalOn(day))}</span>
-              </WavyRing>
-              <span style={{fontSize:13,fontWeight:750}}>{tot.km.toFixed(1)} km · {walksN} walk{walksN===1?'':'s'}{mv.kcal?` · ${fmtN(mv.kcal)} kcal`:''}</span>
-            </button>
-            <button className="x-card" onClick={()=>goWorkout(day)} style={{background:cont,color:onc,borderRadius:'18px 40px 18px 40px',display:'flex',flexDirection:'column',gap:8,padding:'16px'}}>
-              <span className="x-eyebrow" style={{color:onc}}>Train</span>
-              <Shape kind="cookie6" size={58} fill={ac} color="var(--on-bright)" font={28}>{info?.icon||'🌿'}</Shape>
-              <span style={{fontWeight:820,fontSize:16,lineHeight:1.2,color:'var(--fg)'}}>{info?.label||'Rest day'}</span>
-              {exs.length?<>
-                <span style={{fontSize:13,fontWeight:700}}>{fl._dayComplete?'Complete ✓':`${exDone} of ${exs.length} done`}</span>
-                <WavyBar value={fl._dayComplete?exs.length:exDone} max={exs.length} color={ac} track="rgba(0,0,0,.3)" h={10}/>
-              </>:<span style={{fontSize:13,fontWeight:700}}>Recovery & stretching</span>}
-            </button>
-          </div>
-          {(()=>{const f=floorsDay(day),g=floorGoal(),fk=floorKcal(day);return(
-            <button className="x-card" data-floors-card="" onClick={()=>openFloors(day)} aria-label="Floors climbed"
-              style={{display:'flex',alignItems:'center',gap:14,padding:'12px 16px',borderRadius:28,background:'var(--amber-c)',color:'var(--on-amber-c)'}}>
-              <WavyRing value={f.n} max={g} size={58} color="var(--amber)" track="rgba(0,0,0,.28)" sw={6} wave={0}><span aria-hidden="true" style={{fontSize:22}}>🪜</span></WavyRing>
-              <span style={{flex:1,minWidth:0,textAlign:'left'}}>
-                <span className="x-eyebrow" style={{color:'inherit',display:'block'}}>Floors</span>
-                <span><b className="x-num" style={{fontSize:24,color:'var(--fg)'}}>{f.n}</b><span style={{fontWeight:750}}> of {g}</span></span>
-                <span style={{display:'block',fontSize:12.5,fontWeight:650}}>{f.n?`${f.src==='manual'?(f.logs&&f.logs.length>1?`Logged ${f.logs.length} times`:'Logged by you'):f.src==='hc'?'From Health Connect':f.src==='phone'?'Counted by this phone':'From your recorded walks'}${fk?` · ${fk} kcal`:''}`:'Tap to add the stairs you climbed'}</span>
-              </span>
-              <Ico d={ICON.right} size={22}/>
-            </button>);})()}
-          {renderWaterCard(day)}
-          <div className="x-grid2">
-            {(()=>{const sl=sleepLog[day];const m=sleepTotal(sl),night=sleepMin(sl);const q=SLEEP_Q.find(x=>x[0]===sl?.q);return(
-            <button className="x-stat" onClick={()=>openSleep(day)} style={{border:'none',textAlign:'left',color:'var(--fg)'}}>
-              <small>Sleep</small><b style={{color:m&&(m<420||m>570)?'var(--amber)':'var(--night)'}}>{m?(m/60).toFixed(1)+' h':'—'}</b><i>{[night?`${q?q[1]+' ':''}${napMin(sl)?(night/60).toFixed(1)+' h night':q?q[2]:fmt12(sl.bed)+' → '+fmt12(sl.wake)}`:napMin(sl)?null:'tap to log',napMin(sl)?`💤 ${fmtHM(napMin(sl))} nap${napsOf(sl).length>1?'s':''}`:null].filter(Boolean).join(' + ')}</i></button>);})()}
-            <button className="x-stat" onClick={()=>openWeight(day)} style={{border:'none',textAlign:'left',color:'var(--fg)'}}>
-              <small>Weight</small><b style={{color:'var(--violet)'}}>{weightLog[day]||'—'}</b><i>{weightLog[day]?'kg'+(bmiH?` · BMI ${bmiOf(parseFloat(weightLog[day]),bmiH)}`:''):'tap to log'}</i></button>
-            <button className="x-stat" onClick={()=>setTab('progress')} style={{border:'none',textAlign:'left',color:'var(--fg)'}}>
-              <small>Body fat</small><b style={{color:'var(--pink)'}}>{bf?bf+'%':'—'}</b><i>{bf?`goal ${BF_GOAL[0]}–${BF_GOAL[1]}%`:'add measurements'}</i></button>
-            <button className="x-stat" onClick={()=>openFeel(day)} style={{border:'none',textAlign:'left',color:'var(--fg)'}}>
-              <small>Feeling</small><b style={{fontSize:22}}>{(symptomLog[day]||[]).slice(-2).map(e=>SYMPTOMS.find(x=>x.id===e.id)?.emoji).join(' ')||'—'}</b><i>{(symptomLog[day]||[]).length?`${(symptomLog[day]||[]).length} logged`:'tap to add'}</i></button>
-          </div>
-          {renderCoach(day)}
-          <div className="x-sec"><h2 className="x-h2">Timeline</h2><span className="x-sub">{buildTimeline(day).length} logged</span></div>
-          <div>{renderTimeline(day)}</div>
+          {prefs.homeCarousel?<HomeCarousel items={homeCards}/>:homeCards.map(c=><React.Fragment key={c.key}>{c.node}</React.Fragment>)}
         </div>
       </div>);
   }
@@ -8470,7 +8483,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
       ['coach','🗣','Coach style',(cs=>`${coachStyleName(cs.style)} · ${coachLangName(cs.lang)}${cs.note?' · your note':''}`)(coachStyleOf(prefs)),'sky'],
       ['reminders','🔔','Reminders',[logCfg.on&&'Logging',logCfg.on&&(logCfg.coach||logCfg.walk)&&'Coach',moveCfg.on&&'Movement',waterCfg.on&&'Water'].filter(Boolean).join(' · ')||'All off','violet'],
       ['health','❤️','Health Connect',window.LMNative?.isNative?(hcOn?'Connected':'Not connected'):'Android app only','pink'],
-      ['look','🎨','Look & feel',`${{system:'Follows phone',light:'Light',dark:'Dark'}[themeMode]} · ${(ACCENTS.find(([h])=>h.toLowerCase()===accent.toLowerCase())||[0,'Custom'])[1]} · cloth scroll ${{...CLOTH_DEF,...(prefs.cloth||{})}.on?'on':'off'}`,'mint'],
+      ['look','🎨','Look & feel',`${{system:'Follows phone',light:'Light',dark:'Dark'}[themeMode]} · ${(ACCENTS.find(([h])=>h.toLowerCase()===accent.toLowerCase())||[0,'Custom'])[1]} · cloth scroll ${{...CLOTH_DEF,...(prefs.cloth||{})}.on?'on':'off'}${prefs.homeCarousel?' · carousel Home':''}`,'mint'],
       ['data','💾','Data & backup',driveSt&&driveSt.email?(driveSt.last?`Drive · backed up ${new Date(driveSt.last).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}`:'Drive · no backup yet'):`${dietEntries.length} meals · back up to Google Drive`,'amber'],
       ['app','ℹ️','About & updates',`Version ${window.LMNative?.version||''}`,'violet'],
       ...(isPlay()?[['pro',<Sym n="workspace_premium" size={24} fill/>,'Pro','Free during early access','amber']]:[])];
@@ -8676,6 +8689,12 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
         return(<>
           <div className="x-eyebrow" style={{margin:'6px 2px 0'}}>Motion</div>
           <div className="x-card" style={{display:'flex',flexDirection:'column',gap:16}}>
+            <button data-home-carousel-set="" onClick={()=>setPrefs(p=>({...p,homeCarousel:!p.homeCarousel}))} role="switch" aria-checked={!!prefs.homeCarousel} style={{display:'flex',alignItems:'center',gap:14,textAlign:'left',border:'none',background:'transparent',color:'var(--fg)',padding:0}}>
+              <Shape kind="cookie9" size={46} fill="var(--pri-c)" color="var(--on-pri-c)" font={22}>🎠</Shape>
+              <span style={{flex:1,minWidth:0}}><b style={{display:'block',fontSize:16}}>Carousel Home</b>
+                <span className="x-sub" style={{display:'block'}}>As you scroll Home, each card shrinks into a small pill at the top. Cards still to come wait as pills above the island. Tap a pill to go back to its card.</span></span>
+              <span className={`m3-switch${prefs.homeCarousel?' on':''}`}><span className="m3-switch-thumb"/></span>
+            </button>
             <button onClick={()=>setC({on:!cl.on})} role="switch" aria-checked={cl.on} style={{display:'flex',alignItems:'center',gap:14,textAlign:'left',border:'none',background:'transparent',color:'var(--fg)',padding:0}}>
               <Shape kind="cookie9" size={46} fill="var(--mint-c)" color="var(--on-mint-c)" font={22}>🧣</Shape>
               <span style={{flex:1,minWidth:0}}><b style={{display:'block',fontSize:16}}>Cloth-like scrolling</b>
@@ -10890,6 +10909,7 @@ const SEARCH_INDEX=[
   ['accent','Accent colour','Settings → Look & feel','s:look','Accent colour','colour color accent green blue pink theme colour rang'],
   ['icon','App icon colour','Settings → Look & feel','s:look','App icon in accent colour','app icon launcher logo colour'],
   ['motion','Motion and cloth-like scrolling','Settings → Look & feel','s:look','Motion','animation motion scrolling bounce wobble jelly reduce motion'],
+  ['home-carousel','Carousel Home: cards shrink into pills as you scroll','Settings → Look & feel','s:look','Carousel Home','carousel home scroll pills cards shrink collapse sticky summary top bar compact home layout home screen ghoomne wala'],
   ['app-size','App size: bigger or smaller','Settings → Look & feel','s:look','App size','app size scale zoom bigger smaller big small tiny huge display size dpi screen fit text size font too big too small chhota bada'],
   ['backup','Google Drive backup','Settings → Data & backup','s:data','Google Drive backup','backup restore drive google drive save data new phone transfer'],
   ['export','Other ways to save or move your data','Settings → Data & backup','s:data','Other ways','export import copy paste backup file share data'],
@@ -11031,6 +11051,98 @@ function Celebrate({c,onClose}){
       <button className="x-btn" style={{width:'100%',marginTop:18,background:'var(--amber)',color:'var(--on-bright)'}} onClick={onClose}>Yay! 🎉</button>
     </div>
   </div>);
+}
+// ── Home as a vertical carousel (Material 3 Expressive, multi-browse) ──
+// Settings → Look & feel → "Carousel Home" (prefs.homeCarousel, off by default). The cards stay in the page as they are;
+// as one reaches the top it gets shorter (its content sliding a little slower than its edge), turns into a pill and
+// glides into a row at the top, next to the ones already there; cards still to come wait as pills above the island.
+// Every size and place comes from how far each card has scrolled, so nothing jumps; when scrolling stops halfway
+// between card and pill it settles to the nearer one. A pill scrolls to its card; "+N" goes to the start or the end.
+// items: [{key, node, pill:[background, colour, icon, value, label]}]
+const HC={P:48,D:70,G:6};
+function HomeCarousel({items}){
+  const box=useRef(null),api=useRef({});
+  useEffect(()=>{
+    const root=box.current;if(!root)return;
+    const {P,D,G}=HC,cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),lerp=(a,b,t)=>a+(b-a)*t;
+    const probe=document.createElement('div');probe.style.cssText='position:fixed;left:0;top:env(safe-area-inset-top,0px);width:1px;height:1px;visibility:hidden;pointer-events:none';
+    document.body.appendChild(probe);
+    const geo=()=>{const tp=document.querySelector('.top-pills'),tr=tp&&tp.getBoundingClientRect();
+      const rowT=(tr&&tr.height?tr.bottom+6:probe.getBoundingClientRect().top+12);
+      const dk=document.querySelector('.dock-pill'),dr=dk&&dk.getBoundingClientRect();
+      const dTop=dr&&dr.height?dr.top:window.innerHeight-16;
+      return {rowT,KT:rowT+P+10,rowB:dTop-12-P,KB:dTop-12-P-10};};
+    // where each card is now, without our own moves (the slot isn't moved, only what's inside it)
+    const read=()=>[...root.querySelectorAll(':scope>.hc-slot')].map(s=>{const r=s.getBoundingClientRect();
+      const it=s.firstChild;return {s,it,inn:it.querySelector('.hc-in'),pf:it.querySelector('.hc-pf'),sm:it.querySelector('.hc-pf small'),vl:it.querySelector('.hc-pf .vl'),ic:it.querySelector('.hc-pf .ic'),t:r.top,H:r.height};});
+    const moreT=root.querySelector('.hc-more.t'),moreB=root.querySelector('.hc-more.b'),bandT=root.querySelector('.hc-band.t'),bandB=root.querySelector('.hc-band.b');
+    // one row of pills: a pill's width comes from how far it has joined (j) and how far newer pills have pushed it
+    // out (keep), so the others make room bit by bit; the ones pushed out shrink into the "+N" circle
+    const row=(list,y,newestLast,more,W,cx)=>{let acc=0;(newestLast?list.slice().reverse():list).forEach(o=>{o.keep=cl(3-acc);acc+=o.j;});
+      const retired=list.reduce((a,o)=>a+o.j*(1-o.keep),0),oc=cl(retired),cw=P*oc,cg=G*oc;
+      list.forEach(o=>o.w=o.j*o.keep);
+      const S=list.reduce((a,o)=>a+o.w,0)||1,gaps=list.reduce((a,o,i)=>a+(i?G*cl(o.w):0),0),avail=W-cw-cg-gaps;
+      let x=newestLast?cw+cg:0;list.forEach((o,i)=>{if(i)x+=G*cl(o.w);o.slot={x,y,w:avail*o.w/S,h:P};x+=o.slot.w;});
+      more.style.cssText=`top:${y-cx.top}px;left:${newestLast?0:W-cw}px;width:${cw}px;opacity:${oc};pointer-events:${oc>0.6?'auto':'none'}`;
+      more.firstChild.textContent='+'+Math.max(1,Math.round(retired));};
+    const render=()=>{
+      const g=geo(),cr=root.getBoundingClientRect(),W=cr.width,{KT,KB}=g,top=[],bot=[];
+      const L=read();api.current.L=L;api.current.g=g;
+      L.forEach((o,i)=>{const b=o.t+o.H;o.i=i;
+        if(o.t<KT){o.side='t';o.v=b-KT;o.j=o.v<P?cl((P-o.v)/D):0;if(o.j>0)top.push(o);}
+        else if(b>KB){o.side='b';o.v=KB-o.t;o.j=o.v<P?cl((P-o.v)/D):0;if(o.j>0)bot.push(o);}
+        else{o.side='';o.v=o.H;o.j=0;}});
+      row(top,g.rowT,true,moreT,W,cr);row(bot,g.rowB,false,moreB,W,cr);
+      L.forEach(o=>{let x=0,y,w=W,h,off=0,cy,ch;   // y: where the visible part starts on screen; cy: where the card's top is
+        if(o.side==='t'){y=KT;h=Math.max(o.v,P);off=(o.t-KT)*0.55;cy=KT+off;}
+        else if(o.side==='b'){y=Math.min(o.t,KB-P);h=Math.max(o.v,P);cy=o.t;}
+        else{y=o.t;h=o.H;cy=o.t;}
+        let op=1;
+        if(o.j>0){const s=o.slot,j=o.j;x=lerp(x,s.x,j);y=lerp(y,s.y,j);w=lerp(w,s.w,j);h=lerp(h,s.h,j);op=cl(o.w*4);cy=y;}
+        const ex=o.side?o.v-P:999,cardOp=o.j>0?0:cl((ex-20)/20),pillBg=cl(1-ex/40),pillTx=cl(1-ex/20);
+        const r=o.side?Math.min(h/2,28):0,ty=cy-o.t,ly=y-cy;   // ly: the visible part, inside the moved card
+        const clip=o.side||o.j>0?`inset(${ly}px ${Math.max(0,W-x-w)}px ${Math.max(0,o.H-ly-h)}px ${x}px round ${r}px)`:'';
+        const st=o.it.style;st.transform=ty?`translateY(${ty}px)`:'';st.clipPath=clip;st.opacity=op<1?op:'';st.zIndex=o.j>0?4:o.side?1:'';
+        o.inn.style.opacity=cardOp<1?cardOp:'';o.inn.style.visibility=cardOp>0?'':'hidden';
+        Object.assign(o.pf.style,{left:x+'px',top:ly+'px',width:w+'px',height:h+'px',borderRadius:Math.min(h/2,28)+'px',opacity:pillBg,visibility:pillBg>0?'visible':'hidden',pointerEvents:pillBg>0.6&&op>0.6?'auto':'none'});   // not cssText: React keeps its colours there
+        const lw=cl((w-150)/60),vw=cl((w-64)/30);
+        o.sm.style.cssText=`max-width:${lw*110}px;opacity:${lw*lw*lw*pillTx};margin-right:${lw*4}px`;
+        o.vl.style.cssText=`max-width:${vw*80}px;opacity:${vw*pillTx}`;o.ic.style.opacity=pillTx;});
+      bandT.style.cssText=`top:${-cr.top}px;height:${KT-4}px;opacity:${cl(top.reduce((a,o)=>a+o.j,0)*2)}`;
+      bandB.style.cssText=`top:${KB-cr.top}px;height:${window.innerHeight-KB}px;opacity:${cl(bot.reduce((a,o)=>a+o.j,0)*2)}`;};
+    let raf=0;const req=()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;render();});};
+    // our own smooth scroll: the browser's smooth scrollTo does nothing in some Android web views
+    let anim=0;const stop=()=>{cancelAnimationFrame(anim);anim=0;};
+    const maxS=()=>document.documentElement.scrollHeight-window.innerHeight;
+    const go=t=>{stop();const a=window.scrollY,b=cl(t,0,maxS()),d=b-a,t0=performance.now(),dur=Math.min(700,260+Math.abs(d)*0.35);if(Math.abs(d)<1)return;
+      const f=now=>{const u=cl((now-t0)/dur);window.scrollTo(0,a+d*(1-Math.pow(1-u,3)));render();anim=u<1?requestAnimationFrame(f):0;};anim=requestAnimationFrame(f);};
+    api.current.goTo=i=>{const {L,g}=api.current;const o=L&&L[i];if(!o)return;go(window.scrollY+o.t-g.KT+10);};
+    api.current.goEnd=end=>go(end?maxS():0);
+    // never rest halfway between card and pill: settle to the nearer one
+    const settle=()=>{if(anim)return;render();const {L,g}=api.current;
+      for(const o of L){if(!o.side)continue;const j=(P-o.v)/D;if(j<=0.02||j>=0.98)continue;const J=Math.round(j);
+        if(o.side==='t'){const b=o.t+o.H;go(window.scrollY+b-(g.KT+P-J*D));}else go(window.scrollY+o.t-(g.KB-P+J*D));return;}};
+    let idle=0;const onScroll=()=>{req();if(!('onscrollend' in window)){clearTimeout(idle);idle=setTimeout(settle,160);}};
+    window.addEventListener('scroll',onScroll,{passive:true});window.addEventListener('scrollend',settle);window.addEventListener('resize',req);
+    window.addEventListener('touchstart',stop,{passive:true});window.addEventListener('wheel',stop,{passive:true});
+    const ro=new ResizeObserver(req);ro.observe(root);root.querySelectorAll(':scope>.hc-slot').forEach(s=>ro.observe(s));
+    render();
+    return()=>{stop();cancelAnimationFrame(raf);clearTimeout(idle);ro.disconnect();probe.remove();
+      window.removeEventListener('scroll',onScroll);window.removeEventListener('scrollend',settle);window.removeEventListener('resize',req);
+      window.removeEventListener('touchstart',stop);window.removeEventListener('wheel',stop);};
+  },[items.length]);
+  return(
+    <div ref={box} className="hc" data-home-carousel="">
+      {items.map((it,i)=>{const [bg,fg,ic,val,lab]=it.pill;return(
+        <div key={it.key} className="hc-slot" data-hc={it.key}><div className="hc-it">
+          <div className="hc-in">{it.node}</div>
+          <button className="hc-pf" style={{background:bg,color:fg}} aria-label={`${lab||val}: go to the card`} onClick={()=>api.current.goTo&&api.current.goTo(i)}>
+            <span className="ic" aria-hidden="true">{ic}</span><small>{lab}</small><span className="vl">{val}</span></button>
+        </div></div>);})}
+      <div className="hc-band t" aria-hidden="true"/><div className="hc-band b" aria-hidden="true"/>
+      <button className="hc-more t" aria-label="Back to the top" onClick={()=>api.current.goEnd&&api.current.goEnd(false)}><span/></button>
+      <button className="hc-more b" aria-label="To the end" onClick={()=>api.current.goEnd&&api.current.goEnd(true)}><span/></button>
+    </div>);
 }
 function Shape({kind='cookie9',size=44,fill='var(--s3)',color,children,style,font}){
   // an icon on a tonal container (var(--pink-c)…) takes its "on" colour (var(--on-pink-c)), in light and dark mode
@@ -11571,7 +11683,7 @@ const AI_FEATURES={
   ai:[['🍽️','Meal calories & macros from what you type or say'],['🧠','Ask the coach: day review & tomorrow’s plan'],['🥗','What to eat next'],['📈','Weekly coaching'],
     ['📄','Reading prescriptions & reports'],['🏃','Describing an activity: the right details and calories'],['🔍','Search: asking the AI when the app’s own search finds nothing'],['🩺','Health notes on meals'],['🏁','Finding a race by its name, and races near you'],['🗣','Coach style: gentle, strict or hype, in Hinglish or Marathi too']],
   free:[['👟','Steps counted by your phone, floors, charts & widgets'],['🗣','Reminders in your coach’s style and language'],['🚶','Walks, hikes & race mode, on your watch too'],['🏋️','Walk training that adapts to meals and skipped jogs, & workouts'],['💧','Water, sleep, weight & feelings'],['🎤','Voice typing: say what you ate, it types into the box'],
-    ['🩸','BP, sugar & health conditions'],['🔥','Calories burned, In & out, trends'],['📄','Report for your doctor'],['🫗','Tummy: how full you are, when you’ll be hungry, snack & dinner times'],['🏆','Celebrations, reminders, backup & app size'],['⚡','Shortcuts on the app icon: Start walk, Log meal, Log water']]};
+    ['🩸','BP, sugar & health conditions'],['🔥','Calories burned, In & out, trends'],['📄','Report for your doctor'],['🫗','Tummy: how full you are, when you’ll be hungry, snack & dinner times'],['🏆','Celebrations, reminders, backup & app size'],['🎠','Carousel Home: cards shrink into pills as you scroll'],['⚡','Shortcuts on the app icon: Start walk, Log meal, Log water']]};
 function AiSplit(){
   const col=(title,tone,list)=><div style={{flex:'1 1 150px',minWidth:0,display:'flex',flexDirection:'column',gap:6,padding:'12px 14px',borderRadius:22,background:`var(--${tone}-c)`,color:`var(--on-${tone}-c)`}}>
     <b style={{fontSize:14.5,color:'var(--fg)',display:'flex',alignItems:'center',gap:6,flexWrap:'wrap'}}>{title}{tone==='violet'&&<ProChip label="Pro · free now"/>}</b>
