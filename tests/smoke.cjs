@@ -479,6 +479,35 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     // no speech input in the browser: no mic button
     if(await p.evaluate(()=>!!document.querySelector('.x-sheet [data-speak]')))throw new Error('mic shown without speech input');
     await close();});
+  await step('Voice typing in the box: live words and waveform, ✓ keeps them, ✕ puts back what was there, Undo',async()=>{
+    // a stand-in for the phone's speech recognizer (native/SpeechPlugin.kt): the test plays the words and loudness
+    await p.evaluate(()=>{window.LMNative.speech={available:async()=>true,listen:async()=>'',live:async on=>{let last='';window.__vo={...on,partial:t=>{last=t;on.partial(t);}};
+      return{stop:()=>setTimeout(()=>on.end({text:last}),30),cancel:()=>setTimeout(()=>on.end({text:'',cancelled:true}),30)};}};window.__lmSpeechOn(true);});
+    await W();
+    const val=sel=>p.evaluate(s=>document.querySelector(s).value,sel);
+    // Log food: listening swaps the 🎤 for the waveform bar, and the words type themselves in
+    await p.evaluate(()=>window.__lmLogOpen('Dinner'));await W(600);
+    await p.evaluate(()=>document.querySelector('.x-sheet [data-speak=sheet]').click());await W();
+    if(!(await p.evaluate(()=>!!document.querySelector('.x-sheet [data-voice-bar]'))))throw new Error('no waveform while listening');
+    await expect('Listening');
+    await p.evaluate(()=>{window.__vo.partial('poha and');[.2,.8,.5].forEach(v=>window.__lmVoiceLevel(v));});await W(200);
+    if(await val('.x-sheet textarea')!=='poha and')throw new Error('words not typed in while speaking');
+    await p.evaluate(()=>window.__vo.partial('poha and chai'));await p.evaluate(()=>document.querySelector('[data-voice-stop]').click());await W(300);
+    if(await val('.x-sheet textarea')!=='poha and chai')throw new Error('✓ lost the words: '+await val('.x-sheet textarea'));
+    if(await p.evaluate(()=>!!document.querySelector('[data-voice-bar]')))throw new Error('waveform still there after ✓');
+    await expect('Added from your voice');
+    await p.evaluate(()=>document.querySelector('[data-voice-undo]').click());await W();
+    if(await val('.x-sheet textarea')!=='')throw new Error('Undo didn’t take the words out');
+    await close();
+    // Food → Today's box: ✕ puts back what was typed before
+    await tab(1);await p.fill('[data-eat-text]','2 chapati');
+    await p.evaluate(()=>document.querySelector('[data-speak=box]').click());await W();
+    await p.evaluate(()=>window.__vo.partial('and dal'));await W(200);
+    if(await val('[data-eat-text]')!=='2 chapati, and dal')throw new Error('box: words not added after what was typed: '+await val('[data-eat-text]'));
+    await p.evaluate(()=>document.querySelector('[aria-label="Stop and throw it away"]').click());await W(300);
+    if(await val('[data-eat-text]')!=='2 chapati')throw new Error('✕ didn’t put back the typed words: '+await val('[data-eat-text]'));
+    await p.fill('[data-eat-text]','');
+    await p.evaluate(()=>{delete window.LMNative.speech.live;window.__lmSpeechOn(false);});await tab(0);});
   await step('Time picker: scrolling wheel, with the clock dial a tap away',async()=>{await p.evaluate(()=>window.__lmLogOpen('sleep'));await W(600);
     await click('.x-item','Went to bed');await W(500);
     if(!(await p.$('[role=listbox][aria-label=Minute]')))throw new Error('the time picker should open as a scrolling wheel');

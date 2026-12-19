@@ -271,7 +271,11 @@ the 14 days); the script takes another track name if that should change.
     location** (the name of the person's city, sent to the AI once a week to look up races; and, if they tap *Use my
     last walk's area*, a point rounded to about 10 km sent to OpenStreetMap to name the city). Precise location: not
     collected (routes and the race-morning check stay on the phone).
-  - Not collected: name, email, precise location, contacts, financial info.
+  - Not collected: name, email, precise location, contacts, financial info, **audio**. Voice typing in Log food
+    (RECORD_AUDIO, asked the first time 🎤 is tapped) uses Android's SpeechRecognizer: the phone's speech service
+    (Google's) hears the sound and the app gets only the text, which it treats like typed text. The app never records,
+    stores or sends audio. No special declaration is needed for the microphone; if Play asks, the use is *speech to
+    text for logging meals, only while the person is talking to the app with the waveform on screen*.
   - Data safety form updated to match (Location → Approximate location: collected, optional, app functionality,
     not shared) and sent for review on 14 Dec 2026.
   - Encrypted in transit: Yes. Users can delete their data: Yes (Delete all my data; uninstalling; the server's counts

@@ -48,6 +48,10 @@ for(const h of HC){const perm='android.permission.health.'+h;
 // the phone's speech input ("Say what you ate", native/SpeechPlugin.kt): Android 11+ hides other apps unless asked for
 if(!m.includes('android.speech.action.RECOGNIZE_SPEECH'))
   m=m.replace('</manifest>','    <queries>\n        <intent><action android:name="android.speech.action.RECOGNIZE_SPEECH" /></intent>\n    </queries>\n</manifest>');
+// live speech in the box (SpeechRecognizer): the microphone, and seeing the phone's speech service on Android 11+
+if(!m.includes('android.permission.RECORD_AUDIO'))m=m.replace('</manifest>','    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n</manifest>');
+if(!m.includes('android.speech.RecognitionService'))
+  m=m.replace('</manifest>','    <queries>\n        <intent><action android:name="android.speech.RecognitionService" /></intent>\n    </queries>\n</manifest>');
 if(!m.includes('com.google.android.apps.healthdata'))
   m=m.replace('</manifest>','    <queries>\n        <package android:name="com.google.android.apps.healthdata" />\n    </queries>\n</manifest>');
 if(!m.includes('ACTION_SHOW_PERMISSIONS_RATIONALE'))

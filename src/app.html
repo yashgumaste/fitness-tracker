@@ -6180,12 +6180,59 @@ Reply with ONLY this JSON:
     </div>);
   }
   const openFood=(date,meal)=>{setMealType(meal||defaultMeal());openSheet('food',{date},{text:'',date:date||calAddDays(TODAY,-1)});};
-  // Say what you ate (the 🎤 in Log food, and the "Log meal" app shortcut): the phone's speech input writes it into the box
+  // Say what you ate (the 🎤 in Log food and in Food's "What did you eat?", and the "Log meal" app shortcut): the
+  // phone listens right in the box, like Claude's voice input: a live waveform takes the mic's place and the words
+  // type themselves in as they're said. ✓ (or a pause) finishes, ✕ throws it away. No microphone allowed, or no live
+  // recognizer on the phone: Google's "Speak now" popup instead. where: 'sheet' (Log food) or 'box' (Food → Today)
   const [speechOn,setSpeechOn]=useState(false);
-  useEffect(()=>{window.LMNative?.speech?.available().then(setSpeechOn).catch(()=>{});},[]);
-  const speakFood=async meal=>{const W=window.LMNative?.speech;if(!W)return;
+  useEffect(()=>{window.LMNative?.speech?.available().then(setSpeechOn).catch(()=>{});window.__lmSpeechOn=setSpeechOn;},[]);
+  const [voice,setVoice]=useState(null);           // listening: {where, before (the text already in the box)}
+  const [voiceDone,setVoiceDone]=useState(null);   // just heard: {where, before}, for "Added from your voice · Undo"
+  const voiceCtl=useRef(null);
+  const voiceSet=(where,t)=>{if(where==='box')setEatBox(p=>({...p,text:t}));else setDraft(p=>({...p,text:t}));
+    requestAnimationFrame(()=>{const el=document.querySelector(`[data-voice-ta="${where}"]`);if(el)el.scrollTop=el.scrollHeight;});};
+  const startVoice=async(where,before,meal)=>{const W=window.LMNative?.speech;if(!W||voiceCtl.current)return;
+    const b=(before||'').trim(),join=t=>{t=(t||'').trim();return !t?b:b?b+', '+t:t;};
+    setVoiceDone(null);
+    const a=document.activeElement;if(a&&a.blur)a.blur();   // the keyboard goes down while listening
+    if(W.live){const me={};voiceCtl.current=me;setVoice({where,before:b});
+      const lang={hi:'hi-IN',mr:'mr-IN'}[coachStyleOf(prefs).lang]||'en-IN';
+      try{const c=await W.live({partial:t=>voiceSet(where,join(t)),level:v=>{if(window.__lmVoiceLevel)window.__lmVoiceLevel(v);},
+        end:e=>{if(voiceCtl.current!==me)return;   // ✕, saved or closed: already handled
+          voiceCtl.current=null;setVoice(null);
+          const t=(e.text||'').trim();
+          if(e.cancelled||!t){voiceSet(where,b);
+            if(!e.cancelled&&e.error)showToast({nothing:'Didn’t catch that. Tap 🎤 and try again.',network:'Voice typing needs the internet on this phone',
+              busy:'The phone’s voice typing is busy. Try again.',mic:'Couldn’t use the microphone',denied:'The microphone isn’t allowed'}[e.error]||'Voice typing stopped. Try again.','var(--warn)');
+            return;}
+          voiceSet(where,join(t));setVoiceDone({where,before:b});}},lang);
+        me.c=c;if(voiceCtl.current!==me)c.cancel();   // closed before it started
+        return;}
+      catch(e){if(voiceCtl.current===me)voiceCtl.current=null;setVoice(null);}}
+    // the popup: what was said comes back once it's closed
     const t=await W.listen(`What did you have for ${String(meal||mealType).toLowerCase()}?`);if(!t)return;
-    setDraft(p=>({...p,text:p.text&&p.text.trim()?p.text.trim()+', '+t:t}));};
+    voiceSet(where,join(t));setVoiceDone({where,before:b});};
+  const stopVoice=()=>{const m=voiceCtl.current;if(m&&m.c)m.c.stop();};
+  // ✕: stop and put back what was in the box; keep=true (Save tapped while listening): stop and keep the words
+  const cancelVoice=keep=>{const m=voiceCtl.current;voiceCtl.current=null;if(m&&m.c)m.c.cancel();
+    if(voice&&keep!==true)voiceSet(voice.where,voice.before);setVoice(null);};
+  // what a text box needs for voice: the 🎤; the waveform bar while listening; "Added from your voice · Undo" after
+  const voiceBits=(where,text,meal)=>{const on=!!voice&&voice.where===where,done=!on&&!!voiceDone&&voiceDone.where===where&&!!(text||'').trim();
+    const keep=e=>e.preventDefault();
+    return{on,
+      ta:{'data-voice-ta':where,readOnly:on,style:{paddingRight:speechOn&&!on?64:undefined,paddingBottom:on?70:done?52:undefined,borderColor:on?'var(--pri)':undefined}},
+      el:!speechOn?null:on?<div style={{position:'absolute',left:8,right:8,bottom:10}}><VoiceBar onCancel={()=>cancelVoice()} onDone={stopVoice}/></div>
+        :<>{done&&<div data-voice-done="" style={{position:'absolute',left:14,bottom:14,right:70,display:'flex',alignItems:'center',gap:6,fontSize:13.5,fontWeight:700,color:'var(--fg2)'}}>
+            <span style={{color:'var(--pri)'}}>✓</span> Added from your voice ·
+            <button data-voice-undo="" onMouseDown={keep} onClick={()=>{voiceSet(where,voiceDone.before);setVoiceDone(null);}}
+              style={{border:'none',background:'none',padding:'8px 2px',color:'var(--pri)',font:'inherit',cursor:'pointer'}}>Undo</button></div>}
+          <button className="x-ibtn" data-speak={where} aria-label="Say what you ate" onMouseDown={keep} onClick={()=>startVoice(where,text,meal)}
+            style={{position:'absolute',right:10,bottom:12,background:'var(--pri-c)',color:'var(--on-pri-c)'}}>🎤</button></>,
+      hint:on?<><b style={{color:'var(--pri)'}}>● Listening</b> · say it the way you’d tell a friend. It stops by itself when you pause, or tap ✓ to finish. ✕ throws it away.</>:null};};
+  const speakFood=meal=>startVoice('sheet','',meal);   // the shortcut: Log food opens and listens straight away
+  // Log food closed or another page opened while listening: stop, and drop the Undo line
+  const voiceHere=w=>w==='sheet'?!!(sheet&&sheet.type==='food'):tab==='diet'&&dietView==='today';
+  useEffect(()=>{if(voice&&!voiceHere(voice.where))cancelVoice();setVoiceDone(d=>d&&!voiceHere(d.where)?null:d);},[sheet&&sheet.type,tab,dietView]);
   const openMeal=id=>openSheet('meal',{id},{edit:false});
   const openWalk=(date,slot)=>{const sl=slot||(new Date().getHours()<15?'morning':'night');const w=walkLog[date]?.[sl]||{};
     openSheet('walk',{date},walkDraft(w,sl));};
@@ -7287,7 +7334,7 @@ Reply with ONLY this JSON:
     const why=b.meal?<>Goes to <b>{meal}</b>, you chose it · tap it again for auto</>
       :words?<>Goes to <b>{meal}</b>, you wrote “{words.word}”</>
       :<>Goes to <b>{meal}</b>, by the time ({fmt12(nowHm)}) · or tap one above</>;
-    const save=()=>{const food=text.trim();if(!food)return;
+    const save=()=>{const food=text.trim();if(!food)return;if(vb.on)cancelVoice(true);
       const fixed=b.time||timeNote==='usual time'?new Date(TODAY+'T'+tv+':00').getTime():null,at=fixed?Math.min(Date.now(),fixed):Date.now();
       const iso=new Date(at).toISOString();
       const e=logFood({food,mealType:meal,timestamp:iso,day:getDayKey(iso),...(b.time?{timeSet:true}:timeNote==='usual time'?{approxTime:true}:{})});
@@ -7295,6 +7342,7 @@ Reply with ONLY this JSON:
       const a=document.activeElement;if(a&&a.blur)a.blur();   // saved: the keyboard goes down
       showToast(e.skip?`Noted: ${e.mealType.toLowerCase()} skipped`:`${meal} logged · working out macros…`);};
     const keep=e=>e.preventDefault();   // tapping a chip keeps the keyboard up
+    const vb=voiceBits('box',text,meal);
     return(
       <div className="x-card" data-eat-box="" style={{padding:16,borderRadius:28,background:'var(--s2)',border:`2px solid ${text?'var(--pri)':'transparent'}`,marginBottom:14}}>
         <div style={{display:'flex',alignItems:'center',gap:10,marginBottom:10}}>
@@ -7303,12 +7351,16 @@ Reply with ONLY this JSON:
         </div>
         {b.timeOpen&&<div style={{marginBottom:10}}><TimePicker kind={meal} value={tv} onChange={v=>set({time:v})} max={nowHm}
           quick={[['Now',nowHm],['30 min ago',hmOf(Date.now()-1800000)],['1 h ago',hmOf(Date.now()-3600000)],[`Usual ${meal.toLowerCase()}`,usual]]}/></div>}
+        <div style={{position:'relative'}}>
         <textarea className="x-field" rows={3} value={text} data-eat-text="" aria-label="What did you eat?" placeholder="e.g. 2 chapati, dal, a bowl of curd"
-          onChange={e=>set({text:e.target.value})} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();save();}}} style={{fontSize:17,width:'100%',resize:'none'}}/>
+          onChange={e=>{set({text:e.target.value});setVoiceDone(null);}} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();save();}}}
+          {...vb.ta} style={{fontSize:17,width:'100%',resize:'none',...vb.ta.style}}/>
+        {vb.el}
+        </div>
         <div style={{display:'flex',gap:5,marginTop:10}}>{MEAL_TYPES.map(t=>
           <button key={t} className={`x-chip${b.meal===t?' on':''}`} data-eat-meal={t} aria-pressed={b.meal===t} onMouseDown={keep}
             onClick={()=>set({meal:b.meal===t?null:t,time:null})} style={{flex:'1 1 auto',justifyContent:'center',padding:'0 6px',minWidth:0,fontSize:13.5,gap:3}}>{MEAL_ICONS[t]} {t}</button>)}</div>
-        <div className="x-sub" data-eat-why="" style={{margin:'10px 2px 12px',fontSize:14}}>✨ {why}</div>
+        <div className="x-sub" data-eat-why="" style={{margin:'10px 2px 12px',fontSize:14}}>{vb.hint||<>✨ {why}</>}</div>
         <button className="x-btn" data-eat-save="" style={{width:'100%'}} disabled={!text.trim()} onMouseDown={keep} onClick={save}>Save</button>
       </div>);
   }
@@ -8901,12 +8953,13 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
       // the time shown
       const nowHm=hmOf(Date.now()),auto=isT?(inTimeWin(mealType,+nowHm.slice(0,2))||MEAL_HOUR[mealType]>nowHm?nowHm:MEAL_HOUR[mealType]):MEAL_HOUR[mealType];
       const tv=d.time||auto,atUsual=isT&&!d.time&&auto!==nowHm;
-      const submit=async()=>{if(!d.text?.trim()||busy||!target)return;
+      const submit=async()=>{if(!d.text?.trim()||busy||!target)return;if(vb.on)cancelVoice(true);
         const at=d.time||atUsual?Math.min(Date.now(),new Date(target+'T'+tv+':00').getTime()):null;
         if(isT){const r=await handleDietAdd(d.text,at,atUsual);if(r===false)return;}else await handleAddToDay(target,d.text.trim(),mealType,at);
         close();};
       onSave=submit;
       const keep=e=>e.preventDefault(); // tapping a chip must not close the keyboard
+      const vb=voiceBits('sheet',d.text||'',mealType);
       body=<>
         {!s.date&&<div style={{marginBottom:14}}>
           <button className="x-item" onClick={()=>set({dateOpen:!d.dateOpen})} style={{borderRadius:24,background:d.dateOpen?'var(--s3)':'var(--s2)'}}>
@@ -8920,10 +8973,9 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
         </div>}
         <div className="x-chips" style={{marginBottom:14}}>{MEAL_TYPES.map(t=><button key={t} className={`x-chip${mealType===t?' on':''}`} onMouseDown={keep} onClick={()=>setMealType(t)}>{MEAL_ICONS[t]} {t}</button>)}</div>
         <div style={{position:'relative'}}>
-        <textarea className="x-field" rows={4} autoFocus value={d.text||''} placeholder={`What did you have for ${mealType.toLowerCase()}? e.g. 2 chapati, dal, a bowl of curd`}
-          onChange={e=>set({text:e.target.value})} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();submit();}}} style={{fontSize:17,paddingRight:speechOn?64:undefined}}/>
-        {speechOn&&<button className="x-ibtn" data-speak="" aria-label="Say what you ate" onMouseDown={keep} onClick={()=>speakFood()}
-          style={{position:'absolute',right:10,bottom:12,background:'var(--pri-c)',color:'var(--on-pri-c)'}}>🎤</button>}
+        <textarea className="x-field" rows={4} autoFocus={!vb.on} value={d.text||''} placeholder={`What did you have for ${mealType.toLowerCase()}? e.g. 2 chapati, dal, a bowl of curd`}
+          onChange={e=>{set({text:e.target.value});setVoiceDone(null);}} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();submit();}}} {...vb.ta} style={{fontSize:17,...vb.ta.style}}/>
+        {vb.el}
         </div>
         <button className="x-item" onClick={()=>set({timeOpen:!d.timeOpen})} style={{marginTop:12,borderRadius:24,background:d.timeOpen?'var(--s3)':'var(--s2)'}}>
           <Shape kind="cookie12" size={44} fill="var(--violet-c)" color="var(--on-violet-c)" font={20}>🕐</Shape>
@@ -8935,7 +8987,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
         {d.timeOpen&&<TimePicker kind={mealType} value={tv} onChange={v=>set({time:v})} max={isT?hmOf(Date.now()):undefined}
           quick={isT?[['Now',hmOf(Date.now())],['30 min ago',hmOf(Date.now()-1800000)],['1 h ago',hmOf(Date.now()-3600000)],[`Usual ${mealType.toLowerCase()}`,MEAL_HOUR[mealType]]]
             :[[`Usual ${mealType.toLowerCase()}`,MEAL_HOUR[mealType]]]}/>}
-        <div className="x-sub" style={{marginTop:10}}>Write it the way you'd say it{speechOn?<>, or tap 🎤 and say it</>:null}. The AI splits it into foods and works out calories, protein, carbs and fat.</div>
+        <div className="x-sub" style={{marginTop:10}}>{vb.hint||<>Write it the way you'd say it{speechOn?<>, or tap 🎤 and say it</>:null}. The AI splits it into foods and works out calories, protein, carbs and fat.</>}</div>
       </>;
       // up in the header, which stays on screen, so it's never hidden behind the keyboard or the time picker
       headAct=<button className="x-btn sm" style={{height:44,padding:'0 18px',fontSize:16}} disabled={!d.text?.trim()||busy||!target} onClick={submit} onMouseDown={keep}>{busy?<><BtnSpinner size={18}/>Working…</>:'Save'}</button>;
@@ -11457,6 +11509,25 @@ function textZoom(){
     if(mw>0&&w>0)z=w/mw;if(!(z>1.02&&z<1.6))z=1;}catch(_){z=1;}
   return window.__lmTZ=Math.round(z*100)/100;
 }
+// Voice typing's waveform bar (in Log food and Food's "What did you eat?" while the phone listens): ✕, the voice's
+// loudness as bars moving in from the right, and ✓. The phone sends the loudness ~16 times a second; it's drawn
+// straight into the bars, without a React render each time
+const VOICE_BARS=30;
+function VoiceBar({onCancel,onDone}){
+  const ref=useRef(null);
+  useEffect(()=>{const lv=Array(VOICE_BARS).fill(0);
+    const draw=()=>{const el=ref.current;if(!el)return;
+      [...el.children].forEach((b,i)=>{b.style.height=Math.round(4+lv[i]*34)+'px';b.style.opacity=lv[i]>0.04?1:0.45;});};
+    window.__lmVoiceLevel=v=>{lv.shift();lv.push(v);draw();};draw();
+    return()=>{window.__lmVoiceLevel=null;};},[]);
+  const keep=e=>e.preventDefault();
+  return(<div data-voice-bar="" style={{display:'flex',alignItems:'center',gap:10}}>
+    <button className="x-ibtn" aria-label="Stop and throw it away" onMouseDown={keep} onClick={onCancel} style={{background:'var(--s4)',color:'var(--fg)'}}>✕</button>
+    <div ref={ref} aria-hidden="true" style={{flex:1,minWidth:0,height:42,display:'flex',alignItems:'center',justifyContent:'space-between',gap:3}}>
+      {Array.from({length:VOICE_BARS},(_,i)=><span key={i} style={{flex:1,maxWidth:5,height:4,borderRadius:3,background:'var(--pri)',opacity:.45,transition:'height .09s linear'}}/>)}</div>
+    <button className="x-ibtn" data-voice-stop="" aria-label="Done" onMouseDown={keep} onClick={onDone} style={{background:'var(--pri)',color:'var(--on-pri)',width:52}}>✓</button>
+  </div>);
+}
 function Sym({n,size=24,style,className,fill}){
   const I=window.LM_ICONS||{},cp=I[n]||I.wand_stars;if(!cp)return null;
   return <span className={'sym'+(fill?' fill':'')+(className?' '+className:'')} aria-hidden="true"
@@ -11499,7 +11570,7 @@ const PRIVACY_URL='https://github.com/yashgumaste/fitness-tracker/blob/main/PRIV
 const AI_FEATURES={
   ai:[['🍽️','Meal calories & macros from what you type or say'],['🧠','Ask the coach: day review & tomorrow’s plan'],['🥗','What to eat next'],['📈','Weekly coaching'],
     ['📄','Reading prescriptions & reports'],['🏃','Describing an activity: the right details and calories'],['🔍','Search: asking the AI when the app’s own search finds nothing'],['🩺','Health notes on meals'],['🏁','Finding a race by its name, and races near you'],['🗣','Coach style: gentle, strict or hype, in Hinglish or Marathi too']],
-  free:[['👟','Steps counted by your phone, floors, charts & widgets'],['🗣','Reminders in your coach’s style and language'],['🚶','Walks, hikes & race mode, on your watch too'],['🏋️','Walk training that adapts to meals and skipped jogs, & workouts'],['💧','Water, sleep, weight & feelings'],
+  free:[['👟','Steps counted by your phone, floors, charts & widgets'],['🗣','Reminders in your coach’s style and language'],['🚶','Walks, hikes & race mode, on your watch too'],['🏋️','Walk training that adapts to meals and skipped jogs, & workouts'],['💧','Water, sleep, weight & feelings'],['🎤','Voice typing: say what you ate, it types into the box'],
     ['🩸','BP, sugar & health conditions'],['🔥','Calories burned, In & out, trends'],['📄','Report for your doctor'],['🫗','Tummy: how full you are, when you’ll be hungry, snack & dinner times'],['🏆','Celebrations, reminders, backup & app size'],['⚡','Shortcuts on the app icon: Start walk, Log meal, Log water']]};
 function AiSplit(){
   const col=(title,tone,list)=><div style={{flex:'1 1 150px',minWidth:0,display:'flex',flexDirection:'column',gap:6,padding:'12px 14px',borderRadius:22,background:`var(--${tone}-c)`,color:`var(--on-${tone}-c)`}}>
