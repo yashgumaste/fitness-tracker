@@ -1282,7 +1282,7 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     await p.evaluate(V=>{const C=window.LM_CHANGELOG;window.__wnKeep=C.releases.find(r=>r.version===V)||null;C.releases=C.releases.filter(r=>r.version!==V);
       C.releases.unshift({version:V,date:'2026-11-09',items:[
         {icon:'notifications',title:'Reminders',sub:'Nudges at your usual times',text:'Reminders for meals, sleep and water at your usual times.',where:'settings:reminders'},
-        {icon:'not_an_icon',title:'Brighter charts',sub:'Easier to read',text:'Charts are brighter.'},
+        {icon:'not_an_icon',title:'Brighter charts',sub:'Easier to read',text:'Charts are brighter.',where:'progress'},
         {text:'An old-style change with no title.'}]});
       window.__lmWhatsNew(V,true);},V);await W(600);
     await expect('Yash Fit v'+V);await expect('Mark what’s new for a day');await expect('Let me in already');
@@ -1297,6 +1297,8 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     await p.evaluate(()=>document.querySelector('.wn-top').click());await W(600);
     if(!(await vis()))throw new Error('tapping the card did not open it');
     if(await p.evaluate(()=>document.querySelector('.wn-top').getAttribute('aria-expanded'))!=='true')throw new Error('aria-expanded not set');
+    // a plain tab (nothing to see there) gets no Show me; a Settings page does
+    if(await p.evaluate(()=>document.querySelectorAll('[data-wn-card]')[1].querySelector('.wn-body .x-btn')))throw new Error('Show me on a change with nothing to show');
     // Show me goes to the place
     await click('.wn-body .x-btn','Show me');await W(600);
     if(await has('Let me in already'))throw new Error('Show me left the page open');

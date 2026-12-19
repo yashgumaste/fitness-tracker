@@ -11647,6 +11647,9 @@ function Sym({n,size=24,style,className,fill}){
 }
 // What's new, like Essentials: each change is a card with an icon tile, a title and a short line; tap it for the
 // whole story (and its picture). Older items without a title show their text as is.
+// Show me only where there's something to see: a Settings page (settings:<page>), or a tab whose change is right
+// there when it opens ("show": true). A plain tab (a fix, a shortcut on the app icon) keeps its mark for a day, no button
+const wnCanGo=it=>!!it.where&&(String(it.where).startsWith('settings:')||it.show===true);
 function WnCard({it,img,onGo,tone}){
   const [open,setOpen]=useState(false),titled=!!it.title;
   return(<div className={'wn-card'+(open?' open':'')+(tone==='pri'?' on-pri':'')} data-wn-card="">
@@ -11658,7 +11661,7 @@ function WnCard({it,img,onGo,tone}){
     {titled&&<div className="wn-more"><div><div className="wn-body">
       <div>{it.text}</div>
       {open&&img&&<img src={img} alt="" loading="lazy" onError={e=>{e.currentTarget.style.display='none';}}/>}
-      {onGo&&it.where&&<button className="x-btn tonal sm" style={{alignSelf:'flex-start',display:'flex',alignItems:'center',gap:6}} onClick={()=>onGo(it.where)}>
+      {onGo&&wnCanGo(it)&&<button className="x-btn tonal sm" style={{alignSelf:'flex-start',display:'flex',alignItems:'center',gap:6}} onClick={()=>onGo(it.where)}>
         Show me <Sym n="arrow_forward" size={18}/></button>}
     </div></div></div>}
   </div>);
