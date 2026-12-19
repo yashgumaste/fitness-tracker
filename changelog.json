@@ -1,5 +1,14 @@
 {
-  "unreleased": [],
+  "unreleased": [
+    {
+      "icon": "mic",
+      "title": "Voice typing in the box",
+      "sub": "See your words appear as you speak",
+      "text": "Tap the mic in Log food, or in “What did you eat?” on the Food page, and just talk. No more Google popup: a live waveform shows the app is hearing you, and your words type themselves into the box as you say them. It stops by itself when you pause, or tap ✓ to finish and ✕ to throw it away. Then check it and tap Save, or tap Undo to take it out. The first time, Android asks once to let the app use the microphone. If you say no, the mic still works with Google’s popup like before.",
+      "img": "docs/whatsnew/voice-typing.png",
+      "where": "diet"
+    }
+  ],
   "releases": [
     {
       "version": "1.137",
