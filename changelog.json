@@ -7,6 +7,14 @@
       "text": "Tap the mic in Log food, or in “What did you eat?” on the Food page, and just talk. No more Google popup: a live waveform shows the app is hearing you, and your words type themselves into the box as you say them. It stops by itself when you pause, or tap ✓ to finish and ✕ to throw it away. Then check it and tap Save, or tap Undo to take it out. The first time, Android asks once to let the app use the microphone. If you say no, the mic still works with Google’s popup like before.",
       "img": "docs/whatsnew/voice-typing.png",
       "where": "diet"
+    },
+    {
+      "icon": "view_day",
+      "title": "Carousel Home",
+      "sub": "Cards fold into pills as you scroll",
+      "text": "A new way to scroll Home, if you want it. Turn on Carousel Home in Settings → Look & feel. As you scroll, each card gets smaller and glides into a row of small pills at the top: Fuel, then Burned next to it, and so on, so today’s numbers stay in sight. Cards still to come wait as pills above the island. Tap a pill to go back to its card, or tap +N to jump to the start or the end. It’s off unless you turn it on.",
+      "img": "docs/whatsnew/carousel-home.png",
+      "where": "settings:look"
     }
   ],
   "releases": [
