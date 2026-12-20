@@ -10427,7 +10427,7 @@ Only facts you actually found; use null when unsure; never guess times, cutoffs 
       const j=JSON.parse(raw);
       if(!j||j.found===false){setRaceDraft(d=>({...d,note:j&&j.note?j.note:'Couldn’t find an upcoming edition. Fill in the details yourself.'}));setRaceBusy(null);return;}
       const evs=(Array.isArray(j.events)?j.events:[]).filter(e=>+e.km>0).map(e=>({label:String(e.label||raceKmLabel(+e.km)),km:+(+e.km).toFixed(2),start:e.start||null,cutoff_min:+e.cutoff_min>0?Math.round(+e.cutoff_min):null}));
-      setRaceDraft(d=>{let nd={...d,name:j.name||d.name,date:/^\d{4}-\d{2}-\d{2}$/.test(j.date||'')?j.date:d.date,place:j.place||d.place,url:j.url||null,note:j.note||null,events:evs.length>1?evs:null,
+      setRaceDraft(d=>{let nd={...d,name:j.name||d.name,date:/^\d{4}-\d{2}-\d{2}$/.test(j.date||'')?j.date:d.date,place:j.place||d.place,url:/^https?:\/\//i.test(j.url||'')?j.url:null,note:j.note||null,events:evs.length>1?evs:null,
         course:j.course?{desc:String(j.course)}:d.course};
         const one=evs.length===1?evs[0]:evs.find(e=>Math.abs(e.km-(+d.km))<0.3);
         if(one){nd={...nd,km:String(one.km),start:/^\d{1,2}:\d{2}$/.test(one.start||'')?one.start.padStart(5,'0'):nd.start,
@@ -10527,7 +10527,7 @@ Only facts you actually found; use null when unsure; never guess times, cutoffs 
             <div className="x-sub" style={{fontSize:12}}>Approximate route{r.course.km?` (${r.course.km} km)`:''}, pieced together from the places the course passes{r.url?'; check the official map':''}.</div></>}
           <div style={{display:'flex',gap:8}}>
             <button className="x-btn tonal sm" onClick={()=>setRaceDraft(raceToDraft(r))}>Edit</button>
-            {r.url&&<button className="x-btn tonal sm" onClick={()=>window.LMNative?.openUrl?window.LMNative.openUrl(r.url):window.open(r.url,'_blank')}>Race website</button>}
+            {r.url&&/^https?:\/\//i.test(r.url)&&<button className="x-btn tonal sm" onClick={()=>window.LMNative?.openUrl?window.LMNative.openUrl(r.url):window.open(r.url,'_blank')}>Race website</button>}
             <span style={{flex:1}}/>
             <button className="x-btn sm" style={{background:'var(--s3)',color:'var(--fg)'}} onClick={()=>{setPrefs(p=>{const n={...p};delete n.race;return n;});showToast('Race removed','var(--ok)');}}>Remove</button>
           </div>
