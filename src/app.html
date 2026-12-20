@@ -3057,7 +3057,7 @@ function App(){
   const [vitals,setVitals]=useState({});     // see VITALS_KEY
   const [rxList,setRxList]=useState([]);     // see RX_KEY
   const [tracks,setTracks]=useState({});      // walks recorded with Start/Finish (GPS)
-  window.__lmTest={addTrack:t=>setTracks(p=>({...p,[t.id]:t})),dropTrack:id=>setTracks(p=>{const n={...p};delete n[id];return n;}),moveDay:d=>moveDay(d),setRace:r=>setPrefs(p=>({...p,race:r})),minutes:r=>mergeMinutes(r),health:f=>setHealth(f)};   // for the tests
+  window.__lmTest={addTrack:t=>setTracks(p=>({...p,[t.id]:t})),dropTrack:id=>setTracks(p=>{const n={...p};delete n[id];return n;}),moveDay:d=>moveDay(d),setRace:r=>setPrefs(p=>({...p,race:r})),minutes:r=>mergeMinutes(r),health:f=>setHealth(f),aiShare:v=>setAiShare(v)};   // for the tests
   const [stepsLog,setStepsLog]=useState({});  // {date:{b:[144 ten-minute step counts],at}} from Health Connect
   const [walkLog,setWalkLog]=useState({});   // {date:{morning:{from,to,steps,km},night:{…},dayTotal}}
   function deleteWalk(date,slot){ // slot=null → whole-day phone steps
@@ -5917,7 +5917,8 @@ Reply with ONLY this JSON:
   const rodSig=rodN?JSON.stringify([TODAY,(dietGrouped[TODAY]||[]).map(e=>e.mealType+Math.round(entryMacros(e).cal)).join(),rodN.lo,rodN.hi,rodN.ahead.map(a=>a.meal).join(),racePhase(TODAY),(symptomLog[TODAY]||[]).length,HEALTH_BRIEF.text,HG.fluidMl]):'';
   const rodCur=prefs.rod&&prefs.rod.date===TODAY?prefs.rod:null;
   async function fetchRod(){
-    const n=rodNumbers(),sig=rodSig;if(!n.ahead.length||rodGo.current)return;
+    // it sends health data (conditions, the doctor's advice, how you feel): never without the say-so (aiOK)
+    const n=rodNumbers(),sig=rodSig;if(!n.ahead.length||rodGo.current||!aiShareRef.current)return;
     rodGo.current=true;setRodBusy(true);setRodErr(null);
     try{
       const ents=sortByMealTime(dietGrouped[TODAY]||[]),fmtE=e=>{const x=entryMacros(e);if(e.skip)return`${e.mealType}: ${foodWords(e)}`;return`${e.mealType} ${fmt12(m2hm((d=>d.getHours()*60+d.getMinutes())(new Date(mealTime(e).ts))))}: ${foodWords(e)} (${Math.round(x.cal)} kcal, ${Math.round(x.pro)} g protein)`;};
@@ -6009,7 +6010,7 @@ Reply with ONLY this JSON:
           :<Shape kind="cookie9" size={44} fill="var(--pri-c)" color="var(--on-pri-c)" font={20}>🍽️</Shape>}
         <span style={{flex:1,minWidth:0}}><span className="x-eyebrow" style={{display:'block'}}>Rest of today</span>
           <b style={{fontSize:22,lineHeight:1.15,color:n.over?'var(--amber)':'var(--fg)'}}>{big}</b></span>
-        {n.ahead.length>0&&<button className="x-ibtn tonal" aria-label="Refresh suggestions" disabled={rodBusy} onClick={()=>{rodFail.current='';fetchRod();}}
+        {n.ahead.length>0&&<button className="x-ibtn tonal" aria-label="Refresh suggestions" disabled={rodBusy} onClick={()=>{rodFail.current='';if(aiOK(()=>fetchRod()))fetchRod();}}
           style={{width:44,height:44,borderRadius:16,opacity:rodBusy?.5:1}}>{rodBusy?'⏳':'↻'}</button>}
       </div>
       <div className="x-sub" style={{marginTop:-6}}>{sub}</div>

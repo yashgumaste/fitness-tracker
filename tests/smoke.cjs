@@ -930,6 +930,13 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     if(!/–[\d,]+ kcal more|kcal over|in range/.test(await p.evaluate(()=>document.querySelector('[data-rod]').innerText)))throw new Error('rest of today should say a range, like the Fuel card');
     const n0=await p.evaluate(()=>window.__rodCalls||0);await p.click('[aria-label="Refresh suggestions"]');await W(1500);
     if(await p.evaluate(()=>window.__rodCalls||0)<=n0)throw new Error('refresh did not ask the coach again');
+    // health data not allowed for the AI: ↻ asks first, and nothing goes until Allow
+    await p.evaluate(()=>window.__lmTest.aiShare(false));await W(300);
+    const n1=await p.evaluate(()=>window.__rodCalls||0);await p.click('[aria-label="Refresh suggestions"]');await W(1200);
+    if(await p.evaluate(()=>window.__rodCalls||0)>n1)throw new Error('↻ sent health data to the AI without the say-so');
+    if(!(await p.$('[data-ai-consent]')))throw new Error('↻ without the say-so should ask first');
+    await click('.x-sheet .x-btn','Allow');await W(1800);
+    if(await p.evaluate(()=>window.__rodCalls||0)<=n1)throw new Error('after Allow, ↻ should ask the coach');
     const snap=await p.evaluate(()=>window.__lmWidgetSnap());
     if(!snap.today.rod||!snap.today.rod.meals.length||!/paneer/.test(snap.today.rod.meals[0][2]))throw new Error('widget snapshot has no rest-of-day meals: '+JSON.stringify(snap.today.rod));
     // something changes and the coach can't be reached: the widget keeps the earlier pick for the meal still ahead
