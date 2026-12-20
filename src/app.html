@@ -6193,7 +6193,7 @@ Reply with ONLY this JSON:
   const openFood=(date,meal)=>{setMealType(meal||defaultMeal());openSheet('food',{date},{text:'',date:date||calAddDays(TODAY,-1)});};
   // Say what you ate (the 🎤 in Log food and in Food's "What did you eat?", and the "Log meal" app shortcut): the
   // phone listens right in the box, like Claude's voice input: a live waveform takes the mic's place and the words
-  // type themselves in as they're said. ✓ (or a pause) finishes, ✕ throws it away. No microphone allowed, or no live
+  // type themselves in as they're said. It keeps listening through pauses; ✓ (or ~8 s of silence) finishes, ✕ throws it away. No microphone allowed, or no live
   // recognizer on the phone: Google's "Speak now" popup instead. where: 'sheet' (Log food) or 'box' (Food → Today)
   const [speechOn,setSpeechOn]=useState(false);
   useEffect(()=>{window.LMNative?.speech?.available().then(setSpeechOn).catch(()=>{});window.__lmSpeechOn=setSpeechOn;},[]);
@@ -6207,7 +6207,9 @@ Reply with ONLY this JSON:
     setVoiceDone(null);
     const a=document.activeElement;if(a&&a.blur)a.blur();   // the keyboard goes down while listening
     if(W.live){const me={};voiceCtl.current=me;setVoice({where,before:b});
-      const lang={hi:'hi-IN',mr:'mr-IN'}[coachStyleOf(prefs).lang]||'en-IN';
+      // Indian English first (food names like poha and matki usal come out in English letters), switching to
+      // Marathi or Hindi when they're spoken, on phones whose recognizer can (Android 14+); the coach's language first
+      const cl=coachStyleOf(prefs).lang,alt=cl==='hi'?['hi-IN','mr-IN']:['mr-IN','hi-IN'];
       try{const c=await W.live({partial:t=>voiceSet(where,join(t)),level:v=>{if(window.__lmVoiceLevel)window.__lmVoiceLevel(v);},
         end:e=>{if(voiceCtl.current!==me)return;   // ✕, saved or closed: already handled
           voiceCtl.current=null;setVoice(null);
@@ -6216,7 +6218,7 @@ Reply with ONLY this JSON:
             if(!e.cancelled&&e.error)showToast({nothing:'Didn’t catch that. Tap 🎤 and try again.',network:'Voice typing needs the internet on this phone',
               busy:'The phone’s voice typing is busy. Try again.',mic:'Couldn’t use the microphone',denied:'The microphone isn’t allowed'}[e.error]||'Voice typing stopped. Try again.','var(--warn)');
             return;}
-          voiceSet(where,join(t));setVoiceDone({where,before:b});}},lang);
+          voiceSet(where,join(t));setVoiceDone({where,before:b});}},'en-IN',alt);
         me.c=c;if(voiceCtl.current!==me)c.cancel();   // closed before it started
         return;}
       catch(e){if(voiceCtl.current===me)voiceCtl.current=null;setVoice(null);}}
@@ -6239,7 +6241,7 @@ Reply with ONLY this JSON:
               style={{border:'none',background:'none',padding:'8px 2px',color:'var(--pri)',font:'inherit',cursor:'pointer'}}>Undo</button></div>}
           <button className="x-ibtn" data-speak={where} aria-label="Say what you ate" onMouseDown={keep} onClick={()=>startVoice(where,text,meal)}
             style={{position:'absolute',right:10,bottom:12,background:'var(--pri-c)',color:'var(--on-pri-c)'}}>🎤</button></>,
-      hint:on?<><b style={{color:'var(--pri)'}}>● Listening</b> · say it the way you’d tell a friend. It stops by itself when you pause, or tap ✓ to finish. ✕ throws it away.</>:null};};
+      hint:on?<><b style={{color:'var(--pri)'}}>● Listening</b> · say it the way you’d tell a friend, pauses are fine. Tap ✓ when you’re done, ✕ throws it away.</>:null};};
   const speakFood=meal=>startVoice('sheet','',meal);   // the shortcut: Log food opens and listens straight away
   // Log food closed or another page opened while listening: stop, and drop the Undo line
   const voiceHere=w=>w==='sheet'?!!(sheet&&sheet.type==='food'):tab==='diet'&&dietView==='today';

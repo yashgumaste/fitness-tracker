@@ -687,10 +687,10 @@
     available:async()=>{if(!SP)return false;if(speechOk===null)speechOk=await SP.available().then(r=>!!(r&&r.ok)).catch(()=>false);return speechOk;},
     // what was said, '' if nothing (Google's "Speak now" popup; no microphone permission)
     listen:prompt=>SP?SP.listen({prompt}).then(r=>(r&&r.text)||'').catch(()=>''):Promise.resolve(''),
-    // listening right in the box: on.partial(words so far), on.level(0..1, how loud), on.end({text, error, cancelled}).
+    // listening right in the box, through pauses until stop: on.partial(all the words so far), on.level(0..1, how loud), on.end({text, error, cancelled}).
     // Resolves to {stop, cancel} once listening; rejects with code 'denied' (no microphone) or 'unavailable' (no live
     // recognizer): then the popup is used instead
-    live:async(on,lang)=>{if(!SP||!SP.start)throw Object.assign(new Error('No live speech'),{code:'unavailable'});
+    live:async(on,lang,alt)=>{if(!SP||!SP.start)throw Object.assign(new Error('No live speech'),{code:'unavailable'});
       const subs=[],off=()=>{subs.splice(0).forEach(h=>{try{h.remove();}catch(_){}});};
       const add=(n,f)=>Promise.resolve(SP.addListener(n,f)).then(h=>subs.push(h));
       let done=false;
@@ -699,7 +699,7 @@
         // the phone gives the loudness in dB, about -2 (quiet) to 10 (loud)
         add('level',e=>{if(!done&&on.level)on.level(Math.max(0,Math.min(1,((+(e&&e.rms)||0)+2)/12)));}),
         add('end',e=>{if(done)return;done=true;off();if(on.end)on.end(e||{});})]);
-      try{await SP.start(lang?{lang}:{});}catch(e){done=true;off();throw e;}
+      try{await SP.start({...(lang?{lang}:{}),...(alt&&alt.length?{alt}:{})});}catch(e){done=true;off();throw e;}
       return{stop:()=>SP.stop().catch(()=>{}),cancel:()=>SP.cancel().catch(()=>{})};}
   };
 
