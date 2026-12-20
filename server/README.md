@@ -36,6 +36,7 @@ Firestore → `config` → document `ai`; any field here overrides the default i
 | `freePerDay` | `0` | Later, once Pro is sold: requests a day without Pro |
 | `perMinute` | `8` | Bursts from one phone |
 | `globalPerDay` | `800` | All phones together, a ceiling on the day's cost |
+| `oneUseTokens` | `false` | `true`: each App Check token works once, so a token copied out of a real install can't be replayed. Turn it on once testers have the Play version that sends a new one-time token with every request; older versions then need two tries per request |
 
 ## Pro (later)
 Marked "Pro (later)" in the code. The app will send its Google Play purchase token (`x-pro-token`); `store.isPro`

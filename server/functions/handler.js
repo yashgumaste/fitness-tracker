@@ -32,14 +32,17 @@ function makeHandler({verify,store,callClaude,now=()=>Date.now(),log=logger}){
     cors(req,res);
     if(req.method==='OPTIONS'){res.status(204).send('');return;}
     if(req.method!=='POST')return send(405,err('invalid_request_error','Use POST'));
-    // 1. the genuine app from Google Play
+    const cfg=await store.config();
+    // 1. the genuine app from Google Play. With oneUseTokens on, each token works once (App Check replay
+    //    protection): a token copied out of a real install can't be sent again with a made-up install id
     const tok=req.get('x-firebase-appcheck');
-    try{if(!tok)throw new Error('no token');await verify(tok);}
+    try{if(!tok)throw new Error('no token');
+      const v=await verify(tok,{consume:cfg.oneUseTokens===true});
+      if(cfg.oneUseTokens===true&&v&&v.alreadyConsumed)throw new Error('token already used');}
     catch(e){log.warn('app check failed',{why:String(e&&e.message||e).slice(0,120)});return send(401,err('app_check',MSG.appCheck));}
     // 2. which phone (a random id the app made), and what it asks
     const id=req.get('x-install-id');
     if(!L.okInstall(id))return send(400,err('invalid_request_error','Missing install id'));
-    const cfg=await store.config();
     if(req.rawBody&&req.rawBody.length>cfg.maxBytes)return send(413,err('invalid_request_error','That file is too big to send'));
     const body=req.body||{};
     const t0=now(),day=L.dayIST(t0),resetsAt=L.nextMidnightIST(t0);

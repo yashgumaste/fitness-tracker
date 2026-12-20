@@ -44,12 +44,16 @@ class AiServerPlugin : Plugin() {
         call.resolve(JSObject().put("ready", ServerConfig.READY).put("url", ServerConfig.URL))
     }
 
-    /** An App Check token for the next request (cached by Firebase until it nears expiry; force = a fresh one) */
+    /**
+     * An App Check token for the next request. limited: a one-time token, new from Play Integrity each time (the
+     * server can mark it used, so a copied token can't be sent again); otherwise the cached one (force = a fresh one).
+     */
     @PluginMethod
     fun token(call: PluginCall) {
         if (!ServerConfig.READY) { call.reject("The app’s AI isn’t set up in this build", "NOT_READY"); return }
         val a = try { firebase() } catch (e: Exception) { call.reject(e.message ?: "Firebase failed to start", "FIREBASE"); return }
-        FirebaseAppCheck.getInstance(a).getAppCheckToken(call.getBoolean("force", false) == true)
+        val ac = FirebaseAppCheck.getInstance(a)
+        (if (call.getBoolean("limited", false) == true) ac.limitedUseAppCheckToken else ac.getAppCheckToken(call.getBoolean("force", false) == true))
             .addOnSuccessListener { t -> call.resolve(JSObject().put("token", t.token).put("expires", t.expireTimeMillis)) }
             .addOnFailureListener { e -> call.reject(e.message ?: "App Check failed", "APP_CHECK") }
     }
