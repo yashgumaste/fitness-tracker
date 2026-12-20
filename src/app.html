@@ -2707,6 +2707,9 @@ function calcCal(exId,sets,reps){
 /* ═══════════════════════════════════════════════════════════
    DIET AI PROMPT
 ═══════════════════════════════════════════════════════════ */
+// Numbers and weekday names, made once: Intl formatters are slow to make, and these run on every render
+const NF_IN=new Intl.NumberFormat('en-IN');
+const WEEKDAYS=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
 const HEALTH_BRIEF={text:''};   // the person's conditions and the doctor's food advice, for the meal reading below
 function buildMacroPrompt(mealType,food){
   return `You are a precise Indian food nutritionist. Estimate macros accurately.
@@ -4221,7 +4224,7 @@ Reply ONLY with valid JSON (no markdown):
     const ph=[...new Set(days.map(d=>racePhase(d)).filter(Boolean))];
     return fact+'\n'+days.map(d=>{const p=racePhase(d);return p&&RACE_GUIDE[p]?`- ${d}: race phase "${p}". ${RACE_GUIDE[p]}`:'';}).filter(Boolean).join('\n')+(ph.length?'\n- Every tip and tomorrow’s plan must fit the race phase above (it overrides the usual fat-loss deficit and workout plan on those days).':'');
   };
-  const fmtN=n=>Math.round(n||0).toLocaleString('en-IN');
+  const fmtN=n=>NF_IN.format(Math.round(n||0));   // one formatter for all (toLocaleString makes a new one each call)
   const dayLabel=k=>k===TODAY?'Today':k===calAddDays(TODAY,-1)?'Yesterday':new Date(k+'T00:00:00').toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short'});
   const KIND={meal:['var(--amber-c)','var(--amber)'],walk:['var(--mint-c)','var(--mint)'],rec:['var(--mint)','var(--bg)'],workout:['var(--pri-c)','var(--pri)'],weight:['var(--violet-c)','var(--violet)'],feel:['var(--pink-c)','var(--pink)'],sleep:['var(--night-c)','var(--night)'],nap:['var(--night-c)','var(--night)'],water:['var(--sky-c)','var(--sky)'],floors:['var(--amber-c)','var(--amber)'],vital:['var(--pink-c)','var(--pink)']};
 
@@ -5528,7 +5531,7 @@ Reply with ONLY this JSON:
   }
   // Tomorrow's wake-up time: same weekday last week → this morning (if tomorrow is the same kind of day) → usual → default
   function wakePlan(night){
-    const wd=calAddDays(night,1),lw=lastWeekWake(wd),dayName=new Date(wd+'T12:00:00').toLocaleDateString('en-IN',{weekday:'long'});
+    const wd=calAddDays(night,1),lw=lastWeekWake(wd),dayName=WEEKDAYS[new Date(wd+'T12:00:00').getDay()];   // (no Intl here: it runs on every render)
     const ok=s=>s&&s.wake&&sleepMin(s);
     if(lw!=null)return {wd,min:lw,src:'lastweek',dayName};
     if(isWeekend(wd)===isWeekend(night)&&ok(sleepLog[night]))return {wd,min:hm2m(sleepLog[night].wake),src:'today',dayName};
@@ -11032,7 +11035,7 @@ function shapePath(kind){
 }
 // The trophy moment: confetti, a trophy popping in, the steps, the goal or the record beaten. Tap anywhere to close.
 function Celebrate({c,onClose}){
-  const fmtN=n=>Math.round(n||0).toLocaleString('en-IN');
+  const fmtN=n=>NF_IN.format(Math.round(n||0));   // one formatter for all (toLocaleString makes a new one each call)
   const pieces=useMemo(()=>Array.from({length:44},(_,i)=>{const a=(i/44)*Math.PI*2+((i*7)%5)*.11,r=110+((i*53)%9)*17;
     return{dx:Math.cos(a)*r,dy:Math.sin(a)*r*.75-70,fall:180+((i*31)%7)*34,rot:((i*97)%360)+300,
       c:['var(--pri)','var(--amber)','var(--mint)','var(--pink)','var(--violet)','var(--sky)'][i%6],w:i%3===0?16:9,h:i%3===0?6:9,round:i%3===1,delay:(i%6)*.035};}),[]);
