@@ -184,6 +184,18 @@ class SpeechPlugin : Plugin() {
         catch (e: Exception) { drop(); call.reject("Couldn't start listening", "other") }
     }
 
+    private fun end(text: String, error: String?) {
+        val o = JSObject(); o.put("text", text); if (error != null) o.put("error", error)
+        drop()
+        notifyListeners("end", o)
+    }
+
+    private fun drop() {
+        session++
+        rec?.let { try { it.cancel(); it.destroy() } catch (_: Exception) {} }
+        rec = null
+    }
+
     /** Done (✓): stop listening; the words so far come back in "end" */
     @PluginMethod
     fun stop(call: PluginCall) {

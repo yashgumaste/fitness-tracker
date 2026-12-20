@@ -1,20 +1,6 @@
 {
   "unreleased": [
     {
-      "icon": "mic",
-      "title": "Voice typing listens longer",
-      "sub": "Pauses are fine, and English stays English",
-      "text": "Voice typing in Log food and on the Food page now keeps listening while you think of the next dish. It stops when you tap ✓, or after about 8 seconds of silence. It also listens in Indian English first, so “one plate tikhat shira” comes out in English letters instead of Marathi script. On phones that can switch languages (Android 14 and newer), it moves to Marathi or Hindi when you speak them.",
-      "where": "diet"
-    },
-    {
-      "icon": "lock",
-      "title": "Health data asks first",
-      "sub": "The ↻ on Rest of today now asks too",
-      "text": "Fixed: tapping ↻ on Rest of today could send your health conditions, your doctor’s food advice and how you’re feeling to the AI even if you hadn’t allowed it. Now it asks first, like the coach does, and nothing goes until you tap Allow.",
-      "where": "diet"
-    },
-    {
       "icon": "shield",
       "title": "Safer app AI",
       "sub": "A new check from Google Play for each request",
@@ -23,6 +9,26 @@
     }
   ],
   "releases": [
+    {
+      "version": "1.141",
+      "date": "2026-12-21",
+      "items": [
+        {
+          "icon": "mic",
+          "title": "Voice typing listens longer",
+          "sub": "Pauses are fine, and English stays English",
+          "text": "Voice typing in Log food and on the Food page now keeps listening while you think of the next dish. It stops when you tap ✓, or after about 8 seconds of silence. It also listens in Indian English first, so “one plate tikhat shira” comes out in English letters instead of Marathi script. On phones that can switch languages (Android 14 and newer), it moves to Marathi or Hindi when you speak them.",
+          "where": "diet"
+        },
+        {
+          "icon": "lock",
+          "title": "Health data asks first",
+          "sub": "The ↻ on Rest of today now asks too",
+          "text": "Fixed: tapping ↻ on Rest of today could send your health conditions, your doctor’s food advice and how you’re feeling to the AI even if you hadn’t allowed it. Now it asks first, like the coach does, and nothing goes until you tap Allow.",
+          "where": "diet"
+        }
+      ]
+    },
     {
       "version": "1.139",
       "date": "2026-12-20",
