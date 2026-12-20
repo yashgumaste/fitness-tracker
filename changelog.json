@@ -1,6 +1,13 @@
 {
   "unreleased": [
     {
+      "icon": "mic",
+      "title": "Voice typing listens longer",
+      "sub": "Pauses are fine, and English stays English",
+      "text": "Voice typing in Log food and on the Food page now keeps listening while you think of the next dish. It stops when you tap ✓, or after about 8 seconds of silence. It also listens in Indian English first, so “one plate tikhat shira” comes out in English letters instead of Marathi script. On phones that can switch languages (Android 14 and newer), it moves to Marathi or Hindi when you speak them.",
+      "where": "diet"
+    },
+    {
       "icon": "lock",
       "title": "Health data asks first",
       "sub": "The ↻ on Rest of today now asks too",

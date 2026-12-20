@@ -69,7 +69,12 @@ class SpeechPlugin : Plugin() {
         val r = JSObject(); r.put("text", said.trim()); call.resolve(r)
     }
 
-    /** Starts listening in the box (asks for the microphone the first time). lang: e.g. "en-IN"; none: the phone's */
+    /**
+     * Starts listening in the box (asks for the microphone the first time). lang: the main language ("en-IN");
+     * alt: languages it may switch to when they're spoken ("mr-IN", "hi-IN"; Android 14+ recognizers that can).
+     * It keeps listening through pauses: each time the recognizer finishes a sentence it starts again, and the words
+     * add up, until ✓ (stop), ✕ (cancel), leaving the app, or about 8 seconds with nothing said.
+     */
     @PluginMethod
     fun start(call: PluginCall) {
         if (!SpeechRecognizer.isRecognitionAvailable(context)) { call.reject("No live speech input on this phone", "unavailable"); return }
@@ -83,15 +88,52 @@ class SpeechPlugin : Plugin() {
         else call.reject("Microphone not allowed", "denied")
     }
 
+    private var said = ""            // sentences already finished in this listening
+    private var stopping = false     // ✓ tapped: the next result is the last
+    private var lastSpeech = 0L      // when words last came, for the long-silence stop
+    private var startedAt = 0L
+
+    private fun joined(t: String?) = listOf(said, t ?: "").map { it.trim() }.filter { it.isNotEmpty() }.joinToString(" ")
+
     private fun begin(call: PluginCall) = main.post {
         drop()
         val id = ++session
-        heard = ""
+        heard = ""; said = ""; stopping = false
+        lastSpeech = System.currentTimeMillis(); startedAt = lastSpeech
         val r = try { SpeechRecognizer.createSpeechRecognizer(context) } catch (e: Exception) { null }
         if (r == null) { call.reject("No live speech input on this phone", "unavailable"); return@post }
+        val lang = call.getString("lang")?.takeIf { it.isNotBlank() }
+        val alt = ArrayList<String>()
+        try { call.getArray("alt")?.toList<String>()?.forEach { if (it.isNotBlank()) alt.add(it) } } catch (_: Exception) {}
+        val i = intent(null).apply {
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, context.packageName)
+            if (lang != null) putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2500L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 2000L)
+            if (alt.isNotEmpty()) {
+                // Android 14+: switch to Marathi or Hindi when they're spoken, and back (recognizers that can; the
+                // rest ignore these and stay in the main language)
+                val all = ArrayList<String>().apply { if (lang != null) add(lang); addAll(alt) }
+                putExtra("android.speech.extra.ENABLE_LANGUAGE_SWITCH", "balanced")
+                putStringArrayListExtra("android.speech.extra.LANGUAGE_SWITCH_ALLOWED_LANGUAGES", all)
+                putExtra("android.speech.extra.ENABLE_LANGUAGE_DETECTION", true)
+                putStringArrayListExtra("android.speech.extra.LANGUAGE_DETECTION_ALLOWED_LANGUAGES", all)
+            }
+        }
+        // one sentence done (or a pause with nothing in it): listen again, unless it's time to finish
+        val again: () -> Unit = {
+            val quiet = System.currentTimeMillis() - lastSpeech
+            if (stopping || quiet > 8000 || System.currentTimeMillis() - startedAt > 180000) end(said, null)
+            else {
+                main.postDelayed({
+                    if (id == session) try { r.cancel(); r.startListening(i) } catch (e: Exception) { end(said, null) }
+                }, 60)
+            }
+        }
         r.setRecognitionListener(object : RecognitionListener {
             override fun onReadyForSpeech(params: Bundle?) { if (id == session) notifyListeners("ready", JSObject()) }
-            override fun onBeginningOfSpeech() {}
+            override fun onBeginningOfSpeech() { if (id == session) lastSpeech = System.currentTimeMillis() }
             override fun onRmsChanged(rmsdB: Float) {
                 val now = System.currentTimeMillis()
                 if (id != session || now - lastLevel < 60) return
@@ -103,52 +145,43 @@ class SpeechPlugin : Plugin() {
             override fun onPartialResults(b: Bundle?) {
                 val t = b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.trim() ?: return
                 if (id != session || t.isEmpty()) return
-                heard = t
-                val o = JSObject(); o.put("text", t); notifyListeners("partial", o)
+                heard = t; lastSpeech = System.currentTimeMillis()
+                val o = JSObject(); o.put("text", joined(t)); notifyListeners("partial", o)
             }
             override fun onResults(b: Bundle?) {
                 if (id != session) return
                 val t = b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.trim()
-                end(if (t.isNullOrEmpty()) heard else t, null)
+                said = joined(if (t.isNullOrEmpty()) heard else t); heard = ""
+                if (said.isNotEmpty()) { val o = JSObject(); o.put("text", said); notifyListeners("partial", o) }
+                again()
             }
             override fun onError(error: Int) {
                 if (id != session) return
+                when (error) {
+                    // a pause with nothing said: keep listening (the long-silence rule ends it)
+                    SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> {
+                        if (heard.isNotEmpty()) { said = joined(heard); heard = "" }
+                        if (stopping || said.isNotEmpty() || System.currentTimeMillis() - lastSpeech <= 8000) { again(); return }
+                        end("", "nothing"); return
+                    }
+                    SpeechRecognizer.ERROR_CLIENT, SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> if (said.isNotEmpty() || heard.isNotEmpty()) { said = joined(heard); heard = ""; again(); return }
+                }
                 val why = when (error) {
-                    SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "nothing"
                     SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT, SpeechRecognizer.ERROR_SERVER -> "network"
                     SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "busy"
                     SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "denied"
                     SpeechRecognizer.ERROR_AUDIO -> "mic"
                     else -> "other"
                 }
-                // words already heard count, even if it then timed out
-                end(heard, if (heard.isNotEmpty() && why == "nothing") null else why)
+                // words already heard count
+                val t = joined(heard)
+                end(t, if (t.isNotEmpty()) null else why)
             }
             override fun onEvent(eventType: Int, params: Bundle?) {}
         })
-        val i = intent(null).apply {
-            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-            putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, context.packageName)
-            call.getString("lang")?.takeIf { it.isNotBlank() }?.let { putExtra(RecognizerIntent.EXTRA_LANGUAGE, it) }
-            // a short pause while thinking of the next dish shouldn't end it (some recognizers ignore these)
-            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2500L)
-            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 2000L)
-        }
         rec = r
         try { r.startListening(i); call.resolve() }
         catch (e: Exception) { drop(); call.reject("Couldn't start listening", "other") }
-    }
-
-    private fun end(text: String, error: String?) {
-        val o = JSObject(); o.put("text", text); if (error != null) o.put("error", error)
-        drop()
-        notifyListeners("end", o)
-    }
-
-    private fun drop() {
-        session++
-        rec?.let { try { it.cancel(); it.destroy() } catch (_: Exception) {} }
-        rec = null
     }
 
     /** Done (✓): stop listening; the words so far come back in "end" */
@@ -157,7 +190,8 @@ class SpeechPlugin : Plugin() {
         main.post {
             val r = rec
             if (r == null) { call.resolve(); return@post }
-            try { r.stopListening() } catch (_: Exception) { end(heard, null) }
+            stopping = true
+            try { r.stopListening() } catch (_: Exception) { end(joined(heard), null) }
             call.resolve()
         }
     }
@@ -176,6 +210,6 @@ class SpeechPlugin : Plugin() {
     override fun handleOnPause() {
         super.handleOnPause()
         // the app went to the background: keep what was heard so far
-        main.post { if (rec != null) end(heard, null) }
+        main.post { if (rec != null) end(joined(heard), null) }
     }
 }
