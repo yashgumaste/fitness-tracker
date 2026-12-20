@@ -481,7 +481,7 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     await close();});
   await step('Voice typing in the box: live words and waveform, ✓ keeps them, ✕ puts back what was there, Undo',async()=>{
     // a stand-in for the phone's speech recognizer (native/SpeechPlugin.kt): the test plays the words and loudness
-    await p.evaluate(()=>{window.LMNative.speech={available:async()=>true,listen:async()=>'',live:async on=>{let last='';window.__vo={...on,partial:t=>{last=t;on.partial(t);}};
+    await p.evaluate(()=>{window.LMNative.speech={available:async()=>true,listen:async()=>'',live:async(on,lang,alt)=>{window.__vlang=[lang,...(alt||[])].join(' ');let last='';window.__vo={...on,partial:t=>{last=t;on.partial(t);}};
       return{stop:()=>setTimeout(()=>on.end({text:last}),30),cancel:()=>setTimeout(()=>on.end({text:'',cancelled:true}),30)};}};window.__lmSpeechOn(true);});
     await W();
     const val=sel=>p.evaluate(s=>document.querySelector(s).value,sel);
@@ -492,6 +492,8 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     await expect('Listening');
     await p.evaluate(()=>{window.__vo.partial('poha and');[.2,.8,.5].forEach(v=>window.__lmVoiceLevel(v));});await W(200);
     if(await val('.x-sheet textarea')!=='poha and')throw new Error('words not typed in while speaking');
+    // Indian English first, so English words aren't written in Devanagari; Marathi and Hindi when they're spoken
+    if(await p.evaluate(()=>window.__vlang)!=='en-IN mr-IN hi-IN')throw new Error('voice languages: '+await p.evaluate(()=>window.__vlang));
     await p.evaluate(()=>window.__vo.partial('poha and chai'));await p.evaluate(()=>document.querySelector('[data-voice-stop]').click());await W(300);
     if(await val('.x-sheet textarea')!=='poha and chai')throw new Error('✓ lost the words: '+await val('.x-sheet textarea'));
     if(await p.evaluate(()=>!!document.querySelector('[data-voice-bar]')))throw new Error('waveform still there after ✓');
