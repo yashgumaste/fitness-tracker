@@ -2707,6 +2707,9 @@ function calcCal(exId,sets,reps){
 /* ═══════════════════════════════════════════════════════════
    DIET AI PROMPT
 ═══════════════════════════════════════════════════════════ */
+// Numbers and weekday names, made once: Intl formatters are slow to make, and these run on every render
+const NF_IN=new Intl.NumberFormat('en-IN');
+const WEEKDAYS=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
 const HEALTH_BRIEF={text:''};   // the person's conditions and the doctor's food advice, for the meal reading below
 function buildMacroPrompt(mealType,food){
   return `You are a precise Indian food nutritionist. Estimate macros accurately.
@@ -3057,7 +3060,7 @@ function App(){
   const [vitals,setVitals]=useState({});     // see VITALS_KEY
   const [rxList,setRxList]=useState([]);     // see RX_KEY
   const [tracks,setTracks]=useState({});      // walks recorded with Start/Finish (GPS)
-  window.__lmTest={addTrack:t=>setTracks(p=>({...p,[t.id]:t})),dropTrack:id=>setTracks(p=>{const n={...p};delete n[id];return n;}),moveDay:d=>moveDay(d),setRace:r=>setPrefs(p=>({...p,race:r})),minutes:r=>mergeMinutes(r),health:f=>setHealth(f)};   // for the tests
+  window.__lmTest={addTrack:t=>setTracks(p=>({...p,[t.id]:t})),dropTrack:id=>setTracks(p=>{const n={...p};delete n[id];return n;}),moveDay:d=>moveDay(d),setRace:r=>setPrefs(p=>({...p,race:r})),minutes:r=>mergeMinutes(r),health:f=>setHealth(f),aiShare:v=>setAiShare(v)};   // for the tests
   const [stepsLog,setStepsLog]=useState({});  // {date:{b:[144 ten-minute step counts],at}} from Health Connect
   const [walkLog,setWalkLog]=useState({});   // {date:{morning:{from,to,steps,km},night:{…},dayTotal}}
   function deleteWalk(date,slot){ // slot=null → whole-day phone steps
@@ -4221,7 +4224,7 @@ Reply ONLY with valid JSON (no markdown):
     const ph=[...new Set(days.map(d=>racePhase(d)).filter(Boolean))];
     return fact+'\n'+days.map(d=>{const p=racePhase(d);return p&&RACE_GUIDE[p]?`- ${d}: race phase "${p}". ${RACE_GUIDE[p]}`:'';}).filter(Boolean).join('\n')+(ph.length?'\n- Every tip and tomorrow’s plan must fit the race phase above (it overrides the usual fat-loss deficit and workout plan on those days).':'');
   };
-  const fmtN=n=>Math.round(n||0).toLocaleString('en-IN');
+  const fmtN=n=>NF_IN.format(Math.round(n||0));   // one formatter for all (toLocaleString makes a new one each call)
   const dayLabel=k=>k===TODAY?'Today':k===calAddDays(TODAY,-1)?'Yesterday':new Date(k+'T00:00:00').toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short'});
   const KIND={meal:['var(--amber-c)','var(--amber)'],walk:['var(--mint-c)','var(--mint)'],rec:['var(--mint)','var(--bg)'],workout:['var(--pri-c)','var(--pri)'],weight:['var(--violet-c)','var(--violet)'],feel:['var(--pink-c)','var(--pink)'],sleep:['var(--night-c)','var(--night)'],nap:['var(--night-c)','var(--night)'],water:['var(--sky-c)','var(--sky)'],floors:['var(--amber-c)','var(--amber)'],vital:['var(--pink-c)','var(--pink)']};
 
@@ -5528,7 +5531,7 @@ Reply with ONLY this JSON:
   }
   // Tomorrow's wake-up time: same weekday last week → this morning (if tomorrow is the same kind of day) → usual → default
   function wakePlan(night){
-    const wd=calAddDays(night,1),lw=lastWeekWake(wd),dayName=new Date(wd+'T12:00:00').toLocaleDateString('en-IN',{weekday:'long'});
+    const wd=calAddDays(night,1),lw=lastWeekWake(wd),dayName=WEEKDAYS[new Date(wd+'T12:00:00').getDay()];   // (no Intl here: it runs on every render)
     const ok=s=>s&&s.wake&&sleepMin(s);
     if(lw!=null)return {wd,min:lw,src:'lastweek',dayName};
     if(isWeekend(wd)===isWeekend(night)&&ok(sleepLog[night]))return {wd,min:hm2m(sleepLog[night].wake),src:'today',dayName};
@@ -5917,7 +5920,8 @@ Reply with ONLY this JSON:
   const rodSig=rodN?JSON.stringify([TODAY,(dietGrouped[TODAY]||[]).map(e=>e.mealType+Math.round(entryMacros(e).cal)).join(),rodN.lo,rodN.hi,rodN.ahead.map(a=>a.meal).join(),racePhase(TODAY),(symptomLog[TODAY]||[]).length,HEALTH_BRIEF.text,HG.fluidMl]):'';
   const rodCur=prefs.rod&&prefs.rod.date===TODAY?prefs.rod:null;
   async function fetchRod(){
-    const n=rodNumbers(),sig=rodSig;if(!n.ahead.length||rodGo.current)return;
+    // it sends health data (conditions, the doctor's advice, how you feel): never without the say-so (aiOK)
+    const n=rodNumbers(),sig=rodSig;if(!n.ahead.length||rodGo.current||!aiShareRef.current)return;
     rodGo.current=true;setRodBusy(true);setRodErr(null);
     try{
       const ents=sortByMealTime(dietGrouped[TODAY]||[]),fmtE=e=>{const x=entryMacros(e);if(e.skip)return`${e.mealType}: ${foodWords(e)}`;return`${e.mealType} ${fmt12(m2hm((d=>d.getHours()*60+d.getMinutes())(new Date(mealTime(e).ts))))}: ${foodWords(e)} (${Math.round(x.cal)} kcal, ${Math.round(x.pro)} g protein)`;};
@@ -6009,7 +6013,7 @@ Reply with ONLY this JSON:
           :<Shape kind="cookie9" size={44} fill="var(--pri-c)" color="var(--on-pri-c)" font={20}>🍽️</Shape>}
         <span style={{flex:1,minWidth:0}}><span className="x-eyebrow" style={{display:'block'}}>Rest of today</span>
           <b style={{fontSize:22,lineHeight:1.15,color:n.over?'var(--amber)':'var(--fg)'}}>{big}</b></span>
-        {n.ahead.length>0&&<button className="x-ibtn tonal" aria-label="Refresh suggestions" disabled={rodBusy} onClick={()=>{rodFail.current='';fetchRod();}}
+        {n.ahead.length>0&&<button className="x-ibtn tonal" aria-label="Refresh suggestions" disabled={rodBusy} onClick={()=>{rodFail.current='';if(aiOK(()=>fetchRod()))fetchRod();}}
           style={{width:44,height:44,borderRadius:16,opacity:rodBusy?.5:1}}>{rodBusy?'⏳':'↻'}</button>}
       </div>
       <div className="x-sub" style={{marginTop:-6}}>{sub}</div>
@@ -10428,7 +10432,7 @@ Only facts you actually found; use null when unsure; never guess times, cutoffs 
       const j=JSON.parse(raw);
       if(!j||j.found===false){setRaceDraft(d=>({...d,note:j&&j.note?j.note:'Couldn’t find an upcoming edition. Fill in the details yourself.'}));setRaceBusy(null);return;}
       const evs=(Array.isArray(j.events)?j.events:[]).filter(e=>+e.km>0).map(e=>({label:String(e.label||raceKmLabel(+e.km)),km:+(+e.km).toFixed(2),start:e.start||null,cutoff_min:+e.cutoff_min>0?Math.round(+e.cutoff_min):null}));
-      setRaceDraft(d=>{let nd={...d,name:j.name||d.name,date:/^\d{4}-\d{2}-\d{2}$/.test(j.date||'')?j.date:d.date,place:j.place||d.place,url:j.url||null,note:j.note||null,events:evs.length>1?evs:null,
+      setRaceDraft(d=>{let nd={...d,name:j.name||d.name,date:/^\d{4}-\d{2}-\d{2}$/.test(j.date||'')?j.date:d.date,place:j.place||d.place,url:/^https?:\/\//i.test(j.url||'')?j.url:null,note:j.note||null,events:evs.length>1?evs:null,
         course:j.course?{desc:String(j.course)}:d.course};
         const one=evs.length===1?evs[0]:evs.find(e=>Math.abs(e.km-(+d.km))<0.3);
         if(one){nd={...nd,km:String(one.km),start:/^\d{1,2}:\d{2}$/.test(one.start||'')?one.start.padStart(5,'0'):nd.start,
@@ -10528,7 +10532,7 @@ Only facts you actually found; use null when unsure; never guess times, cutoffs 
             <div className="x-sub" style={{fontSize:12}}>Approximate route{r.course.km?` (${r.course.km} km)`:''}, pieced together from the places the course passes{r.url?'; check the official map':''}.</div></>}
           <div style={{display:'flex',gap:8}}>
             <button className="x-btn tonal sm" onClick={()=>setRaceDraft(raceToDraft(r))}>Edit</button>
-            {r.url&&<button className="x-btn tonal sm" onClick={()=>window.LMNative?.openUrl?window.LMNative.openUrl(r.url):window.open(r.url,'_blank')}>Race website</button>}
+            {r.url&&/^https?:\/\//i.test(r.url)&&<button className="x-btn tonal sm" onClick={()=>window.LMNative?.openUrl?window.LMNative.openUrl(r.url):window.open(r.url,'_blank')}>Race website</button>}
             <span style={{flex:1}}/>
             <button className="x-btn sm" style={{background:'var(--s3)',color:'var(--fg)'}} onClick={()=>{setPrefs(p=>{const n={...p};delete n.race;return n;});showToast('Race removed','var(--ok)');}}>Remove</button>
           </div>
@@ -11033,7 +11037,7 @@ function shapePath(kind){
 }
 // The trophy moment: confetti, a trophy popping in, the steps, the goal or the record beaten. Tap anywhere to close.
 function Celebrate({c,onClose}){
-  const fmtN=n=>Math.round(n||0).toLocaleString('en-IN');
+  const fmtN=n=>NF_IN.format(Math.round(n||0));   // one formatter for all (toLocaleString makes a new one each call)
   const pieces=useMemo(()=>Array.from({length:44},(_,i)=>{const a=(i/44)*Math.PI*2+((i*7)%5)*.11,r=110+((i*53)%9)*17;
     return{dx:Math.cos(a)*r,dy:Math.sin(a)*r*.75-70,fall:180+((i*31)%7)*34,rot:((i*97)%360)+300,
       c:['var(--pri)','var(--amber)','var(--mint)','var(--pink)','var(--violet)','var(--sky)'][i%6],w:i%3===0?16:9,h:i%3===0?6:9,round:i%3===1,delay:(i%6)*.035};}),[]);

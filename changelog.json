@@ -8,6 +8,13 @@
       "where": "diet"
     },
     {
+      "icon": "lock",
+      "title": "Health data asks first",
+      "sub": "The ↻ on Rest of today now asks too",
+      "text": "Fixed: tapping ↻ on Rest of today could send your health conditions, your doctor’s food advice and how you’re feeling to the AI even if you hadn’t allowed it. Now it asks first, like the coach does, and nothing goes until you tap Allow.",
+      "where": "diet"
+    },
+    {
       "icon": "shield",
       "title": "Safer app AI",
       "sub": "A new check from Google Play for each request",

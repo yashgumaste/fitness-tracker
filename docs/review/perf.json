@@ -1,0 +1,59 @@
+{
+  "method": {
+    "script": "tests/perf.cjs",
+    "phone": "412x915 viewport, CPU slowed 4x, headless Chromium in the review's cloud machine",
+    "runs": "3 runs a build, medians; tab switches 3 rounds a run",
+    "flag": "15% or more slower than the last entry",
+    "noise": "Tab switches wait for the view transition and swing about ±40% run to run on this machine, so a tab is only flagged when it is slower in repeated runs. Cold load and bundle size are steady (±10%)."
+  },
+  "entries": [
+    {
+      "date": "2026-12-13",
+      "build": "23e05c7 (main a week before the first review, measured on 2026-12-20)",
+      "coldLoadMs": 906,
+      "tabMs": {
+        "home": 77,
+        "diet": 72,
+        "fitness": 97,
+        "progress": 93,
+        "settings": 93
+      },
+      "homeScrollLongTaskMs": 0,
+      "carouselScrollLongTaskMs": null,
+      "bundle": {
+        "index.html": {
+          "kb": 929.5,
+          "gzKb": 284.1
+        },
+        "native.js": {
+          "kb": 51.2,
+          "gzKb": 18.5
+        }
+      }
+    },
+    {
+      "date": "2026-12-20",
+      "build": "claude/friday-review-2026-12-20 (main 381faf1 + this review's fixes)",
+      "coldLoadMs": 989,
+      "tabMs": {
+        "home": 98,
+        "diet": 93,
+        "fitness": 77,
+        "progress": 98,
+        "settings": 73
+      },
+      "homeScrollLongTaskMs": 0,
+      "carouselScrollLongTaskMs": 0,
+      "bundle": {
+        "index.html": {
+          "kb": 1056.4,
+          "gzKb": 323.9
+        },
+        "native.js": {
+          "kb": 54.0,
+          "gzKb": 19.5
+        }
+      }
+    }
+  ]
+}
