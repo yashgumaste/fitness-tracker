@@ -754,6 +754,28 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     if(await p.evaluate(()=>window.__enabled)!==2)throw new Error('turning it back on should go through the notification check');
     await p.click('[aria-label="Back to settings"]').catch(()=>{});await W(300);
     await p.evaluate(()=>{const N=window.LMNative;N.widgets=window.__keepW;N.isNative=window.__keepNat;});await tab(0);});
+  await step('A time or meal said with the food sets Eaten at and the meal',async()=>{await tab(1);
+    await p.evaluate(()=>document.querySelector('.dock-add').click());await W();await expect('Log food');
+    // at 8:30 PM, Dinner is picked; "for breakfast at 9" moves it to Breakfast at 9:00 AM, and the time words come out
+    await p.fill('.x-sheet textarea','2 idli for breakfast at 9');await W(300);
+    const on=await p.evaluate(()=>[...document.querySelectorAll('[data-sheet-meal].on')].map(e=>e.dataset.sheetMeal).join());
+    if(on!=='Breakfast')throw new Error('meal should move to Breakfast, got '+on);
+    await expect('9:00 AM');await expect('You said “at 9”');
+    // a plain amount is not a time
+    await p.fill('.x-sheet textarea','2 chapati and 1.5 katori dal');await W(300);
+    if(await p.$('[data-said-time]'))throw new Error('"2 chapati" read as a time');
+    // a meal tapped after the words stays
+    await p.fill('.x-sheet textarea','2 idli for breakfast at 9');await W(200);await click('[data-sheet-meal]','Snack');
+    if(await p.evaluate(()=>document.querySelector('[data-sheet-meal].on').dataset.sheetMeal)!=='Snack')throw new Error('a meal tapped after the words should stay');
+    await click('[data-sheet-meal]','Breakfast');await click('.x-sheet-head button','Save');await W(500);
+    const e=await p.evaluate(()=>{const e=JSON.parse(localStorage.getItem('lm-diet-v1')).find(x=>x.food==='2 idli for breakfast');return e&&{...e,h:new Date(e.timestamp).getHours()};});
+    if(!e||e.mealType!=='Breakfast'||e.h!==9||!e.timeSet)throw new Error('saved wrong: '+JSON.stringify(e&&{f:e.food,m:e.mealType,t:e.timestamp}));
+    // Food's box: "curd rice at 1:30 pm" goes to Lunch at 1:30 PM even with Dinner tapped before
+    await click('[data-eat-meal]','Dinner');await p.fill('[data-eat-text]','curd rice at 1:30 pm');await W(300);
+    await expect('Goes to Lunch at 1:30 PM');await click('[data-eat-save]','Save');await W(1200);
+    const f=await p.evaluate(()=>{const f=JSON.parse(localStorage.getItem('lm-diet-v1')).find(x=>x.food==='curd rice');return f&&{...f,h:new Date(f.timestamp).getHours()};});
+    if(!f||f.mealType!=='Lunch'||f.h!==13)throw new Error('box saved wrong: '+JSON.stringify(f&&{m:f.mealType,t:f.timestamp}));
+  });
   await step('Log food with AI',async()=>{await tab(0);await p.evaluate(()=>document.querySelector('.dock-add').click());await W();
     // logged straight away; the macros follow when the AI answers
     await p.evaluate(()=>{window.__slowAI=true;});
