@@ -12,6 +12,7 @@ const DEFAULTS={
   freePerDay:0,        // later, once Pro is paid: what someone without Pro gets
   perMinute:8,         // bursts from one phone
   globalPerDay:800,    // all phones together: a ceiling on the day's cost whatever happens
+  oneUseTokens:false,  // true: each App Check token works once (needs the app that sends a new one each time: Play builds from 21 Dec 2026)
   maxTokens:8192,
   maxBytes:9*1024*1024 // a photo or PDF of a prescription is the biggest thing the app sends
 };

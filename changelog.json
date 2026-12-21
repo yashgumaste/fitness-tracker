@@ -1,5 +1,13 @@
 {
-  "unreleased": [],
+  "unreleased": [
+    {
+      "icon": "shield",
+      "title": "Safer app AI",
+      "sub": "A new check from Google Play for each request",
+      "text": "The app’s AI now gets a new one-time check from Google Play for every request, so nobody can copy one from a phone and use up the day’s AI for everyone. You might notice AI answers taking a moment longer to start.",
+      "store": "play"
+    }
+  ],
   "releases": [
     {
       "version": "1.141",

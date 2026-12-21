@@ -90,7 +90,8 @@
     if(!AIS)throw lmErr('The app’s AI works in the Android app from Google Play','not_ready');
     const i=await AIS.info().catch(()=>({}));
     if(!i.ready||!i.url)throw lmErr('The app’s AI isn’t set up in this build yet — use your own Claude key in Settings → AI','not_ready');
-    return{url:i.url,token:async force=>(await AIS.token({force:!!force})).token};
+    // a one-time token for every request (the server can mark it used; see server/README.md, oneUseTokens)
+    return{url:i.url,token:async force=>(await AIS.token({force:!!force,limited:true})).token};
   }
   async function appPost(payload){
     const s=await aiServer();let tok;

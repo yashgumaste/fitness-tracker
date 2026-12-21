@@ -152,3 +152,25 @@ test('the server reports its own Claude key failing (the phone sees the plain me
   assert.equal(r.statusCode,503);assert.equal(r.body.error.type,'setup');
   assert.equal(store.reports.length,1);assert.equal(store.reports[0].where,'server');assert.match(store.reports[0].msg,/401/);
 });
+
+test('oneUseTokens: each App Check token works once, so a copied token can\'t be replayed with new install ids',async()=>{
+  // App Check's replay protection, faked: consume marks the token used; a used token comes back alreadyConsumed
+  const used=new Set(),asked=[];
+  const verify=async(t,o)=>{asked.push(!!(o&&o.consume));if(!/^good/.test(t))throw new Error('bad token');
+    const was=used.has(t);if(o&&o.consume)used.add(t);return{appId:'app',token:{},alreadyConsumed:o&&o.consume?was:undefined};};
+  const mk=cfg=>{const store=memStore(cfg),sent=[];return{sent,handler:makeHandler({verify,store,callClaude:async r=>{sent.push(r);return ok();},now:()=>clock,log:quiet})};};
+  // on: the first use answers, the same token again is refused (whatever the install id), a new token answers
+  const on=mk({oneUseTokens:true});
+  const tok={'x-firebase-appcheck':'good-1'};
+  assert.equal((await call(on.handler,{headers:{...H,...tok},body:ask()})).statusCode,200);
+  for(const id of ['phone-1234','phone-5678']){
+    const r=await call(on.handler,{headers:{...tok,'x-install-id':id},body:ask()});
+    assert.equal(r.statusCode,401);assert.equal(r.body.error.type,'app_check');}
+  assert.equal(on.sent.length,1);
+  assert.equal((await call(on.handler,{headers:{...H,'x-firebase-appcheck':'good-2'},body:ask()})).statusCode,200);
+  assert.ok(asked.every(Boolean),'consume is asked for every check');
+  // off (the default, while older app versions are about): a token can be used again, and nothing is consumed
+  asked.length=0;const off=mk({});
+  for(let i=0;i<2;i++)assert.equal((await call(off.handler,{headers:{...H,'x-firebase-appcheck':'good-3'},body:ask()})).statusCode,200);
+  assert.ok(asked.every(x=>x===false),'no consume while it is off');
+});

@@ -25,5 +25,5 @@ const callClaude=req=>fetch('https://api.anthropic.com/v1/messages',{method:'POS
 
 let handler=null;
 exports.ai=onRequest({secrets:[CLAUDE_KEY],timeoutSeconds:300,memory:'256MiB',concurrency:40,invoker:'public'},
-  (req,res)=>{handler=handler||makeHandler({verify:t=>getAppCheck().verifyToken(t),store:firestoreStore(),callClaude});return handler(req,res);});
+  (req,res)=>{handler=handler||makeHandler({verify:(t,o)=>getAppCheck().verifyToken(t,o&&o.consume?{consume:true}:undefined),store:firestoreStore(),callClaude});return handler(req,res);});
 

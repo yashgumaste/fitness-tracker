@@ -15,7 +15,9 @@ The app side is done; what's left is in Play Console. Answers to paste are below
     below), or from the person's own Claude key if they choose it in Settings → AI.
   - says "Updates come from Google Play" in About; Share the app links to the Play listing.
 - **The app's own AI** (Play build only): a Cloud Function on Firebase (Mumbai) passes the app's AI requests to Claude.
-  Only the genuine app from Play gets through (App Check with Play Integrity, `native/AiServerPlugin.kt`); each phone
+  Only the genuine app from Play gets through (App Check with Play Integrity, `native/AiServerPlugin.kt`; a new
+  one-time token for each request, which the server marks used once `oneUseTokens` is on; each is a Play Integrity
+  call, 10,000 a day free, far above the AI's daily ceiling); each phone
   has a daily allowance (40), there's a ceiling for everyone, and the Claude key sits in Secret Manager in a Claude
   workspace with its own spend limit. Nothing the person sends is stored, only counts (deleted after 30 days).
   See `server/README.md`.
