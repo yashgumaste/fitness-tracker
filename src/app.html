@@ -1644,6 +1644,86 @@ const MEAL_HOUR={Breakfast:'09:00',Lunch:'13:30',Snack:'17:00',Dinner:'20:30'}; 
 const MEAL_WORDS=[['Breakfast',/\b(breakfast|brekkie|na+sh?ta|nasta)\b/i],['Lunch',/\b(lunch|dupar(?:che)?|dopahar|dophar)\b/i],
   ['Snack',/\b(snacks?|tea[ -]?time|chai[ -]?time|evening tea)\b/i],['Dinner',/\b(dinner|supper|raat(?:ri)?(?: ?(?:ka|che|cha) ?(?:khana|jevan))?|ratri)\b/i]];
 const mealFromWords=t=>{t=String(t||'');for(const [m,rx] of MEAL_WORDS){const x=t.match(rx);if(x)return{meal:m,word:x[0]};}return null;};
+// A time said or typed with the food ("curd rice at 1:30 p.m.", "poha around 9", "an hour ago", "dedh baje"): it becomes
+// the time eaten, and comes out of the food's name. {hm:'13:30', word, clean} or null. A bare number is never a time
+// ("2 chapati"): it needs at/around/by, am/pm, o'clock/baje, h:mm, or "ago". No am/pm: the latest one that's already
+// passed (today), else the one nearer the meal's usual time. A time still to come today is left out.
+// Pure, so it ports as is: timeFromWords(text, {now: ms, today: bool, meal})
+const NUM_WORDS={one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12};
+function timeFromWords(text,o={}){
+  const t=String(text||''),now=o.now||Date.now(),today=o.today!==false;
+  const hmOfMin=m=>String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+  const nowD=new Date(now),nowMin=nowD.getHours()*60+nowD.getMinutes();
+  const usualMin=(()=>{const u=MEAL_HOUR[o.meal];return u?+u.slice(0,2)*60+ +u.slice(3):null;})();
+  const N='(\\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)';
+  const num=s=>/^\d/.test(s)?+s:NUM_WORDS[s.toLowerCase()];
+  const PRE='(?:(?<![a-z])(?:at|around|about|by|near|@|approx(?:imately)?)\\s*)';
+  const MER='(a\\.?\\s?m\\.?|p\\.?\\s?m\\.?)';
+  const PART='(?:\\s*(?:in the |this |at |)(morning|afternoon|evening|night|tonight|subah|dopahar|dupari|sham|shaam|sandhyakali|raat(?:ri)?))?';
+  const found=[];  // [index, length, minutes or {h, m, mer, part}]
+  const add=(x,v)=>found.push([x.index,x[0].length,v]);
+  let x;
+  // "an hour ago", "30 minutes ago", "half an hour back", "1.5 hours ago" (today only)
+  const rel=new RegExp('\\b(?:'+PRE+')?(half an hour|an hour|a couple of hours|(\\d+(?:\\.\\d+)?|a|one|two|three|four|five|ten|fifteen|twenty|thirty|forty|forty[- ]five)\\s*(hours?|hrs?|h|minutes?|mins?|min|m))\\s+(?:ago|back|pehle|before)\\b','gi');
+  const RELN={a:1,one:1,two:2,three:3,four:4,five:5,ten:10,fifteen:15,twenty:20,thirty:30,forty:40,'forty five':45,'forty-five':45};
+  while((x=rel.exec(t))){if(!today)continue;const p=x[1].toLowerCase();
+    const mins=p==='half an hour'?30:p==='an hour'?60:p==='a couple of hours'?120:
+      (/^\d/.test(x[2])?parseFloat(x[2]):RELN[x[2].toLowerCase()])*(/^h/i.test(x[3])?60:1);
+    if(mins>0&&mins<=18*60)add(x,{abs:nowMin-Math.round(mins)});}
+  // 1:30, 1.30 pm, 13:30, at 1.30 (a dot needs at/am/pm, or it may be an amount)
+  const hm=new RegExp('(?:'+PRE+')?\\b(\\d{1,2})([:.])([0-5]\\d)\\b\\s*'+MER+'?(?:\\s*(?:baje|o\'?\\s?clock))?'+PART,'gi');
+  while((x=hm.exec(t))){if(x[2]==='.'&&!x[4]&&!/^(at|around|about|by|near|@|approx)/i.test(x[0]))continue;
+    add(x,{h:+x[1],m:+x[3],mer:x[4],part:x[5]});}
+  // 1 pm, one o'clock, 2 baje, at 9, around 8 in the morning
+  const h1=new RegExp('(?:'+PRE+')?\\b'+N+'\\s*(?:'+MER+'|o\'?\\s?clock|baje)'+PART,'gi');
+  while((x=h1.exec(t)))add(x,{h:num(x[1]),m:0,mer:x[2],part:x[3]});
+  const h2=new RegExp(PRE.replace('\\s*)',')')+'\\s+'+N+'(?![\\d:.])'+PART+'(?=\\s*(?:$|[,.;!)]|and\\b|for\\b|today\\b|with\\b))','gi');
+  while((x=h2.exec(t)))add(x,{h:num(x[1]),m:0,part:x[2]});
+  // half past one, quarter past 2, quarter to nine
+  const qp=new RegExp('(?:'+PRE+')?\\b(half past|quarter past|quarter to)\\s+'+N+'\\s*'+MER+'?(?:\\s*o\'?\\s?clock)?'+PART,'gi');
+  while((x=qp.exec(t))){const h=num(x[2]),q=x[1].toLowerCase();
+    add(x,q==='quarter to'?{h:h===1?12:h-1,m:45,mer:x[3],part:x[4]}:{h,m:q==='half past'?30:15,mer:x[3],part:x[4]});}
+  // dedh baje (1:30), dhai baje (2:30), saade 7 baje (7:30), sava 8 (8:15), paune 9 (8:45)
+  const hi=new RegExp('\\b(?:(dedh|derh|dhai|adhai|(?:saa?de|sava|savva|paune)\\s+'+N+')\\s*baje)'+PART,'gi');
+  while((x=hi.exec(t))){const w=x[1].toLowerCase().split(/\s+/),h=w[1]?num(w[1]):null;
+    const v=/^de/.test(w[0])?{h:1,m:30}:/^a?dhai/.test(w[0])?{h:2,m:30}:/^saa?de/.test(w[0])?{h,m:30}:/^sav/.test(w[0])?{h,m:15}:{h:h===1?12:h-1,m:45};
+    add(x,{...v,part:x[2]});}
+  // at noon / midday
+  const nn=/(?:\b(?:at|around|about|by)\s+)?\b(noon|midday)\b/gi;
+  while((x=nn.exec(t)))add(x,{abs:12*60});
+  if(!found.length)return null;
+  // the longest phrase wins (a "1:30 pm" over its "1"), then the last one said
+  found.sort((a,b)=>b[1]-a[1]||b[0]-a[0]);
+  const [at,len,v]=found[0];
+  let min;
+  if(v.abs!=null)min=v.abs;
+  else{
+    if(!(v.h>=0&&v.h<=23&&v.m>=0&&v.m<60))return null;
+    const mer=(v.mer||'').toLowerCase().replace(/[^ap]/g,'');
+    const part=(v.part||'').toLowerCase();
+    if(v.h>12||v.h===0)min=v.h*60+v.m;
+    else if(mer)min=((v.h%12)+(mer==='p'?12:0))*60+v.m;
+    else if(part)min=((v.h%12)+(/morning|subah/.test(part)?0:12))*60+v.m;
+    else{const c=[(v.h%12)*60+v.m,(v.h%12+12)*60+v.m];
+      const passed=today?c.filter(m=>m<=nowMin+5):[];
+      min=passed.length?Math.max(...passed):usualMin!=null?c.sort((a,b)=>Math.abs(a-usualMin)-Math.abs(b-usualMin))[0]:c[1];}
+  }
+  if(min<0||(today&&min>nowMin+5))return null;   // later today: not eaten yet
+  const word=t.slice(at,at+len).trim();
+  const clean=(t.slice(0,at)+' '+t.slice(at+len)).replace(/\s+([,.;!])/g,'$1').replace(/\s{2,}/g,' ').replace(/^[\s,.;]+|[\s,;]+$/g,'').replace(/\.$/,'').trim();
+  return {hm:hmOfMin(min),word,clean};
+}
+// Which meal the words point to: one named ("poha for breakfast"), else the time said (1:30 PM is lunch, by
+// MEAL_WINDOWS). It moves a meal that was picked or auto-chosen, but not one tapped after the words were there:
+// picked = {meal, text when it was tapped}. {meal, word, said} or null (said: timeFromWords' answer, for the time)
+function mealFromCues(text,picked,o={}){
+  const words=mealFromWords(text);
+  const said=timeFromWords(text,{...o,meal:(words&&words.meal)||(picked&&picked.meal)||o.meal});
+  const fresh=(f,w)=>w&&(!picked||((f(picked.text)||{}).word||'').toLowerCase()!==w.word.toLowerCase());
+  if(fresh(mealFromWords,words))return {meal:words.meal,word:words.word,said};
+  if(fresh(x=>timeFromWords(x,o),said))return {meal:mealByClock(+said.hm.slice(0,2)*60+ +said.hm.slice(3)),word:said.word,said};
+  return {meal:null,word:null,said};
+}
 // Which meal a time of day is (minutes from midnight), by the clock, the same every day (nothing worked out from
 // when you wake): breakfast 5 to 11:30 AM, lunch 11:30 AM to 4 PM, evening snack 4 to 7:30 PM, dinner 7:30 to midnight;
 // after midnight, a snack
@@ -3552,11 +3632,11 @@ function App(){
   },[storageReady]);
 
   // at: a time picked (timeSet), or the meal's usual time when it's logged late (approx: you can change it)
-  async function handleDietAdd(text,at,approx){
+  async function handleDietAdd(text,at,approx,meal){
     const food=(text||'').trim();
     if(!food)return false;
     const now=new Date(at||Date.now()).toISOString();
-    const e=logFood({food,mealType,timestamp:now,day:getDayKey(now),...(at?(approx?{approxTime:true}:{timeSet:true}):{})});
+    const e=logFood({food,mealType:meal||mealType,timestamp:now,day:getDayKey(now),...(at?(approx?{approxTime:true}:{timeSet:true}):{})});
     showToast(e.skip?`Noted: ${e.mealType.toLowerCase()} skipped`:'Logged · working out macros…');
   }
 
@@ -7347,17 +7427,23 @@ Reply with ONLY this JSON:
   // that isn't now goes at its normal time (MEAL_HOUR) unless you set one
   function renderEatBox(){
     const b=eatBox,set=o=>setEatBox(p=>({...p,...o})),text=b.text||'',nowHm=hmOf(Date.now());
-    const words=mealFromWords(text),auto=defaultMeal(),meal=b.meal||(words&&words.meal)||auto;
+    const auto=defaultMeal();
+    // a meal or a time in the words ("poha for breakfast", "curd rice at 1:30 p.m.") picks the meal, even over one
+    // tapped before they were said; the time said sets the time, unless you picked one
+    const cue=mealFromCues(text,b.meal?{meal:b.meal,text:b.mealText||''}:null,{today:true,meal:auto});
+    const words=cue.meal&&!(cue.said&&cue.said.word===cue.word)?cue:null,said=!b.time?cue.said:null;
+    const tapped=b.meal&&!cue.meal,meal=cue.meal||b.meal||auto;
     const usual=MEAL_HOUR[meal];
-    const isNow=meal===auto,tv=b.time||(isNow||usual>nowHm?nowHm:usual),timeNote=b.time?'':isNow||usual>nowHm?'now':'usual time';
-    const why=b.meal?<>Goes to <b>{meal}</b>, you chose it · tap it again for auto</>
-      :words?<>Goes to <b>{meal}</b>, you wrote “{words.word}”</>
+    const isNow=meal===auto,tv=b.time||said?.hm||(isNow||usual>nowHm?nowHm:usual),timeNote=b.time?'':said?'said':isNow||usual>nowHm?'now':'usual time';
+    const why=tapped?<>Goes to <b>{meal}</b>, you chose it · tap it again for auto</>
+      :words?<>Goes to <b>{meal}</b>, you wrote “{words.word}”{said?<>, at {fmt12(said.hm)}</>:null}</>
+      :said?<>Goes to <b>{meal}</b> at <b>{fmt12(said.hm)}</b>, you said “{said.word}”</>
       :<>Goes to <b>{meal}</b>, by the time ({fmt12(nowHm)}) · or tap one above</>;
-    const save=()=>{const food=text.trim();if(!food)return;if(vb.on)cancelVoice(true);
-      const fixed=b.time||timeNote==='usual time'?new Date(TODAY+'T'+tv+':00').getTime():null,at=fixed?Math.min(Date.now(),fixed):Date.now();
+    const save=()=>{const food=(said&&said.clean)||text.trim();if(!food)return;if(vb.on)cancelVoice(true);
+      const fixed=b.time||said||timeNote==='usual time'?new Date(TODAY+'T'+tv+':00').getTime():null,at=fixed?Math.min(Date.now(),fixed):Date.now();
       const iso=new Date(at).toISOString();
-      const e=logFood({food,mealType:meal,timestamp:iso,day:getDayKey(iso),...(b.time?{timeSet:true}:timeNote==='usual time'?{approxTime:true}:{})});
-      setEatBox({text:'',meal:null,time:null,timeOpen:false});
+      const e=logFood({food,mealType:meal,timestamp:iso,day:getDayKey(iso),...(b.time||said?{timeSet:true}:timeNote==='usual time'?{approxTime:true}:{})});
+      setEatBox({text:'',meal:null,mealText:null,time:null,timeOpen:false});
       const a=document.activeElement;if(a&&a.blur)a.blur();   // saved: the keyboard goes down
       showToast(e.skip?`Noted: ${e.mealType.toLowerCase()} skipped`:`${meal} logged · working out macros…`);};
     const keep=e=>e.preventDefault();   // tapping a chip keeps the keyboard up
@@ -7377,8 +7463,8 @@ Reply with ONLY this JSON:
         {vb.el}
         </div>
         <div style={{display:'flex',gap:5,marginTop:10}}>{MEAL_TYPES.map(t=>
-          <button key={t} className={`x-chip${b.meal===t?' on':''}`} data-eat-meal={t} aria-pressed={b.meal===t} onMouseDown={keep}
-            onClick={()=>set({meal:b.meal===t?null:t,time:null})} style={{flex:'1 1 auto',justifyContent:'center',padding:'0 6px',minWidth:0,fontSize:13.5,gap:3}}>{MEAL_ICONS[t]} {t}</button>)}</div>
+          <button key={t} className={`x-chip${b.meal&&meal===t?' on':''}`} data-eat-meal={t} aria-pressed={!!b.meal&&meal===t} onMouseDown={keep}
+            onClick={()=>set(b.meal&&meal===t?{meal:null,mealText:null,time:null}:{meal:t,mealText:text,time:null})} style={{flex:'1 1 auto',justifyContent:'center',padding:'0 6px',minWidth:0,fontSize:13.5,gap:3}}>{MEAL_ICONS[t]} {t}</button>)}</div>
         <div className="x-sub" data-eat-why="" style={{margin:'10px 2px 12px',fontSize:14}}>{vb.hint||<>✨ {why}</>}</div>
         <button className="x-btn" data-eat-save="" style={{width:'100%'}} disabled={!text.trim()} onMouseDown={keep} onClick={save}>Save</button>
       </div>);
@@ -8973,18 +9059,24 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
       const target=s.date||d.date;const busy=isLogging||addDayLoading;const isT=target===TODAY;
       title=s.date?(isT?'Log food':'Add food'):'Log a past day';
       sub=target?dateLong(target):null;
-      lead=<Shape kind="cookie9" size={52} fill="var(--pri-c)" color="var(--pri)" font={24}>{MEAL_ICONS[mealType]||'🍽'}</Shape>;
+      lead=<Shape kind="cookie9" size={52} fill="var(--pri-c)" color="var(--pri)" font={24}>{MEAL_ICONS[s.date?(mealFromCues(d.text,d.mealPick,{today:isT}).meal||mealType):mealType]||'🍽'}</Shape>;
       // logging lunch at 5 PM starts at the usual lunch time (the same as the Food box), not "now", and it's saved at
       // the time shown
-      const nowHm=hmOf(Date.now()),auto=isT?(inTimeWin(mealType,+nowHm.slice(0,2))||MEAL_HOUR[mealType]>nowHm?nowHm:MEAL_HOUR[mealType]):MEAL_HOUR[mealType];
-      const tv=d.time||auto,atUsual=isT&&!d.time&&auto!==nowHm;
+      // a meal or a time in the words ("poha for breakfast", "curd rice at 1:30 p.m.") moves the meal, unless you tapped
+      // one after saying it; the time said sets "Eaten at", unless you picked one
+      const cue=mealFromCues(d.text,d.mealPick,{today:isT});
+      const meal=cue.meal||mealType,moved=cue.meal&&cue.meal!==mealType;
+      const nowHm=hmOf(Date.now()),auto=isT?(inTimeWin(meal,+nowHm.slice(0,2))||MEAL_HOUR[meal]>nowHm?nowHm:MEAL_HOUR[meal]):MEAL_HOUR[meal];
+      const said=!d.time&&target?cue.said:null;
+      const tv=d.time||said?.hm||auto,atUsual=isT&&!d.time&&!said&&auto!==nowHm;
       const submit=async()=>{if(!d.text?.trim()||busy||!target)return;if(vb.on)cancelVoice(true);
-        const at=d.time||atUsual?Math.min(Date.now(),new Date(target+'T'+tv+':00').getTime()):null;
-        if(isT){const r=await handleDietAdd(d.text,at,atUsual);if(r===false)return;}else await handleAddToDay(target,d.text.trim(),mealType,at);
+        const at=d.time||said||atUsual?Math.min(Date.now(),new Date(target+'T'+tv+':00').getTime()):null;
+        const food=(said&&said.clean)||d.text.trim();
+        if(isT){const r=await handleDietAdd(food,at,atUsual,meal);if(r===false)return;}else await handleAddToDay(target,food,meal,at);
         close();};
       onSave=submit;
       const keep=e=>e.preventDefault(); // tapping a chip must not close the keyboard
-      const vb=voiceBits('sheet',d.text||'',mealType);
+      const vb=voiceBits('sheet',d.text||'',meal);
       body=<>
         {!s.date&&<div style={{marginBottom:14}}>
           <button className="x-item" onClick={()=>set({dateOpen:!d.dateOpen})} style={{borderRadius:24,background:d.dateOpen?'var(--s3)':'var(--s2)'}}>
@@ -8996,9 +9088,10 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
           {d.dateOpen&&<DatePicker value={d.date} max={TODAY} onChange={v=>set({date:v,dateOpen:false})}
             quick={[['Yesterday',calAddDays(TODAY,-1)],['2 days ago',calAddDays(TODAY,-2)],['3 days ago',calAddDays(TODAY,-3)]]}/>}
         </div>}
-        <div className="x-chips" style={{marginBottom:14}}>{MEAL_TYPES.map(t=><button key={t} className={`x-chip${mealType===t?' on':''}`} onMouseDown={keep} onClick={()=>setMealType(t)}>{MEAL_ICONS[t]} {t}</button>)}</div>
+        <div className="x-chips" style={{marginBottom:moved?6:14}}>{MEAL_TYPES.map(t=><button key={t} className={`x-chip${meal===t?' on':''}`} data-sheet-meal={t} onMouseDown={keep} onClick={()=>{setMealType(t);set({mealPick:{meal:t,text:d.text||''}});}}>{MEAL_ICONS[t]} {t}</button>)}</div>
+        {moved&&<div className="x-sub" data-meal-moved="" style={{margin:'0 2px 12px',color:'var(--pri)',fontWeight:700}}>✨ Moved to {meal}, {cue.said&&cue.said.word===cue.word?'by the time you said':<>you said “{cue.word}”</>} · tap a meal to change it</div>}
         <div style={{position:'relative'}}>
-        <textarea className="x-field" rows={4} autoFocus={!vb.on} value={d.text||''} placeholder={`What did you have for ${mealType.toLowerCase()}? e.g. 2 chapati, dal, a bowl of curd`}
+        <textarea className="x-field" rows={4} autoFocus={!vb.on} value={d.text||''} placeholder={`What did you have for ${meal.toLowerCase()}? e.g. 2 chapati, dal, a bowl of curd`}
           onChange={e=>{set({text:e.target.value});setVoiceDone(null);}} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();submit();}}} {...vb.ta} style={{fontSize:17,...vb.ta.style}}/>
         {vb.el}
         </div>
@@ -9006,12 +9099,13 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
           <Shape kind="cookie12" size={44} fill="var(--violet-c)" color="var(--on-violet-c)" font={20}>🕐</Shape>
           <span style={{flex:1,minWidth:0}}><span className="s" style={{display:'block',margin:0}}>Eaten at</span>
             <span style={{fontFamily:'var(--font-ui)',fontStretch:'120%',fontWeight:850,fontSize:22}}>{fmt12(tv)}</span>
-            <span className="s" style={{marginLeft:8}}>{d.time?'':isT&&auto===nowHm?'now':'usual time'}</span></span>
+            {said?<span className="s" data-said-time="" style={{display:'block',margin:'2px 0 0',color:'var(--pri)',fontWeight:700}}>✨ You said “{said.word}”</span>
+              :<span className="s" style={{marginLeft:8}}>{d.time?'':isT&&auto===nowHm?'now':'usual time'}</span>}</span>
           <span className="x-chip" style={{background:'var(--s4)'}}>{d.timeOpen?'Done':'Change'}</span>
         </button>
-        {d.timeOpen&&<TimePicker kind={mealType} value={tv} onChange={v=>set({time:v})} max={isT?hmOf(Date.now()):undefined}
-          quick={isT?[['Now',hmOf(Date.now())],['30 min ago',hmOf(Date.now()-1800000)],['1 h ago',hmOf(Date.now()-3600000)],[`Usual ${mealType.toLowerCase()}`,MEAL_HOUR[mealType]]]
-            :[[`Usual ${mealType.toLowerCase()}`,MEAL_HOUR[mealType]]]}/>}
+        {d.timeOpen&&<TimePicker kind={meal} value={tv} onChange={v=>set({time:v})} max={isT?hmOf(Date.now()):undefined}
+          quick={isT?[['Now',hmOf(Date.now())],['30 min ago',hmOf(Date.now()-1800000)],['1 h ago',hmOf(Date.now()-3600000)],[`Usual ${meal.toLowerCase()}`,MEAL_HOUR[meal]]]
+            :[[`Usual ${meal.toLowerCase()}`,MEAL_HOUR[meal]]]}/>}
         <div className="x-sub" style={{marginTop:10}}>{vb.hint||<>Write it the way you'd say it{speechOn?<>, or tap 🎤 and say it</>:null}. The AI splits it into foods and works out calories, protein, carbs and fat.</>}</div>
       </>;
       // up in the header, which stays on screen, so it's never hidden behind the keyboard or the time picker
@@ -11692,7 +11786,7 @@ const AI_FEATURES={
   ai:[['🍽️','Meal calories & macros from what you type or say'],['🧠','Ask the coach: day review & tomorrow’s plan'],['🥗','What to eat next'],['📈','Weekly coaching'],
     ['📄','Reading prescriptions & reports'],['🏃','Describing an activity: the right details and calories'],['🔍','Search: asking the AI when the app’s own search finds nothing'],['🩺','Health notes on meals'],['🏁','Finding a race by its name, and races near you'],['🗣','Coach style: gentle, strict or hype, in Hinglish or Marathi too']],
   free:[['👟','Steps counted by your phone, floors, charts & widgets'],['🗣','Reminders in your coach’s style and language'],['🚶','Walks, hikes & race mode, on your watch too'],['🏋️','Walk training that adapts to meals and skipped jogs, & workouts'],['💧','Water, sleep, weight & feelings'],['🎤','Voice typing: say what you ate, it types into the box'],
-    ['🩸','BP, sugar & health conditions'],['🔥','Calories burned, In & out, trends'],['📄','Report for your doctor'],['🫗','Tummy: how full you are, when you’ll be hungry, snack & dinner times'],['🏆','Celebrations, reminders, backup & app size'],['🎠','Carousel Home: cards shrink into pills as you scroll'],['⚡','Shortcuts on the app icon: Start walk, Log meal, Log water']]};
+    ['🩸','BP, sugar & health conditions'],['🔥','Calories burned, In & out, trends'],['📄','Report for your doctor'],['🫗','Tummy: how full you are, when you’ll be hungry, snack & dinner times'],['🏆','Celebrations, reminders, backup & app size'],['🎠','Carousel Home: cards shrink into pills as you scroll'],['⚡','Shortcuts on the app icon: Start walk, Log meal, Log water'],['🕐','Meal time and meal picked up from what you type or say (“at 1:30 pm”, “for breakfast”)']]};
 function AiSplit(){
   const col=(title,tone,list)=><div style={{flex:'1 1 150px',minWidth:0,display:'flex',flexDirection:'column',gap:6,padding:'12px 14px',borderRadius:22,background:`var(--${tone}-c)`,color:`var(--on-${tone}-c)`}}>
     <b style={{fontSize:14.5,color:'var(--fg)',display:'flex',alignItems:'center',gap:6,flexWrap:'wrap'}}>{title}{tone==='violet'&&<ProChip label="Pro · free now"/>}</b>
