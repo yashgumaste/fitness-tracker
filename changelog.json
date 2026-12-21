@@ -1,29 +1,34 @@
 {
-  "unreleased": [
-    {
-      "icon": "shield",
-      "title": "Safer app AI",
-      "sub": "A new check from Google Play for each request",
-      "text": "The app’s AI now gets a new one-time check from Google Play for every request, so nobody can copy one from a phone and use up the day’s AI for everyone. You might notice AI answers taking a moment longer to start.",
-      "store": "play"
-    },
-    {
-      "icon": "schedule",
-      "title": "Say when you ate",
-      "sub": "“at 1:30 pm” sets the time for you",
-      "text": "When you log food, say or type when you ate it, like “one plate curd rice at 1:30 pm”, “poha around 9 in the morning”, “an hour ago” or “dedh baje”. Eaten at changes to that time by itself, and the food is saved without the time words. Saying “for breakfast” or a breakfast time also moves it to Breakfast, even if Lunch was picked. Tap Change or a meal to set it yourself. Works in Log food and in Food’s “What did you eat?” box.",
-      "img": "docs/whatsnew/said-time.png",
-      "where": "diet"
-    },
-    {
-      "icon": "restaurant",
-      "title": "Cleaner meal suggestions",
-      "sub": "No more “… no, …” in what the coach suggests",
-      "text": "Rest of today sometimes showed the coach changing its mind mid-line, like “1 cup plain curd… no, 1 cup low-fat curd”. Now you only see its final pick, written as a clean list, and the coach is told to decide before it writes.",
-      "where": "diet"
-    }
-  ],
+  "unreleased": [],
   "releases": [
+    {
+      "version": "1.143",
+      "date": "2026-12-22",
+      "items": [
+        {
+          "icon": "shield",
+          "title": "Safer app AI",
+          "sub": "A new check from Google Play for each request",
+          "text": "The app’s AI now gets a new one-time check from Google Play for every request, so nobody can copy one from a phone and use up the day’s AI for everyone. You might notice AI answers taking a moment longer to start.",
+          "store": "play"
+        },
+        {
+          "icon": "schedule",
+          "title": "Say when you ate",
+          "sub": "“at 1:30 pm” sets the time for you",
+          "text": "When you log food, say or type when you ate it, like “one plate curd rice at 1:30 pm”, “poha around 9 in the morning”, “an hour ago” or “dedh baje”. Eaten at changes to that time by itself, and the food is saved without the time words. Saying “for breakfast” or a breakfast time also moves it to Breakfast, even if Lunch was picked. Tap Change or a meal to set it yourself. Works in Log food and in Food’s “What did you eat?” box.",
+          "img": "docs/whatsnew/said-time.png",
+          "where": "diet"
+        },
+        {
+          "icon": "restaurant",
+          "title": "Cleaner meal suggestions",
+          "sub": "No more “… no, …” in what the coach suggests",
+          "text": "Rest of today sometimes showed the coach changing its mind mid-line, like “1 cup plain curd… no, 1 cup low-fat curd”. Now you only see its final pick, written as a clean list, and the coach is told to decide before it writes.",
+          "where": "diet"
+        }
+      ]
+    },
     {
       "version": "1.141",
       "date": "2026-12-21",
