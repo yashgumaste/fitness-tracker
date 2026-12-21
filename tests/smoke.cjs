@@ -767,7 +767,9 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     // a meal tapped after the words stays
     await p.fill('.x-sheet textarea','2 idli for breakfast at 9');await W(200);await click('[data-sheet-meal]','Snack');
     if(await p.evaluate(()=>document.querySelector('[data-sheet-meal].on').dataset.sheetMeal)!=='Snack')throw new Error('a meal tapped after the words should stay');
-    await click('[data-sheet-meal]','Breakfast');await click('.x-sheet-head button','Save');await W(500);
+    await click('[data-sheet-meal]','Breakfast');await click('.x-sheet-head button','Save');
+    // a slow runner can take a moment to save: wait for the entry rather than a fixed time
+    await p.waitForFunction(()=>(JSON.parse(localStorage.getItem('lm-diet-v1')||'[]')).some(x=>x.food==='2 idli for breakfast'),null,{timeout:5000}).catch(()=>{});
     const e=await p.evaluate(()=>{const e=JSON.parse(localStorage.getItem('lm-diet-v1')).find(x=>x.food==='2 idli for breakfast');return e&&{...e,h:new Date(e.timestamp).getHours()};});
     if(!e||e.mealType!=='Breakfast'||e.h!==9||!e.timeSet)throw new Error('saved wrong: '+JSON.stringify(e&&{f:e.food,m:e.mealType,t:e.timestamp}));
     // Food's box: "curd rice at 1:30 pm" goes to Lunch at 1:30 PM even with Dinner tapped before
