@@ -5932,8 +5932,25 @@ Reply with ONLY this JSON:
   const rodFail=useRef(''),rodGo=useRef(false);const [rodTry,setRodTry]=useState(0);
   const [rodErr,setRodErr]=useState(null);   // why the last ask failed, shown on the card (it used to fail without a word)
   // the coach's suggestions, kept to the meals still ahead (no second snack once one's logged), in time order
+  // the coach sometimes changes its mind mid-line ("1 cup plain curd... no, 1 cup low-fat curd"): keep only the final pick,
+  // in place of the item it replaced, and drop a stray "..." (a pure function, so it ports as is)
+  function coachClean(t){
+    let s=String(t==null?'':t).replace(/\s+/g,' ').trim();
+    // a change of mind: "... no," "— actually" "curd, no, make it 1 cup…" (but not "no sugar" or "wait 30 mins")
+    const fix=/(\s*(?:\.{2,}|…|—|–|--)\s*|,\s*|\s+)((?:no|nah|actually|wait|sorry|i mean|or rather|rather)(?:\s*,?\s*(?:make (?:it|that)|i mean|actually))?)(\s*[,:—–]\s*|\s+)/i;
+    for(let i=0,from=0;i<8;i++){const m=fix.exec(s.slice(from));if(!m)break;const at=from+m.index;
+      const strong=/\.{2,}|…|—|–|--/.test(m[1]),comma=/[,:—–]/.test(m[3])||/,/.test(m[2]);
+      const before=s.slice(0,at).replace(/[\s.…,;—–-]+$/,''),after=s.slice(at+m[0].length);
+      if(!(strong||comma)||!before||!after){from=at+m[0].length;continue;}   // "no sugar": a plain word, leave it
+      const cut=Math.max(before.lastIndexOf(','),before.lastIndexOf('+'));
+      s=(cut>0?before.slice(0,cut+1).replace(/\s*$/,' '):'')+after;}
+    return s.replace(/\b(1|one) ((?:boiled |hard-boiled )?egg) whites\b/gi,'$1 $2 white')   // "1 boiled egg whites"
+      .replace(/\s*(?:\.{2,}|…)\s*/g,', ').replace(/,\s*,/g,',').replace(/\s+([,.])/g,'$1').replace(/[,\s]+$/,'').trim();
+  }
+  if(typeof window!=='undefined')window.__lmCoachClean=coachClean;   // for the tests
   function rodMeals(list,ahead){
     const ok=new Map(ahead.map(a=>[a.meal,a.at]));
+    list=(list||[]).map(x=>x&&x.eat?{...x,eat:coachClean(x.eat)}:x);
     // the meal as the AI may write it ("breakfast", "Breakfast (by 9:50)", "evening snack") → our name
     list=(list||[]).map(x=>{if(!x)return x;const m=MEAL_TYPES.find(t=>new RegExp(t,'i').test(String(x.meal||'')));return m?{...x,meal:m}:x;});
     const byM=x=>{const m=/(\d{1,2})(?::(\d\d))?\s*([AP]M)/i.exec(x.by||'');return m?(+m[1]%12+(/p/i.test(m[3])?12:0))*60+(+m[2]||0):ok.get(x.meal)||0;};
@@ -6017,13 +6034,13 @@ ${ents.length?ents.map(fmtE).join('\n'):'nothing yet'}
 - Burned so far today: ${n.burned} kcal. Resting burn is ${Math.round(bmrOf(TODAY))} kcal for the whole day; never suggest ending the day below it.
 - Meals still ahead and roughly when: ${n.ahead.map(a=>`${a.meal} ~${fmt12(m2hm(a.at))}`).join(', ')}. Suggest ONLY these, one each, in this order${MEAL_TYPES.filter(t=>!n.ahead.some(a=>a.meal===t)&&(dietGrouped[TODAY]||[]).some(e=>e.mealType===t)).length?` (${MEAL_TYPES.filter(t=>!n.ahead.some(a=>a.meal===t)&&(dietGrouped[TODAY]||[]).some(e=>e.mealType===t)).join(', ').toLowerCase()} already eaten: don't suggest another)`:''}. Their kcal should add up to ${n.loLeft}–${n.hiLeft}.${n.tummy&&n.tummy.t.lastMs!=null?`\n- Tummy (worked out from what they ate and when): ${n.tummy.t.pct}% full now; ${tummyWhen(n.tummy).toLowerCase()}.${n.tummy.words.rows.length?` Timing: ${n.tummy.words.rows.map(r=>r[0]+' ('+r[1]+')').join('; ')}. Keep to these times and amounts; a snack before a long wait should have protein.`:''}`:''}
 - Foods they often eat: ${fav||'typical Indian home food'}.${plan?`\n- The coach's plan for today: ${Object.entries(plan).filter(([k,v])=>typeof v==='string'&&MEAL_TYPES.includes(k)).map(([k,v])=>k+': '+v).join(' | ')}`:''}${syms?`\n- Feeling today: ${syms}. Suit the food to it.`:''}${raceCtx(TODAY)?'\n'+raceCtx(TODAY):''}
-Rules: Indian home food they can actually get; specific amounts (e.g. "2 chapati, 1 katori dal, 1 katori paneer bhurji"); protein first; lighter and earlier for dinner; if they're far under target, say to eat enough rather than skip; if already over, keep the rest small and filling. Split the remaining calories sensibly over the meals ahead.
+Rules: Indian home food they can actually get; specific amounts (e.g. "2 chapati, 1 katori dal, 1 katori paneer bhurji"); protein first; lighter and earlier for dinner; if they're far under target, say to eat enough rather than skip; if already over, keep the rest small and filling. Split the remaining calories sensibly over the meals ahead. Each "eat" is a clean final list, decided before you write it: never change your mind mid-line ("... no,", "actually", "or"), no "...". Keep counts and nouns in step ("2 boiled egg whites", "1 boiled egg").
 Reply with ONLY this JSON:
 {"headline":"one short line (max 70 chars) on the rest of the day","meals":[{"meal":"Dinner","by":"8:30 PM","eat":"what and how much (max 90 chars)","kcal":450,"protein":30}],"tip":"one short practical tip (max 80 chars) or null"}`;
       const raw=await callAI(prompt,700,'fast',true);const j=JSON.parse(raw);
       const meals=rodMeals((Array.isArray(j.meals)?j.meals:[]).filter(x=>x&&x.eat),n.ahead).slice(0,4).map(x=>({meal:String(x.meal||'Meal'),by:String(x.by||''),eat:String(x.eat),kcal:Math.round(+x.kcal||0),protein:Math.round(+x.protein||0)}));
       if(!meals.length)throw new Error('The coach’s answer didn’t fit your meals — tap ↻ to try again');
-      setPrefs(p=>({...p,rod:{date:TODAY,sig,at:Date.now(),headline:String(j.headline||'').slice(0,90),meals,tip:j.tip?String(j.tip).slice(0,100):null}}));
+      setPrefs(p=>({...p,rod:{date:TODAY,sig,at:Date.now(),headline:coachClean(j.headline).slice(0,90),meals,tip:j.tip?coachClean(j.tip).slice(0,100):null}}));
     }catch(e){rodFail.current=sig+'@'+Date.now();
       const off=window.LMNative?.online?!(await window.LMNative.online().catch(()=>true)):false;
       setRodErr(off?'No internet connection. Check your mobile data or Wi-Fi, then tap ↻.':(e&&e.message?String(e.message).slice(0,160):'Couldn’t reach the coach — tap ↻ to try again'));}

@@ -951,6 +951,10 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     // meal names as the AI may write them still count
     const rm2=await p.evaluate(()=>window.__lmRodMeals([{meal:'breakfast (by 9:50 AM)',by:'9:50 AM'},{meal:'Evening snack',by:'6 PM'}],[{meal:'Breakfast',at:590},{meal:'Snack',at:1080}]).map(x=>x.meal).join());
     if(rm2!=='Breakfast,Snack')throw new Error('loosely named meals should still count: '+rm2);
+    // the coach changing its mind mid-line keeps only its final pick ("plain curd... no, 1 cup low-fat curd")
+    const cc=await p.evaluate(()=>{const C=window.__lmCoachClean;return[C('1 boiled egg whites + 1 cup plain curd... no, 1 cup low-fat curd, 1 banana'),C('1 cup tea, no sugar, 2 rusks'),
+      window.__lmRodMeals([{meal:'Snack',by:'4 PM',eat:'2 roti — actually, 1 katori dal'}],[{meal:'Snack',at:960}])[0].eat];});
+    if(cc.join(' | ')!=='1 boiled egg white + 1 cup low-fat curd, 1 banana | 1 cup tea, no sugar, 2 rusks | 1 katori dal')throw new Error('coach text not cleaned: '+cc.join(' | '));
     if(!/–[\d,]+ kcal more|kcal over|in range/.test(await p.evaluate(()=>document.querySelector('[data-rod]').innerText)))throw new Error('rest of today should say a range, like the Fuel card');
     const n0=await p.evaluate(()=>window.__rodCalls||0);await p.click('[aria-label="Refresh suggestions"]');await W(1500);
     if(await p.evaluate(()=>window.__rodCalls||0)<=n0)throw new Error('refresh did not ask the coach again');
