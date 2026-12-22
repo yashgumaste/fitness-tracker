@@ -1502,6 +1502,50 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
       if(await p.evaluate(()=>/Log your nap/.test([...document.querySelectorAll('.top-pill')].map(e=>e.innerText).join())))throw new Error('the pill should go once the nap is logged');
       if(await p.evaluate(()=>window.__planned.some(x=>/2026-11-09-nap/.test(x.tag||''))))throw new Error('nothing more to plan once the nap is logged');
     }finally{await close();await p.evaluate(s=>window.__lmTest.setSleep('2026-11-09',s),old);await p.clock.setFixedTime(t0);await W(300);}});
+  // The page above runs as a website. This one runs as the installed app, with stand-ins for the phone's plugins, so the
+  // app's own bridge (src/native.js) is what brings the water in
+  await step('Phone app: water logged from a notification shows on Home, opened fresh or brought back',async()=>{
+    const c2=await b.newContext({viewport:{width:393,height:860},deviceScaleFactor:+process.env.SHOT_SCALE||1,timezoneId:'Asia/Kolkata',isMobile:true,hasTouch:true});
+    try{const q=await c2.newPage();q.on('pageerror',e=>errors.push('phone app: '+e.message));
+      await q.route(/^https?:/,r=>r.abort());
+      await q.clock.setFixedTime(new Date('2026-11-09T14:00:00+05:30'));
+      await q.addInitScript(()=>{
+        window.__lmNoCheer=true;window.__lmNetStub=true;
+        const J=(k,d)=>JSON.parse(localStorage.getItem('t:'+k)||d),put=(k,v)=>localStorage.setItem('t:'+k,JSON.stringify(v));
+        localStorage.setItem('lm-prefs-v1',JSON.stringify({setupDone:true,water:{on:true}}));
+        const on={};window.__phone={fire:n=>(on['App.'+n]||[]).forEach(f=>f({})),asked:0,hcRemoved:[],hcSent:[],plans:[],perm:'granted'};
+        const P=window.__phone,own={
+          Filesystem:{readFile:async({path})=>{const v=J('file:'+path,'null');if(v==null)throw new Error('File does not exist');return{data:v};},writeFile:async({path,data})=>{put('file:'+path,data);return{uri:path};}},
+          Preferences:{get:async()=>({value:null})},
+          LocalNotifications:{checkPermissions:async()=>({display:P.perm}),requestPermissions:async()=>{P.asked++;return{display:P.perm};},getPending:async()=>({notifications:[]})},
+          // like WaterReminderPlugin.kt: hands over the drinks once
+          WaterReminder:{takeLogged:async()=>{const d=J('queue','[]');put('queue',[]);return{drinks:d};},schedule:async o=>{P.plans.push(o);return{count:0};},takePick:async()=>({pick:false})},
+          WalkTracker:{status:async()=>({state:'idle'})},
+          HealthConnect:{available:async()=>({available:true}),granted:async()=>({read:[],write:['Hydration']}),upsert:async o=>{P.hcSent.push(...(o.records||[]).map(r=>r.id));return{};},remove:async o=>{P.hcRemoved.push(...(o.ids||[]));return{};}}};
+        const plugin=n=>new Proxy({},{get:(_,m)=>m==='then'?undefined:m==='addListener'?async(ev,f)=>{(on[n+'.'+ev]=on[n+'.'+ev]||[]).push(f);return{remove(){}};}:(own[n]||{})[m]||(async()=>({}))});
+        window.Capacitor={isNativePlatform:()=>true,getPlatform:()=>'android',Plugins:{},registerPlugin:plugin};
+        window.__drink=(ts,ml)=>put('queue',[...J('queue','[]'),{ts,ml}]);});
+      const url='file://'+path.join(__dirname,'..','www','index.html');
+      const total=()=>q.evaluate(()=>{const g=document.getElementById('lm-water-glass');return g?g.parentElement.querySelector('.x-num').innerText:'no water card';});
+      const want=async(t,when)=>{const e=Date.now()+5000;let v;while((v=await total())!==t&&Date.now()<e)await q.waitForTimeout(100);if(v!==t)throw new Error(`${when}: Home should show ${t}, shows ${v}`);};
+      const shot=async n=>{if(!process.env.SHOT_DIR)return;await q.evaluate(()=>document.getElementById('lm-water-glass').scrollIntoView({block:'center'}));await q.waitForTimeout(900);await q.screenshot({path:path.join(process.env.SHOT_DIR,n)});};
+      const at=h=>new Date('2026-11-09T'+h+':00+05:30').getTime(),drink=(h,ml)=>q.evaluate(([t,m])=>window.__drink(t,m),[at(h),ml]);
+      await q.goto(url);await q.waitForTimeout(2500);await want('0 ml','before');
+      // left in the background, logged from two reminders, back a few hours later
+      await drink('14:30',250);await drink('16:00',500);await q.clock.setFixedTime(new Date(at('18:00')));await shot('1-before.png');
+      await q.evaluate(()=>window.__phone.fire('resume'));await want('750 ml','brought back');await shot('2-brought-back.png');
+      // sent to Health Connect, and still there after coming back once more
+      await q.waitForTimeout(4600);await q.evaluate(()=>window.__phone.fire('resume'));await q.waitForTimeout(600);
+      const hc=await q.evaluate(()=>[window.__phone.hcSent.length,window.__phone.hcRemoved.length]);if(hc[0]<2||hc[1])throw new Error('Health Connect sent, removed: '+hc);
+      // notifications off: coming back must not ask Android again (its question itself brings the app back)
+      await q.evaluate(()=>{window.__phone.perm='denied';window.__phone.asked=0;window.__phone.fire('resume');});await q.waitForTimeout(500);
+      if(await q.evaluate(()=>window.__phone.asked))throw new Error('coming back should not ask for notifications');
+      // closed, logged again, opened fresh
+      await drink('18:30',250);await q.clock.setFixedTime(new Date(at('21:00')));await q.goto(url);await want('1 L','opened fresh');await shot('3-opened-fresh.png');
+      // left open overnight: the reminders' total starts again from 0
+      await q.clock.setFixedTime(new Date('2026-11-10T08:00:00+05:30'));await q.evaluate(()=>{window.__phone.plans=[];window.__phone.fire('resume');});await q.waitForTimeout(400);
+      const pl=await q.evaluate(()=>window.__phone.plans[0]);if(!pl||pl.todayMl!==0)throw new Error('a new day should start at 0, got '+JSON.stringify(pl&&[pl.date,pl.todayMl]));
+    }finally{await c2.close();}});
   await step('Saved to storage',async()=>{await W(1200);const ok=await p.evaluate(()=>Object.keys(localStorage).some(k=>k.startsWith('fs:')));if(!ok)throw new Error('nothing was saved');});
 
   await b.close();
