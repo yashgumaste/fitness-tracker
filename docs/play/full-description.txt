@@ -20,7 +20,7 @@ STEPS AND WALKS
 • Record walks, hikes and runs with GPS: route on a map, distance, pace, climb and steps
 • Race mode with pace cues, and walk training plans
 • Floors climbed, with a daily goal
-• Home-screen widgets for steps, calories burned, calories eaten, In & out and Tummy
+• Home-screen widgets for steps, calories burned, calories eaten, In & out and Tummy, and a Dashboard with all of them in one
 
 WORKOUTS
 • A weekly workout plan for your goal
