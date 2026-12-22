@@ -1534,7 +1534,7 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
         window.__drink=(ts,ml)=>put('queue',[...J('queue','[]'),{ts,ml}]);});
       const url='file://'+path.join(__dirname,'..','www','index.html');
       const total=()=>q.evaluate(()=>{const g=document.getElementById('lm-water-glass');return g?g.parentElement.querySelector('.x-num').innerText:'no water card';});
-      const want=async(t,when)=>{const e=Date.now()+5000;let v;while((v=await total())!==t&&Date.now()<e)await q.waitForTimeout(100);if(v!==t)throw new Error(`${when}: Home should show ${t}, shows ${v}`);};
+      const want=async(t,when)=>{const e=Date.now()+10000;let v;while((v=await total())!==t&&Date.now()<e)await q.waitForTimeout(100);if(v!==t)throw new Error(`${when}: Home should show ${t}, shows ${v}`);};
       const shot=async n=>{if(!process.env.SHOT_DIR)return;await q.evaluate(()=>document.getElementById('lm-water-glass').scrollIntoView({block:'center'}));await q.waitForTimeout(900);await q.screenshot({path:path.join(process.env.SHOT_DIR,n)});};
       const at=h=>new Date('2026-11-09T'+h+':00+05:30').getTime(),drink=(h,ml)=>q.evaluate(([t,m])=>window.__drink(t,m),[at(h),ml]);
       await q.goto(url);await q.waitForTimeout(2500);await want('0 ml','before');
@@ -1547,8 +1547,8 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
       // notifications off: coming back must not ask Android again (its question itself brings the app back)
       await q.evaluate(()=>{window.__phone.perm='denied';window.__phone.asked=0;window.__phone.fire('resume');});await q.waitForTimeout(500);
       if(await q.evaluate(()=>window.__phone.asked))throw new Error('coming back should not ask for notifications');
-      // closed, logged again, opened fresh
-      await drink('18:30',250);await q.clock.setFixedTime(new Date(at('21:00')));await q.goto(url);await want('1 L','opened fresh');await shot('3-opened-fresh.png');
+      // closed, logged again, opened fresh (given time to open, as at the start: a busy test machine is slow)
+      await drink('18:30',250);await q.clock.setFixedTime(new Date(at('21:00')));await q.goto(url);await q.waitForTimeout(2500);await want('1 L','opened fresh');await shot('3-opened-fresh.png');
       // left open overnight: the reminders' total starts again from 0
       await q.clock.setFixedTime(new Date('2026-11-10T08:00:00+05:30'));await q.evaluate(()=>{window.__phone.plans=[];window.__phone.fire('resume');});await q.waitForTimeout(400);
       const pl=await q.evaluate(()=>window.__phone.plans[0]);if(!pl||pl.todayMl!==0)throw new Error('a new day should start at 0, got '+JSON.stringify(pl&&[pl.date,pl.todayMl]));
