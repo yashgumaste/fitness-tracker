@@ -298,23 +298,26 @@
   // or turned down for good), so nothing nags.
   async function tellFirst(kinds){const f=window.__lmBeforePerm;if(!f||!kinds.length)return true;try{return await f(kinds);}catch(_){return true;}}
   const askable=st=>st&&st!=='granted'&&st!=='denied';
-  async function notifOk(){
+  // quiet: only check. Used when the app comes back on screen: Android's own question also takes the app off screen
+  // and back, so asking then could ask again and again
+  async function notifOk(quiet){
     if(!LN)return true;
     const c=await LN.checkPermissions().catch(()=>({display:'granted'}));
     if(c.display==='granted')return true;
+    if(quiet)return false;
     if(askable(c.display)&&!(await tellFirst(['notif'])))return false;
     const q=await LN.requestPermissions().catch(()=>({display:'denied'}));return q.display==='granted';
   }
-  async function planLogs(items){
+  async function planLogs(items,quiet){
     if(!LR)return{ok:false,reason:'web'};
-    if(items.length&&!(await notifOk())){await LR.schedule({items:[]});return{ok:false,reason:'notifications'};}
+    if(items.length&&!(await notifOk(quiet))){await LR.schedule({items:[]});return{ok:false,reason:'notifications'};}
     await LR.schedule({items});return{ok:true,count:items.length,next:items[0]||null};
   }
   async function testLog(item){if(!LR)return false;if(!(await notifOk()))return false;
     try{return (await LR.test(item)).ok;}catch(_){return false;}}
   const clearLog=kind=>{if(LR)LR.clear({kind}).catch(()=>{});};
   async function takeLoggedWater(){if(!WR)return[];try{return (await WR.takeLogged()).drinks||[];}catch(_){return[];}}
-  async function planWater(cfg,lastDrinkTs,todayMl,goal){
+  async function planWater(cfg,lastDrinkTs,todayMl,goal,quiet){
     if(!LN&&!WR)return{ok:false,reason:'browser'};
     if(LN){
       await lnSetup();
@@ -324,7 +327,7 @@
       if(mine.length)await LN.cancel({notifications:mine}).catch(()=>{});
     }
     if(!cfg||!cfg.on){if(WR)await WR.cancelAll().catch(()=>{});return{ok:true,count:0};}
-    if(!(await notifOk()))return{ok:false,reason:'denied'};
+    if(!(await notifOk(quiet)))return{ok:false,reason:'denied'};
     const [sh,sm]=cfg.start.split(':').map(Number),[eh,em]=cfg.end.split(':').map(Number),every=Math.max(30,+cfg.every||90);
     const now=Date.now(),gap=every*60000*0.75,out=[];
     for(let d=0;d<3&&out.length<WATER_MAX;d++){
@@ -570,8 +573,10 @@
       lastBack=now;
       window.__lmToast&&window.__lmToast('Press back again to exit');
     });
-    AppP.addListener('resume',()=>{window.dispatchEvent(new Event('lm-resume'));});
   }
+  // The app is back on screen: water logged from a notification, Health Connect steps and reminders catch up.
+  // (Whichever way back is handled: this once sat in the block above and never ran on builds with predictive back)
+  if(AppP)AppP.addListener('resume',()=>{window.dispatchEvent(new Event('lm-resume'));});
 
   /* ── Launcher icon follows the accent colour. Switched when you leave the app,
         because some launchers restart an app whose icon changes while it is open. ── */

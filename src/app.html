@@ -5556,7 +5556,7 @@ Reply with ONLY this JSON:
   const waterCfg={on:false,start:r30(dayStartSet()+120),end:r30(dayStartSet()+14*60),every:90,...(prefs.water||{})};
   const lastDrink=Math.max(0,...Object.values(waterLog).flat().map(x=>x.ts||0));
   const lastDrinkRef=useRef(0);lastDrinkRef.current=lastDrink;
-  const waterTodayRef=useRef(0);waterTodayRef.current=waterMl(TODAY);
+  const waterTodayRef=useRef(null);waterTodayRef.current=()=>waterMl(localDate(new Date()));   // asked when needed: the app may come back on a new day
   const [waterPlan,setWaterPlan]=useState(null);
   // Move reminders (sitting too long)
   const moveCfg={on:false,mins:60,start:r30(dayStartSet()+120),end:r30(dayStartSet()+14*60),...(prefs.move||{})};
@@ -5571,11 +5571,11 @@ Reply with ONLY this JSON:
   },[storageReady,moveCfg.on,moveCfg.mins,moveCfg.start,moveCfg.end]);
   useEffect(()=>{
     if(!storageReady||!window.LMNative)return;
-    let gone=false;const run=async()=>{try{
-      const ds=window.LMNative.takeLoggedWater?await window.LMNative.takeLoggedWater():[];let add=0,last=0;
-      ds.forEach(x=>{addWaterAt(+x.ts,+x.ml);last=Math.max(last,+x.ts);if(localDate(new Date(+x.ts))===TODAY)add+=+x.ml;});
+    let gone=false;const run=async back=>{try{   // back: the app came back on screen (not a setting change or a drink)
+      const ds=window.LMNative.takeLoggedWater?await window.LMNative.takeLoggedWater():[];let add=0,last=0;const had=waterTodayRef.current();
+      ds.forEach(x=>{addWaterAt(+x.ts,+x.ml);last=Math.max(last,+x.ts);if(localDate(new Date(+x.ts))===localDate(new Date()))add+=+x.ml;});
       if(ds.length)showToast(`💧 ${ds.map(x=>waterWord(+x.ml)).join(' + ')} logged from the reminder`,'var(--sky)');
-      const r=await window.LMNative.planWater(waterCfg,Math.max(lastDrinkRef.current,last),waterTodayRef.current+add,WATER_GOAL.ml);
+      const r=await window.LMNative.planWater(waterCfg,Math.max(lastDrinkRef.current,last),had+add,WATER_GOAL.ml,!!back);
       if(!gone)setWaterPlan(r);}catch(e){console.warn(e);}};
     const t=setTimeout(run,600);window.addEventListener('lm-resume',run);
     return()=>{gone=true;clearTimeout(t);window.removeEventListener('lm-resume',run);};
@@ -5916,8 +5916,8 @@ Reply with ONLY this JSON:
   useEffect(()=>{
     if(!storageReady||!window.LMNative?.planLogs)return;
     let gone=false;
-    const run=()=>window.LMNative.planLogs(planLogItems()).then(r=>{if(gone)return;setLogPlan(r);
-      if(logCfg.on&&!r.ok&&r.reason==='notifications')showToast('Allow notifications to get logging reminders','var(--warn)');}).catch(()=>{});
+    const run=back=>window.LMNative.planLogs(planLogItems(),!!back).then(r=>{if(gone)return;setLogPlan(r);
+      if(!back&&logCfg.on&&!r.ok&&r.reason==='notifications')showToast('Allow notifications to get logging reminders','var(--warn)');}).catch(()=>{});
     const t=setTimeout(run,1200);window.addEventListener('lm-resume',run);
     return()=>{gone=true;clearTimeout(t);window.removeEventListener('lm-resume',run);};
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -10443,10 +10443,12 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
     }catch(e){console.warn('HC sync',e);if(manual)showToast('Health Connect: '+e.message,'var(--warn)');}
     finally{hcBusy.current=false;}
   }
-  // sync when the app opens / comes back, and a few seconds after you log something
+  // sync when the app opens / comes back, and a few seconds after you log something. Always the latest syncHC: one kept
+  // from when the app opened doesn't know what was logged since, and would take it out of Health Connect
+  const syncHCRef=useRef(null);syncHCRef.current=syncHC;
   useEffect(()=>{
     if(!storageReady||!window.LMNative?.isNative)return;
-    const run=()=>syncHC(false);const t=setTimeout(run,1500);window.addEventListener('lm-resume',run);
+    const run=()=>syncHCRef.current(false);const t=setTimeout(run,1500);window.addEventListener('lm-resume',run);
     return()=>{clearTimeout(t);window.removeEventListener('lm-resume',run);};
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[storageReady]);
