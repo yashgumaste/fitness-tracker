@@ -38,6 +38,11 @@ The **Tummy widget** is a pencil cell with 5 slots that keeps emptying with the 
 |:-:|:-:|:-:|
 | <img src="docs/screenshots/tummy.png" width="200"> | <img src="docs/screenshots/tummy_sheet.png" width="200"> | <img src="docs/screenshots/tummy_widget.png" width="300"> |
 
+### Dashboard widget: your whole day in one
+Everything the other home-screen widgets show, with each number once: steps, eaten and burned with the deficit, Tummy, protein, carbs and fat, what to eat next, and how the week is going. Make it any size from 2×2 up: 4×4 has it all, and smaller sizes keep what matters most. Tap a part to open its page.
+
+<img src="docs/screenshots/dashboard_widget.png" width="400">
+
 ### Fitness and progress
 The Fitness page shows a workout plan that adapts to what you ate, along with your walks and steps. History has day, week, month and year views. Progress covers body fat (US Navy method), your weight trend, and charts for steps, sleep and water, plus an AI weekly review.
 

@@ -402,6 +402,13 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     if(s.today.meals.length!==4||s.today.meals[0][0]!=='Breakfast')throw new Error('meals: '+JSON.stringify(s.today.meals));
     if(!(s.today.eat>0)||!(s.today.steps>0)||!(s.restDay>1000)||s.today.hours.length!==24)throw new Error('numbers missing: '+JSON.stringify({eat:s.today.eat,steps:s.today.steps,rest:s.restDay}));
     const d=s.days['2026-11-08'];if(!(d.e>0&&d.o>d.r&&d.r>1000))throw new Error('past day incomplete: '+JSON.stringify(d));});
+  await step('Dashboard widget: each part opens its page',async()=>{
+    const go=k=>p.evaluate(k=>window.__lmLogOpen(k),k);
+    // one after another, without going back: each replaces the page the last one opened
+    await go('w-today');await W(600);await expect('Mifflin');
+    await go('w-eat');await W(600);await expect('Rest of today');if(await has('Mifflin'))throw new Error('In & out should close when another part is tapped');
+    await go('w-steps');await W(600);await p.waitForSelector('[aria-label="Back"]',{timeout:3000});
+    await go('w-dash');await W(600);await expect('Fuel');if(await p.$('[aria-label="Back"]'))throw new Error('the Dashboard itself should open Home');});
   await step('Island changes with the screen',async()=>{
     const fab=()=>p.evaluate(()=>{const b=document.querySelector('.dock-add');return b?b.getAttribute('aria-label'):null;});
     await tab(0);if(await fab()!=='Log something')throw new Error('home + should open the Log menu, got '+await fab());

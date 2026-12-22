@@ -1,6 +1,14 @@
 {
   "unreleased": [
     {
+      "icon": "bento",
+      "title": "Dashboard widget",
+      "sub": "Your whole day in one widget",
+      "text": "A new home-screen widget that brings all the others together, with each number shown once: steps, eaten and burned with your deficit, Tummy, protein, carbs and fat, what to eat next, and how your week is going. Make it any size from 2×2 up: 4×4 shows everything, and smaller sizes keep what matters most. Tap a part to open its page. To add it, press and hold your home screen, tap Widgets, then Yash Fit → Dashboard.",
+      "img": "docs/whatsnew/dashboard-widget.png",
+      "where": "home"
+    },
+    {
       "icon": "bedtime",
       "title": "Nap reminders",
       "sub": "After a night under 7 hours",

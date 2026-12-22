@@ -308,7 +308,7 @@ if(!m.includes('LogAlarmReceiver')){
 const WIDGETS=[['StepsWidget','Steps',2,2,40,40,'steps'],['BurnWidget','Calories burned',2,2,40,40,'burn'],
   ['FoodWidget','Calories eaten',2,2,40,40,'food'],['InOutWidget','In & out',4,2,110,110,'io'],
   ['InTodayWidget','In & out today',2,2,40,40,'today'],['EatWidget','What to eat',4,2,40,40,'eat'],
-  ['TummyWidget','Tummy',2,2,40,40,'tummy']];
+  ['TummyWidget','Tummy',2,2,40,40,'tummy'],['DashWidget','Dashboard',4,2,110,110,'dash']];
 {const res=path.join(app,'src/main/res');
   for(const d of ['layout','layout-night','xml','drawable-nodpi'])fs.mkdirSync(path.join(res,d),{recursive:true});
   // two pictures, dark (lm_img) and light (lm_img_l): the phone's dark/light mode picks the layout, so widgets switch by themselves
@@ -319,9 +319,17 @@ const WIDGETS=[['StepsWidget','Steps',2,2,40,40,'steps'],['BurnWidget','Calories
         android:scaleType="fitCenter" android:importantForAccessibility="yes" android:visibility="${night?'visible':'gone'}" />
     <ImageView android:id="@+id/lm_img_l" android:layout_width="match_parent" android:layout_height="match_parent"
         android:scaleType="fitCenter" android:importantForAccessibility="yes" android:visibility="${night?'gone':'visible'}" />
+    <FrameLayout android:id="@+id/lm_taps" android:layout_width="match_parent" android:layout_height="match_parent" />
 </FrameLayout>
 `;
   fs.writeFileSync(path.join(res,'layout','lm_widget.xml'),wl(false));
+  // a see-through button over one part of the Dashboard: the padding puts it in place
+  fs.writeFileSync(path.join(res,'layout','lm_tap.xml'),`<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/lm_tap_pad"
+    android:layout_width="match_parent" android:layout_height="match_parent">
+    <FrameLayout android:id="@+id/lm_tap" android:layout_width="match_parent" android:layout_height="match_parent" />
+</FrameLayout>
+`);
   fs.writeFileSync(path.join(res,'layout-night','lm_widget.xml'),wl(true));
   for(const [cls,label,cw,ch,rw,rh,key] of WIDGETS){
     const pv=path.join(__dirname,'..','native','widgets',key+'.png'),has=fs.existsSync(pv);
