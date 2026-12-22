@@ -27,7 +27,7 @@ import org.json.JSONObject
  * Tapping a reminder opens the app straight on the right log screen; "Later" asks again in 30 minutes.
  * kind "nudge" is the coach's plan for the day (what to eat before a meal, a brisk walk, a good habit to keep,
  * or "get tomorrow's plan" after dinner): it also carries tag (which nudge), open (what tapping opens) and
- * icon ("meal", "walk", "star" or "coach").
+ * icon ("meal", "walk", "star", "coach" or "sleep": the nap reminders after a short night).
  */
 @CapacitorPlugin(name = "LogReminder")
 class LogReminderPlugin : Plugin() {
@@ -238,7 +238,7 @@ object Logs {
     /** The coach's nudges: a tip before a meal, a brisk walk, a habit to keep, or "get tomorrow's plan". */
     private fun postNudge(c: Context, o: JSONObject, body: String): Boolean {
         val icon = o.optString("icon", "star"); val open = o.optString("open", "home")
-        val color = when (icon) { "meal" -> 0xFFFFB74D; "walk" -> 0xFF5CF2A6; "coach" -> 0xFF90CAF9; else -> 0xFFFFD54F }.toInt()
+        val color = when (icon) { "meal" -> 0xFFFFB74D; "walk" -> 0xFF5CF2A6; "coach" -> 0xFF90CAF9; "sleep" -> 0xFFB39DDB; else -> 0xFFFFD54F }.toInt()
         val n = NotificationCompat.Builder(c, CHANNEL)
             .setSmallIcon(Water.smallIcon(c)).setColor(color)
             .setLargeIcon(Water.largeIcon(c, "ic_large_$icon"))
@@ -254,10 +254,12 @@ object Logs {
                     "coach" -> addAction(0, "🧠 Get my plan", openApp(c, "coach"))
                     "bp" -> addAction(0, "🩺 Log BP", openApp(c, "bp"))
                     "sugar" -> addAction(0, "🩸 Log sugar", openApp(c, "sugar"))
+                    "nap" -> addAction(0, "💤 Log nap", openApp(c, "nap"))
                     else -> addAction(0, "👍 Got it", action(c, o, "skip"))
                 }
             }
             .addAction(0, "⏰ Later", action(c, o, "later"))
+            .apply { if (open == "nap") addAction(0, "No nap", action(c, o, "skip")) }
             .build()
         return try { NotificationManagerCompat.from(c).notify(idFor(o), n); true } catch (e: SecurityException) { false }
     }

@@ -1483,6 +1483,25 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
       const h=+new Date(e.timestamp).toLocaleString('en-GB',{timeZone:'Asia/Kolkata',hour:'2-digit',hour12:false});
       if(!(h>=11&&h<=15)||!e.approxTime||e.timeSet)throw new Error('should be saved at the usual lunch time (approx), got '+e.timestamp+' '+JSON.stringify({a:e.approxTime,t:e.timeSet}));
     }finally{await close();await p.clock.setFixedTime(t0);await W(300);}});
+  await step('Nap reminders after a short night: nap, log it, then gone',async()=>{
+    const t0=await p.evaluate(()=>Date.now()),T=h=>new Date('2026-11-09T'+h+':00+05:30');
+    const old=await p.evaluate(()=>window.__lmTest.sleepOn('2026-11-09')||null);
+    const open=async(h,sleep)=>{await p.clock.setFixedTime(T(h));await p.evaluate(s=>window.__lmTest.setSleep('2026-11-09',s),sleep);await W(1700);
+      return p.evaluate(()=>({plan:(window.__planned||[]).filter(x=>/2026-11-09-nap/.test(x.tag||'')).map(x=>[x.tag.slice(11),new Date(x.at).toLocaleTimeString('en-GB',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit'})].join(' ')).join(),
+        pills:[...document.querySelectorAll('.top-pill .pill-main')].map(e=>e.innerText).join('|')}));};
+    const short={bed:'01:00',wake:'06:30'};
+    try{await tab(0);
+      await p.evaluate(()=>{window.__planned=null;window.LMNative.planLogs=async items=>{window.__planned=items;return{ok:true,count:items.length,next:items[0]||null};};});
+      let r=await open('10:00',short);if(r.plan!=='nap 13:45,napLog 15:00')throw new Error('short night should plan both: '+JSON.stringify(r));
+      r=await open('10:01',{bed:'23:30',wake:'06:30'});if(r.plan)throw new Error('7 hours is enough, got '+r.plan);
+      r=await open('10:02',{bed:'05:00',wake:'11:30'});if(r.plan)throw new Error('no nap within 3 hours of waking, got '+r.plan);
+      r=await open('13:50',{...short,q:2});if(!/Time for a nap/.test(r.pills)||r.plan!=='napLog 15:00')throw new Error('nap pill: '+JSON.stringify(r));
+      r=await open('15:10',{...short,q:3});if(!/Log your nap/.test(r.pills)||/Time for a nap/.test(r.pills))throw new Error('log pill: '+JSON.stringify(r));
+      await click('.pill-main','Log your nap');await W(500);await click('[data-pill-btn]','Log nap');await W(700);
+      await expect('2:00 PM');await expect('2:30 PM');await click('.x-sheet .x-btn','Save nap');await W(1700);
+      if(await p.evaluate(()=>/Log your nap/.test([...document.querySelectorAll('.top-pill')].map(e=>e.innerText).join())))throw new Error('the pill should go once the nap is logged');
+      if(await p.evaluate(()=>window.__planned.some(x=>/2026-11-09-nap/.test(x.tag||''))))throw new Error('nothing more to plan once the nap is logged');
+    }finally{await close();await p.evaluate(s=>window.__lmTest.setSleep('2026-11-09',s),old);await p.clock.setFixedTime(t0);await W(300);}});
   await step('Saved to storage',async()=>{await W(1200);const ok=await p.evaluate(()=>Object.keys(localStorage).some(k=>k.startsWith('fs:')));if(!ok)throw new Error('nothing was saved');});
 
   await b.close();
