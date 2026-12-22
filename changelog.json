@@ -1,30 +1,35 @@
 {
-  "unreleased": [
-    {
-      "icon": "bento",
-      "title": "Dashboard widget",
-      "sub": "Your whole day in one widget",
-      "text": "A new home-screen widget that brings all the others together, with each number shown once: steps, eaten and burned with your deficit, Tummy, protein, carbs and fat, what to eat next, and how your week is going. Make it any size from 2×2 up: 4×4 shows everything, and smaller sizes keep what matters most. Tap a part to open its page. To add it, press and hold your home screen, tap Widgets, then Yash Fit → Dashboard.",
-      "img": "docs/whatsnew/dashboard-widget.png",
-      "where": "home"
-    },
-    {
-      "icon": "bedtime",
-      "title": "Nap reminders",
-      "sub": "After a night under 7 hours",
-      "text": "Slept less than 7 hours? The app now reminds you to take a short nap, 15 minutes before your usual nap time, and asks you to log it half an hour after. It learns your usual time from the naps you log (2 PM until there are 3). Log a nap and the reminders stop for the day. Change the hours and times, or turn it off, in Settings → Reminders.",
-      "img": "docs/whatsnew/nap-reminders.png",
-      "where": "settings:reminders"
-    },
-    {
-      "icon": "water_drop",
-      "title": "Reminder water on Home",
-      "sub": "Shows as soon as you come back",
-      "text": "Water you log from a reminder notification now shows on Home as soon as you come back to the app. Before, it could stay missing until you added another drink. Steps from Health Connect and your reminders also refresh each time you come back.",
-      "where": "home"
-    }
-  ],
+  "unreleased": [],
   "releases": [
+    {
+      "version": "1.145",
+      "date": "2026-12-23",
+      "items": [
+        {
+          "icon": "bento",
+          "title": "Dashboard widget",
+          "sub": "Your whole day in one widget",
+          "text": "A new home-screen widget that brings all the others together, with each number shown once: steps, eaten and burned with your deficit, Tummy, protein, carbs and fat, what to eat next, and how your week is going. Make it any size from 2×2 up: 4×4 shows everything, and smaller sizes keep what matters most. Tap a part to open its page. To add it, press and hold your home screen, tap Widgets, then Yash Fit → Dashboard.",
+          "img": "docs/whatsnew/dashboard-widget.png",
+          "where": "home"
+        },
+        {
+          "icon": "bedtime",
+          "title": "Nap reminders",
+          "sub": "After a night under 7 hours",
+          "text": "Slept less than 7 hours? The app now reminds you to take a short nap, 15 minutes before your usual nap time, and asks you to log it half an hour after. It learns your usual time from the naps you log (2 PM until there are 3). Log a nap and the reminders stop for the day. Change the hours and times, or turn it off, in Settings → Reminders.",
+          "img": "docs/whatsnew/nap-reminders.png",
+          "where": "settings:reminders"
+        },
+        {
+          "icon": "water_drop",
+          "title": "Reminder water on Home",
+          "sub": "Shows as soon as you come back",
+          "text": "Water you log from a reminder notification now shows on Home as soon as you come back to the app. Before, it could stay missing until you added another drink. Steps from Health Connect and your reminders also refresh each time you come back.",
+          "where": "home"
+        }
+      ]
+    },
     {
       "version": "1.143",
       "date": "2026-12-22",
