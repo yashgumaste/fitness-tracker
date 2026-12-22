@@ -1,5 +1,14 @@
 {
-  "unreleased": [],
+  "unreleased": [
+    {
+      "icon": "bedtime",
+      "title": "Nap reminders",
+      "sub": "After a night under 7 hours",
+      "text": "Slept less than 7 hours? The app now reminds you to take a short nap, 15 minutes before your usual nap time, and asks you to log it half an hour after. It learns your usual time from the naps you log (2 PM until there are 3). Log a nap and the reminders stop for the day. Change the hours and times, or turn it off, in Settings → Reminders.",
+      "img": "docs/whatsnew/nap-reminders.png",
+      "where": "settings:reminders"
+    }
+  ],
   "releases": [
     {
       "version": "1.143",

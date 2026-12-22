@@ -2126,6 +2126,20 @@ const REM_LOG={
     sn:'Snack log 🍎',snP:'Aaj {left} kcal baaki. Snack log kara.',snB:'Snack log kara.',
     di:'Dinner log 🍽️',diP:'Aaj baaki: {left} kcal, {proLeft} g protein. Dinner log kara.',diB:'Divas close karayla dinner log kara.'}};
 for(const k in REM_LOG)Object.assign(REM_LINES[k],REM_LOG[k]);
+// the nap reminders after a short night: [title, body] to take one, then [title, body] to log it
+const REM_NAP={
+  'gentle-en':['Time for a little rest{n}? 😴','Last night was short ({last}). If you can, lie down for 20–30 mins around {st}. You’ll feel better for it.','Did you get to rest{n}? 💤','If you napped, log it when you get a moment. It adds to last night’s {last}.'],
+  'firm-en':['Nap time{n} 😴','Only {last} last night, {short} short. 20–30 mins at {st}. Set an alarm. No longer.','Nap done{n}? Log it 💤','Log it now. It counts towards last night’s {last}.'],
+  'plain-en':['Nap reminder 😴','Slept {last}, {short} short. Nap 20–30 mins around {st}.','Nap log 💤','Log your nap. Last night: {last}.'],
+  'playful-hi':['Power nap time{n} 😴','Kal raat sirf {last} soye, {short} kam. {st} ke aas-paas 20–30 min ki jhapki le lo, raat ki neend bhi kharab nahi hogi.','Jhapki li{n}? 💤','Log karo, kal raat ke {last} mein jud jayegi.'],
+  'gentle-hi':['Thoda aaram kar lo{n} 😴','Kal raat neend kam hui ({last}). Ho sake toh {st} ke aas-paas 20–30 min let jao, achha lagega.','Thoda aaram mila{n}? 💤','Jhapki li ho toh jab time mile log kar lo. Kal raat ke {last} mein jud jayegi.'],
+  'firm-hi':['Nap ka time{n} 😴','Kal raat sirf {last}, {short} kam. {st} ke aas-paas 20–30 min so jao. Alarm lagao, zyada nahi.','Nap ho gayi{n}? Log karo 💤','Abhi log karo. Kal raat ke {last} mein judegi.'],
+  'plain-hi':['Nap reminder 😴','Neend {last}, {short} kam. {st} ke aas-paas 20–30 min nap lo.','Nap log 💤','Apni nap log karo. Kal raat: {last}.'],
+  'playful-mr':['Power nap chi vel{n} 😴','Kaal ratri fakt {last} jhoplat, {short} kami. {st} chya aaspaas 20–30 min dulki ghya, ratrichi jhop pan bighadnar nahi.','Dulki ghetli{n}? 💤','Log kara, kaal ratrichya {last} madhe add hoil.'],
+  'gentle-mr':['Thoda aaram kara{n} 😴','Kaal ratri jhop kami jhali ({last}). Jamla tar {st} chya aaspaas 20–30 min pada, bara vatel.','Thoda aaram milala{n}? 💤','Dulki ghetli asel tar vel milel tevha log kara. Kaal ratrichya {last} madhe add hoil.'],
+  'firm-mr':['Nap chi vel{n} 😴','Kaal ratri fakt {last}, {short} kami. {st} la 20–30 min jhopa. Alarm lava, jaast nahi.','Nap jhali{n}? Log kara 💤','Atta log kara. Kaal ratrichya {last} madhe add hoil.'],
+  'plain-mr':['Nap reminder 😴','Jhop {last}, {short} kami. {st} chya aaspaas 20–30 min nap ghya.','Nap log 💤','Tumchi nap log kara. Kaal ratri: {last}.']};
+for(const k in REM_NAP)REM_LINES[k].nap=REM_NAP[k];
 // the reminders' voice from Coach style: key into REM_LINES ('playful-en' = the original lines), and emoji on or off
 function remVoiceOf(cs){cs={...COACH_DEF,...(cs||{})};
   const voice={gentle:'gentle',strict:'firm',straight:'plain'}[cs.style]||'playful',lang=['hi','mr'].includes(cs.lang)?cs.lang:'en';
@@ -3140,7 +3154,8 @@ function App(){
   const [vitals,setVitals]=useState({});     // see VITALS_KEY
   const [rxList,setRxList]=useState([]);     // see RX_KEY
   const [tracks,setTracks]=useState({});      // walks recorded with Start/Finish (GPS)
-  window.__lmTest={addTrack:t=>setTracks(p=>({...p,[t.id]:t})),dropTrack:id=>setTracks(p=>{const n={...p};delete n[id];return n;}),moveDay:d=>moveDay(d),setRace:r=>setPrefs(p=>({...p,race:r})),minutes:r=>mergeMinutes(r),health:f=>setHealth(f),aiShare:v=>setAiShare(v)};   // for the tests
+  window.__lmTest={sleepOn:d=>sleepLog[d],setSleep:(d,v)=>setSleepLog(p=>{const n={...p};if(v)n[d]=v;else delete n[d];return n;}),
+    addTrack:t=>setTracks(p=>({...p,[t.id]:t})),dropTrack:id=>setTracks(p=>{const n={...p};delete n[id];return n;}),moveDay:d=>moveDay(d),setRace:r=>setPrefs(p=>({...p,race:r})),minutes:r=>mergeMinutes(r),health:f=>setHealth(f),aiShare:v=>setAiShare(v)};   // for the tests
   const [stepsLog,setStepsLog]=useState({});  // {date:{b:[144 ten-minute step counts],at}} from Health Connect
   const [walkLog,setWalkLog]=useState({});   // {date:{morning:{from,to,steps,km},night:{…},dayTotal}}
   function deleteWalk(date,slot){ // slot=null → whole-day phone steps
@@ -3167,9 +3182,10 @@ function App(){
   // each reminder's own timing (Settings → Logging reminders, under each switch), in minutes
   const REM_OPTS={sleep:[[15,30,60,90],'after you usually wake'],Breakfast:[[30,45,60,90],'after your usual time'],Lunch:[[30,45,60,90],'after your usual time'],
     Snack:[[30,45,60,90],'after your usual time'],Dinner:[[30,45,60,90],'after your usual time'],bedtime:[[15,30,45,60],'before lights-out'],
-    coach:[[30,60,90,120],'before each usual meal'],walk:[[15,30,60,90],'before your usual walk']};
+    coach:[[30,60,90,120],'before each usual meal'],walk:[[15,30,60,90],'before your usual walk'],
+    nap:[[15,30,45,60],'before your usual nap'],napLog:[[15,30,45,60],'to log it, after your usual nap']};
   const remOff=k=>{const o=((prefs.logrem||{}).offs||{})[k];if(o!=null)return +o;const c=prefs.logrem||{};
-    return k==='sleep'||k==='bedtime'?30:k==='coach'||k==='walk'?(+c.lead||60):k==='Snack'?Math.max(60,+(c.after||45)):+(c.after||45);};
+    return k==='nap'?15:k==='sleep'||k==='bedtime'||k==='napLog'?30:k==='coach'||k==='walk'?(+c.lead||60):k==='Snack'?Math.max(60,+(c.after||45)):+(c.after||45);};
   const planFor=day=>((prefs.coach||{})[calAddDays(day,-1)]||{}).tomorrow||null;
   // coach reviews saved earlier (the last few days) show again after the app restarts
   useEffect(()=>{if(storageReady&&prefs.coach)setDayInsight(p=>({...prefs.coach,...p}));
@@ -5114,6 +5130,9 @@ Reply with ONLY this JSON:
           out.push({id,tone:'sky',icon:'🧠',text:'Get tomorrow’s plan',tap:()=>logOpenRef.current('coach'),snooze:true});}
         else if(it.open==='walk')out.push({id,tone:'mint',icon:'🚶',text:/PM$/.test(it.tag)?(/after lunch/.test(it.title)?'Walk after lunch':'Second walk time'):'Walk time',detail:d,snooze:true,
           act:['🚶 Start walk',()=>{hidePill(id,20*3600000);startRecording('walk');}]});
+        else if(/-nap$/.test(it.tag))out.push({id,tone:'night',icon:'😴',text:'Time for a nap',detail:d,snooze:true});
+        else if(it.open==='nap')out.push({id,tone:'night',icon:'💤',text:'Log your nap',detail:d,snooze:true,
+          btns:[['No nap',()=>hidePill(id,20*3600000)],['Log nap',()=>logOpenRef.current('nap')]]});
         else if(it.open==='bp'||it.open==='sugar')out.push({id,tone:'pink',icon:it.open==='bp'?'🩺':'🩸',text:it.open==='bp'?'Check your BP':'Check your sugar',detail:d,snooze:true,
           act:['Log it',()=>{hidePill(id,20*3600000);logOpenRef.current(it.open);}]});
         else if(/-race/.test(it.tag||''))out.push({id,tone:'amber',icon:'🏁',text:raceNudgeShort(it.title),detail:d,snooze:true});
@@ -5563,7 +5582,7 @@ Reply with ONLY this JSON:
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[storageReady,waterCfg.on,waterCfg.start,waterCfg.end,waterCfg.every,lastDrink]);
   // ── Logging reminders: a good-morning sleep check-in and a nudge after your usual meal times ──
-  const logCfg={on:true,sleep:true,Breakfast:true,Lunch:true,Snack:true,Dinner:true,bedtime:true,coach:true,walk:true,race:true,after:45,lead:60,...(prefs.logrem||{})};
+  const logCfg={on:true,sleep:true,Breakfast:true,Lunch:true,Snack:true,Dinner:true,nap:true,napUnder:420,bedtime:true,coach:true,walk:true,race:true,after:45,lead:60,...(prefs.logrem||{})};
   // when you usually start a morning walk (before 11 AM) and an evening one (after 3 PM), from the last 3 weeks
   const walkTimesRef=useRef({k:'',v:null});
   // when lunch was eaten that day (minutes after midnight), from the earliest lunch logged
@@ -5583,7 +5602,7 @@ Reply with ONLY this JSON:
     walkTimesRef.current={k,v};return v;
   }
   const [logPlan,setLogPlan]=useState(null);
-  const LOG_KINDS=[['sleep','😴','Sleep','Good-morning check-in'],['Breakfast','🍳','Breakfast'],['Lunch','🍛','Lunch'],['Snack','🍎','Snack'],['Dinner','🍽️','Dinner'],['bedtime','🌙','Bedtime','Wind-down reminder']];
+  const LOG_KINDS=[['sleep','😴','Sleep','Good-morning check-in'],['Breakfast','🍳','Breakfast'],['Lunch','🍛','Lunch'],['nap','💤','Nap','After a short night'],['Snack','🍎','Snack'],['Dinner','🍽️','Dinner'],['bedtime','🌙','Bedtime','Wind-down reminder']];
   // ── Bedtime: when to sleep tonight to wake up on time with enough sleep ──
   // Sleep you need, by age (7–9 h for adults): under 18 → 9 h, 18–25 → 8 h, older → 7 h 30.
   // Plus 30 min if last night was under 6 h (sleep debt), plus 15 min after a hard day (hike, big walk, full workout).
@@ -5637,6 +5656,27 @@ Reply with ONLY this JSON:
     {const wk=[],we=[];Object.entries(sleepLog).forEach(([k,s])=>{if(k<from||!s||!s.wake||!sleepMin(s))return;(isWeekend(k)?we:wk).push(hm2m(s.wake));});
       // wake-up: the day start you set (weekends an hour later); not set: 6:30 on weekdays, 7:30 at weekends, as before
       out.sleep=pick(wk,we,prefs.dayStart?DS:390,prefs.dayStart?DS+60:450);}
+    // naps: when you usually fall asleep, and for how long (2 PM and 30 min until there are 3 to go by)
+    {const wk=[],we=[],len=[];Object.entries(sleepLog).forEach(([k,s])=>{if(k<from||k>TODAY)return;
+        napsOf(s).forEach(x=>{(isWeekend(k)?we:wk).push(hm2m(x.from));len.push(walkMinutes(x.from,x.to));});});
+      out.nap={...(len.length>=3?{wd:med(wk.length>=3?wk:[...wk,...we]),we:med(we.length>=2?we:[...wk,...we])}:{wd:840,we:840}),n:len.length,len:len.length>=3?med(len):30};}
+    return out;
+  }
+  // After a short night (under the limit in Settings → Reminders): a nap at your usual time, then a nudge to log it.
+  // None once a nap is logged, when last night isn't logged, or within 3 hours of waking up
+  function napItems(day,U,ms,ok){
+    const s=sleepLog[day],m=sleepMin(s);
+    if(!logCfg.nap||!m||m>=logCfg.napUnder||napMin(s))return [];
+    const st=isWeekend(day)?U.nap.we:U.nap.wd,wake=hm2m(s.wake);if(st<wake+180)return [];
+    const out=[],at=ms(Math.max(6*60,st-remOff('nap'))),logAt=ms(Math.min(23*60,st+U.nap.len+remOff('napLog')));
+    const RV=remVoiceOf(prefs.coachStyle),L=(REM_LINES[RV.key]||{}).nap,nm=(profile.name||'').trim().split(/\s+/)[0];
+    const v={n:nm?', '+nm:'',last:fmtHM(m),short:fmtHM(logCfg.napUnder-m),st:fmt12(m2hm(st))};
+    const msg=(t,b)=>remNoEmoji({title:fillRem(t,v),body:fillRem(b,v)},RV.emoji);
+    // (its pill goes when the one to log it comes)
+    if(at<logAt&&ok(at,logAt-at))out.push({at,kind:'nudge',tag:day+'-nap',open:'home',icon:'sleep',day,until:logAt,
+      ...(L?msg(L[0],L[1]):msg('Power nap o’clock 😴',`You slept {last}, {short} short. ${U.nap.n>=3?'Your usual nap is around {st}':'Around {st} is a good time'}: 20–30 mins will perk you up without spoiling tonight.`))});
+    if(ok(logAt))out.push({at:logAt,kind:'nudge',tag:day+'-napLog',open:'nap',icon:'sleep',day,
+      ...(L?msg(L[2],L[3]):msg('Did you get that nap? 💤','Log it and it counts towards last night’s {last}.'))});
     return out;
   }
   // The message for each reminder: playful, and about your day when the app knows something worth saying
@@ -5767,6 +5807,7 @@ Reply with ONLY this JSON:
         const bAt=b.bedMs-remOff('bedtime')*60000;
         const at=due?bAt:bAt>now+60000?bAt:b.bedMs-now>=15*60000?now+5*60000:0;
         if(at&&ok(at,b.bedMs+3600000-bAt))out.push({at,kind:'bedtime',day,bedMs:b.bedMs,...logMessage('bedtime',day,at)});}
+      out.push(...napItems(day,U,ms,ok));
       const logged=new Set((dietGrouped[day]||[]).map(e=>e.mealType));
       MEAL_TYPES.forEach((mt,i)=>{if(!logCfg[mt])return;
         if(MEAL_TYPES.slice(i).some(x=>logged.has(x)))return;   // this meal, or a later one, is already in
@@ -5869,7 +5910,7 @@ Reply with ONLY this JSON:
     if(!m||+m[1]>12||+(m[2]||0)>59)return null;return (+m[1]%12+(m[3].toLowerCase()==='p'?12:0))*60+(+m[2]||0);};
   if(typeof window!=='undefined')window.__lmTipMin=tipMin;
   const pickBy=(seed,a)=>a[[...String(seed)].reduce((x,c)=>x*31+c.charCodeAt(0)>>>0,7)%a.length];
-  const logSig=JSON.stringify([logCfg,TODAY,dietEntries.length,dietEntries.map(e=>e.mealType+e.timestamp).join().length,Object.keys(sleepLog).length,sleepLog[TODAY]?.wake,profile.name,
+  const logSig=JSON.stringify([logCfg,TODAY,dietEntries.length,dietEntries.map(e=>e.mealType+e.timestamp).join().length,Object.keys(sleepLog).length,sleepLog[TODAY],profile.name,
     fitLogs[TODAY]?._dayComplete,Math.round(moveDay(TODAY).steps/1000),Object.keys(tracks).length,rec&&rec.state&&rec.state!=='idle'?rec.start:0,
     Object.entries(prefs.coach||{}).map(([d,r])=>d+(r&&r._at)).join(),moveDay(TODAY).walks.length,RACE&&[RACE.date,RACE.start,RACE.km],health.track,(vitals[TODAY]||[]).length,remVoiceOf(prefs.coachStyle)]);
   useEffect(()=>{
@@ -5885,6 +5926,7 @@ Reply with ONLY this JSON:
   useEffect(()=>{if(!storageReady||!window.LMNative?.clearLog)return;
     if(sleepMin(sleepLog[TODAY]))window.LMNative.clearLog('sleep');
     (dietGrouped[TODAY]||[]).forEach(e=>{window.LMNative.clearLog(e.mealType);window.LMNative.clearLog('nudge:'+TODAY+'-'+e.mealType);});
+    if(napMin(sleepLog[TODAY]))['-nap','-napLog'].forEach(x=>window.LMNative.clearLog('nudge:'+TODAY+x));
     if((prefs.coach||{})[TODAY])window.LMNative.clearLog('nudge:'+TODAY+'-coach');
     if(moveDay(TODAY).walks.some(w=>w.start!=null&&w.start<12*60))window.LMNative.clearLog('nudge:'+TODAY+'-walkAM');
     // a walk being recorded: its reminder (morning or later) has done its job
@@ -5900,6 +5942,9 @@ Reply with ONLY this JSON:
     if(k==='update'){setTab('settings');setSettingsPage('app');return;}   // "Update ready" notification
     if(k==='cheer'){setTab('home');openStepsPage(TODAY);setCheerTick(x=>x+1);return;}   // step goal / record notification
     if(k==='bp'||k==='sugar'){setTab('home');openVital(k,TODAY);return;}   // "Time to check your BP / sugar"
+    if(k==='nap'){   // "Did you get that nap?": your usual times filled in (or one ending now, if it's too early for that)
+      const U=usualTimes().nap,st=isWeekend(TODAY)?U.we:U.wd;
+      if(st+U.len<=hm2m(hmOf(Date.now())))openSheet('nap',{date:TODAY,idx:null},{from:m2hm(st),to:m2hm(st+U.len),open:null});else openNap(TODAY);return;}
     if(k==='coach'){openCoach(TODAY,!(prefs.coach||{})[TODAY]);return;}
     // a walk already being recorded: show it rather than start another
     if(k==='walk-open'||((k==='walk'||k==='hike')&&rec&&rec.state&&rec.state!=='idle')){if(sheet)closeSheet();setRecOpen(true);return;}
@@ -8415,7 +8460,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
       </div>
     </div>);
   }
-  const l2=k=>({sleep:'Sleep',bedtime:'Bedtime',coach:'Coach’s plan',walk:'Fast walk'}[k]||k);
+  const l2=k=>({sleep:'Sleep',bedtime:'Bedtime',coach:'Coach’s plan',walk:'Fast walk',napLog:'Log nap'}[k]||k);
   const remHead=(em,t,sub)=><div style={{display:'flex',alignItems:'center',gap:12,margin:'14px 2px 2px'}}>
     <span style={{fontSize:24}} aria-hidden="true">{em}</span><span><h2 style={{margin:0,fontSize:22,fontWeight:850,fontStretch:'120%'}}>{t}</h2>
     <span className="x-sub" style={{display:'block'}}>{sub}</span></span></div>;
@@ -8428,26 +8473,33 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
     return(<>
       {remHead('🔔','Logging','Log what you eat, sleep and drink')}
       <div className="x-card" style={{display:'flex',flexDirection:'column',gap:12}}>
-        <div className="x-sub">A good-morning check-in to log your sleep, a nudge after your usual meal times if you haven’t logged yet, and a bedtime reminder. This switch also turns on the coach’s reminders below, which come <i>before</i> the usual time.</div>
+        <div className="x-sub">A good-morning check-in to log your sleep, a nudge after your usual meal times if you haven’t logged yet, a nap after a short night, and a bedtime reminder. This switch also turns on the coach’s reminders below, which come <i>before</i> the usual time.</div>
         <Seg items={[['off','Off'],['on','On']]} value={c.on?'on':'off'} onChange={v=>setL({on:v==='on'})}/>
         {c.on&&nx&&<div style={{background:'var(--s4)',borderRadius:22,padding:'12px 14px',display:'flex',gap:12,alignItems:'flex-start'}}>
-            <Shape kind="cookie9" size={40} fill={nx.kind==='sleep'?'var(--violet-c)':'var(--amber-c)'} color={nx.kind==='sleep'?'var(--on-violet-c)':'var(--on-amber-c)'} font={19}>{nx.kind==='sleep'||nx.kind==='bedtime'?'🌙':nx.kind==='nudge'?({walk:'🚶',star:'⭐',coach:'🧠'}[nx.icon]||'🍽️'):'🍽️'}</Shape>
+            <Shape kind="cookie9" size={40} fill={nx.kind==='sleep'?'var(--violet-c)':'var(--amber-c)'} color={nx.kind==='sleep'?'var(--on-violet-c)':'var(--on-amber-c)'} font={19}>{nx.kind==='sleep'||nx.kind==='bedtime'?'🌙':nx.kind==='nudge'?({walk:'🚶',star:'⭐',coach:'🧠',sleep:'😴'}[nx.icon]||'🍽️'):'🍽️'}</Shape>
             <div style={{flex:1,minWidth:0}}><div className="x-eyebrow" style={{marginBottom:3}}>Next · {when(nx.at)}</div>
             <b style={{display:'block'}}>{nx.title}</b><div className="x-sub" style={{marginTop:2}}>{nx.body}</div></div></div>}
         {c.on&&<>
           <div className="x-list">
-            {LOG_KINDS.map(([k,em,l,sub])=>{const u=U[k];const nextK=items.find(x=>x.kind===k);
+            {LOG_KINDS.map(([k,em,l,sub])=>{const u=U[k];const nextK=items.find(x=>k==='nap'?/-nap(Log)?$/.test(x.tag||''):x.kind===k);
               const bp=k==='bedtime'?bedPlan(new Date().getHours()<4?calAddDays(TODAY,-1):TODAY):null;
               return(<React.Fragment key={k}><button className="x-item" onClick={()=>setL({[k]:!c[k]})} style={{minHeight:64}}>
                 <span style={{fontSize:24,width:34,textAlign:'center'}}>{em}</span>
                 <span style={{flex:1,minWidth:0}}><span className="t" style={{display:'block'}}>{l}</span>
                   {bp?<span className="s" style={{display:'block'}}>Lights out {fmtTime(bp.bedMs)} for {fmtHM(bp.need)} · up {fmtTime(bp.wakeMs)} {bp.src==='lastweek'?`like last ${bp.dayName}`:bp.src==='today'?'like this morning':bp.src==='usual'?'as usual':''}</span>
-                  :<span className="s" style={{display:'block'}}>{k==='sleep'?'Up at':'Usually'} {fmtM(u.wd)}{u.we!==u.wd?`, weekends ${fmtM(u.we)}`:''}</span>}
+                  :<span className="s" style={{display:'block'}}>{k==='nap'?`After under ${fmtHM(c.napUnder)} of sleep · ${u.n>=3?'usually':'around'}`:k==='sleep'?'Up at':'Usually'} {fmtM(u.wd)}{u.we!==u.wd?`, weekends ${fmtM(u.we)}`:''}</span>}
                   {c[k]&&nextK&&<span className="s" style={{display:'block',color:'var(--pri)'}}>Reminder {when(nextK.at)}</span>}</span>
                 <span className={`m3-switch${c[k]?' on':''}`} aria-checked={!!c[k]} role="switch"><span className="m3-switch-thumb"/></span>
-              </button>{c[k]&&remTiming(k,setL)}</React.Fragment>);})}
+              </button>
+              {c[k]&&k==='nap'&&<div className="x-item" style={{minHeight:0,padding:'0 14px 14px 62px',display:'block'}}>
+                <span className="x-sub" style={{fontSize:12.5,display:'block',marginBottom:6}}>When I sleep less than</span>
+                <div style={{display:'grid',gridTemplateColumns:'repeat(4,1fr)',gap:6}}>
+                  {[[360,'6 h'],[390,'6½ h'],[420,'7 h'],[450,'7½ h']].map(([m,t])=><button key={m} className={`x-chip${c.napUnder===m?' on':''}`} aria-label={`Nap reminders after less than ${fmtHM(m)} of sleep`} onClick={()=>setL({napUnder:m})}
+                    style={{minHeight:34,padding:'0 4px',fontSize:13.5,justifyContent:'center',whiteSpace:'nowrap'}}>{t}</button>)}
+                </div></div>}
+              {c[k]&&remTiming(k,setL)}{c[k]&&k==='nap'&&remTiming('napLog',setL)}</React.Fragment>);})}
           </div>
-          <div className="x-sub">Each reminder has its own timing, under its switch. Usual times are learned from when you log (last 4 weeks, weekdays and weekends apart). Bedtime counts back from lights-out: tomorrow’s wake-up time (same weekday last week, else this morning, else your usual) minus the sleep you need for your age (8 h up to 25, 7 h 30 after), plus 30 min after a short night and 15 min after a hard day. The coach’s nudges never come before you usually wake. Nothing comes if you’ve already logged it (or a later meal), or before 6 AM or after 11 PM. “Later” asks again in 30 minutes.</div>
+          <div className="x-sub">Each reminder has its own timing, under its switch. Usual times are learned from when you log (last 4 weeks, weekdays and weekends apart). Bedtime counts back from lights-out: tomorrow’s wake-up time (same weekday last week, else this morning, else your usual) minus the sleep you need for your age (8 h up to 25, 7 h 30 after), plus 30 min after a short night and 15 min after a hard day. Nap reminders come only when last night’s sleep is logged and short, and stop once you log a nap (2 PM until you’ve logged 3 naps). The coach’s nudges never come before you usually wake. Nothing comes if you’ve already logged it (or a later meal), or before 6 AM or after 11 PM. “Later” asks again in 30 minutes.</div>
           {native&&<button className="x-btn outline" onClick={()=>{const k='sleep',at=Date.now();const msg=logMessage(k,TODAY,new Date(TODAY+'T'+m2hm((isWeekend(TODAY)?U.sleep.we:U.sleep.wd)+30)+':00').getTime());
             window.LMNative.testLog({kind:k,...msg}).then(ok=>showToast(ok?'Test reminder sent':'Notifications are blocked',ok?'var(--ok)':'var(--warn)'));}}>Send a test reminder</button>}
           {!native&&<div className="x-sub">Reminders work in the Android app.</div>}
@@ -8461,7 +8513,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
               ['walk','🚶','Fast walk',(()=>{const W=usualWalks();const second=W.lunchOff!=null?`a walk ${W.lunchOff<10?'right':`about ${W.lunchOff} min`} after lunch`:W.pm!=null?`your usual ${fmt12(m2hm(W.pm))} walk`:'a walk after lunch';
                 return W.am!=null?`Before your usual ${fmt12(m2hm(W.am))} morning walk, plus ${second} when the coach asks for one`:`Once you’ve walked in the morning a few times, before your usual time. Plus ${second} when the coach asks for one`;})()],
               ...(RACE?[['race','🏁','Race',`For ${RACE.name||'your race'}: carb-up mornings, a kit check and early night the evening before, breakfast and warm-up on race morning, a recovery nudge the day after. Fast-walk nudges pause from the day before until 2 days after.`]]:[])]
-              .map(([k,em,l,sub])=>{const nextK=items.find(x=>x.kind==='nudge'&&(k==='race'?/-race/.test(x.tag):k==='walk'?x.open==='walk'&&!/-race/.test(x.tag):x.open!=='walk'&&!/-race/.test(x.tag)));
+              .map(([k,em,l,sub])=>{const nextK=items.find(x=>x.kind==='nudge'&&(k==='race'?/-race/.test(x.tag):k==='walk'?x.open==='walk'&&!/-race/.test(x.tag):x.open!=='walk'&&!/-(race|nap)/.test(x.tag)));
               return(<React.Fragment key={k}><button className="x-item" onClick={()=>setL({[k]:!c[k]})} style={{minHeight:64}}>
                 <span style={{fontSize:24,width:34,textAlign:'center'}}>{em}</span>
                 <span style={{flex:1,minWidth:0}}><span className="t" style={{display:'block'}}>{l}</span><span className="s" style={{display:'block'}}>{sub}</span>
@@ -11011,6 +11063,7 @@ const SEARCH_INDEX=[
   ['day-start','When your day starts','Settings → Reminders','s:reminders','Your day starts around','day start wake up morning time usual meal times breakfast time early late shift subah uthna'],
   ['watch','Reminders and walks on your watch','Settings → Reminders','s:reminders','On your watch','watch band smartwatch wear os galaxy pixel noise boat fire-boltt amazfit mi band fitbit wrist notifications walk ghadi'],
   ['rem-log','Reminders to log meals and sleep','Settings → Reminders','s:reminders','Logging','reminder notification breakfast lunch dinner meal log remind forgot alarm yaad dilana notification band karo too many'],
+  ['rem-nap','Nap reminders after a short night','Settings → Reminders','s:reminders','When I sleep less than','nap reminder power nap short sleep less sleep tired afternoon sleep log nap jhapki neend dulki jhop'],
   ['rem-coach','Coach’s reminders','Settings → Reminders','s:reminders','Coach','coach reminders plan tips notifications coach messages'],
   ['rem-move','Move reminders (long sitting)','Settings → Reminders','s:reminders','Movement','move reminder sitting too long stand up walk break sedentary baithe'],
   ['rem-water','Water reminders','Settings → Reminders','s:reminders','Water','water reminder drink notification paani yaad'],
@@ -11802,7 +11855,7 @@ const PRIVACY_URL='https://github.com/yashgumaste/fitness-tracker/blob/main/PRIV
 const AI_FEATURES={
   ai:[['🍽️','Meal calories & macros from what you type or say'],['🧠','Ask the coach: day review & tomorrow’s plan'],['🥗','What to eat next'],['📈','Weekly coaching'],
     ['📄','Reading prescriptions & reports'],['🏃','Describing an activity: the right details and calories'],['🔍','Search: asking the AI when the app’s own search finds nothing'],['🩺','Health notes on meals'],['🏁','Finding a race by its name, and races near you'],['🗣','Coach style: gentle, strict or hype, in Hinglish or Marathi too']],
-  free:[['👟','Steps counted by your phone, floors, charts & widgets'],['🗣','Reminders in your coach’s style and language'],['🚶','Walks, hikes & race mode, on your watch too'],['🏋️','Walk training that adapts to meals and skipped jogs, & workouts'],['💧','Water, sleep, weight & feelings'],['🎤','Voice typing: say what you ate, it types into the box'],
+  free:[['👟','Steps counted by your phone, floors, charts & widgets'],['🗣','Reminders in your coach’s style and language'],['🚶','Walks, hikes & race mode, on your watch too'],['🏋️','Walk training that adapts to meals and skipped jogs, & workouts'],['💧','Water, sleep, weight & feelings'],['😴','Nap reminders after a short night, at your usual nap time'],['🎤','Voice typing: say what you ate, it types into the box'],
     ['🩸','BP, sugar & health conditions'],['🔥','Calories burned, In & out, trends'],['📄','Report for your doctor'],['🫗','Tummy: how full you are, when you’ll be hungry, snack & dinner times'],['🏆','Celebrations, reminders, backup & app size'],['🎠','Carousel Home: cards shrink into pills as you scroll'],['⚡','Shortcuts on the app icon: Start walk, Log meal, Log water'],['🕐','Meal time and meal picked up from what you type or say (“at 1:30 pm”, “for breakfast”)']]};
 function AiSplit(){
   const col=(title,tone,list)=><div style={{flex:'1 1 150px',minWidth:0,display:'flex',flexDirection:'column',gap:6,padding:'12px 14px',borderRadius:22,background:`var(--${tone}-c)`,color:`var(--on-${tone}-c)`}}>
