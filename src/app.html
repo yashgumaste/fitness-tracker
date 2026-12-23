@@ -1611,14 +1611,15 @@ function sinceDuration(ts,refTs){
 }
 // One-line text for a logged symptom — used in chips and AI prompts
 function symptomText(e,dayKey){
-  const sx=SYMPTOMS.find(x=>x.id===e.id);
+  const sx=feelOf(e);
   let t=sx?.label||e.id;
   if(COUNT_IDS.includes(e.id)&&(e.count||1)>1)t+=' ×'+e.count;
   if(e.id==='injury'&&hurtText(e))t+=': '+hurtText(e);
   if(e.id==='injury'&&e.healed)t+=` (walking fine again from ${dayShort(e.healed)})`;
   else if(e.id==='injury'&&e.still&&e.still!==dayKey)t+=` (still hurting on ${dayShort(e.still)})`;
-  if(e.id!=='pain'&&(e.level||e.temp||e.since)){
+  if(e.id!=='pain'&&(e.level||e.temp||e.since||e.note)){
     const parts=[];
+    if(e.note)parts.push(e.note);
     if(e.temp)parts.push(e.temp+' °F');
     if(e.level)parts.push(e.level);
     if(e.since)parts.push(e.sinceOpt==='tod'?'since '+todLabel(todsOf(e)).toLowerCase():fmtSince(e.since,dayKey)+' (about '+sinceDuration(e.since)+')');
@@ -1627,6 +1628,7 @@ function symptomText(e,dayKey){
   if(e.id==='pain'){
     const parts=[];
     if(Array.isArray(e.area)&&e.area.length)parts.push(e.area.map(a=>BELLY_AREAS.find(x=>x.id===a)?.label).filter(Boolean).join(' + '));
+    if(e.note)parts.push(e.note);
     if(e.level)parts.push(e.level);
     if(e.relMeal)parts.push('started '+e.relMeal.rel+' eating "'+e.relMeal.food+'"');
     if(e.since)parts.push(e.sinceOpt==='tod'?'since '+todLabel(todsOf(e)).toLowerCase():fmtSince(e.since,dayKey)+' (about '+sinceDuration(e.since)+')');
@@ -1636,6 +1638,143 @@ function symptomText(e,dayKey){
   if(tods.length&&!(e.sinceOpt==='tod'&&(e.id==='pain'||e.level||e.temp||e.since)))t+=' '+tods.join('/');   // already said as "since afternoon"
   return t;
 }
+/* ── Feelings in your own words ("How do you feel?" → Say it your way, typed or by voice). What's said becomes
+   entries like the ones tapped in the list: a listed feeling where one fits, else one of the person's own
+   {id:'own:stiff-shoulder', label, emoji, group, good}, which carries its name with it, so backups and every place
+   that shows feelings need nothing else. words = what was said (shown only in its card), note = a short extra
+   ("about work"). The AI reads it; feelWords() does it on the phone when that's enough, or there's no AI.
+   All pure, so they port as they are. ── */
+const FEEL_EMOJI={tummy:'🫗',body:'🧍',mind:'😕',good:'😊'};
+const FEEL_EMOJIS=['🧍','💢','🦴','🦵','🦶','🧠','🫁','💓','🌡️','😫','😕','😐','😢','😠','😰','😔','🙁','😌','😊','🤩','💪','⚡','😴','🥱','🫗','🫧','💧'];
+// a feeling's name, icon and group, for a listed one or the person's own
+const feelOf=e=>SYMPTOMS.find(x=>x.id===e.id)||(String(e.id).startsWith('own:')&&e.label?{id:e.id,label:e.label,emoji:e.emoji||'😶',group:e.group||'mind',good:!!e.good,own:true}:null);
+const feelGood=sx=>!!sx&&(sx.id==='good'||!!sx.good);
+const feelSlug=t=>'own:'+String(t).toLowerCase().normalize('NFC').replace(/[^\p{L}\p{M}\p{N}]+/gu,'-').replace(/^-+|-+$/g,'');
+const FEEL_RX=[
+  ['nausea',/\b(nausea|nauseous|queasy|feel(ing)? like (vomiting|throwing up))\b/i],
+  ['vomit',/\b(vomit(ed|ing|s)?|threw up|throwing up|ulti)\b/i],
+  ['loose',/\b(loose (motions?|stools?)|diarrh?o?ea|julab)\b/i],
+  ['constipation',/\b(constipat(ed|ion)|kabz)\b/i],
+  ['bloat',/\bbloat(ed|ing)?\b/i],
+  ['acidity',/\b(acidity|(acid )?reflux|heart ?burn)\b/i],
+  ['pain',/\b((stomach|tummy|belly|abdominal) ?(pain|ache|cramps?)|(pain|cramps?|ache) in (my |the )?(stomach|tummy|belly)|pet (mein )?dard|pot dukhta?y?)\b/i],
+  ['heavy',/\b((too|very|really|overly) full|heavy (stomach|tummy)|(stomach|tummy) (is |feels |feeling )?(heavy|full))\b/i],
+  ['gas',/\b(gas|gassy|flatulence)\b/i],
+  ['fever',/\b(fever(ish)?|bukhar|high temperature)\b/i],
+  ['throat',/\b((sore|itchy|scratchy|painful) throat|throat (pain|ache))\b/i],
+  ['cough',/\b(cough(ing)?|khansi|khokla)\b/i],
+  ['cold',/\b(runny nose|blocked nose|stuffy nose|sneezing|sardi|zukam|(?:a|bad|mild|slight|common|the|have|got|caught) cold(?! (hands?|feet|sweats?|shower|drink))|^cold$)/i],
+  ['headache',/\b(head ?aches?|sar dard|sir dard|doke dukhi)\b/i],
+  ['bodyache',/\b(body ?(aches?|pains?)|badan dard|ang dukhi)\b/i],
+  ['injury',/\b(injur(y|ed)|sprain(ed)?|twisted (my )?(left |right )?(ankle|knee|wrist|foot|leg|back|neck)|pulled a muscle|hurt (my|myself))\b/i],
+  ['dizzy',/\b(dizz(y|iness)|light[- ]?headed|vertigo|chakkar)\b/i],
+  ['energy_low',/\b((low|no) energy|tired(?! (eyes|legs|arms|feet|of))|exhausted|fatigued?|drained|lethargic|thakan)\b/i],
+  ['sleep',/\b(sleepy|drowsy)\b/i],
+  ['stress',/\b(stress(ed)?|tension)\b/i],
+  ['good',/^(all )?(good|great|fine|well|fantastic|amazing|awesome)$/i]];
+// what the Google Play version leaves out (see medOK): illnesses, whatever name they're given
+const PLAY_ILL=/\b(fever|cough|cold|flu|covid|throat|vomit|nause|diarrh|loose motion|constipat|head ?ache|migraine|dizz|vertigo|infect|allerg|rash|asthma|breath|chest|faint|seizure|palpitat|diabet|blood|thyroid|ulcer|jaundice|dengue|malaria|cancer|tumou?r|depressi|bipolar|panic|disorder|disease|syndrome|stomach ?(ache|pain)|body ?ache)/i;
+// something that shouldn't wait for a log: 'mind' (thoughts of self-harm) or 'body' (signs of an emergency)
+function feelUrgent(t){t=String(t||'').replace(/’/g,"'").replace(/\b(no|not|without) (any )?(chest (pain|pressure|tightness)|breathless\w*|short(ness)? of breath|faint(ed|ing))\b/gi,'');
+  if(/\b(suicid\w*|kill(ing)? myself|end(ing)? (my life|it all)|want(ed)? to die|wish i (was|were) dead|(want(ed)?|going|thinking of|thoughts of|feel like) (to )?(hurt|harm|cut)(ting|ing)? myself|self[- ]?harm\w*|better off dead|no reason to live|don'?t want to (live|be alive|exist)|khudkh?ushi|atmahatya|marna chaht[ai])\b/i.test(t))return 'mind';
+  if(/\b(chest (is )?(pain\w*|pressure|tight\w*|heav\w*|hurt\w*)|(pain|pressure|tightness) in (my |the )?chest|(can'?t|cannot|trouble|difficulty|hard to|struggling to) breath\w*|breathless\w*|short(ness)? of breath|faint(ed|ing)|passed out|slurred speech|face (is )?droop\w*|(face|arm|leg|side)( is| went| gone)? numb|(vomit\w*|cough\w*) blood)\b/i.test(t))return 'body';
+  return null;}
+// how bad and since when, taken out of the words: {level, since (a PAIN_SINCE id, a TIME_OF_DAY id or 'HH:MM'), rest}
+function feelDetails(text,o={}){
+  let rest=' '+text+' ',level=null,since=null;
+  const cut=(rx,f)=>{const m=rest.match(rx);if(!m)return false;rest=rest.replace(m[0],' ');if(f)f(m);return true;};
+  const part={breakfast:'after_breakfast',lunch:'after_lunch',snack:'after_snack',dinner:'after_dinner',morning:'morning',afternoon:'afternoon',evening:'evening',night:'night',tonight:'night'};
+  cut(/\b(since|from) (yesterday|last night)( (morning|afternoon|evening|night))?\b|\byesterday\b/i,()=>{since='yday';})
+  ||cut(/\b(since |for |from )?(the )?(last |past )?(2|two|3|three|(a )?couple of|a few|few) days( ago)?\b/i,()=>{since='days';})
+  ||cut(/\b(since |for )?(over |more than )?(the )?(last |past )?(a |one |1 |two |2 )?weeks?( ago)?\b/i,()=>{since='week';})
+  ||cut(/\b((since|from) (this |the )?morning|this morning|subah se)\b/i,()=>{since='morning';})
+  ||cut(/\b(since|after|from|in the|this) (breakfast|lunch|snack|dinner|afternoon|evening|night|morning)\b|\btonight\b/i,m=>{since=part[(m[2]||'tonight').toLowerCase()];})
+  ||cut(/\b(just|right) now\b/i,()=>{since='now';});
+  if(!since){const t=timeFromWords(rest.trim(),{now:o.now,today:o.today});if(t){since=t.hm;rest=' '+t.clean.replace(/\b(since|from|started)$/i,'')+' ';}}
+  cut(/\b(severe(ly)?|(very|really) bad(ly)?|terribl[ey]|unbearable|intense|awful|extreme(ly)?|worst)\b/i,()=>{level='severe';})
+  ||cut(/\b(moderate(ly)?|quite|fairly)\b/i,()=>{level='moderate';})
+  ||cut(/\b(a (little )?bit( of)?|a little|slight(ly)?|mild(ly)?|thod[ai])\b/i,()=>{level='mild';});
+  return{level,since,rest:rest.replace(/\s+/g,' ').trim()};}
+const FEEL_FILL=/^(?:(?:and|also|but|so|i|i'?m|i'?ve|am|have|had|has|having|got|been|was|is|a|an|the|my|feel|feels|feeling|felt|some|very|really|bit|it|there'?s|mujhe|today)\s+)+/i;
+/* On the phone, no AI: the words split into feelings. sure = every one is a listed feeling with nothing left over, so
+   the AI isn't needed. "No headache" and "not tired" are left out. [{id|null, label, group, good, level, since, words}] */
+function feelWords(text,o={}){
+  const BODY='head|neck|shoulders?|arms?|elbows?|wrists?|hands?|back|hips?|thighs?|knees?|legs?|calf|calves|ankles?|foot|feet|toes?|eyes?|ears?|jaw|skin|muscles?|chest';
+  const parts=String(text||'').replace(/’/g,"'").replace(/\s+/g,' ')
+    .replace(new RegExp(`\\b(${BODY}) and (${BODY}|\\w+ (?:${BODY}))\\b`,'gi'),'$1 & $2').replace(/pins and needles/gi,'pins & needles')
+    .split(/\s*(?:[,;.!\n]+(?!\d)|\b(?:and|also|plus|but|aur|ani)\b)\s*/i).map(s=>s.trim()).filter(Boolean);
+  const out=[];let sure=true;
+  for(const words of parts){
+    const d=feelDetails(words,o),bare=(d.rest+' ').replace(FEEL_FILL,'').trim();
+    if(!bare){const l=out[out.length-1];   // "headache, since morning": the detail belongs to the one before
+      if(l&&(d.level||d.since)){l.level=l.level||d.level;l.since=l.since||d.since;}continue;}
+    const hit=FEEL_RX.find(([,rx])=>rx.test(bare)||rx.test(d.rest));
+    if(/\b(no|not|without|isn'?t|don'?t|never|gone)\b/i.test(d.rest)&&!(hit&&/\bno energy\b/i.test(d.rest))){
+      if(hit||/^(no|without)\b/i.test(bare)){sure=false;continue;}}
+    if(hit){const left=bare.replace(hit[1],' ').replace(/\s+/g,' ').trim();
+      if((left+' ').replace(FEEL_FILL,'').trim())sure=false;
+      out.push({id:hit[0],level:d.level,since:d.since,words});continue;}
+    sure=false;
+    const good=/\b(happy|calm|relaxed|excited|energetic|energi[sz]ed|fresh|proud|rested|motivated|strong|cheerful|peaceful|grateful|better|good|great|okay|ok|full of energy)\b/i.test(bare)&&!/\b(not|no|less|never)\b/i.test(bare);
+    const group=/\b(stomach|tummy|belly|appetite|hungry|burp\w*|digest\w*|bowel|cramps?)\b/i.test(bare)?'tummy'
+      :new RegExp(`\\b(${BODY}|stiff\\w*|sore\\w*|aches?|aching|pains?|itch\\w*|numb\\w*|swollen|swelling|tight\\w*|cramp\\w*|burning|tingl\\w*|sweat\\w*|shiver\\w*|rash)\\b`,'i').test(bare)?'body':'mind';
+    out.push({id:null,label:bare.replace(/ & /g,' and '),group,good,level:d.level,since:d.since,words:words.replace(/ & /g,' and ')});}
+  return{list:out,sure:sure&&out.length>0};}
+// When it started, as a time: a PAIN_SINCE id, a part of the day or 'HH:MM', on the day it's logged for
+function feelSince(s,date,now){
+  if(!s)return{};const today=localDate(new Date(now)),at=(d,hm)=>Math.min(now,new Date(d+'T'+hm+':00').getTime());
+  if(s==='now'||s==='hrs')return date===today?{since:s==='now'?now:now-90*60000,sinceOpt:s}:{};
+  if(s==='morning')return{since:at(date,'08:00'),sinceOpt:'morning'};
+  if(s==='yday')return{since:at(calAddDays(date,-1),'20:00'),sinceOpt:'yday'};
+  if(s==='days'||s==='week')return{since:(date===today?now:at(date,'12:00'))-(s==='days'?2.5:7)*86400000,sinceOpt:s};
+  if(TOD_AT[s])return{since:at(date,TOD_AT[s]),sinceOpt:'tod',timeOfDay:[s]};
+  if(/^([01]\d|2[0-3]):[0-5]\d$/.test(s))return{since:at(date,s),sinceOpt:'exact'};
+  return{};}
+/* One feeling, from the AI or from feelWords(), checked and turned into a log entry (only what was said, nothing made
+   up), or null if there's nothing usable. o: {date, now, ok: id => shown in this version, ill: names to leave out} */
+function feelEntry(x,o){
+  if(!x||typeof x!=='object')return null;
+  const str=(v,n)=>typeof v==='string'?v.replace(/\s+/g,' ').trim().slice(0,n):'';
+  let label=str(x.label,40).replace(/^[\s"'.,]+|[\s"'.,]+$/g,''),id=SYMPTOMS.some(s=>s.id===x.id)?x.id:null;
+  if(!id&&label){const f=feelWords(label);if(f.sure&&f.list.length===1)id=f.list[0].id;
+    else id=(SYMPTOMS.find(s=>s.label.toLowerCase()===label.toLowerCase())||{}).id||null;}
+  const e={},words=str(x.words,200),note=str(x.note,60),pick=(v,list)=>list.some(l=>l[0]===v||l.id===v)?v:null;
+  if(!id){if(!label)return null;
+    label=label[0].toUpperCase()+label.slice(1);id=feelSlug(label);if(id==='own:')return null;
+    const group=SYMPTOM_GROUPS.some(g=>g.id===x.group)?x.group:'mind',good=x.good===true;
+    Object.assign(e,{label,group,good,emoji:FEEL_EMOJIS.find(m=>m.replace(/\uFE0F/g,'')===String(x.icon||'').replace(/\uFE0F/g,''))||FEEL_EMOJI[good?'good':group]});
+    if(o.ill&&o.ill.test(label+' '+words))return{left:label};}
+  else if(o.ok&&!o.ok(id))return{left:SYMPTOMS.find(s=>s.id===id).label};
+  if(words)e.words=words;
+  if(note&&!(o.ill&&o.ill.test(note)))e.note=note;
+  if(pick(x.level,PAIN_LEVELS))e.level=x.level;
+  Object.assign(e,feelSince(x.since,o.date,o.now));
+  if(COUNT_IDS.includes(id)&&+x.count>1)e.count=Math.min(20,Math.round(+x.count));
+  if(id==='fever'&&+x.temp>=95&&+x.temp<=110)e.temp=+(+x.temp).toFixed(1);
+  if(id==='injury'){const ps=(Array.isArray(x.parts)?x.parts:HURT_PARTS.filter(([p])=>new RegExp('\\b'+p+'\\b','i').test(words)).map(p=>p[0])).filter(p=>pick(p,HURT_PARTS));
+    if(ps.length)e.parts=[...new Set(ps)];
+    const side=pick(x.side,HURT_SIDES)||(words.match(/\b(left|right)\b/i)||[''])[0].toLowerCase();if(side)e.side=side;
+    const how=pick(x.how,HURT_HOW)||(/\b(twist|sprain)/i.test(words)?'twisted':/\bfell\b/i.test(words)?'fell':null);if(how)e.how=how;if(pick(x.walk,HURT_WALK))e.walk=x.walk;}
+  if(id==='pain'&&Array.isArray(x.area)){const a=x.area.filter(v=>pick(v,BELLY_AREAS));if(a.length)e.area=[...new Set(a)];}
+  return{id,...e};}
+function buildFeelPrompt(text,own,isToday){
+  return `You log how a person feels for a fitness app used in India. They typed or said this (any language; Hindi or Marathi words are fine; it may have speech-to-text mistakes):
+"""${String(text).slice(0,600)}"""
+Split it into separate feelings. Use a listed feeling when it means the same thing; otherwise make a new one.
+LISTED (id = name): ${SYMPTOMS.map(s=>`${s.id} = ${s.label}`).join(', ')}
+${own.length?`THE PERSON'S OWN NAMES, reuse exactly if it's the same feeling: ${own.join(', ')}\n`:''}Reply ONLY with JSON:
+{"feelings":[{"id":"listed id, or null for a new one","label":"new ones only: a plain 1-4 word name, e.g. Stiff shoulder","group":"tummy|body|mind","icon":"one of ${FEEL_EMOJIS.join(' ')}","good":true only if it's a pleasant feeling,
+"level":"mild|moderate|severe" or null,"since":${isToday?'"now|hrs (1-2 hours ago)|':'"'}morning|yday (since the day before)|days (2-3 days)|week|after_breakfast|afternoon|after_lunch|evening|after_snack|night|after_dinner|HH:MM (24-hour)" or null,
+"note":"what it's about or what sets it off, at most 6 words, or null","words":"their exact words for this feeling",
+"count":times for loose or vomit or null,"temp":°F for fever or null,
+"parts":[for injury: ${HURT_PARTS.map(p=>p[0]).join('|')}],"side":"left|right|both" or null,"how":"${HURT_HOW.map(p=>p[0]).join('|')}" or null,"walk":"ok|limp|cant" or null,
+"area":[for pain (stomach): ${BELLY_AREAS.map(a=>`${a.id} = ${a.label}`).join(', ')}]}]}
+Rules:
+- Fill in only what they said. Never guess how bad it is, when it started or a cause: use null.
+- Leave out what they say they don't have ("no headache").
+- Don't diagnose: name the feeling, never a disease they didn't name.
+- At most 6 feelings. If there is no feeling in it, reply {"feelings":[]}.`;}
+
 // Meal times. Meals added to past days have no real time → typical time for the meal type, flagged approximate.
 const MEAL_HOUR={Breakfast:'09:00',Lunch:'13:30',Snack:'17:00',Dinner:'20:30'};   // each meal's normal time, by the clock
 // a meal's usual time after the day starts (MEAL_HOUR is for a 7 AM start); and which meal a time is, by the day's start:
@@ -3008,6 +3147,7 @@ function App(){
   const setTab=vtSet('tab',setTab_,(a,b)=>a!==b?'tab':null);
   const [sheet,setSheet_]=useState(null);
   const setSheet=vtSet('sheet',setSheet_,(a,b)=>!a&&b?'sheet':a&&!b?'unsheet':null);
+  const [wordsEdit,setWordsEdit]=useState(null);   // which feeling's own words are being changed
   const [sinceEdit,setSinceEdit]=useState(null);   // which feeling's exact start time is being picked   // {type,...params} — the one bottom sheet
   const [draft,setDraft]=useState({});
   const [arm,setArm]=useState(false);      // delete armed
@@ -3148,7 +3288,7 @@ function App(){
 
   const [symptomRaw,setSymptomLog]=useState({});
   // on Google Play, illness symptoms (from a GitHub backup) are kept but not shown or sent (see medOK)
-  const symptomLog=useMemo(()=>medOK()?symptomRaw:Object.fromEntries(Object.entries(symptomRaw).map(([d,l])=>[d,(l||[]).filter(e=>feelOK(e.id))])),[symptomRaw]);
+  const symptomLog=useMemo(()=>medOK()?symptomRaw:Object.fromEntries(Object.entries(symptomRaw).map(([d,l])=>[d,(l||[]).filter(feelShown)])),[symptomRaw]);
   const [sleepLog,setSleepLog]=useState({}); // see SLEEP_KEY
   const [waterLog,setWaterLog]=useState({}); // see WATER_KEY
   const [vitals,setVitals]=useState({});     // see VITALS_KEY
@@ -3476,6 +3616,19 @@ function App(){
       return {...p,[date]:[...list,{id,count:1,timeOfDay:[],ts:Date.now(),...patch}]};
     });
   }
+  // several at once, from what was typed or said. Gives back how to undo it: the day's entries for these ids as they were
+  function addFeels(date,list){
+    const ids=list.map(e=>e.id),before=(symptomLog[date]||[]).filter(e=>ids.includes(e.id)),t0=Date.now();
+    setSymptomLog(p=>{const day=[...(p[date]||[])];
+      list.forEach((e,i)=>{const at=day.findIndex(x=>x.id===e.id);
+        if(at>=0)day[at]={...day[at],...e};else day.push({count:1,timeOfDay:[],ts:t0+i,...e});});
+      return{...p,[date]:day};});
+    return{ids,before};}
+  function undoFeels(date,u){setSymptomLog(p=>({...p,[date]:[...(p[date]||[]).filter(e=>!u.ids.includes(e.id)),...u.before].sort((a,b)=>(a.ts||0)-(b.ts||0))}));}
+  window.__lmDropFeels=(date,ids)=>undoFeels(date,{ids,before:[]});   // for the tests
+  // the person's own feelings, last used first: they stay in the list to tap next time (the 12 newest)
+  const ownFeels=useMemo(()=>{const m=new Map();Object.keys(symptomLog).sort().reverse().forEach(d=>(symptomLog[d]||[]).slice().reverse().forEach(e=>{
+    const sx=feelOf(e);if(sx&&sx.own&&!m.has(e.id))m.set(e.id,sx);}));return[...m.values()].slice(0,12);},[symptomLog]);
   function removeSymptom(date,ts){
     setSymptomLog(p=>({...p,[date]:(p[date]||[]).filter(e=>e.ts!==ts)}));
   }
@@ -5048,7 +5201,7 @@ Reply with ONLY this JSON:
     vitalsOn(day).forEach(v=>{const b=v.k==='bp'?bpBand(v.sys,v.dia):sugarBand(v.mg,v.when,health.targets.sugar,health.conds.includes('diabetes'));
       items.push({kind:'vital',id:'v'+v.id,ts:v.t,entry:v,emoji:v.k==='bp'?'🩺':'🩸',title:v.k==='bp'?`BP ${bpText(v)} mmHg`:`Sugar ${v.mg} mg/dL`,
         meta:[v.k==='sugar'?sugarWhenName(v.when):null,b.label,v.pulse?`pulse ${v.pulse}`:null,v.note||null].filter(Boolean).join(' · ')});});
-    (symptomLog[day]||[]).forEach(e=>{const sx=SYMPTOMS.find(x=>x.id===e.id);
+    (symptomLog[day]||[]).forEach(e=>{const sx=feelOf(e);
       // several times of day ("Morning / After breakfast / …") would squeeze the name to a sliver: the first one, +N
       const tods=todsOf(e),srt=tods.slice().sort((a,b)=>TOD_AT[a].localeCompare(TOD_AT[b])),tod=todStart(e)&&tods.length?(tods.length>1?`${todLabel([srt[0]])} +${tods.length-1}`:todLabel(tods)):null;
       items.push({kind:'feel',id:'f'+e.ts,ts:tod?new Date(day+'T'+TOD_AT[tods.slice().sort((a,b)=>TOD_AT[a].localeCompare(TOD_AT[b]))[0]]+':00').getTime():e.since&&localDate(new Date(e.since))===day?e.since:e.ts,when:tod,entry:e,emoji:sx?.emoji||'😶',title:sx?.label||e.id,meta:(t=>!t||t===sx?.label?'Feeling':t)(symptomText(e,day).replace((sx?.label||'')+' ',''))});});
@@ -5349,7 +5502,7 @@ Reply with ONLY this JSON:
   const defaultMeal=()=>{const d=new Date();return mealByClock(d.getHours()*60+d.getMinutes());};
   function openSheet(type,params={},d={}){if(!sheet)sheetBack.current={y:window.scrollY,k:tab+dietView+fitView};setSheet({type,...params});setDraft(d);setArm(false);}
   // the sheet and its contents go together inside the transition, so it never draws once with its contents cleared
-  const sheetUnsaved=()=>!!(sheet&&sheet.type==='food'&&String(draft.text||'').trim());
+  const sheetUnsaved=()=>!!(sheet&&(sheet.type==='food'||sheet.type==='feel')&&String(draft.text||'').trim());
   // ✕, a tap outside and back: food that's typed but not saved asks first (the second time, it closes)
   function tryCloseSheet(){if(sheetUnsaved()&&!draft.leaveAsk){setDraft(p=>({...p,leaveAsk:true}));try{navigator.vibrate&&navigator.vibrate(15);}catch(_){}return;}closeSheet();}
   function closeSheet(){if(!sheet){setDraft({});setArm(false);return;}vtCur.current={...vtCur.current,sheet:null};
@@ -6371,7 +6524,7 @@ Reply with ONLY this JSON:
         return;}
       catch(e){if(voiceCtl.current===me)voiceCtl.current=null;setVoice(null);}}
     // the popup: what was said comes back once it's closed
-    const t=await W.listen(`What did you have for ${String(meal||mealType).toLowerCase()}?`);if(!t)return;
+    const t=await W.listen(where==='feel'?'How do you feel?':`What did you have for ${String(meal||mealType).toLowerCase()}?`);if(!t)return;
     voiceSet(where,join(t));setVoiceDone({where,before:b});};
   const stopVoice=()=>{const m=voiceCtl.current;if(m&&m.c)m.c.stop();};
   // ✕: stop and put back what was in the box; keep=true (Save tapped while listening): stop and keep the words
@@ -6384,15 +6537,15 @@ Reply with ONLY this JSON:
       ta:{'data-voice-ta':where,readOnly:on,style:{paddingRight:speechOn&&!on?64:undefined,paddingBottom:on?70:done?52:undefined,borderColor:on?'var(--pri)':undefined}},
       el:!speechOn?null:on?<div style={{position:'absolute',left:8,right:8,bottom:10}}><VoiceBar onCancel={()=>cancelVoice()} onDone={stopVoice}/></div>
         :<>{done&&<div data-voice-done="" style={{position:'absolute',left:14,bottom:14,right:70,display:'flex',alignItems:'center',gap:6,fontSize:13.5,fontWeight:700,color:'var(--fg2)'}}>
-            <span style={{color:'var(--pri)'}}>✓</span> Added from your voice ·
+            <span style={{color:'var(--pri)'}}>✓</span> {where==='feel'?'From your voice':'Added from your voice'} ·
             <button data-voice-undo="" onMouseDown={keep} onClick={()=>{voiceSet(where,voiceDone.before);setVoiceDone(null);}}
               style={{border:'none',background:'none',padding:'8px 2px',color:'var(--pri)',font:'inherit',cursor:'pointer'}}>Undo</button></div>}
-          <button className="x-ibtn" data-speak={where} aria-label="Say what you ate" onMouseDown={keep} onClick={()=>startVoice(where,text,meal)}
+          <button className="x-ibtn" data-speak={where} aria-label={where==='feel'?'Say how you feel':'Say what you ate'} onMouseDown={keep} onClick={()=>startVoice(where,text,meal)}
             style={{position:'absolute',right:10,bottom:12,background:'var(--pri-c)',color:'var(--on-pri-c)'}}>🎤</button></>,
       hint:on?<><b style={{color:'var(--pri)'}}>● Listening</b> · say it the way you’d tell a friend, pauses are fine. Tap ✓ when you’re done, ✕ throws it away.</>:null};};
   const speakFood=meal=>startVoice('sheet','',meal);   // the shortcut: Log food opens and listens straight away
   // Log food closed or another page opened while listening: stop, and drop the Undo line
-  const voiceHere=w=>w==='sheet'?!!(sheet&&sheet.type==='food'):tab==='diet'&&dietView==='today';
+  const voiceHere=w=>w==='feel'?!!(sheet&&sheet.type==='feel'):w==='sheet'?!!(sheet&&sheet.type==='food'):tab==='diet'&&dietView==='today';
   useEffect(()=>{if(voice&&!voiceHere(voice.where))cancelVoice();setVoiceDone(d=>d&&!voiceHere(d.where)?null:d);},[sheet&&sheet.type,tab,dietView]);
   const openMeal=id=>openSheet('meal',{id},{edit:false});
   const openWalk=(date,slot)=>{const sl=slot||(new Date().getHours()<15?'morning':'night');const w=walkLog[date]?.[sl]||{};
@@ -6407,6 +6560,35 @@ Reply with ONLY this JSON:
     const nowM=Math.round((new Date().getHours()*60+new Date().getMinutes())/5)*5,to=date===TODAY?Math.max(30,nowM):15*60;
     openSheet('nap',{date,idx:n?idx:null},{from:n?n.from:m2hm(to-30),to:n?n.to:m2hm(to),open:null});};
   const openSleep=date=>{const sl=sleepLog[date]||{};openSheet('sleep',{date},{bed:sl.bed||'23:00',wake:sl.wake||'06:30',q:sl.q||0,wakes:sl.wakes||0,open:null});};
+  /* What was typed or said in "How do you feel?" → feelings, filled in. Listed feelings said plainly are read on the
+     phone; the rest go to the AI, which needs the health data say-so (asked once; "Not now" reads it on the phone). */
+  const feelAsk=useRef(null);   // the words, while that question is on screen
+  async function readFeels(date,text){
+    text=String(text||'').trim();if(!text)return;
+    const urgent=feelUrgent(text),now=Date.now(),phone=feelWords(text,{now,today:date===TODAY});
+    let list=null;
+    if(urgent==='mind')list=[{id:null,label:'Having a very hard time',group:'mind',icon:'😢',words:text}];   // never sent to the AI
+    else if(phone.sure)list=phone.list;
+    else if(prefs.aiShare==null&&!aiShareRef.current&&window.LMNative&&(aiState.hasKey||aiState.gemKey||window.LMNative.hasFreeKey?.()||window.LMNative.provider?.()==='app')&&navigator.onLine!==false){
+      feelAsk.current={date,text};aiOK();return;}
+    else if(aiShareRef.current&&navigator.onLine!==false){const tok=now;setDraft(p=>({...p,feelBusy:tok}));
+      try{const j=JSON.parse(await callAI(buildFeelPrompt(text,ownFeels.map(x=>x.label),date===TODAY),900,'fast',true));
+        const l=Array.isArray(j)?j:j&&j.feelings;if(Array.isArray(l))list=l.slice(0,6);}
+      catch(e){console.warn('feelings: read on the phone instead',e&&e.message);}}
+    if(!list)list=phone.list;
+    const got=list.map(x=>feelEntry(x,{date,now,ok:feelOK,ill:medOK()?null:PLAY_ILL})),left=got.filter(x=>x&&x.left).map(x=>x.left),adds=[];
+    got.forEach(x=>{if(x&&x.id&&!adds.some(a=>a.id===x.id))adds.push(x);});
+    const known=new Set(ownFeels.map(x=>x.id));
+    const undo=adds.length?addFeels(date,adds):null;
+    setDraft(p=>({...p,feelBusy:null,...(adds.length?{text:''}:{}),leaveAsk:false,feelLeft:left,feelUrgent:urgent||p.feelUrgent||null,feelNone:!adds.length&&!left.length,
+      ...(undo?{feelAdded:{undo,fresh:adds.filter(a=>a.id.startsWith('own:')&&!known.has(a.id)).map(a=>a.id)}}:{})}));
+    setVoiceDone(null);
+    if(adds.length)showToast(adds.length===1?`${feelOf(adds[0]).label} logged`:`${adds.length} feelings logged`,'var(--acc)');}
+  // the say-so was answered (or closed): back to the feelings, with the words still there, and read them
+  const readFeelsRef=useRef(null);readFeelsRef.current=readFeels;
+  useEffect(()=>{const w=feelAsk.current;if(!w||sheet)return;feelAsk.current=null;
+    if(!aiShareRef.current&&prefs.aiShare==null)setAiShare(false);
+    const t=setTimeout(()=>{openSheet('feel',{date:w.date},{open:null,text:w.text});setTimeout(()=>readFeelsRef.current(w.date,w.text),50);},350);return()=>clearTimeout(t);},[sheet&&sheet.type]);
   const openFeel=(date,focus)=>openSheet('feel',{date},{open:focus||null});
   const sugarWhenNow=()=>{const now=Date.now(),ts=(dietGrouped[TODAY]||[]).map(e=>mealTime(e).ts).filter(t=>t<=now);
     if(!ts.length)return new Date().getHours()<11?'fasting':'random';const ago=(now-Math.max(...ts))/60000;
@@ -7435,7 +7617,7 @@ Reply with ONLY this JSON:
             <button className="x-stat" onClick={()=>setTab('progress')} style={{border:'none',textAlign:'left',color:'var(--fg)'}}>
               <small>Body fat</small><b style={{color:'var(--pink)'}}>{bf?bf+'%':'—'}</b><i>{bf?`goal ${BF_GOAL[0]}–${BF_GOAL[1]}%`:'add measurements'}</i></button>
             <button className="x-stat" onClick={()=>openFeel(day)} style={{border:'none',textAlign:'left',color:'var(--fg)'}}>
-              <small>Feeling</small><b style={{fontSize:22}}>{(symptomLog[day]||[]).slice(-2).map(e=>SYMPTOMS.find(x=>x.id===e.id)?.emoji).join(' ')||'—'}</b><i>{(symptomLog[day]||[]).length?`${(symptomLog[day]||[]).length} logged`:'tap to add'}</i></button>
+              <small>Feeling</small><b style={{fontSize:22}}>{(symptomLog[day]||[]).slice(-2).map(e=>feelOf(e)?.emoji).join(' ')||'—'}</b><i>{(symptomLog[day]||[]).length?`${(symptomLog[day]||[]).length} logged`:'tap to add'}</i></button>
           </div>},
       {key:'coach',pill:['var(--violet-c)','var(--on-violet-c)','🧠','Coach',''],node:renderCoach(day)},
       {key:'timeline',pill:['var(--s3)','var(--fg)','🕐',String(buildTimeline(day).length),'Timeline'],node:<div style={{display:'flex',flexDirection:'column',gap:12}}><div className="x-sec"><h2 className="x-h2">Timeline</h2><span className="x-sub">{buildTimeline(day).length} logged</span></div>
@@ -7718,7 +7900,7 @@ Reply with ONLY this JSON:
                   </section>);})}
               </div>
               {syms.length>0&&<div className="x-chips" style={{padding:'0 16px 10px'}}>
-                {syms.map(e=>{const sx=SYMPTOMS.find(x=>x.id===e.id);return sx?<button key={e.ts} className={`x-chip ${sx.id==='good'?'mint':'pink'}`} onClick={()=>openFeel(dk,e.id)}>{sx.emoji} {sx.label}{COUNT_IDS.includes(sx.id)&&(e.count||1)>1?` ×${e.count}`:''}</button>:null;})}
+                {syms.map(e=>{const sx=feelOf(e);return sx?<button key={e.ts} className={`x-chip ${feelGood(sx)?'mint':'pink'}`} onClick={()=>openFeel(dk,e.id)}>{sx.emoji} {sx.label}{COUNT_IDS.includes(sx.id)&&(e.count||1)>1?` ×${e.count}`:''}</button>:null;})}
               </div>}
               {showDayInsight[dk]&&<div style={{padding:'0 12px 12px'}}>{renderCoach(dk)}</div>}
               <div className="x-chips" style={{padding:'4px 16px 16px'}}>
@@ -9013,8 +9195,12 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
   }
 
   /* ═══ SHEETS ═══ */
+  // a feeling's details in a line, under its name: "Mild · since 8 am · about work"
+  function feelSub(e,date){const t=e.sinceOpt==='tod'?'since '+todLabel(todsOf(e)).toLowerCase():e.since?fmtSince(e.since,date):'';
+    return[e.id==='injury'?hurtText(e):null,e.temp?e.temp+' °F':null,e.level,t,(e.count||1)>1?'×'+e.count:null,e.note].filter(Boolean).join(' · ').replace(/^./,c=>c.toUpperCase());}
   function feelCard(e,date,open){
-    const sx=SYMPTOMS.find(x=>x.id===e.id);if(!sx)return null;
+    const sx=feelOf(e);if(!sx)return null;
+    const detail=DETAIL_IDS.includes(e.id)||e.id==='pain'||!!sx.own||!!e.words;   // how bad + since
     const times=Array.isArray(e.timeOfDay)?e.timeOfDay:(e.timeOfDay?[e.timeOfDay]:[]);
     const count=e.count||1;
     const patch=f=>patchSymptom(date,e.id,f);
@@ -9024,9 +9210,9 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
     const flagFever=e.id==='fever'&&((e.temp&&e.temp>=102)||ageH>72||e.level==='severe');
     const lab=t=><div className="x-eyebrow" style={{margin:'14px 0 8px'}}>{t}</div>;
     return(
-      <div key={e.id} className="x-card" style={{background:'var(--s2)',marginTop:8,padding:open?'14px 16px 16px':'10px 14px'}}>
+      <div key={e.id} data-feel={e.id} className="x-card" style={{background:'var(--s2)',scrollMarginTop:100,marginTop:8,padding:open?'14px 16px 16px':'10px 14px'}}>
         <button onClick={()=>setDraft(d=>({...d,open:open?null:e.id}))} style={{display:'flex',alignItems:'center',gap:12,width:'100%',border:'none',background:'transparent',color:'var(--fg)',textAlign:'left',padding:0}}>
-          <Shape kind="flower" size={40} fill={sx.id==='good'?'var(--mint-c)':'var(--pink-c)'} font={20}>{sx.emoji}</Shape>
+          <Shape kind="flower" size={40} fill={feelGood(sx)?'var(--mint-c)':'var(--pink-c)'} font={20}>{sx.emoji}</Shape>
           <span style={{flex:1,minWidth:0}}><b style={{display:'block'}}>{sx.label}</b><span className="x-sub" style={{fontSize:12}}>{symptomText(e,date).replace(sx.label,'').replace(/^:\s*/,'').trim()||'Tap to add details'}</span></span>
           <span style={{color:'var(--fg3)',fontSize:18}}>{open?'▴':'▾'}</span>
         </button>
@@ -9051,7 +9237,13 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
               If you can’t put weight on it, it’s swelling or bruising badly, or it’s no better in a day or two, get it checked by a doctor: a fall can hide a small fracture.</div>}
             {(e.walk==='limp'||e.walk==='cant')&&<div className="x-sub" style={{marginTop:8}}>Walk training goes easy (no jogs, no pace targets) until it’s better. Log “Walking fine” when it is.</div>}
           </>}
-          {(DETAIL_IDS.includes(e.id)||e.id==='pain')&&<>{lab('How bad')}
+          {e.words&&<>{lab('In your words')}
+            {wordsEdit===date+e.id?<div style={{display:'flex',gap:8,alignItems:'center'}}>
+              <input className="x-field" aria-label="Your words" autoFocus defaultValue={e.words} maxLength={200} style={{flex:1,minWidth:0}} onKeyDown={ev=>{if(ev.key==='Enter')ev.target.blur();}}
+                onBlur={ev=>{const v=ev.target.value.trim();patch({words:v||e.words});setWordsEdit(null);}}/></div>
+            :<button className="x-item" data-feel-words="" onClick={()=>setWordsEdit(date+e.id)} style={{borderRadius:18,background:'var(--s3)'}}>
+              <span style={{flex:1,minWidth:0,lineHeight:1.45,overflowWrap:'anywhere'}}>“{e.words}”</span><span className="x-chip" style={{background:'var(--s4)'}}>✎ Edit</span></button>}</>}
+          {detail&&<>{lab('How bad')}
             <div className="x-chips">{PAIN_LEVELS.map(l=><button key={l.id} className={`x-chip${e.level===l.id?' on':''}`} onClick={()=>patch({level:e.level===l.id?null:l.id})}>{l.label}</button>)}</div>
             {lab('Started')}
             <div className="x-chips">{PAIN_SINCE.map(o=><button key={o.id} className={`x-chip${e.sinceOpt===o.id?' on':''}`} onClick={()=>patch(e.sinceOpt===o.id?{since:null,sinceOpt:null,relMeal:null}:{since:o.at(),sinceOpt:o.id,relMeal:null})}>{o.label}</button>)}</div>
@@ -9086,7 +9278,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
                 </div>);})}</div></>}
           </>}
           {lab('When do you feel it?')}
-          <div className="x-sub" style={{margin:'-4px 0 8px'}}>Pick any that fit.{(DETAIL_IDS.includes(e.id)||e.id==='pain')&&!['yday','days','week'].includes(e.sinceOpt)?' The first one becomes when it started, shown instead of a clock time.':''}</div>
+          <div className="x-sub" style={{margin:'-4px 0 8px'}}>Pick any that fit.{detail&&!['yday','days','week'].includes(e.sinceOpt)?' The first one becomes when it started, shown instead of a clock time.':''}</div>
           <div className="x-chips">{TIME_OF_DAY.map(t=>{const on=times.includes(t.id);return <button key={t.id} className={`x-chip${on?' on':''}`} onClick={()=>{
             const nt=on?times.filter(x=>x!==t.id):[...times,t.id];logSymptomForDate(e.id,date,count,nt);
             if(['yday','days','week'].includes(e.sinceOpt))return;          // started days ago: these only say when you feel it
@@ -9637,7 +9829,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
     else if(s.type==='aiconsent'){
       const pv=window.LMNative?.provider?.()||'gemini';
       const prov=pv==='claude'?'Anthropic Claude':pv==='app'?'Anthropic Claude, through the app’s own server':'Google Gemini';
-      title='Let the AI use your health data?';sub=MED?'For the coach, meal suggestions and prescription reading':'For the coach and meal suggestions';
+      title='Let the AI use your health data?';sub=MED?'For the coach, meal suggestions, feelings you type or say, and prescription reading':'For the coach, meal suggestions and feelings you type or say';
       lead=<Shape kind="flower" size={52} fill="var(--violet-c)" font={24}>🧠</Shape>;
       body=<div data-ai-consent="" style={{display:'flex',flexDirection:'column',gap:12,fontSize:15,lineHeight:1.5}}>
         <div>To coach you, the app sends a summary of your days to the AI you picked, <b>{prov}</b>:</div>
@@ -9775,16 +9967,48 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
       const date=s.date;const list=symptomLog[date]||[];
       title='How do you feel?';sub=dateLong(date);
       lead=<Shape kind="flower" size={52} fill="var(--pink-c)" font={24}>😶</Shape>;
+      const fvb=voiceBits('feel',d.text||'',''),said=!!(d.text||'').trim(),fbusy=!!d.feelBusy,keep=e=>e.preventDefault();
+      const addSaid=()=>{if(!said||fbusy)return;if(fvb.on)cancelVoice(true);const a=document.activeElement;if(a&&a.blur)a.blur();readFeels(date,d.text);};
+      if(said)onSave=addSaid;
+      const fa=d.feelAdded,faList=fa?fa.undo.ids.map(id=>list.find(e=>e.id===id)).filter(Boolean):[];
+      const show=id=>{set({open:id});setTimeout(()=>document.querySelector(`.x-sheet [data-feel="${CSS.escape(id)}"]`)?.scrollIntoView({block:'start',behavior:'smooth'}),80);};
+      const urgent=d.feelUrgent||list.map(e=>feelUrgent(`${e.words||''} . ${e.label||''}`)).sort((a,b)=>(b==='mind')-(a==='mind')).find(Boolean);
+      const call=(n,l)=><a className="x-btn sm" href={'tel:'+n} style={{textDecoration:'none'}}>{l}</a>;
       body=<>
+        {urgent&&<div className="x-card err" data-feel-urgent={urgent} style={{marginBottom:14,borderRadius:22,padding:'14px 16px',fontSize:14.5,lineHeight:1.5}}>
+          {urgent==='mind'?<><b>You don’t have to go through this alone.</b> Please talk to someone now: Tele MANAS is free, any time, in many Indian languages. If you might act on these thoughts, call 112 or go to the nearest hospital. Outside India, call your local emergency number.
+              <div style={{display:'flex',gap:8,flexWrap:'wrap',marginTop:10}}>{call('14416','Call 14416')}{call('112','Call 112')}</div></>
+            :<><b>This can be an emergency.</b> If you have chest pain, trouble breathing, fainting, sudden numbness or bleeding now, get help right away. Outside India, call your local emergency number.
+              <div style={{marginTop:10}}>{call('112','Call 112')}</div></>}</div>}
+        {faList.length>0&&!d.feelMore?<div className="x-card" data-feel-added="" style={{background:'var(--s2)',padding:14,marginBottom:14}}>
+          <div style={{display:'flex',alignItems:'center',gap:8,margin:'0 2px 8px'}}><span style={{color:'var(--pri)'}}>✓</span><b style={{flex:1}}>{faList.length===1?'Added':`Added ${faList.length} feelings`}</b>
+            <button className="x-btn ghost sm" data-feel-undo="" onClick={()=>{undoFeels(date,fa.undo);set({feelAdded:null,feelUrgent:null,open:null});}}>Undo</button></div>
+          <div className="x-list">{faList.map(e=>{const x=feelOf(e);return <button key={e.id} className="x-item" onClick={()=>show(e.id)} style={{background:'var(--s3)',minHeight:58,padding:'8px 12px'}}>
+            <Shape kind="flower" size={38} fill={feelGood(x)?'var(--mint-c)':'var(--pink-c)'} font={19}>{x.emoji}</Shape>
+            <span style={{flex:1,minWidth:0}}><span className="t" style={{display:'block'}}>{x.label}</span><span className="s">{feelSub(e,date)||'Tap to add details'}</span></span>
+            {fa.fresh.includes(e.id)&&<span className="x-chip mint" style={{padding:'4px 10px',fontSize:12}}>New</span>}<span style={{color:'var(--fg3)'}}>▾</span></button>;})}</div>
+          <button className="x-btn tonal" style={{width:'100%',marginTop:10}} onClick={()=>set({feelMore:true})}>+ Add something else</button>
+        </div>:<div style={{marginBottom:14}}>
+          <div className="x-eyebrow" style={{margin:'2px 2px 8px'}}>Say it your way</div>
+          <div style={{position:'relative'}}>
+            <textarea className="x-field" data-feel-text="" aria-label="How you feel, in your words" rows={fvb.on||said?3:2} maxLength={600} value={d.text||''} disabled={fbusy} placeholder="e.g. stiff shoulder since morning"
+              onChange={e=>{set({text:e.target.value,feelNone:false,feelLeft:null});setVoiceDone(null);}} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();addSaid();}}} {...fvb.ta} style={{fontSize:16,lineHeight:1.45,...fvb.ta.style}}/>
+            {!fbusy&&fvb.el}
+          </div>
+          <div className="x-sub" style={{marginTop:8}}>{fvb.hint||(d.feelNone?'Couldn’t find a feeling in that. Try a few plain words, like “sore legs”.':'For anything not in the list below. How bad it is and since when fill in by themselves if you say them.')}</div>
+          {said&&!fvb.on&&<button className="x-btn" data-feel-add="" disabled={fbusy} style={{width:'100%',marginTop:10}} onMouseDown={keep} onClick={()=>{set({feelMore:false});addSaid();}}>{fbusy?<><BtnSpinner size={18}/>Reading…</>:'Add'}</button>}
+        </div>}
+        {d.feelLeft&&d.feelLeft.length>0&&<div className="x-sub" data-feel-left="" style={{margin:'-4px 2px 14px'}}>Not logged: {d.feelLeft.join(', ').toLowerCase()}. This app keeps to energy, mood, tummy comfort, aches and exercise injuries, not illnesses.</div>}
         {SYMPTOM_GROUPS.map(g=><div key={g.id}>
           <div className="x-eyebrow" style={{margin:'6px 2px 8px'}}>{g.label}</div>
-          <div className="x-chips" style={{marginBottom:10}}>{SYMPTOMS.filter(x=>x.group===g.id&&feelOK(x.id)).map(sx=>{const on=list.find(e=>e.id===sx.id);return(
-            <button key={sx.id} className={`x-chip ${on?(sx.id==='good'?'mint':'pink'):''}`} onClick={()=>{if(!on){logSymptomForDate(sx.id,date,1,[]);set({open:sx.id});}else set({open:d.open===sx.id?null:sx.id});}}>
+          <div className="x-chips" style={{marginBottom:10}}>{[...SYMPTOMS.filter(x=>feelOK(x.id)),...ownFeels].filter(x=>x.group===g.id).map(sx=>{const on=list.find(e=>e.id===sx.id);return(
+            <button key={sx.id} className={`x-chip ${on?(feelGood(sx)?'mint':'pink'):''}`} onClick={()=>{if(!on){if(sx.own){addFeels(date,[{id:sx.id,label:sx.label,emoji:sx.emoji,group:sx.group,good:sx.good}]);showToast(`${sx.emoji} ${sx.label} logged`,'var(--acc)');}else logSymptomForDate(sx.id,date,1,[]);set({open:sx.id});}else set({open:d.open===sx.id?null:sx.id});}}>
               {sx.emoji} {sx.label}{on?' ✓':''}</button>);})}</div>
         </div>)}
         {list.length>0&&<><div className="x-eyebrow" style={{margin:'10px 2px 0'}}>Logged — tap to add details</div>{list.map(e=>feelCard(e,date,d.open===e.id))}</>}
       </>;
-      headAct=topBtn('Done',close);
+      // words typed but not added yet: Done adds them first, and shows what came of it
+      headAct=topBtn('Done',()=>{if(fbusy)return;if(said){set({feelMore:false});addSaid();}else close();},fbusy);
     }
     else if(s.type==='exercise'){
       const date=s.date;const {sug,info}=daySug(date);const ex=sug?.exercises.find(x=>x.id===s.exId);
@@ -11097,7 +11321,7 @@ const SEARCH_INDEX=[
   ['water-log','Log water','Home','x:water','','log water drink glass bottle paani'],
   ['weight-log','Log weight','Progress','x:weight','','log weight weigh in scale vajan today weight'],
   ['sleep-log','Log sleep and naps','Home','x:sleep','','sleep nap log bedtime wake up neend jhop'],
-  ['feel','How you feel','Home','x:feel','','feelings mood energy pain tired headache how i feel symptoms'],
+  ['feel','How you feel','Home','x:feel','','feelings mood energy pain tired headache how i feel symptoms other feeling own words voice say type anxious sad stiff kaisa lag raha hai kasa vattay'],
   ['floors-log','Add floors','Home','x:floors','','add floors stairs climbed manually'],
   ['steps-log','Add steps yourself','Home','x:steps','','add steps manually type steps'],
   ['walk','Record or add a walk','Fitness','t:fitness','','walk record walk start walk hike run gps route chalna'],
@@ -11858,8 +12082,8 @@ const PRIVACY_URL='https://github.com/yashgumaste/fitness-tracker/blob/main/PRIV
 // KEEP THIS UP TO DATE: every new feature goes in one of the two lists (see CLAUDE.md).
 const AI_FEATURES={
   ai:[['🍽️','Meal calories & macros from what you type or say'],['🧠','Ask the coach: day review & tomorrow’s plan'],['🥗','What to eat next'],['📈','Weekly coaching'],
-    ['📄','Reading prescriptions & reports'],['🏃','Describing an activity: the right details and calories'],['🔍','Search: asking the AI when the app’s own search finds nothing'],['🩺','Health notes on meals'],['🏁','Finding a race by its name, and races near you'],['🗣','Coach style: gentle, strict or hype, in Hinglish or Marathi too']],
-  free:[['👟','Steps counted by your phone, floors, charts & widgets (the Dashboard widget has it all in one)'],['🗣','Reminders in your coach’s style and language'],['🚶','Walks, hikes & race mode, on your watch too'],['🏋️','Walk training that adapts to meals and skipped jogs, & workouts'],['💧','Water, sleep, weight & feelings'],['😴','Nap reminders after a short night, at your usual nap time'],['🎤','Voice typing: say what you ate, it types into the box'],
+    ['📄','Reading prescriptions & reports'],['🏃','Describing an activity: the right details and calories'],['🔍','Search: asking the AI when the app’s own search finds nothing'],['🩺','Health notes on meals'],['😶','Feelings in your own words: sorting what you type or say and filling in the details'],['🏁','Finding a race by its name, and races near you'],['🗣','Coach style: gentle, strict or hype, in Hinglish or Marathi too']],
+  free:[['👟','Steps counted by your phone, floors, charts & widgets (the Dashboard widget has it all in one)'],['🗣','Reminders in your coach’s style and language'],['🚶','Walks, hikes & race mode, on your watch too'],['🏋️','Walk training that adapts to meals and skipped jogs, & workouts'],['💧','Water, sleep, weight & feelings'],['😴','Nap reminders after a short night, at your usual nap time'],['🎤','Voice typing: say what you ate or how you feel, it types into the box'],['😶','Your own feelings, kept in the list to tap next time'],
     ['🩸','BP, sugar & health conditions'],['🔥','Calories burned, In & out, trends'],['📄','Report for your doctor'],['🫗','Tummy: how full you are, when you’ll be hungry, snack & dinner times'],['🏆','Celebrations, reminders, backup & app size'],['🎠','Carousel Home: cards shrink into pills as you scroll'],['⚡','Shortcuts on the app icon: Start walk, Log meal, Log water'],['🕐','Meal time and meal picked up from what you type or say (“at 1:30 pm”, “for breakfast”)']]};
 function AiSplit(){
   const col=(title,tone,list)=><div style={{flex:'1 1 150px',minWidth:0,display:'flex',flexDirection:'column',gap:6,padding:'12px 14px',borderRadius:22,background:`var(--${tone}-c)`,color:`var(--on-${tone}-c)`}}>
@@ -11883,6 +12107,8 @@ const medOK=()=>!isPlay();
 // on Google Play, how you feel keeps to food comfort, energy, mood and injuries from exercise
 const PLAY_FEEL=['gas','bloat','heavy','acidity','injury','energy_low','sleep','stress','good'];
 const feelOK=id=>medOK()||PLAY_FEEL.includes(id);
+// a logged feeling, the person's own ones too
+const feelShown=e=>medOK()||PLAY_FEEL.includes(e.id)||(String(e.id).startsWith('own:')&&!PLAY_ILL.test(`${e.label||''} ${e.note||''} ${e.words||''}`));
 const PRO_FREE_NOTE='Everything in Pro is free while the app is in early access. There’s nothing to buy, and no payment details are asked for. If Pro ever becomes paid, the app will tell you well before, and nothing is charged unless you choose a plan yourself.';
 function ProChip({label='Pro',style}){
   if(!isPlay())return null;

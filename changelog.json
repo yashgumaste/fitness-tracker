@@ -5,6 +5,14 @@
       "title": "Widgets fixed in Niagara",
       "sub": "No more “requires a WebView”",
       "text": "Fixed: after an app update, the widgets in Niagara Launcher could show “This app requires a WebView to work” instead of your numbers. Updates now keep the widgets the way your launcher knows them. If you still see the message after this update, restart your phone once."
+    },
+    {
+      "icon": "mood",
+      "title": "Any feeling, your way",
+      "sub": "Type it or say it",
+      "text": "How do you feel? now has a box for anything that isn’t in the list. Type it, or tap the mic and say it, like “stiff shoulder since morning and a bit anxious about work”. The app turns it into feelings and fills in how bad it is and since when, if you said so. Your own words are kept, everything can be changed or undone, and new feelings stay in the list to tap next time. They count everywhere the others do: your day’s timeline, the coach, meal suggestions and the doctor report. Without the AI, your phone reads it by itself.",
+      "img": "docs/whatsnew/feel-your-way.png",
+      "where": "home"
     }
   ],
   "releases": [

@@ -75,6 +75,10 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
         meals:[{meal:'Dinner',by:'8:30 PM',eat:'2 chapati, 1 katori dal, 1 katori paneer bhurji, salad',kcal:620,protein:34},{meal:'Snack',by:'6:00 PM',eat:'1 katori paneer bhurji with 1 chapati',kcal:250,protein:16}],tip:'Have a glass of buttermilk if hungry later'}));}
       if(/reviewing one whole day/.test(body))return reply(JSON.stringify({rating:'✅ Solid',summary:'A steady day.',food_insight:'Protein was low at lunch.',walk_insight:null,workout_insight:null,body_insight:'Slept well.',top_win:'Good sleep.',focus_next:'Add dal at dinner.',recovery_tip:'Drink water early.',tomorrow:{Breakfast:'Protein first: 2 boiled eggs with 1 chapati.',Lunch:window.__lunchTip||null,Snack:null,Dinner:'Dinner by 8 PM, half the rice.',walk_morning:'Aim for 11:30 min/km at 105 steps a minute.',walk_second:'A 20-minute brisk walk after tea.',keep:[{at:'Lunch',text:'Yesterday’s dal-and-sabji lunch was spot on. Same again?'}],water:'500 ml before 10 AM this time.',move:'Yesterday’s walk was great. Stand up and keep it rolling.'}}));
       // the free AI sometimes answers in words: first reply prose, the retry wraps JSON in a sentence
+      if(/You log how a person feels/.test(body))return window.__feelDown?reply('not json'):reply(JSON.stringify({feelings:[
+        {id:null,label:'Stiff shoulder',group:'body',icon:'🧍',level:null,since:'morning',note:null,words:'stiff shoulder since morning'},
+        {id:'headache',level:'mild',since:null,words:'a mild headache'},
+        {id:null,label:'Anxious',group:'mind',icon:'😕',level:'mild',since:null,note:'about work',words:'a bit anxious about work'}]}));
       if(/cabbage rice/.test(body)){window.__jsonMode=/responseMimeType|nutrition data API/.test(body);
         return reply(/not valid JSON/.test(body)?'Sure! {"emoji":"🍚","items":[{"name":"cabbage rice","calories":420,"protein":9,"carbs":70,"fat":11}]} Hope that helps.':'Cabbage is on the list, so the gas risk is high.');}
       if(/JSON/.test(body))return reply(JSON.stringify({emoji:'🥚',items:[{name:'boiled egg',calories:140,protein:12,carbs:1,fat:10}]}));
@@ -517,6 +521,58 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     if(await val('[data-eat-text]')!=='2 chapati')throw new Error('✕ didn’t put back the typed words: '+await val('[data-eat-text]'));
     await p.fill('[data-eat-text]','');
     await p.evaluate(()=>{delete window.LMNative.speech.live;window.__lmSpeechOn(false);});await tab(0);});
+  await step('Feelings in your own words: said or typed, filled in, kept in the list, Undo',async()=>{
+    await p.evaluate(()=>{window.LMNative.speech={available:async()=>true,listen:async()=>'',live:async on=>{let last='';window.__vo={...on,partial:t=>{last=t;on.partial(t);}};
+      return{stop:()=>setTimeout(()=>on.end({text:last}),30),cancel:()=>setTimeout(()=>on.end({text:'',cancelled:true}),30)};}};window.__lmSpeechOn(true);});
+    const day=()=>p.evaluate(()=>(JSON.parse(localStorage.getItem('lm-symptoms-v1')||'{}')['2026-11-09']||[]));
+    const open=async()=>{await tab(0);await p.evaluate(()=>document.querySelector('.dock-add').click());await W(500);await click('.x-sheet .x-grid2 button','Feeling');await W(500);};
+    const type=async t=>{await p.fill('[data-feel-text]',t);await W(200);await p.evaluate(()=>document.querySelector('[data-feel-add]').click());await W(700);};
+    const feelCalls=()=>p.evaluate(()=>(window.__aiBodies||[]).filter(b=>/You log how a person feels/.test(b)).length);
+    const before=JSON.stringify((await day()).map(e=>e.id));
+    await open();
+    // a listed feeling said plainly is read on the phone, with no AI
+    await type('very tired since yesterday');
+    let l=await (async()=>{await W(900);return day();})();
+    let e=l.find(x=>x.id==='energy_low');if(!e||e.sinceOpt!=='yday')throw new Error('“tired since yesterday” not logged as Low Energy: '+JSON.stringify(l));
+    if(await feelCalls())throw new Error('a listed feeling should not need the AI');
+    await p.evaluate(()=>document.querySelector('[data-feel-undo]').click());await W(1200);
+    if(JSON.stringify((await day()).map(e=>e.id))!==before)throw new Error('Undo didn’t take the feeling out');
+    // said: several at once. The AI needs the say-so for health data first; the words are still there after it
+    await p.evaluate(()=>document.querySelector('[data-speak=feel]').click());await W();await expect('Listening');
+    await p.evaluate(()=>window.__vo.partial('stiff shoulder since morning, a mild headache and a bit anxious about work'));
+    await p.evaluate(()=>document.querySelector('[data-voice-stop]').click());await W(300);await expect('From your voice');
+    await p.evaluate(()=>document.querySelector('[data-feel-add]').click());await W(900);
+    if(await p.$('[data-ai-consent]')){if(await feelCalls())throw new Error('sent to the AI before the say-so');await click('.x-btn','Allow');await W(1800);}
+    if(await feelCalls()!==1)throw new Error('the AI was not asked once: '+await feelCalls());
+    await W(1200);l=await day();const play=await p.evaluate(()=>window.LMNative.store==='play');
+    const sh=l.find(x=>x.id==='own:stiff-shoulder'),an=l.find(x=>x.id==='own:anxious');
+    if(!sh||sh.sinceOpt!=='morning'||sh.level||!an||an.level!=='mild'||an.note!=='about work')throw new Error('own feelings not filled in: '+JSON.stringify(l));
+    if(play?l.some(x=>x.id==='headache')||!(await has('Not logged: headache')):(l.find(x=>x.id==='headache')||{}).level!=='mild')throw new Error('headache: '+JSON.stringify(l));
+    if(new Set(l.map(x=>x.ts)).size!==l.length)throw new Error('two feelings with the same ts');
+    await expect('Mild · about work');
+    // its card: the words, how bad, when
+    await p.evaluate(()=>[...document.querySelectorAll('[data-feel-added] .x-item')].find(b=>/Stiff shoulder/.test(b.innerText)).click());await W(500);
+    await expect('In your words');await expect('“stiff shoulder since morning”');
+    if(!(await p.evaluate(()=>[...document.querySelectorAll('[data-feel="own:stiff-shoulder"] .x-chip.on')].map(b=>b.textContent).join()==='Since morning')))throw new Error('Since morning not picked in the card');
+    await close();
+    // on the timeline, by name
+    await tab(0);await expect('Stiff shoulder');
+    // it's a chip in the list from now on
+    await open();const chip=await p.evaluate(()=>[...document.querySelectorAll('.x-sheet .x-chips .x-chip')].some(b=>/Anxious/.test(b.textContent)));if(!chip)throw new Error('Anxious not kept in the list');
+    // the AI's answer is no good: read on the phone, in the person's words
+    await p.evaluate(()=>{window.__feelDown=true;});await type('missing home a bit');await W(1200);await p.evaluate(()=>{window.__feelDown=false;});
+    e=(await day()).find(x=>x.id==='own:missing-home');if(!e||e.level!=='mild')throw new Error('not read on the phone when the AI fails: '+JSON.stringify(await day()));
+    await click('[data-feel-added] .x-btn','Add something else');
+    // typed and not added: closing asks first
+    await p.fill('[data-feel-text]','homesick');await W(200);await p.evaluate(()=>document.querySelector('.x-sheet [aria-label=Close]').click());await W(300);
+    if(!(await p.$('[data-leave-ask]')))throw new Error('closing threw the typed feeling away');
+    await p.evaluate(()=>document.querySelector('[data-leave-drop]').click());await W(500);
+    // thoughts of self-harm: help first, and never sent to the AI
+    await open();const n=await feelCalls();await type('I want to die');await expect('14416');await expect('go through this alone');
+    if(await feelCalls()!==n||!(await p.$('[data-feel-urgent=mind] a[href="tel:14416"]')))throw new Error('self-harm words: no help card, or sent to the AI');
+    await close();
+    await p.evaluate(()=>{window.__lmDropFeels('2026-11-09',['own:stiff-shoulder','own:anxious','headache','own:missing-home','own:having-a-very-hard-time']);delete window.LMNative.speech.live;window.__lmSpeechOn(false);});await W(1000);
+    if(JSON.stringify((await day()).map(e=>e.id))!==before)throw new Error('the test left feelings behind');await tab(0);});
   await step('Time picker: scrolling wheel, with the clock dial a tap away',async()=>{await p.evaluate(()=>window.__lmLogOpen('sleep'));await W(600);
     await click('.x-item','Went to bed');await W(500);
     if(!(await p.$('[role=listbox][aria-label=Minute]')))throw new Error('the time picker should open as a scrolling wheel');
