@@ -260,7 +260,7 @@ the 14 days); the script takes another track name if that should change.
   collecting it):
   - Collected, optional (the person chooses to use the AI), for **app functionality**, not processed ephemerally
     (Anthropic keeps API requests for a while under its policy):
-    **Health info, Fitness info** (the coach, with consent: how you feel, sleep, weight, activity);
+    **Health info, Fitness info** (the coach, with consent: how you feel, including feelings typed or said in your own words, sleep, weight, activity);
     **App activity → Other user-generated content** (the meals typed for the AI to read);
     **Personal info → Other info** (the coach is told the person's age and whether they're a man or woman; the name
     is never sent).
