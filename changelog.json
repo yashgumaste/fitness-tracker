@@ -1,5 +1,12 @@
 {
-  "unreleased": [],
+  "unreleased": [
+    {
+      "icon": "widgets",
+      "title": "Widgets fixed in Niagara",
+      "sub": "No more “requires a WebView”",
+      "text": "Fixed: after an app update, the widgets in Niagara Launcher could show “This app requires a WebView to work” instead of your numbers. Updates now keep the widgets the way your launcher knows them. If you still see the message after this update, restart your phone once."
+    }
+  ],
   "releases": [
     {
       "version": "1.145",

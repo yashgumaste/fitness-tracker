@@ -121,6 +121,21 @@ tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
   fs.writeFileSync(appGradle,ag);
 }
 
+// The numbers of the layouts and views the home-screen widgets use stay the same in every version (as in 1.145). A
+// launcher can keep using the app's old files after an update (Niagara does), and there a changed number is another
+// layout: the Dashboard's new layout moved lm_widget onto the number of Capacitor's "This app requires a WebView to
+// work" page. Never change a number here; a new layout or view for the widgets gets a line with one well past the
+// others (0x7f0b0100, 0x7f080200 and up).
+const WIDGET_IDS={'layout/lm_tap':'0x7f0b0023','layout/lm_widget':'0x7f0b0024','id/lm_img':'0x7f080078','id/lm_img_l':'0x7f080079',
+  'id/lm_root':'0x7f08007a','id/lm_tap':'0x7f08007b','id/lm_tap_pad':'0x7f08007c','id/lm_taps':'0x7f08007d'};
+fs.writeFileSync(path.join(app,'widget-ids.txt'),Object.entries(WIDGET_IDS).map(([n,id])=>`com.yashgumaste.fitnesstracker:${n} = ${id}\n`).join(''));
+if(!ag.includes('--stable-ids')){
+  ag+=`
+android { androidResources { additionalParameters '--stable-ids', file('widget-ids.txt').absolutePath } }
+`;
+  fs.writeFileSync(appGradle,ag);
+}
+
 // Register the AppIcon plugin in MainActivity
 const javaDir=path.join(app,'src/main/java/com/yashgumaste/fitnesstracker');
 // AppIcon plugin: its list of icon names comes from app-icons.cjs, so the two always match
