@@ -1634,7 +1634,10 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
   await step('Phone app: water logged from a notification shows on Home, opened fresh or brought back',async()=>{
     const c2=await b.newContext({viewport:{width:393,height:860},deviceScaleFactor:+process.env.SHOT_SCALE||1,timezoneId:'Asia/Kolkata',isMobile:true,hasTouch:true});
     try{const q=await c2.newPage();q.on('pageerror',e=>errors.push('phone app: '+e.message));
-      await q.route(/^https?:/,r=>r.abort());
+      // opened from https://localhost, like the installed app: a file:// page sometimes came back with its storage empty
+      const www=path.join(__dirname,'..','www');
+      await q.route(/^https?:/,r=>{const u=new URL(r.request().url());if(u.origin!=='https://localhost')return r.abort();
+        const f=path.join(www,decodeURIComponent(u.pathname));return f.startsWith(www+path.sep)&&fs.existsSync(f)?r.fulfill({path:f}):r.fulfill({status:404,body:''});});
       await q.clock.setFixedTime(new Date('2026-11-09T14:00:00+05:30'));
       await q.addInitScript(()=>{
         window.__lmNoCheer=true;window.__lmNetStub=true;
@@ -1652,7 +1655,7 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
         const plugin=n=>new Proxy({},{get:(_,m)=>m==='then'?undefined:m==='addListener'?async(ev,f)=>{(on[n+'.'+ev]=on[n+'.'+ev]||[]).push(f);return{remove(){}};}:(own[n]||{})[m]||(async()=>({}))});
         window.Capacitor={isNativePlatform:()=>true,getPlatform:()=>'android',Plugins:{},registerPlugin:plugin};
         window.__drink=(ts,ml)=>put('queue',[...J('queue','[]'),{ts,ml}]);});
-      const url='file://'+path.join(__dirname,'..','www','index.html');
+      const url='https://localhost/index.html';
       const total=()=>q.evaluate(()=>{const g=document.getElementById('lm-water-glass');return g?g.parentElement.querySelector('.x-num').innerText:'no water card';});
       const want=async(t,when)=>{const e=Date.now()+10000;let v;while((v=await total())!==t&&Date.now()<e)await q.waitForTimeout(100);if(v!==t)throw new Error(`${when}: Home should show ${t}, shows ${v}`);};
       const shot=async n=>{if(!process.env.SHOT_DIR)return;await q.evaluate(()=>document.getElementById('lm-water-glass').scrollIntoView({block:'center'}));await q.waitForTimeout(900);await q.screenshot({path:path.join(process.env.SHOT_DIR,n)});};
