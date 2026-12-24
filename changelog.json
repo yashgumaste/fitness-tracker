@@ -7,6 +7,14 @@
       "text": "The coffee note in Tummy looked like a suggestion to drink one. It’s now a small label under the graph, with the same cup as on the graph, that says what you had and when, like “You had black coffee at 3:03 PM”. What Tummy suggests is under its own heading, Suggested next. Also fixed: in the evening, “Now” was printed over “a full plate” on the graph.",
       "img": "docs/whatsnew/tummy-coffee-label.png",
       "where": "diet"
+    },
+    {
+      "icon": "directions_walk",
+      "title": "New walk notification",
+      "sub": "What’s next, a progress bar and buttons",
+      "text": "While a walk records, its notification now looks like the one in Google Maps. The whole card is coloured by what you’re doing: green for walking, orange for a push, red for a jog, blue for an easy part and grey when paused. It says what you’re doing now, how long is left, what comes next and when your plan ends, with a progress bar. Without a plan, it counts down to your next kilometre. New buttons: Pause or Resume, Skip to the next part of your plan, and Finish, which opens the app and asks before it saves.",
+      "img": "docs/whatsnew/walk-notification.png",
+      "where": "fitness"
     }
   ],
   "releases": [

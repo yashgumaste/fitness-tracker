@@ -5014,8 +5014,15 @@ Reply ONLY with valid JSON (no markdown):
     return()=>{gone=true;clearInterval(t);};
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[storageReady,recOpen]);
-  useEffect(()=>{window.__lmWalkOpen=()=>{setSheet(null);setRecOpen(true);};
-    if(window.__lmWalkOpenQueued){window.__lmWalkOpenQueued=false;setRecOpen(true);}
+  // the walk's notification was tapped: its screen. Its Finish button also asks "Finish this walk?" there, once the
+  // walk is loaded (the app may just be starting). Race mode has its own Hold to finish, so it only opens.
+  const wantFinish=useRef(0);
+  const askFinish=()=>{if(!wantFinish.current||!recRef.current)return;const fresh=Date.now()-wantFinish.current<20000;wantFinish.current=0;
+    if(fresh)setRec(p=>p&&p.state!=='idle'&&!p.saving&&!(p.train&&p.train.race)?{...p,confirm:true,arm:false}:p);};
+  useEffect(askFinish,[!!rec]);
+  useEffect(()=>{const open=fin=>{setSheet(null);setRecOpen(true);if(fin){wantFinish.current=Date.now();askFinish();}};
+    window.__lmWalkOpen=open;
+    const q=window.__lmWalkOpenQueued;if(q){window.__lmWalkOpenQueued=false;open(!!q.finish);}
     return()=>{window.__lmWalkOpen=null;};},[]);
   // A day's steps come from two places: Health Connect (other apps and watches: hb by the 10-minute slice, hm by the
   // minute) and the phone's own count (pb, pm; while it counts, see PhoneSteps). Each slice (b) and minute (m) takes
@@ -7305,7 +7312,7 @@ Reply with ONLY this JSON:
         {live&&<div className="x-card" style={{display:'flex',flexDirection:'column',gap:6,padding:'12px 14px'}}>
           <div className="x-eyebrow">Height so far</div>
           <LineChart points={live} color="var(--amber)" height={90} fmt={v=>v+' m'}/></div>}
-        <div className="x-sub" style={{textAlign:'center',fontSize:12.5,lineHeight:1.5}}>You can leave this screen or lock your phone: recording keeps going. Tap the notification to come back.{hike?' No mobile signal is fine: GPS works without it. The map behind the route may stay blank until you’re back online.':''}</div>
+        <div className="x-sub" style={{textAlign:'center',fontSize:12.5,lineHeight:1.5}}>You can leave this screen or lock your phone: recording keeps going. The notification shows what’s next and has Pause and Finish; tap it to come back.{hike?' No mobile signal is fine: GPS works without it. The map behind the route may stay blank until you’re back online.':''}</div>
       </div>
       {/* Pause and Finish float where the island usually is */}
       <div className="dock" role="toolbar" aria-label={`${what} controls`}>
@@ -12502,7 +12509,7 @@ const PRIVACY_URL='https://github.com/yashgumaste/fitness-tracker/blob/main/PRIV
 const AI_FEATURES={
   ai:[['🍽️','Meal calories & macros from what you type or say'],['🧠','Ask the coach: day review & tomorrow’s plan'],['🥗','What to eat next'],['📈','Weekly coaching'],
     ['📄','Reading prescriptions & reports'],['🏃','Describing an activity: the right details and calories'],['🔍','Search: asking the AI when the app’s own search finds nothing'],['🩺','Health notes on meals'],['😶','Feelings in your own words: sorting what you type or say and filling in the details'],['☕','Unusual coffees in your own words: working out the caffeine and calories'],['🏁','Finding a race by its name, and races near you'],['🗣','Coach style: gentle, strict or hype, in Hinglish or Marathi too']],
-  free:[['👟','Steps counted by your phone, floors, charts & widgets (the Dashboard widget has it all in one)'],['🗣','Reminders in your coach’s style and language'],['🚶','Walks, hikes & race mode, on your watch too'],['🏋️','Walk training that adapts to meals and skipped jogs, & workouts'],['💧','Water, sleep, weight & feelings'],['☕','Caffeine: cups of coffee and tea, your daily limit and last coffee time, your usuals first'],['😴','Nap reminders after a short night, at your usual nap time'],['🎤','Voice typing: say what you ate or how you feel, it types into the box'],['😶','Your own feelings, kept in the list to tap next time'],
+  free:[['👟','Steps counted by your phone, floors, charts & widgets (the Dashboard widget has it all in one)'],['🗣','Reminders in your coach’s style and language'],['🚶','Walks, hikes & race mode, on your watch too, with Pause, Skip and Finish on the notification'],['🏋️','Walk training that adapts to meals and skipped jogs, & workouts'],['💧','Water, sleep, weight & feelings'],['☕','Caffeine: cups of coffee and tea, your daily limit and last coffee time, your usuals first'],['😴','Nap reminders after a short night, at your usual nap time'],['🎤','Voice typing: say what you ate or how you feel, it types into the box'],['😶','Your own feelings, kept in the list to tap next time'],
     ['🩸','BP, sugar & health conditions'],['🔥','Calories burned, In & out, trends'],['📄','Report for your doctor'],['🫗','Tummy: how full you are, when you’ll be hungry, snack & dinner times'],['🏆','Celebrations, reminders, backup & app size'],['🎠','Carousel Home: cards shrink into pills as you scroll'],['⚡','Shortcuts on the app icon: Start walk, Log meal, Log water'],['🕐','Meal time and meal picked up from what you type or say (“at 1:30 pm”, “for breakfast”)']]};
 function AiSplit(){
   const col=(title,tone,list)=><div style={{flex:'1 1 150px',minWidth:0,display:'flex',flexDirection:'column',gap:6,padding:'12px 14px',borderRadius:22,background:`var(--${tone}-c)`,color:`var(--on-${tone}-c)`}}>
