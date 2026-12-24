@@ -66,6 +66,7 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
         text:async()=>JSON.stringify({error:{message:'This model is currently experiencing high demand.'}}),json:async()=>({}),clone(){return this;}};
       if(/Split each meal/.test(body))return reply('[]');
       if(/Which of these places in the app answer it/.test(body))return reply('{"ids":["backup"]}');
+      if(/You log one coffee, tea/.test(body))return reply(JSON.stringify({drink:null,name:'Bulletproof coffee',icon:'☕',cups:1,size:'r',strength:'r',sweet:'none',tsp:null,ml:250,mg:95,kcal:230,protein:1,carbs:1,fat:25}));
       if(/You log exercise for a fitness app/.test(body))return reply(JSON.stringify({activities:[
         {name:'Yoga',emoji:'🧘',kind:'time',minutes:null,effort:null,met:{easy:2.5,moderate:3,hard:4},ask:[{field:'minutes',question:'How long?',options:['15 min','30 min','45 min','1 hr']}]},
         {name:'Suryanamaskar',emoji:'🌞',kind:'count',count:12,countUnit:'rounds',minPerUnit:1,met:{easy:3.5,moderate:4.5,hard:6},ask:[]}]}));
@@ -1093,6 +1094,69 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     if((await p.evaluate(()=>(JSON.parse(localStorage.getItem('lm-prefs-v1')||'{}').tummy||{}).k))!==1)throw new Error('reset should bring the pace back');
     await p.click('[aria-label="Back to settings"]');await W();
     }finally{await p.clock.setFixedTime(t0);await W(300);}});
+  await step('Caffeine: the sums, cups, machines, typing and mic, usuals, the limit, Tummy and Food',async()=>{
+    // the sums, on their own
+    const r=await p.evaluate(()=>{const C=window.__lmCaf,now=new Date('2026-11-09T13:05:00+05:30').getTime(),o={now,today:true,mine:[{name:'Office coffee',c:{d:'filter',sz:'s',st:'s',sw:'jaggery',tsp:1}}]},H=h=>now+h*3600000;
+      const rd=t=>{const x=C.read(t,o);return[x.c.nm||x.c.d,x.c.n,x.c.sz,x.c.st,x.c.sw,x.hm,x.sure].join();};
+      return{said:rd('two small strong filter coffees with jaggery at 11'),mach:C.read('strong cappuccino from nescafe premio',o).c.m,mine:rd('office coffee'),odd:C.read('coconut coffee',o).sure,sugar:rd('coffee without sugar'),
+        mg:[{d:'cup',sz:'r',st:'r',n:1},{d:'cup',sz:'s',st:'r',n:1},{d:'cup',sz:'r',st:'s',n:1},{d:'cappuccino',sz:'l',st:'r',n:2}].map(c=>C.calc(c).mg).join(),black:C.calc({d:'black',n:1}).kcal,
+        food:['poha and 2 cups of chai','tea biscuits','coffee cake','2 chapati, dal','idli, 1 filter coffee'].map(food=>C.mg({food})).join(),
+        lim:[{kg:62,age:30},{kg:45,age:30},{kg:50,age:15},{kg:80,preg:true},{kg:80,own:400},{}].map(x=>C.limit(x).day).join(),once:C.limit({kg:62}).once,
+        half:Math.round(C.level([{ts:H(0),mg:100}],H(5))),none:C.level([{ts:H(1),mg:100}],H(0)),
+        us:C.usuals([1,2,3,4].map(i=>({ts:H(-24*i),c:{d:'cappuccino'}})).concat([1,2].map(i=>({ts:H(-24*i-5),c:{d:'chai'}})),[{ts:H(-30),c:{d:'latte'}}]),now).map(u=>u.c.d+u.n).join(),
+        bad:C.machines.flatMap(m=>m[2]).filter(i=>!C.drinks.some(d=>d.id===i)).join()};});
+    const want={said:'filter,2,s,s,jaggery,11:00,true',mach:'premio',mine:'Office coffee,1,s,s,jaggery,,true',odd:false,sugar:'cup,1,r,r,none,,true',mg:'60,40,90,126',black:0,food:'90,0,0,0,100',lim:'300,255,150,200,400,300',once:185,half:50,none:0,us:'cappuccino4,chai2',bad:''};
+    for(const k in want)if(r[k]!==want[k])throw new Error(`${k}: got ${r[k]}, want ${want[k]}`);
+    const diet=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('lm-diet-v1')||'[]').filter(e=>e.caf));
+    const t0=await p.evaluate(()=>Date.now());await p.clock.setFixedTime(new Date('2026-11-09T13:05:00+05:30'));
+    const openLog=async()=>{await tab(0);await p.evaluate(()=>document.querySelector('.dock-add').click());await W();await click('.x-sheet .x-card','Coffee');await W(400);};
+    try{
+      // Home: one tap adds a cup; the card opens the day
+      await tab(0);await p.click('[data-caf-add="r"]');await W(1500);
+      let l=await diet();if(l.length!==1||l[0].caf.mg!==60||l[0].mealType!=='Coffee'||!(l[0].calories>0))throw new Error('+ Cup should log 60 mg with its milk: '+JSON.stringify(l));
+      if(!/60\s*of 300 mg/.test(await p.$eval('[data-caf-card]',e=>e.innerText)))throw new Error('the card should show 60 of 300 mg');
+      // a machine's drink, strong; the machine is remembered
+      await openLog();await p.click('[data-caf-more-open]');await W();await click('[data-caf-mach]','Nescafé Premio');
+      if(await p.$$eval('[data-caf-drink]',e=>e.length)!==19)throw new Error('the Nescafé Premio should list 19 drinks');
+      await p.fill('[aria-label="Search coffees"]','flat');await W();if(await p.$$eval('[data-caf-drink]',e=>e.map(x=>x.dataset.cafDrink).join())!=='flatwhite')throw new Error('search should find flat white');
+      await p.fill('[aria-label="Search coffees"]','');await W();await p.click('[data-caf-drink="cappuccino"]');await W();await click('.x-sheet .x-seg button','Strong');await W();
+      if(!/\+95 mg/.test(await p.$eval('[data-caf-total]',e=>e.innerText)))throw new Error('a strong cappuccino should be 95 mg');
+      await click('[data-sheet-save]','Log');await W(1500);l=await diet();if(l.length!==2||l[1].caf.m!=='premio')throw new Error('the cappuccino was not logged with its machine');
+      // typed: filled in on the phone, no AI; saved as your own drink
+      const calls=await p.evaluate(()=>window.__aiCalls.length);
+      await openLog();await p.fill('[data-caf-text]','two small strong filter coffees with jaggery at 11');await p.click('[data-caf-read]');await W(400);
+      if(await p.$eval('[data-caf-n]',e=>e.textContent)!=='2')throw new Error('two cups should be filled in');await expect('11:00 AM');
+      if(await p.evaluate(()=>window.__aiCalls.length)!==calls)throw new Error('a plain coffee should not need the AI');
+      if(!/over your 300 mg/.test(await p.$eval('[data-caf-notes]',e=>e.innerText)))throw new Error('355 mg should say it is over the limit');
+      await p.click('[data-caf-keep]');await W();await p.fill('[data-caf-name]','Office coffee');await p.click('[data-caf-name-save]');await W();await expect('Saved as');
+      await p.click('.x-sheet [aria-label=Close]');await W(500);
+      // an unusual one: the AI works it out
+      await openLog();if(!(await p.$('[data-caf-usual="nm:office coffee"]')))throw new Error('your own drink should be in your usuals');
+      await p.fill('[data-caf-text]','bulletproof coffee with butter');await p.click('[data-caf-read]');await W(900);
+      if(!/Bulletproof coffee/.test(await p.$eval('[data-caf-picked]',e=>e.innerText)))throw new Error('the AI’s drink should be filled in');
+      await click('[data-sheet-save]','Log');await W(1500);l=await diet();if(l.length!==3||l[2].caf.mg!==95||l[2].calories!==230)throw new Error('the AI’s amounts were not kept: '+JSON.stringify(l[2]));
+      // said: the 🎤 fills it in by itself when it's done
+      await p.evaluate(()=>{window.LMNative.speech={available:async()=>true,listen:async()=>'',live:async on=>{let last='';window.__vo={...on,partial:t=>{last=t;on.partial(t);}};
+        return{stop:()=>setTimeout(()=>on.end({text:last}),30),cancel:()=>setTimeout(()=>on.end({text:'',cancelled:true}),30)};}};window.__lmSpeechOn(true);});
+      await openLog();await p.click('[data-speak="caf"]');await W();await p.evaluate(()=>window.__vo.partial('3 strong chai at 10 am'));await W();await p.click('[data-voice-stop]');await W(500);
+      if(await p.$eval('[data-caf-n]',e=>e.textContent)!=='3'||!(await has('10:00 AM')))throw new Error('what was said should fill in by itself');
+      await p.evaluate(()=>{delete window.LMNative.speech.live;window.__lmSpeechOn(false);});await close();
+      // the day; editing and deleting; the limit
+      await p.click('[data-caf-card]>button');await W(500);if(await p.$$eval('[data-caf-row]',e=>e.length)!==3)throw new Error('the day should list 3 coffees');await expect('Still in your body');await expect('left at bedtime');
+      await click('[data-caf-row]','Bulletproof');await W(500);await expect('Edit coffee');await click('.x-sheet-foot .x-btn','Delete');await W(200);await click('.x-sheet-foot .x-btn','Confirm delete');await W(1500);
+      if((await diet()).length!==2)throw new Error('the coffee was not deleted');
+      await p.click('[data-caf-card]>button');await W(500);await p.click('[data-caf-limit-open]');await W(500);await p.click('[data-caf-tog="jit"]');await W();
+      if(await p.$eval('[data-caf-limit-n]',e=>e.textContent)!=='200 mg')throw new Error('jittery should make it 200 mg');
+      if(!!(await p.$('[data-caf-tog="preg"]'))!==!PLAY)throw new Error('pregnancy is asked on GitHub only');
+      await p.click('[data-caf-tog="jit"]');await W();await close();
+      // in Tummy and in Food, and never as a meal
+      await tab(1);await W(500);if(!/Coffee & tea[\s\S]*155 mg/.test(await p.$eval('[data-coffee-food]',e=>e.innerText)))throw new Error('Food should list the coffees');
+      await p.click('[data-tummy-gauge]');await W(600);await expect('2 cups of coffee or tea');if(await p.$$eval('[data-tummy-cup]',e=>e.length)!==2)throw new Error('Tummy’s day should mark 2 coffees');await close();
+    }finally{
+      // leave the day as it was
+      for(let i=0;i<4&&(await diet()).length;i++){await tab(1);await W(300);const id=await p.$('[data-coffee-food] .x-entry');if(!id)break;await id.click();await W(400);await click('.x-sheet-foot .x-btn','Delete');await W(200);await click('.x-sheet-foot .x-btn','Confirm delete');await W(1500);}
+      await p.clock.setFixedTime(t0);await W(300);}
+    if((await diet()).length)throw new Error('coffees left behind');});
   await step('Injury: where, side, how, walking; walk training goes easy',async()=>{
     await p.evaluate(()=>window.__lmLogSymptom('injury'));await W(400);
     await tab(0);await p.evaluate(()=>document.querySelector('.dock-add').click());await W(600);await click('.x-sheet button','Feeling');await W(600);
@@ -1570,7 +1634,10 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
   await step('Phone app: water logged from a notification shows on Home, opened fresh or brought back',async()=>{
     const c2=await b.newContext({viewport:{width:393,height:860},deviceScaleFactor:+process.env.SHOT_SCALE||1,timezoneId:'Asia/Kolkata',isMobile:true,hasTouch:true});
     try{const q=await c2.newPage();q.on('pageerror',e=>errors.push('phone app: '+e.message));
-      await q.route(/^https?:/,r=>r.abort());
+      // opened from https://localhost, like the installed app: a file:// page sometimes came back with its storage empty
+      const www=path.join(__dirname,'..','www');
+      await q.route(/^https?:/,r=>{const u=new URL(r.request().url());if(u.origin!=='https://localhost')return r.abort();
+        const f=path.join(www,decodeURIComponent(u.pathname));return f.startsWith(www+path.sep)&&fs.existsSync(f)?r.fulfill({path:f}):r.fulfill({status:404,body:''});});
       await q.clock.setFixedTime(new Date('2026-11-09T14:00:00+05:30'));
       await q.addInitScript(()=>{
         window.__lmNoCheer=true;window.__lmNetStub=true;
@@ -1588,7 +1655,7 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
         const plugin=n=>new Proxy({},{get:(_,m)=>m==='then'?undefined:m==='addListener'?async(ev,f)=>{(on[n+'.'+ev]=on[n+'.'+ev]||[]).push(f);return{remove(){}};}:(own[n]||{})[m]||(async()=>({}))});
         window.Capacitor={isNativePlatform:()=>true,getPlatform:()=>'android',Plugins:{},registerPlugin:plugin};
         window.__drink=(ts,ml)=>put('queue',[...J('queue','[]'),{ts,ml}]);});
-      const url='file://'+path.join(__dirname,'..','www','index.html');
+      const url='https://localhost/index.html';
       const total=()=>q.evaluate(()=>{const g=document.getElementById('lm-water-glass');return g?g.parentElement.querySelector('.x-num').innerText:'no water card';});
       const want=async(t,when)=>{const e=Date.now()+10000;let v;while((v=await total())!==t&&Date.now()<e)await q.waitForTimeout(100);if(v!==t)throw new Error(`${when}: Home should show ${t}, shows ${v}`);};
       const shot=async n=>{if(!process.env.SHOT_DIR)return;await q.evaluate(()=>document.getElementById('lm-water-glass').scrollIntoView({block:'center'}));await q.waitForTimeout(900);await q.screenshot({path:path.join(process.env.SHOT_DIR,n)});};
