@@ -1,15 +1,20 @@
 {
-  "unreleased": [
-    {
-      "icon": "coffee",
-      "title": "Caffeine tracker",
-      "sub": "Every coffee, against your own limit",
-      "text": "Log coffee and tea in cups, from the Caffeine card on Home or the + button. 1 cup and 1 small cup are at the top, with light, regular or strong for any of them. More coffees and machines has the drinks of Nescafé and Tata MyBistro machines, café coffees and teas. For anything else, type it or tap the mic, like “two small strong filter coffees with jaggery at 11”, and it fills in by itself; you can save it as your own drink. What you log most moves to the top. The daily limit comes from your profile (300 mg for most adults, and you can change it), with the time for your last coffee so it doesn’t keep you up. Milk and sugar count in Fuel, and Tummy now shows your coffees too. Turn it off in Settings → Goals.",
-      "img": "docs/whatsnew/caffeine.png",
-      "where": "home"
-    }
-  ],
+  "unreleased": [],
   "releases": [
+    {
+      "version": "1.149",
+      "date": "2026-12-24",
+      "items": [
+        {
+          "icon": "coffee",
+          "title": "Caffeine tracker",
+          "sub": "Every coffee, against your own limit",
+          "text": "Log coffee and tea in cups, from the Caffeine card on Home or the + button. 1 cup and 1 small cup are at the top, with light, regular or strong for any of them. More coffees and machines has the drinks of Nescafé and Tata MyBistro machines, café coffees and teas. For anything else, type it or tap the mic, like “two small strong filter coffees with jaggery at 11”, and it fills in by itself; you can save it as your own drink. What you log most moves to the top. The daily limit comes from your profile (300 mg for most adults, and you can change it), with the time for your last coffee so it doesn’t keep you up. Milk and sugar count in Fuel, and Tummy now shows your coffees too. Turn it off in Settings → Goals.",
+          "img": "docs/whatsnew/caffeine.png",
+          "where": "home"
+        }
+      ]
+    },
     {
       "version": "1.147",
       "date": "2026-12-23",
