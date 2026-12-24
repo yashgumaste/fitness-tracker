@@ -1677,6 +1677,28 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
       await q.clock.setFixedTime(new Date('2026-11-10T08:00:00+05:30'));await q.evaluate(()=>{window.__phone.plans=[];window.__phone.fire('resume');});await q.waitForTimeout(400);
       const pl=await q.evaluate(()=>window.__phone.plans[0]);if(!pl||pl.todayMl!==0)throw new Error('a new day should start at 0, got '+JSON.stringify(pl&&[pl.date,pl.todayMl]));
     }finally{await c2.close();}});
+  // the walk notification's Finish: opens the walk and asks "Finish this walk?", also when that tap starts the app;
+  // tapping the notification itself only opens the walk
+  await step('Finish on the walk notification',async()=>{
+    const www=path.join(__dirname,'..','www'),c3=await b.newContext({viewport:{width:393,height:860},timezoneId:'Asia/Kolkata',isMobile:true,hasTouch:true});
+    try{const q=await c3.newPage();q.on('pageerror',e=>errors.push('page error (walk notification): '+e.message));
+      await q.route(/^https?:/,r=>{const u=new URL(r.request().url());if(u.origin!=='https://localhost')return r.abort();
+        const f=path.join(www,decodeURIComponent(u.pathname));return f.startsWith(www+path.sep)&&fs.existsSync(f)?r.fulfill({path:f}):r.fulfill({status:404,body:''});});
+      await q.addInitScript(()=>{window.__lmNoCheer=true;window.__lmNetStub=true;localStorage.setItem('lm-prefs-v1',JSON.stringify({setupDone:true}));
+        const on={},cold=location.hash==='#finish';
+        window.__walkOpen=e=>(on['WalkTracker.open']||[]).forEach(f=>f(e));
+        const own={Filesystem:{readFile:async()=>{throw new Error('File does not exist');}},Preferences:{get:async()=>({value:null})},
+          WalkTracker:{status:async()=>({state:'recording',kind:'walk',start:Date.now()-600000,movingMs:600000,distanceM:900,steps:1200,gps:'ok',from:0,count:0,points:[]})}};
+        const plugin=n=>new Proxy({},{get:(_,m)=>m==='then'?undefined:m==='addListener'?async(ev,f)=>{(on[n+'.'+ev]=on[n+'.'+ev]||[]).push(f);
+          if(cold&&n==='WalkTracker'&&ev==='open')setTimeout(()=>f({finish:true}),0);return{remove(){}};}:(own[n]||{})[m]||(async()=>({}))});
+        window.Capacitor={isNativePlatform:()=>true,getPlatform:()=>'android',Plugins:{},registerPlugin:plugin};});
+      const ask=q.getByRole('dialog',{name:'Finish this walk?'});
+      await q.goto('https://localhost/index.html');await q.getByText('Pause',{exact:false}).first().waitFor({timeout:15000});
+      await q.evaluate(()=>window.__walkOpen({finish:false}));await q.waitForTimeout(500);if(await ask.count())throw new Error('a tap on the notification should not ask to finish');
+      await q.evaluate(()=>window.__walkOpen({finish:true}));await ask.waitFor({timeout:5000});
+      if(process.env.SHOT_DIR)await q.waitForTimeout(700).then(()=>q.screenshot({path:path.join(process.env.SHOT_DIR,'finish.png')}));
+      await q.evaluate(()=>{location.hash='finish';});await q.reload();await ask.waitFor({timeout:15000});
+    }finally{await c3.close();}});
   await step('Saved to storage',async()=>{await W(1200);const ok=await p.evaluate(()=>Object.keys(localStorage).some(k=>k.startsWith('fs:')));if(!ok)throw new Error('nothing was saved');});
 
   await b.close();

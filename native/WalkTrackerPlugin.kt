@@ -33,7 +33,11 @@ import android.os.VibrationEffect
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
+import android.graphics.Typeface
 import android.speech.tts.TextToSpeech
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.StyleSpan
 import android.speech.tts.UtteranceProgressListener
 import android.os.Vibrator
 import android.os.VibratorManager
@@ -72,7 +76,9 @@ class WalkTrackerPlugin : Plugin() {
     override fun load() { checkOpen(activity?.intent) }
     override fun handleOnNewIntent(intent: Intent) { super.handleOnNewIntent(intent); checkOpen(intent) }
     private fun checkOpen(i: Intent?) {
-        if (i?.getBooleanExtra(WalkState.EXTRA_OPEN, false) == true) { i.removeExtra(WalkState.EXTRA_OPEN); notifyListeners("open", JSObject(), true) }
+        if (i?.getBooleanExtra(WalkState.EXTRA_OPEN, false) == true) {
+            val fin = i.getBooleanExtra(WalkState.EXTRA_FINISH, false)      // the notification's Finish: the app asks "Finish this walk?"
+            i.removeExtra(WalkState.EXTRA_OPEN); i.removeExtra(WalkState.EXTRA_FINISH); notifyListeners("open", JSObject().put("finish", fin), true) }
     }
 
     @PluginMethod
@@ -189,6 +195,7 @@ class WalkTrackerPlugin : Plugin() {
 /** The walk being recorded (one at a time), shared by the plugin and the service. */
 object WalkState {
     const val EXTRA_OPEN = "lm_walk_open"
+    const val EXTRA_FINISH = "lm_walk_finish"
     @Volatile var state = "idle"          // idle | recording | paused
     var kind = "walk"
     var start = 0L                        // wall clock ms
@@ -528,6 +535,8 @@ class WalkService : Service(), LocationListener, SensorEventListener {
     companion object {
         const val NOTE_ID = 7400
         private const val CHANNEL = "walk"
+        private const val EXTRA_DO = "do"      // a notification button: pause | resume | skip
+        private const val EXTRA_PART = "part"  // skip: the part of the plan it was shown for
         fun refresh(c: Context) { c.startService(Intent(c, WalkService::class.java).putExtra("refresh", true)) }
     }
 
@@ -535,6 +544,8 @@ class WalkService : Service(), LocationListener, SensorEventListener {
 
     override fun onStartCommand(i: Intent?, flags: Int, startId: Int): Int {
         if (WalkState.state == "idle") { stopSelf(); return START_NOT_STICKY }
+        val button = i?.getStringExtra(EXTRA_DO)
+        if (button != null) { try { onButton(button, i.getIntExtra(EXTRA_PART, -1)) } catch (e: Exception) { }; update(); return START_STICKY }
         val type = if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION else 0
         ServiceCompat.startForeground(this, NOTE_ID, note(), type)
         if (i?.getBooleanExtra("refresh", false) != true) {
@@ -567,20 +578,55 @@ class WalkService : Service(), LocationListener, SensorEventListener {
         if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(CHANNEL) == null)
             nm.createNotificationChannel(NotificationChannel(CHANNEL, "Walk recording", NotificationManager.IMPORTANCE_LOW)
                 .apply { description = "Shown while a walk is being recorded" })
-        val open = packageManager.getLaunchIntentForPackage(packageName)?.apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP; putExtra(WalkState.EXTRA_OPEN, true) }
-        val pi = if (open != null) PendingIntent.getActivity(this, NOTE_ID, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE) else null
-        return NotificationCompat.Builder(this, CHANNEL)
-            .setSmallIcon(Water.smallIcon(this)).setColor(0xFF5CF2A6.toInt())
-            .setLargeIcon(Water.largeIcon(this, "ic_large_walk"))
-            .setContentTitle(run { val w = if (WalkState.kind == "hike") "hike" else "walk"
-                if (WalkState.state == "paused") w.replaceFirstChar { it.uppercase() } + " paused" else (trainTitle() ?: "Recording your $w") })
-            .setContentText(WalkState.line())
+        // Google Maps' navigation look: the whole card in one colour (what you're doing now), in bold what that is, what's
+        // next, a progress bar and buttons. The same on every Android version from 8. A coloured card can't be an
+        // Android 16 "Live Update" (no status bar chip); Yash chose the colour.
+        val paused = WalkState.state == "paused"; val moving = WalkState.movingMs() / 1000
+        val sec = moving + WalkState.planShift; val bl = WalkState.blocks
+        val card = WalkCard.make(WalkState.kind, paused, bl, sec, moving, WalkState.confirmedM(), WalkState.steps(), WalkState.gainM,
+            WalkState.lastFix != 0L, WalkState.race, WalkState.goalM, System.currentTimeMillis())
+        val title = SpannableString(card.bold + card.rest).apply { setSpan(StyleSpan(Typeface.BOLD), 0, card.bold.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
+        val b = NotificationCompat.Builder(this, CHANNEL)
+            .setSmallIcon(Water.smallIcon(this)).setColor(WalkCard.COLORS[card.look] ?: 0xFF0B6146.toInt()).setColorized(true)
+            .setLargeIcon(cardIcon(card.look))
+            .setSubText(card.sub).setContentTitle(title).setContentText(card.text)
+            .setProgress(1000, card.progress, false)
             .setOngoing(true).setOnlyAlertOnce(true).setSilent(true)
             .setCategory(NotificationCompat.CATEGORY_WORKOUT)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)           // readable on the lock screen
-            .setContentIntent(pi)
-            .build()
+            .setContentIntent(openApp(false))
+            .addAction(0, if (paused) "Resume" else "Pause", button(if (paused) "resume" else "pause", 1))
+        if (card.skip != null && bl != null) b.addAction(0, card.skip, button("skip", 2, WalkCard.at(bl, sec)))
+        return b.addAction(0, "Finish", openApp(true)).build()
+    }
+    private var iconLook = ""; private var icon: android.graphics.Bitmap? = null   // redrawn only when it changes: the card updates every second
+    private fun cardIcon(look: String): android.graphics.Bitmap? {
+        if (look != iconLook || icon == null) { icon = Water.largeIcon(this, WalkCard.ICONS[look] ?: "ic_card_walk"); iconLook = look }
+        return icon
+    }
+    private fun openApp(finish: Boolean): PendingIntent? {
+        val open = packageManager.getLaunchIntentForPackage(packageName)?.apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            putExtra(WalkState.EXTRA_OPEN, true); if (finish) putExtra(WalkState.EXTRA_FINISH, true) } ?: return null
+        return PendingIntent.getActivity(this, if (finish) NOTE_ID + 50 else NOTE_ID, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    }
+    private fun button(what: String, code: Int, part: Int = -1): PendingIntent = PendingIntent.getService(this, NOTE_ID + 50 + code,
+        Intent(this, WalkService::class.java).setAction("lm.walk.$what").putExtra(EXTRA_DO, what).putExtra(EXTRA_PART, part), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    private var lastButton = 0L
+    /** Pause, Resume or Skip on the notification. A quick second tap is ignored: Resume sits where Pause was. */
+    private fun onButton(what: String, part: Int) {
+        val now = SystemClock.elapsedRealtime(); if (now - lastButton < 800) return; lastButton = now
+        when (what) {
+            "pause" -> WalkState.pause()
+            "resume" -> WalkState.resume()
+            "skip" -> {
+                val bl = WalkState.blocks ?: return; if (WalkState.race || WalkState.state != "recording") return
+                val (i, sec) = trainBlock() ?: return; if (i != part) return      // the plan has already moved on
+                val (nb, to) = WalkCard.skip(bl, sec) ?: return
+                if (bl[i].jog) WalkState.jogSkips++                               // a jog cut short isn't a jog done
+                WalkState.replaceBlocks(nb, false, "You skipped ahead to $to.")   // update() then cues the new part
+            }
+        }
     }
 
     /** (Re)start the phone's step sensors. Re-registering wakes up ones that have gone quiet on some phones. */

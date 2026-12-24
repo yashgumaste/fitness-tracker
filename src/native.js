@@ -426,7 +426,8 @@
 
   /* ── Recording a walk (GPS + steps, foreground service) ── */
   const WT=plug('WalkTracker');
-  if(WT)WT.addListener('open',()=>{if(window.__lmWalkOpen)window.__lmWalkOpen();else window.__lmWalkOpenQueued=true;});
+  if(WT)WT.addListener('open',e=>{const fin=!!(e&&e.finish);   // finish: the notification's Finish button
+    if(window.__lmWalkOpen)window.__lmWalkOpen(fin);else window.__lmWalkOpenQueued={finish:fin};});
   const walk={
     available:()=>!!WT,
     // before the countdown: everything Android will ask for a walk (notifications, location, physical activity),
