@@ -1069,7 +1069,7 @@ function getComebackWeek(dateStr){
   return Math.floor((b-a)/(7*86400000))+1; // week 1, 2, 3...
 }
 const MEAL_TYPES=['Breakfast','Lunch','Snack','Dinner'];
-const MEAL_ICONS={Breakfast:'🍳',Lunch:'🍱',Dinner:'🍽️',Snack:'🍪'};
+const MEAL_ICONS={Breakfast:'🍳',Lunch:'🍱',Dinner:'🍽️',Snack:'🍪',Coffee:'☕'};
 
 const AI_URL='https://api.anthropic.com/v1/messages';
 
@@ -1880,6 +1880,151 @@ function mealTime(e){ // {ts, approx}
   if(MEAL_HOUR[e.mealType]&&d.getTime()-t>4*3600000)return {ts:t,approx:true};
   return {ts:d.getTime(),approx:false};
 }
+// ── Caffeine: coffee and tea, logged in cups. Each one is an entry in the food log (mealType 'Coffee', so it never
+// counts as a meal) with e.caf = {d: drink id, sz: s|r|l, st: l|r|s (light, regular, strong), n: cups, sw: none|sugar|
+// jaggery, tsp: teaspoons a cup, m: machine, own: {name, ml, mg, kcal, protein, carbs, fat}, mg: the total}. The milk
+// and sugar are its item, so Fuel, Tummy, Health Connect and the backup have them like any food.
+// Amounts are estimates for a regular cup: ICMR's 50–65 mg for 150 ml of instant and 80–120 mg brewed, 30–65 mg for
+// tea; Mayo Clinic's 63 mg a shot of espresso, green tea, cola and energy drinks. Machine makers don't publish theirs.
+// Plain data and pure functions, so they port as they are.
+// [id, icon, name, ml, mg, ml of milk in it, words that mean it, {shot: the size doesn't change the caffeine,
+//  one: comes in one size, x: [kcal, protein, carbs, fat] besides the milk, sub: what it is}]
+const CAF_DRINKS=[
+  ['decaf','☕','Decaf coffee',150,3,75,/\bdecaf\w*/i],
+  ['coldbrew','🥤','Cold brew',250,110,0,/\bcold ?brew\b/i,{sub:'Steeped cold, no milk'}],
+  ['frappe','🥤','Frappe',300,65,150,/\bfrapp\w*/i,{x:[120,1,24,2],sub:'Blended with ice, sweet'}],
+  ['cold','🥤','Cold coffee',250,60,180,/\b(cold|iced?) ?coffee\b/i,{sub:'With cold milk'}],
+  ['dalgona','🥤','Dalgona coffee',200,120,180,/\b(dalgona|whipped coffee)\b/i,{sub:'2 spoons of instant coffee'}],
+  ['chococcino','🧋','Chococcino',150,68,90,/\bchoco?cc?ino\b/i,{shot:1,x:[45,1,9,1],sub:'1 shot, milk and chocolate'}],
+  ['vanillaccino','🧋','Vanillaccino',150,63,90,/\bvanill?acc?ino\b/i,{shot:1,x:[35,0,8,0],sub:'1 shot, milk and vanilla'}],
+  ['cocoamac','🧋','Cocoa Macchiato',100,68,50,/\bcocoa macc?hiato\b/i,{shot:1,x:[30,1,6,1],sub:'1 shot, a little milk and cocoa'}],
+  ['macchiato','⚡','Espresso Macchiato',40,63,10,/\b(espresso )?macc?hiato\b/i,{shot:1,one:1,sub:'1 shot and a spoon of milk foam'}],
+  ['flatwhite','🧋','Flat white',150,126,110,/\bflat ?white\b/i,{shot:1,sub:'Usually 2 shots, and milk'}],
+  ['doppio','⚡','Doppio',60,126,0,/\b(doppio|double (espresso|shot))\b/i,{shot:1,one:1,sub:'2 shots'}],
+  ['ristretto','⚡','Ristretto',20,63,0,/\bristretto\b/i,{shot:1,one:1,sub:'1 short shot'}],
+  ['lungo','⚡','Lungo',60,63,0,/\blungo\b/i,{shot:1,one:1,sub:'1 long shot'}],
+  ['americano','☕','Americano',150,63,0,/\bamericano\b/i,{shot:1,sub:'1 shot and hot water'}],
+  ['cappuccino','🧋','Cappuccino',150,63,100,/\bcapp?uc+h?ino\b/i,{shot:1,sub:'1 shot, milk and foam'}],
+  ['mocha','🧋','Café mocha',200,68,140,/\b(caf[eé] )?mocha\b/i,{shot:1,x:[60,1,12,1],sub:'1 shot, milk and chocolate'}],
+  ['galao','🧋','Galao',200,63,150,/\bgalao\b/i,{shot:1,sub:'1 shot, lots of milk'}],
+  ['chailatte','🍵','Chai latte',200,45,140,/\bchai (tea )?latte\b/i],
+  ['latte','🧋','Café latte',200,63,150,/\b(caf[eé] )?latte\b/i,{shot:1,sub:'1 shot, more milk'}],
+  ['espresso','⚡','Espresso',30,63,0,/\be[sx]presso\b/i,{shot:1,one:1,sub:'1 shot'}],
+  ['kaapi','☕','Anna Style Kaapi',150,100,90,/\banna (style )?kaapi\b/i,{sub:'Filter coffee style'}],
+  ['filter','☕','Filter coffee',150,100,90,/\b(filter|degree|south indian|kumbakonam|madras) (coffee|kaapi)\b|\bkaapi\b/i,{sub:'Decoction and milk'}],
+  ['tapri','☕','Tapri Coffee',150,60,100,/\btapri (style )?coffee\b/i,{sub:'Milky, roadside style'}],
+  ['black','☕','Black coffee',150,60,0,/\bblack coffee\b/i,{sub:'Instant, no milk'}],
+  ['hotchoc','🧋','Hot chocolate',150,5,120,/\b(hot chocolate|hot cocoa)\b/i,{x:[60,1,12,1],sub:'Just a little caffeine'}],
+  ['greentea','🍵','Green tea',150,18,0,/\bgreen tea\b/i],
+  ['lemontea','🍵','Lemon tea',150,30,0,/\b(lemon|nimbu|iced?) ?tea\b/i],
+  ['blacktea','🍵','Black tea',150,30,0,/\b(black|plain) tea\b/i],
+  ['elaichi','🍵','Elaichi chai',150,45,75,/\belai?chi (chai|tea|chaha)\b/i],
+  ['masala','🍵','Masala chai',150,45,75,/\b(masala|adrak|ginger) (wali )?(chai|tea|chaha)\b/i],
+  ['chai','🍵','Chai',150,45,75,/\b(chai|chaha|tea)\b/i],
+  ['cup','☕','Coffee',150,60,75,/\b(cof+ee?|nescaf[eé]|bru)\b/i,{sub:'Instant, with milk'}],
+  ['cola','🥤','Cola',250,35,0,/\b(coca[- ]?cola|cola|coke|pepsi|thums ?up)\b/i,{x:[105,0,26,0],sub:'1 small bottle'}],
+  ['energy','⚡','Energy drink',250,80,0,/\b(energy drinks?|red ?bull|monster energy|sting)\b/i,{x:[110,0,27,0],one:1,sub:'1 can'}],
+].map(([id,em,name,ml,mg,milk,rx,o={}])=>({id,em,name,ml,mg,milk,rx,shot:!!o.shot,one:!!o.one,x:o.x||[0,0,0,0],sub:o.sub||''}));
+const CAF_BY=Object.fromEntries(CAF_DRINKS.map(d=>[d.id,d]));
+// What each machine makes, from its maker's page (Nescafé Premio and Solution 2.0; Tata MyBistro's differ by model)
+const CAF_MACHINES=[
+  ['premio','Nescafé Premio',['ristretto','espresso','doppio','lungo','americano','macchiato','cappuccino','tapri','kaapi','flatwhite','latte','galao','chococcino','mocha','cocoamac','vanillaccino','hotchoc','elaichi','masala']],
+  ['solution','Nescafé Solution',['espresso','macchiato','americano','cappuccino','latte','mocha','hotchoc','elaichi','masala','blacktea','lemontea']],
+  ['mybistro','Tata MyBistro',['espresso','cappuccino','latte','filter','chai','masala','lemontea','greentea','hotchoc']],
+  ['other','Other machine',['espresso','doppio','americano','cappuccino','latte','flatwhite','macchiato','mocha','lungo','hotchoc','chai','lemontea']],
+  ['home','Home',['cup','black','filter','cold','dalgona','decaf','chai','masala','elaichi','blacktea','lemontea','greentea']],
+  ['cafe','Café',['cappuccino','latte','americano','espresso','doppio','flatwhite','mocha','macchiato','coldbrew','frappe','cold','filter','chailatte','hotchoc']],
+  ['more','Not coffee',['chai','masala','elaichi','blacktea','lemontea','greentea','chailatte','hotchoc','cola','energy']]];
+const CAF_SIZE={s:2/3,r:1,l:5/3},CAF_STR={l:0.7,r:1,s:1.5},CAF_SWEET={none:[0,0],sugar:[20,5],jaggery:[19,4.8]};
+const cafDrink=c=>c.own?{id:'own',em:c.own.em||'☕',name:c.own.name,ml:+c.own.ml||150,mg:+c.own.mg||0,milk:0,shot:false,one:false,sub:'',
+  x:[+c.own.kcal||0,+c.own.protein||0,+c.own.carbs||0,+c.own.fat||0]}:CAF_BY[c.d]||CAF_BY.cup;
+const cafMl=(d,sz)=>d.one?d.ml:Math.round(d.ml*(CAF_SIZE[sz]||1)/10)*10;
+// what c comes to, all cups together: caffeine, and the milk (toned: 58 kcal per 100 ml) and sugar in it
+function cafCalc(c){
+  const d=cafDrink(c),f=d.one?1:CAF_SIZE[c.sz]||1,n=c.n||1,sw=CAF_SWEET[c.sw]||CAF_SWEET.none,t=(c.tsp||1)*n,milk=d.milk/100,add=(i,m)=>(m*milk+d.x[i])*f*n;
+  const r1=x=>Math.round(x*10)/10;
+  return{mg:Math.round(d.mg*(d.shot?1:f)*(CAF_STR[c.st]||1)*n),kcal:Math.round(add(0,58)+sw[0]*t),protein:r1(add(1,3.1)),carbs:r1(add(2,4.7)+sw[1]*t),fat:r1(add(3,3)),ml:cafMl(d,c.sz)*n};}
+// "2 × Small strong filter coffee with jaggery"
+function cafName(c,noN){if(c.nm)return(!noN&&c.n>1?c.n+' × ':'')+c.nm;const d=cafDrink(c),own=!!c.own,w=[!d.one&&c.sz==='s'?'small':!d.one&&c.sz==='l'?'large':'',c.st==='s'?'strong':c.st==='l'?'light':''].filter(Boolean).join(' ');
+  const nm=w?w+' '+(own?d.name:d.name.charAt(0).toLowerCase()+d.name.slice(1)):d.name,s=nm.charAt(0).toUpperCase()+nm.slice(1)+(c.sw&&c.sw!=='none'&&!new RegExp(c.sw,'i').test(d.name)?' with '+c.sw:'');
+  return(!noN&&c.n>1?c.n+' × ':'')+s;}
+const cafKey=c=>c.nm?'nm:'+c.nm.toLowerCase():[c.own?'own:'+c.own.name.toLowerCase():c.d,c.sz||'r',c.st||'r',c.m||''].join('|');
+// your limit: ICMR's 300 mg a day (EFSA's 5.7 mg a kg when that's less), 200 when pregnant or breastfeeding, 3 mg a kg
+// under 18; in one go 3 mg a kg, at most 200. own: a limit you set yourself
+function cafLimit({age,kg,preg,jit,own}={}){
+  const r5=x=>Math.floor(x/5+1e-9)*5,teen=+age>0&&+age<18;kg=+kg>0?+kg:0;
+  let day=teen?Math.min(300,r5(3*(kg||40))):Math.min(300,kg?r5(5.7*kg):300);
+  if(preg||jit)day=Math.min(day,200);
+  const auto=day;if(+own>0)day=+own;
+  return{day,auto,once:Math.min(day,200,kg?r5(3*kg):teen?120:200),teen};}
+// mg still in the body at time t (ms): it's taken in over 45 mins, and half is gone every 5 hours
+const cafLevel=(doses,t)=>doses.reduce((a,x)=>{const h=(t-x.ts)/3600000;return h<=0?a:a+x.mg*Math.min(1,h/0.75)*Math.pow(0.5,h/5);},0);
+const CAF_NUM={a:1,an:1,one:1,two:2,three:3,four:4,five:5,six:6,half:0.5,'½':0.5,ek:1,do:2,don:2,teen:3,tin:3,char:4};
+const CAF_NOT=/\b(biscuits?|cakes?|ice ?cream|cookies?|powder|rusks?|toast|pudding|toff(?:ee|y)s?|cand(?:y|ies)|chocolates?|tea ?time|masala packet)\b/i;
+const CAF_CUP='cups?|mugs?|glass(?:es)?|tumblers?|shots?|cans?|bottles?|katoris?|pyale?|kap';
+// the drinks named in a line of food, on the phone: "poha and 2 cups of chai" → [{d:'chai', n:2}]
+function cafFind(text){
+  const out=[];
+  String(text||'').split(/[,;+&\n]|\b(?:and|with|aur|ani|then|plus)\b/i).forEach(ch=>{
+    if(/\b(no|without|skipped|bina)\b[^,]*\b(coffee|tea|chai)\b/i.test(ch))return;
+    const d=CAF_DRINKS.find(x=>x.rx.test(ch));if(!d)return;
+    if(CAF_NOT.test(ch.replace(/\bhot chocolate\b/i,'')))return;
+    const before=ch.slice(0,ch.search(d.rx)),q=(before.match(/(\d+(?:\.\d+)?|½|\b(?:one|two|three|four|five|six|half|an?|ek|do|don|teen|tin|char)\b)(?!\s*(?:ml|g|spoons?|tsp|:|am|pm)\b)/i)||
+      ch.match(new RegExp('\\b(\\d{1,2})\\s*(?:'+CAF_CUP+')\\b','i'))||[])[1];
+    const n=q==null?1:CAF_NUM[q.toLowerCase()]||parseFloat(q)||1;
+    out.push({d:d.id,n:Math.min(12,n),sz:/\b(small|chota|chhota|cutting|half)\b/i.test(before)&&!/half/i.test(q||'')?'s':/\b(large|big|bada|mug)\b/i.test(before)?'l':'r',
+      st:/\b(strong|kadak)\b/i.test(ch)?'s':/\b(light|weak|mild)\b/i.test(ch)?'l':'r',rx:d.rx});});
+  return out;}
+// caffeine in a food-log entry: a logged coffee's own, or what its words name ("idli, 1 filter coffee")
+const cafMg=e=>!e||e.skip?0:e.caf?+e.caf.mg||0:cafFind(e.food).reduce((a,x)=>a+cafCalc({...x,sw:'none'}).mg,0);
+// "two small strong filter coffees with jaggery at 11" → a drink filled in, on the phone. sure: every word was
+// understood; when it isn't, the AI reads it (cafPrompt). mine: your saved drinks, by name
+function cafRead(text,o={}){
+  const raw=String(text||'').trim(),said=timeFromWords(raw,o),t=(said?said.clean:raw).trim();if(!t)return null;
+  const low=t.toLowerCase(),hm=said?said.hm:null;
+  const my=(o.mine||[]).filter(x=>low.includes(x.name.toLowerCase())).sort((a,b)=>b.name.length-a.name.length)[0];
+  const plural=t.replace(/\b(coffee|latte|cappuccino|espresso|americano|mocha|tea|chai|macchiato|lungo|ristretto|doppio|frappe|cola)s\b/gi,'$1');
+  const hit=my?null:CAF_DRINKS.find(d=>d.rx.test(plural));
+  const c=my?{...my.c,nm:my.name}:{d:hit?hit.id:'cup',sz:'r',st:'r',sw:'none',tsp:1};let rest=my?low.replace(my.name.toLowerCase(),' '):plural.toLowerCase().replace(hit?hit.rx:/$^/,' ');
+  const take=(rx,f)=>{const m=rest.match(rx);if(m){f(m);rest=rest.replace(rx,' ');}return !!m;};
+  const num=s=>CAF_NUM[s]||parseFloat(s)||1,N='(\\d+(?:\\.\\d+)?|½|half|one|two|three|four|five|six|an?|ek|do|don|teen|tin|char)';
+  take(new RegExp('(?:'+N+'\\s*)?(?:(?:tea)?spoons?|tsp|chamach|chamcha)?\\s*(?:of\\s+)?\\b(sugar|shakkar|cheeni|chini|sakhar|jaggery|gud|gur|gul)\\b','i'),m=>{c.sw=/jag|g[uú]/.test(m[2])?'jaggery':'sugar';if(m[1]&&/spoon|tsp|chamch|chamach/.test(m[0]))c.tsp=Math.min(5,Math.max(0.5,num(m[1])));
+    if(/\b(no|without|bina|less)\s*$/.test(rest.slice(0,m.index)))c.sw='none';});
+  if(take(/\b(sugar ?free|unsweetened|no|without|bina)\b/i,()=>{c.sw='none';})&&!hit&&!my)c.sw='none';
+  take(/\b(extra strong|strong|kadak|dark)\b/i,()=>{c.st='s';});take(/\b(light|weak|mild)\b/i,()=>{c.st='l';});
+  take(/\b(small|chota|chhota|cutting|little)\b/i,()=>{c.sz='s';});take(/\b(large|big|bada|tall|full mug)\b/i,()=>{c.sz='l';});take(/\b(regular|medium|normal)\b/i,()=>{});
+  for(const [id,nm] of CAF_MACHINES.slice(0,3)){const w=nm.toLowerCase().split(' ').pop();if(take(new RegExp('(?:from (?:the )?)?(?:nescaf[eé]\\s+|tata\\s+)?\\b'+w+'\\b(?: machine)?','i'),()=>{c.m=id;}))break;}
+  c.n=1;const q=rest.match(new RegExp('\\b'+N+'\\b(?!\\s*(?:ml|g|gm|spoons?|tsp|teaspoons?)\\b)','i'))||rest.match(/½/);
+  if(q){c.n=Math.min(12,num(q[1]||q[0]));rest=rest.replace(q[0],' ');}
+  const left=rest.replace(new RegExp('\\b(?:'+CAF_CUP+')\\b','gi'),' ').replace(/\b(i|had|have|drank|drink|took|a|an|the|of|with|and|some|my|from|machine|please|just|now|today|in|for|milk|hot|office|home|at|s|ghetla|pila|piya|pi|li)\b/gi,' ').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+  return{c,hm,word:said?said.word:null,text:t,known:!!(hit||my),sure:!!(hit||my)&&!left};}
+function cafPrompt(text){
+  return `You log one coffee, tea or other caffeinated drink for a fitness app used in India. They typed or said this (any language; Hindi or Marathi words are fine; it may have speech-to-text mistakes):
+"""${String(text).slice(0,300)}"""
+Reply ONLY with JSON:
+{"drink":"the id from the list if it's plainly that drink, else null","name":"a plain 1-5 word name for the drink, without its size, strength, sugar or how many","icon":"one of ☕ 🧋 🥤 🍵 ⚡","cups":how many,"size":"s|r|l","strength":"l|r|s","sweet":"none|sugar|jaggery","tsp":teaspoons of sugar or jaggery a cup, or null,
+"ml":ml in one regular cup,"mg":caffeine in mg in one regular cup of regular strength,"kcal":number,"protein":g,"carbs":g,"fat":g (one regular cup, without the added sugar or jaggery)}
+LIST: ${CAF_DRINKS.map(d=>`${d.id} = ${d.name}`).join(', ')}
+Rules: one level teaspoon of instant coffee (2 g) has about 60 mg of caffeine, a shot of espresso about 63 mg, a cup of milk tea about 45 mg. If they say how many spoons of coffee, use that for mg and keep strength "r". If it isn't a drink, reply {"drink":null,"name":null}.`;}
+// the AI's answer, checked: only known values, and sensible amounts
+function cafFromAI(j,base){
+  if(!j||(!j.drink&&!String(j.name||'').trim()))return null;
+  const pick=(v,l,d)=>l.includes(v)?v:d,num=(v,lo,hi,d)=>{const x=parseFloat(v);return isFinite(x)?Math.min(hi,Math.max(lo,x)):d;};
+  const c={d:CAF_BY[j.drink]?j.drink:'own',sz:pick(j.size,['s','r','l'],'r'),st:pick(j.strength,['l','r','s'],'r'),sw:pick(j.sweet,['none','sugar','jaggery'],'none'),tsp:num(j.tsp,0.5,5,1),n:num(j.cups,0.5,12,1)};
+  if(base&&base.m)c.m=base.m;
+  if(c.d==='own')c.own={name:String(j.name).trim().slice(0,40).replace(/^./,x=>x.toUpperCase()),em:pick(j.icon,['☕','🧋','🥤','🍵','⚡'],'☕'),ml:Math.round(num(j.ml,20,1000,150)),mg:Math.round(num(j.mg,0,400,60)),
+    kcal:Math.round(num(j.kcal,0,900,45)),protein:num(j.protein,0,40,0),carbs:num(j.carbs,0,150,0),fat:num(j.fat,0,60,0)};
+  return c;}
+// your usuals: what you log most, lately and around this time of day, first. entries [{ts, c}] → [{key, c, n (in the
+// last 30 days), at (its usual hour, in minutes, when it has one)}], from the second time you log a drink
+function cafUsuals(entries,now){
+  const m=new Map(),min=t=>{const d=new Date(t);return d.getHours()*60+d.getMinutes();},nowM=min(now);
+  entries.forEach(({ts,c})=>{const age=(now-ts)/86400000;if(age<0||age>90)return;const k=cafKey(c),u=m.get(k)||{key:k,n:0,all:0,score:0,last:0,mins:[]};
+    const gap=Math.abs(min(ts)-nowM),near=Math.min(gap,1440-gap)<=120;
+    u.all++;if(age<=30)u.n++;u.score+=Math.pow(0.5,age/14)*(near?1.5:1);u.mins.push(min(ts));if(ts>=u.last){u.last=ts;u.c=c;}m.set(k,u);});
+  return[...m.values()].filter(u=>u.all>=2).sort((a,b)=>b.score-a.score||b.last-a.last).map(u=>{const s=[...u.mins].sort((a,b)=>a-b),mid=s[Math.floor(s.length/2)];
+    return{key:u.key,c:u.c,n:u.n||u.all,score:u.score,at:s.length>=3&&s.filter(x=>Math.abs(x-mid)<=60).length>=s.length*0.7?Math.round(mid/30)*30:null};});}
+
 // ── Tummy: how full you are, worked out from what you logged and when (no AI). Food leaves the stomach on a curve,
 // the shape scans of the stomach show (Elashoff's power exponential: kcal left = kcal × 2^−(τ/T½)^β):
 //  · solid food (β 1.8): little leaves at first while it's ground down, then the most, then it trails off. Half is
@@ -1900,7 +2045,7 @@ const TUMMY_CLOCK=[[0,0.5],[5*60,0.5],[7*60,1],[17*60,1],[21*60,0.65],[23*60,0.5
 function tummyClock(min){min=((min%1440)+1440)%1440;
   for(let i=1;i<TUMMY_CLOCK.length;i++){const [a,x]=TUMMY_CLOCK[i-1],[b,y]=TUMMY_CLOCK[i];if(min<=b)return x+(y-x)*(min-a)/(b-a);}return 1;}
 // drinks, by name (a "tea biscuit" or "milk powder" isn't one)
-const TUMMY_DRINK=/\b(chai|tea|coffee|latte|cappuccino|espresso|milk|milkshake|lassi|chaas|chhaas|buttermilk|taak|juice|shake|smoothie|coconut water|nariyal pani|sharbat|soda|cola|lemonade|nimbu pani|kokum|aam panna|soup|rasam|kadha|horlicks|bournvita|whey)\b(?!\s*(?:cake|biscuits?|rusks?|powder|bread|toast|peda|barfi|burfi|cookies?))/i;
+const TUMMY_DRINK=/\b(chai|tea|coffee|latte|cappuccino|espresso|americano|mocha|macchiato|flat white|kaapi|hot chocolate|milk|milkshake|lassi|chaas|chhaas|buttermilk|taak|juice|shake|smoothie|coconut water|nariyal pani|sharbat|soda|cola|lemonade|nimbu pani|kokum|aam panna|soup|rasam|kadha|horlicks|bournvita|whey)\b(?!\s*(?:cake|biscuits?|rusks?|powder|bread|toast|peda|barfi|burfi|cookies?))/i;
 // meals [{ts, cal, fat, pro, liq (the share that's a drink, 0–1)}] → a function: kcal still inside at time ms
 function tummyModel(meals,k=1){
   const ms=meals.filter(x=>x.cal>0).sort((a,b)=>a.ts-b.ts);if(!ms.length)return()=>0;
@@ -4995,7 +5140,7 @@ Reply ONLY with valid JSON (no markdown):
     const big=days.map(([d,w])=>{const m=meals(d).sort((a,b)=>b.kcal-a.kcal)[0];return m&&m.kcal>=700?{...m,w}:null;}).find(Boolean);
     const SALTY=/biryani|pizza|chips|fries|namkeen|pickle|achaar|achar|maggi|noodle|burger|pakor|samosa|schezwan|manchurian|chinese|fried|vada pav|pav bhaji|bhujia|papad|lollipop/i;
     const salty=days.map(([d,w])=>{const m=meals(d).find(x=>SALTY.test(x.e.food||''));return m?{...m,w}:null;}).find(Boolean);
-    const cups=meals(TODAY).filter(x=>/\b(chai|tea|coffee|latte|cappuccino|espresso)\b/i.test(x.e.food||'')).length;
+    const cups=Math.floor(meals(TODAY).reduce((a,x)=>a+(x.e.caf?x.e.caf.n||1:cafFind(x.e.food).reduce((b,y)=>b+y.n,0)),0));
     const sym=id=>days.map(([d,w])=>(symptomLog[d]||[]).some(x=>x.id===id)?w:null).find(Boolean);
     const tummy=['gas','bloat','acidity','constipation','heavy'].map(id=>{const w=sym(id);return w?{id,w}:null;}).find(Boolean);
     const achy=['headache','dizzy','energy_low'].map(id=>{const w=sym(id);return w?{id,w,label:SYMPTOMS.find(x=>x.id===id).label.toLowerCase()}:null;}).find(Boolean);
@@ -5169,7 +5314,7 @@ Reply with ONLY this JSON:
     const at=(hm)=>new Date(day+'T'+hm+':00').getTime();
     (dietGrouped[day]||[]).forEach(e=>{const {ts,approx}=mealTime(e);const m=entryMacros(e);
       items.push({kind:'meal',id:'m'+e.id,ts,approx,entry:e,emoji:e.emoji||MEAL_ICONS[e.mealType]||'🍽️',title:e.food,
-        meta:e.skip?`${e.mealType} skipped${e.context?' · '+e.context:''}`:`${e.mealType} · ${fmtN(m.cal)} kcal · ${fmtN(m.pro)} g protein${e.context?' · '+e.context:''}`});});
+        meta:e.caf?`≈${e.caf.mg} mg caffeine · ${fmtN(m.cal)} kcal`:e.skip?`${e.mealType} skipped${e.context?' · '+e.context:''}`:`${e.mealType} · ${fmtN(m.cal)} kcal · ${fmtN(m.pro)} g protein${e.context?' · '+e.context:''}`});});
     moveDay(day).walks.forEach(w=>{
       items.push({kind:'walk',id:'w'+w.id,ts:at(m2hm(w.start)),approx:w.src==='manual'&&!w.timed,slot:w.slot,src:w.src,emoji:w.kind==='run'?'🏃':w.kind==='hike'?'🥾':'🚶',
         title:w.name,meta:[w.end?fmtSpan(w.start,w.end):null,w.min?`${w.min} min`:null,`${fmtN(w.steps)} steps`,`${w.km.toFixed(1)} km`,`~${w.kcal} kcal`].filter(Boolean).join(' · ')});});
@@ -5464,7 +5609,7 @@ Reply with ONLY this JSON:
       const t=it.when||((it.approx?'~':'')+at(it.ts));
       if(it.kind==='meal'){const e=it.entry,m=entryMacros(e);
         const flags=[e.carbHeavy?'CARB-HEAVY':'',e.gasRisk?'GAS-RISK':''].filter(Boolean).join(',');
-        out.push(e.skip?`${t} · ${e.mealType}: ${foodWords(e)}`:`${painSince?mealTag(e,painSince):t} · ${e.mealType}: ${foodWords(e)} — ${rnd(m.cal)} kcal, ${rnd(m.pro)} g protein, ${rnd(m.carbs)} g carbs, ${rnd(m.fat)} g fat${flags?` [${flags}]`:''}`);}
+        out.push(e.skip?`${t} · ${e.mealType}: ${foodWords(e)}`:`${painSince?mealTag(e,painSince):t} · ${e.mealType}: ${foodWords(e)} — ${rnd(m.cal)} kcal, ${rnd(m.pro)} g protein, ${rnd(m.carbs)} g carbs, ${rnd(m.fat)} g fat${cafMg(e)?`, ~${cafMg(e)} mg caffeine`:''}${flags?` [${flags}]`:''}`);}
       else if(it.kind==='walk'){const w=mv.walks.find(x=>'w'+x.id===it.id);if(!w)return;
         const pace=w.min&&w.km?w.min/w.km:null;
         let s=`${t} · ${w.name} (${w.src==='gps'?'recorded with GPS':w.src==='hc'?'found from phone steps':'added by hand'}): ${w.end?fmtSpan(w.start,w.end)+', ':''}${w.min?w.min+' min, ':''}${fmtN(w.steps)} steps, ${w.km.toFixed(2)} km`+
@@ -5490,14 +5635,15 @@ Reply with ONLY this JSON:
       ` · ${mv.steps?`steps ${fmtN(mv.steps)} of ${fmtN(stepGoalOn(day))}, ${mv.km.toFixed(1)} km${mv.src==='hc'?' (phone count)':''}`:'steps not recorded'}`+
       `${floorsDay(day).n?` · floors climbed ${floorsDay(day).n} of ${floorGoal()} (~${floorKcal(day)} kcal)`:''}`+
       ` · burned by activity ~${mv.kcal+gym} kcal${mv.kcal+gym?` (walks ${mv.walkKcal}, everyday steps ${mv.otherKcal}${gym?`, gym ${gym}`:''})`:''}`+
-      ` · water ${waterMl(day)?`${fmtL(waterMl(day))} of ${fmtL(WATER_GOAL.ml)}`:'not logged'}`);
+      ` · water ${waterMl(day)?`${fmtL(waterMl(day))} of ${fmtL(WATER_GOAL.ml)}`:'not logged'}`+
+      `${cafDay(day)?` · caffeine ~${cafDay(day)} mg of ${cafLim.day} mg at most${cafLast!=null?`, last coffee best by ${cafClock(cafLast)}`:''}`:''}`);
     return out.join('\n');
   }
   // One line per day for the weekly coach
   function dayBrief(day){const m=macrosOf(day),mv=moveDay(day),fl=fitLogs[day],sl=sleepLog[day],sy=symptomLog[day]||[];
     return `${fmtDate(day)}: ${(dietGrouped[day]||[]).length?`${rnd(m.cal)} kcal, ${rnd(m.pro)} g protein`:'no meals logged'} · ${mv.steps?fmtN(mv.steps)+' steps':'steps not recorded'}${mv.walks.length?` (${mv.walks.map(w=>`${w.name} ${w.min||'?'} min`).join(', ')})`:''}`+
       `${fl&&(fl._dayComplete||Object.keys(fl).some(k=>!k.startsWith('_')&&fl[k]?.done)||(fl._custom||[]).length)?` · workout ${fl._dayComplete?'done':'partly done'}`:''}`+
-      `${sleepMin(sl)?` · slept ${sleepText(sl)}`:''}${waterMl(day)?` · water ${fmtL(waterMl(day))}`:''}${weightLog[day]?` · ${weightLog[day]} kg`:''}${sy.length?` · felt: ${sy.map(s=>symptomText(s,day)).join(', ')}`:''}`;}
+      `${sleepMin(sl)?` · slept ${sleepText(sl)}`:''}${waterMl(day)?` · water ${fmtL(waterMl(day))}`:''}${cafDay(day)?` · caffeine ~${cafDay(day)} mg`:''}${weightLog[day]?` · ${weightLog[day]} kg`:''}${sy.length?` · felt: ${sy.map(s=>symptomText(s,day)).join(', ')}`:''}`;}
   // the meal for now, by when today started (see dayStart)
   const defaultMeal=()=>{const d=new Date();return mealByClock(d.getHours()*60+d.getMinutes());};
   function openSheet(type,params={},d={}){if(!sheet)sheetBack.current={y:window.scrollY,k:tab+dietView+fitView};setSheet({type,...params});setDraft(d);setArm(false);}
@@ -5856,7 +6002,7 @@ Reply with ONLY this JSON:
     if(kind==='bedtime'){
       const b=bedPlan(day),wdw=new Date(b.wd+'T12:00:00').getDay();
       const seed=[...(day+kind)].reduce((a,c)=>a*31+c.charCodeAt(0)>>>0,7);const pick=a=>a[seed%a.length];
-      const coffee=(dietGrouped[day]||[]).filter(e=>/\b(chai|tea|coffee|latte|cappuccino|espresso|cola|energy drink)\b/i.test(e.food||'')).map(e=>mealTime(e)).filter(x=>!x.approx&&new Date(x.ts).getHours()>=16).map(x=>x.ts).sort((a,c)=>c-a)[0];
+      const coffee=(dietGrouped[day]||[]).filter(e=>e.caf?e.caf.mg>=20:/\b(chai|tea|coffee|latte|cappuccino|espresso|cola|energy drink)\b/i.test(e.food||'')).map(e=>mealTime(e)).filter(x=>!x.approx&&new Date(x.ts).getHours()>=16).map(x=>x.ts).sort((a,c)=>c-a)[0];
       const dinner=(dietGrouped[day]||[]).filter(e=>e.mealType==='Dinner').map(e=>mealTime(e)).filter(x=>!x.approx).map(x=>x.ts).sort((a,c)=>c-a)[0];
       const src=b.src==='lastweek'?` like last ${b.dayName}`:b.src==='today'?' like this morning':b.src==='usual'?` as usual on ${isWeekend(b.wd)?'weekends':'weekdays'}`:'';
       const why=b.debt||b.hard?` (${fmtHM(b.base)}${b.debt?' + 30 min to repay last night':''}${b.hard?` + 15 min for today’s ${b.hike?'hike':'effort'}`:''})`:'';
@@ -6193,6 +6339,7 @@ Reply with ONLY this JSON:
   }
   // the share of an entry's kcal that's a drink (0–1): by its items, or the whole entry when it's only a drink ("masala chai")
   function tummyLiquid(e,cal){
+    if(e.caf)return 1;
     const its=(e.items||[]).filter(it=>!isSummaryName(it.name));
     if(its.length)return cal>0?Math.min(1,its.reduce((a,it)=>a+(TUMMY_DRINK.test(it.name||'')?(parseFloat(it.calories)||0):0),0)/cal):0;
     const f=String(e.food||'');return TUMMY_DRINK.test(f)&&!/[,+&]|\b(and|with|aur|ani|sobat)\b/i.test(f)?1:0;
@@ -6212,9 +6359,69 @@ Reply with ONLY this JSON:
       return{...p,tummy:{...c,k:+k.toFixed(3),fb:{at:Date.now(),kind}}};});
     showToast(kind==='hungry'?'Got it: Tummy will empty a bit faster for you':'Got it: Tummy will empty a bit slower for you','var(--ok)');
   }
+  /* ── Caffeine (see CAF_DRINKS): coffee and tea in cups, against a limit worked out from your profile. On unless
+     turned off in Settings → Goals. prefs.caf = {on, limit (your own), preg, jit, noSleep, machine, mine: [{name, c}]} ── */
+  const cafCfg={on:true,...(prefs.caf||{})};
+  const setCaf=patch=>setPrefs(p=>({...p,caf:{...(p.caf||{}),...patch}}));
+  // pregnancy is asked in the GitHub version only (Google Play's has no medical questions: a line says what to set instead)
+  const cafLim=cafLimit({age:profile.age||(bodySaved&&bodyMeasure.age),kg:latestWeight?.w||(bodySaved&&bodyMeasure.weightKg),preg:MED&&profile.gender!=='male'&&cafCfg.preg,jit:cafCfg.jit,own:cafCfg.limit});
+  // everything with caffeine on a day, in time order: logged coffees, and the ones named in your food ("poha and chai")
+  const cafList=day=>(dietGrouped[day]||[]).map(e=>({e,ts:mealTime(e).ts,mg:cafMg(e)})).filter(x=>x.mg>0||x.e.caf).sort((a,b)=>a.ts-b.ts);
+  const cafDay=day=>cafList(day).reduce((a,x)=>a+x.mg,0);
+  const cafCups=day=>cafList(day).reduce((a,x)=>a+(x.e.caf?x.e.caf.n||1:cafFind(x.e.food).reduce((b,y)=>b+y.n,0)),0);
+  const cupsWord=n=>`${n} cup${n===1?'':'s'}`;
+  // when you usually go to bed (the middle of the last 2 weeks), else tonight's bedtime; the last coffee is 8.8 hours
+  // before it (the average of the sleep studies, for a 107 mg cup: Gardiner 2023). Minutes from midnight, may pass 24 h
+  const cafBed=useMemo(()=>{const b=[];for(let i=0;i<14;i++){const s=sleepLog[calAddDays(TODAY,-i)];if(s&&s.bed&&sleepMin(s)){const m=hm2m(s.bed);b.push(m<12*60?m+1440:m);}}
+    if(b.length>=3)return{m:Math.round(b.sort((x,y)=>x-y)[Math.floor(b.length/2)]/5)*5,usual:true};
+    return{m:Math.round((bedPlan(TODAY).bedMs-new Date(TODAY+'T00:00:00').getTime())/300000)*5,usual:false};
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[sleepLog,TODAY,prefs.dayStart]);
+  const cafLast=cafCfg.noSleep?null:Math.max(6*60,Math.floor((cafBed.m-528)/10)*10);
+  const cafClock=m=>fmt12(m2hm(((m%1440)+1440)%1440));
+  // your usuals, from the last 90 days
+  const cafHist=useMemo(()=>dietEntries.filter(e=>e.caf).map(e=>({ts:mealTime(e).ts,c:e.caf})),[dietEntries]);
+  const cafNew=c=>({sz:'r',st:'r',sw:'none',tsp:1,n:1,...c});
+  // logs c (or changes entry id): ts is when you had it; food off leaves the milk and sugar out of the calories
+  function cafSave(c,ts,{id,food=true}={}){
+    const x=cafCalc(c),day=localDate(new Date(ts)),name=cafName(c),z=v=>food?v:0;
+    const caf={...c,mg:x.mg,...(food?{noFood:undefined}:{noFood:true})};
+    const e={food:name,mealType:'Coffee',emoji:cafDrink(c).em,timestamp:new Date(ts).toISOString(),day,timeSet:true,approxTime:false,pending:false,macroErr:false,caf,
+      items:[{name,calories:z(x.kcal),protein:z(x.protein),carbs:z(x.carbs),fat:z(x.fat)}],calories:z(x.kcal),protein:z(x.protein),carbs:z(x.carbs),fat:z(x.fat)};
+    setDietEntries(p=>id?p.map(o=>o.id===id?{...o,...e}:o):[...p,{id:uid(),...e}]);
+    const old=id?dietEntries.find(o=>o.id===id):null,tot=cafDay(day)-(old&&getDayKey(old.timestamp)===day?cafMg(old):0)+x.mg;
+    showToast(id?'Updated ✓':`☕ +${x.mg} mg · ${fmtN(tot)} of ${cafLim.day} mg${day===TODAY?' today':''}`,tot>cafLim.day?'var(--warn)':'var(--ok)');
+  }
+  // ts for a coffee at hm on a day: never later than now
+  const cafTs=(date,hm)=>Math.min(Date.now(),hm?new Date(date+'T'+hm+':00').getTime():date===TODAY?Date.now():new Date(date+'T09:00:00').getTime());
+  const openCaf=(date,id)=>{const e=id?dietEntries.find(x=>x.id===id):null;
+    if(e){const {mg,noFood,...c}=e.caf;openSheet('caf',{date:localDate(new Date(mealTime(e).ts)),id},{c:cafNew(c),hm:hmOf(mealTime(e).ts),noFood:!!noFood,det:true});}
+    else openSheet('caf',{date:date||TODAY},{});};
+  // the words typed or said: read on the phone when every word is understood, else by the AI (like a meal, only these
+  // words are sent), else what the phone could make of them
+  async function readCaf(date,text){
+    text=String(text||'').trim();if(!text)return;
+    const r=cafRead(text,{now:Date.now(),today:date===TODAY,mine:cafCfg.mine||[]});if(!r)return;
+    // words the phone doesn't know ("bulletproof coffee"): kept as the drink's name, with a plain coffee's amounts
+    const guess=()=>r.known&&r.c.d!=='cup'?r.c:{...r.c,d:'own',own:{name:r.text.slice(0,40).replace(/^./,x=>x.toUpperCase()),em:'☕',ml:150,mg:60,kcal:44,protein:2.3,carbs:3.5,fat:2.3}};
+    let c=r.c,by='phone';
+    if(!r.sure){by='guess';c=guess();
+      if(navigator.onLine!==false){const tok=Date.now();setDraft(p=>({...p,busy:tok}));
+        try{c=cafFromAI(JSON.parse(await callAI(cafPrompt(r.text),400,'fast',true)),r.c)||(r.known?r.c:null);by='ai';}
+        catch(e){console.warn('coffee: read on the phone instead',e&&e.message);}}}
+    setVoiceDone(null);
+    setDraft(p=>c?{...p,busy:null,none:false,c:cafNew(c),hm:r.hm||p.hm||null,text:'',said:text,by,det:true,more:false}:{...p,busy:null,none:true});
+  }
+  // coffee in Tummy: today's cups, what they brought, and one near a meal (tea and coffee then cut the iron you take in)
+  function cafTummy(){
+    const l=cafList(TODAY).filter(x=>x.e.caf&&x.ts<=Date.now());if(!l.length)return null;
+    const kcal=Math.round(l.reduce((a,x)=>a+entryMacros(x.e).cal,0)),n=l.reduce((a,x)=>a+(x.e.caf.n||1),0);
+    const near=l.map(x=>{const m=(dietGrouped[TODAY]||[]).find(e=>!e.caf&&!e.skip&&MEAL_TYPES.includes(e.mealType)&&e.mealType!=='Snack'&&!mealTime(e).approx&&Math.abs(mealTime(e).ts-x.ts)<3600000);return m?{x,m}:null;}).filter(Boolean).pop();
+    return{n,kcal,near,l};}
+  if(typeof window!=='undefined')window.__lmCaf={find:cafFind,read:cafRead,calc:cafCalc,name:cafName,limit:cafLimit,level:cafLevel,usuals:cafUsuals,fromAI:cafFromAI,mg:cafMg,drinks:CAF_DRINKS,machines:CAF_MACHINES};   // for the tests
   if(typeof window!=='undefined')window.__lmTummy={at:tummyAt,plan:tummyPlan,words:tummyWords};   // for the tests
   const rodN=storageReady?rodNumbers():null;
-  const rodSig=rodN?JSON.stringify([TODAY,(dietGrouped[TODAY]||[]).map(e=>e.mealType+Math.round(entryMacros(e).cal)).join(),rodN.lo,rodN.hi,rodN.ahead.map(a=>a.meal).join(),racePhase(TODAY),(symptomLog[TODAY]||[]).length,HEALTH_BRIEF.text,HG.fluidMl]):'';
+  const rodSig=rodN?JSON.stringify([TODAY,(dietGrouped[TODAY]||[]).filter(e=>!e.caf).map(e=>e.mealType+Math.round(entryMacros(e).cal)).join(),rodN.lo,rodN.hi,rodN.ahead.map(a=>a.meal).join(),racePhase(TODAY),(symptomLog[TODAY]||[]).length,HEALTH_BRIEF.text,HG.fluidMl]):'';
   const rodCur=prefs.rod&&prefs.rod.date===TODAY?prefs.rod:null;
   async function fetchRod(){
     // it sends health data (conditions, the doctor's advice, how you feel): never without the say-so (aiOK)
@@ -6284,6 +6491,8 @@ Reply with ONLY this JSON:
       <path d={area(past)} style={{fill:'var(--pri)',opacity:.28}}/>
       <path d={line(past)} fill="none" style={{stroke:'var(--pri)'}} strokeWidth="2" strokeLinejoin="round"/>
       <line x1="0" x2={W} y1={H} y2={H} style={{stroke:'var(--line)'}} strokeWidth="1"/>
+      {(dietGrouped[TODAY]||[]).filter(e=>e.caf).map(e=>{const m=(mealTime(e).ts-d0)/60000;return m>=st&&m<=nowM?<g key={e.id} data-tummy-cup=""><circle cx={X(m)} cy={Y(pc(tm.t.kcalAt(d0+m*60000)))} r="3.5" style={{fill:'var(--amber)'}}/>
+        <text x={X(m)} y={Math.max(22,Y(pc(tm.t.kcalAt(d0+m*60000)))-7)} textAnchor="middle" style={{fontSize:12,fill:'var(--amber)'}}>☕</text></g>:null;})}
       {nowM>st&&<><line x1={X(nowM)} x2={X(nowM)} y1="2" y2={H} style={{stroke:'var(--fg)',opacity:.5}} strokeWidth="1"/>
         <circle cx={X(nowM)} cy={Y(tm.t.pct)} r="4.5" style={{fill:'var(--pri)',stroke:'var(--s2)'}} strokeWidth="2"/>
         <text x={X(nowM)+(X(nowM)>W-40?-5:5)} y="10" textAnchor={X(nowM)>W-40?'end':'start'} style={{...tx,fill:'var(--fg)',fontWeight:750}}>Now</text></>}
@@ -6524,7 +6733,7 @@ Reply with ONLY this JSON:
         return;}
       catch(e){if(voiceCtl.current===me)voiceCtl.current=null;setVoice(null);}}
     // the popup: what was said comes back once it's closed
-    const t=await W.listen(where==='feel'?'How do you feel?':`What did you have for ${String(meal||mealType).toLowerCase()}?`);if(!t)return;
+    const t=await W.listen(where==='feel'?'How do you feel?':where==='caf'?'Which coffee did you have?':`What did you have for ${String(meal||mealType).toLowerCase()}?`);if(!t)return;
     voiceSet(where,join(t));setVoiceDone({where,before:b});};
   const stopVoice=()=>{const m=voiceCtl.current;if(m&&m.c)m.c.stop();};
   // ✕: stop and put back what was in the box; keep=true (Save tapped while listening): stop and keep the words
@@ -6540,14 +6749,19 @@ Reply with ONLY this JSON:
             <span style={{color:'var(--pri)'}}>✓</span> {where==='feel'?'From your voice':'Added from your voice'} ·
             <button data-voice-undo="" onMouseDown={keep} onClick={()=>{voiceSet(where,voiceDone.before);setVoiceDone(null);}}
               style={{border:'none',background:'none',padding:'8px 2px',color:'var(--pri)',font:'inherit',cursor:'pointer'}}>Undo</button></div>}
-          <button className="x-ibtn" data-speak={where} aria-label={where==='feel'?'Say how you feel':'Say what you ate'} onMouseDown={keep} onClick={()=>startVoice(where,text,meal)}
+          <button className="x-ibtn" data-speak={where} aria-label={where==='feel'?'Say how you feel':where==='caf'?'Say what you drank':'Say what you ate'} onMouseDown={keep} onClick={()=>startVoice(where,text,meal)}
             style={{position:'absolute',right:10,bottom:12,background:'var(--pri-c)',color:'var(--on-pri-c)'}}>🎤</button></>,
       hint:on?<><b style={{color:'var(--pri)'}}>● Listening</b> · say it the way you’d tell a friend, pauses are fine. Tap ✓ when you’re done, ✕ throws it away.</>:null};};
   const speakFood=meal=>startVoice('sheet','',meal);   // the shortcut: Log food opens and listens straight away
   // Log food closed or another page opened while listening: stop, and drop the Undo line
-  const voiceHere=w=>w==='feel'?!!(sheet&&sheet.type==='feel'):w==='sheet'?!!(sheet&&sheet.type==='food'):tab==='diet'&&dietView==='today';
+  const voiceHere=w=>w==='caf'?!!(sheet&&sheet.type==='caf'&&!draft.more):w==='feel'?!!(sheet&&sheet.type==='feel'):w==='sheet'?!!(sheet&&sheet.type==='food'):tab==='diet'&&dietView==='today';
   useEffect(()=>{if(voice&&!voiceHere(voice.where))cancelVoice();setVoiceDone(d=>d&&!voiceHere(d.where)?null:d);},[sheet&&sheet.type,tab,dietView]);
-  const openMeal=id=>openSheet('meal',{id},{edit:false});
+  // the 🎤 finished: fill the drink in straight away
+  const readCafRef=useRef(null);readCafRef.current=readCaf;
+  useEffect(()=>{if(voiceDone&&voiceDone.where==='caf'&&sheet&&sheet.type==='caf'&&String(draft.text||'').trim())readCafRef.current(sheet.date,draft.text);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[voiceDone]);
+  const openMeal=id=>{const e=dietEntries.find(x=>x.id===id);if(e&&e.caf)openCaf(null,id);else openSheet('meal',{id},{edit:false});};
   const openWalk=(date,slot)=>{const sl=slot||(new Date().getHours()<15?'morning':'night');const w=walkLog[date]?.[sl]||{};
     openSheet('walk',{date},walkDraft(w,sl));};
   const walkDraft=(w,sl)=>({slot:sl,from:w.from||'',to:w.to||'',steps:w.steps||'',km:w.km||'',dur:w.from&&w.to?String(walkMinutes(w.from,w.to)):'',timeOpen:false});
@@ -6658,9 +6872,9 @@ Reply with ONLY this JSON:
   function renderEaten(day){
     const es=dietGrouped[day]||[],tot=Math.round(macrosOf(day).cal);
     if(!tot)return<div className="x-card" style={{color:'var(--fg2)'}}>Nothing eaten logged {day===TODAY?'yet today':'this day'}.</div>;
-    const by=t=>Math.round(es.filter(e=>t==='Other'?!MEAL_TYPES.includes(e.mealType):e.mealType===t).reduce((a,e)=>a+entryMacros(e).cal,0));
-    const MC={Breakfast:'var(--amber)',Lunch:'var(--mint)',Snack:'var(--pink)',Dinner:'var(--violet)',Other:'var(--sky)'};
-    const meals=[...MEAL_TYPES,'Other'].map(t=>[t,by(t)]).filter(x=>x[1]>0);
+    const by=t=>Math.round(es.filter(e=>t==='Other'?!MEAL_TYPES.includes(e.mealType)&&e.mealType!=='Coffee':e.mealType===t).reduce((a,e)=>a+entryMacros(e).cal,0));
+    const MC={Breakfast:'var(--amber)',Lunch:'var(--mint)',Snack:'var(--pink)',Dinner:'var(--violet)',Coffee:'var(--on-amber-c)',Other:'var(--sky)'};
+    const meals=[...MEAL_TYPES,'Coffee','Other'].map(t=>[t,by(t)]).filter(x=>x[1]>0);
     const m=macrosOf(day),mk=[['Protein',m.pro*4,'var(--violet)'],['Carbs',m.carbs*4,'var(--amber)'],['Fat',m.fat*9,'var(--pink)']],mkT=mk.reduce((a,x)=>a+x[1],0)||1;
     const top=[...es].map(e=>[e.food,Math.round(entryMacros(e).cal),e.mealType]).sort((a,b)=>b[1]-a[1]).slice(0,3);
     const pct=v=>Math.round(v*100/tot);
@@ -6856,6 +7070,8 @@ Reply with ONLY this JSON:
           {e.context&&!e.skip&&<span className="x-sub" style={{display:'block',fontSize:12.5,marginTop:3}}>💬 {e.context}</span>}
           <span style={{display:'flex',gap:5,flexWrap:'wrap',marginTop:7}}>
             {e.skip?<span className="x-tag" data-skip="" style={{background:'var(--s3)',color:'var(--fg2)'}}>Skipped{e.context?' · '+e.context:''}</span>
+            :e.caf?<><span className="x-tag" style={{background:'var(--amber-c)',color:'var(--on-amber-c)'}}>≈{e.caf.mg} mg caffeine</span>
+              <span className="x-tag" style={{background:'var(--pri-c)',color:'var(--on-pri-c)'}}>{e.caf.noFood?'kcal not counted':`${fmtN(m.cal)} kcal`}</span></>
             :m.cal>0?<>
               <span className="x-tag" style={{background:'var(--pri-c)',color:'var(--on-pri-c)'}}>{fmtN(m.cal)} kcal</span>
               <span className="x-tag" style={{background:'var(--violet-c)',color:'var(--on-violet-c)'}}>{rnd(m.pro)} g protein</span>
@@ -6889,6 +7105,22 @@ Reply with ONLY this JSON:
         <div style={{display:'flex',flexDirection:'column',gap:6}}>
           {waterBtns.map(([ml,em,lab])=>(
             <button key={lab} className="x-btn sm" onClick={()=>tapWater(day,ml)} aria-label={`Add ${natWater?lab.slice(1):fmtL(ml)}`} style={{background:'var(--sky)',color:'var(--bg)',minWidth:88,whiteSpace:'nowrap'}}>{em} {lab}</button>))}
+        </div>
+      </div>);
+  }
+  function renderCafCard(day){
+    const mg=cafDay(day),isT=day===TODAY,over=mg>cafLim.day,nowM=new Date().getHours()*60+new Date().getMinutes(),n=cafCups(day);
+    const add=sz=>cafSave(cafNew({d:'cup',sz}),cafTs(day,null));
+    return(
+      <div className="x-card" data-caf-card="" style={{background:'var(--amber-c)',color:'var(--on-amber-c)',borderRadius:'40px 18px 40px 18px',display:'flex',gap:12,alignItems:'center',padding:'14px 16px'}}>
+        <button onClick={()=>openSheet('cafday',{date:day})} aria-label="Caffeine: the day" style={{border:'none',background:'transparent',padding:0,display:'flex',alignItems:'center',gap:12,flex:1,minWidth:0,textAlign:'left',color:'inherit'}}>
+          <WavyRing value={mg} max={cafLim.day} size={60} color={over?'var(--err)':'var(--amber)'} track="rgba(0,0,0,.28)" sw={6} wave={0}><span aria-hidden="true" style={{fontSize:23}}>☕</span></WavyRing>
+          <span style={{minWidth:0}}><span className="x-eyebrow" style={{color:'inherit',display:'block'}}>Caffeine</span>
+            <span style={{whiteSpace:'nowrap'}}><b className="x-num" style={{fontSize:26,color:'var(--fg)'}}>{fmtN(mg)}</b><span style={{fontWeight:750,fontSize:14.5}}> of {cafLim.day} mg</span></span>
+            <span data-caf-line="" style={{fontSize:13,fontWeight:700,display:'block'}}>{over?'Over your limit':isT&&cafLast!=null?(nowM<=cafLast?`Last coffee by ${cafClock(cafLast)}`:'Too late for coffee today'):n?cupsWord(n):'None logged'}</span></span>
+        </button>
+        <div style={{display:'flex',flexDirection:'column',gap:6}}>
+          {[['r','Cup','Add 1 cup of coffee'],['s','Small','Add 1 small cup of coffee']].map(([sz,l,a])=><button key={sz} className="x-btn sm" data-caf-add={sz} aria-label={a} onClick={()=>add(sz)} style={{background:'var(--amber)',color:'var(--bg)',minWidth:88,padding:'0 12px',whiteSpace:'nowrap'}}>☕ + {l}</button>)}
         </div>
       </div>);
   }
@@ -7608,6 +7840,7 @@ Reply with ONLY this JSON:
               <Ico d={ICON.right} size={22}/>
             </button>);})()},
       {key:'water',pill:['var(--sky-c)','var(--on-sky-c)','💧',`${(waterMl(day)/1000).toFixed(1)} L`,'Water'],node:renderWaterCard(day)},
+      ...(cafCfg.on?[{key:'caf',pill:['var(--amber-c)','var(--on-amber-c)','☕',`${cafDay(day)} mg`,'Caffeine'],node:renderCafCard(day)}]:[]),
       {key:'body',pill:['var(--s3)','var(--fg)','😴',(t=>t?(t/60).toFixed(1)+' h':'—')(sleepTotal(sleepLog[day])),'Sleep'],node:<div className="x-grid2">
             {(()=>{const sl=sleepLog[day];const m=sleepTotal(sl),night=sleepMin(sl);const q=SLEEP_Q.find(x=>x[0]===sl?.q);return(
             <button className="x-stat" onClick={()=>openSleep(day)} style={{border:'none',textAlign:'left',color:'var(--fg)'}}>
@@ -7722,7 +7955,7 @@ Reply with ONLY this JSON:
     if(es.length&&m.pro>=GOALS.protein.target)flags.push(['mint','Protein goal met ✓']);
     if(es.some(e=>e.carbHeavy))flags.push(['amber','Carb-heavy day']);
     if(es.some(e=>e.gasRisk))flags.push(['err','💨 Gas-risk meals']);
-    const other=es.filter(e=>!MEAL_TYPES.includes(e.mealType));
+    const cof=es.filter(e=>e.mealType==='Coffee'),other=es.filter(e=>!MEAL_TYPES.includes(e.mealType)&&e.mealType!=='Coffee');
     const fills=['var(--amber-c)','var(--pri-c)','var(--pink-c)','var(--violet-c)'];
     return(
       <div className="x-wrap">
@@ -7747,6 +7980,9 @@ Reply with ONLY this JSON:
               {list.map(renderEntry)}
             </section>);
         })}
+        {(cof.length>0||cafCfg.on)&&<section className="x-meal" data-coffee-food=""><div className="x-meal-head"><Shape kind="cookie9" size={48} fill="var(--amber-c)" font={22}>☕</Shape>
+          <div style={{flex:1,minWidth:0}}><div className="x-h2" style={{fontSize:18}}>Coffee & tea</div><div className="x-sub">{cof.length?`${fmtN(cof.reduce((a,e)=>a+entryMacros(e).cal,0))} kcal · ≈${fmtN(cof.reduce((a,e)=>a+cafMg(e),0))} mg caffeine`:'Nothing yet'}</div></div>
+          <button className="x-ibtn tonal" aria-label="Add coffee" onClick={()=>openCaf(TODAY)}><Ico d={ICON.add} size={24}/></button></div>{sortByMealTime(cof).map(renderEntry)}</section>}
         {other.length>0&&<section className="x-meal"><div className="x-meal-head"><Shape kind="cookie4" size={48} fill="var(--s3)">🍽️</Shape><div className="x-h2" style={{fontSize:18}}>Other</div></div>{other.map(renderEntry)}</section>}
         {renderCoach(TODAY)}
       </div>);
@@ -7886,15 +8122,15 @@ Reply with ONLY this JSON:
               </div>}
               {/* the day's food under Breakfast, Lunch, Snack and Dinner, like Today */}
               <div style={{padding:'0 8px 8px',display:'flex',flexDirection:'column',gap:6}}>
-                {[...MEAL_TYPES,'Other'].map((t,i)=>{
-                  const list=es.filter(e=>t==='Other'?!MEAL_TYPES.includes(e.mealType):e.mealType===t);if(!list.length)return null;
+                {[...MEAL_TYPES,'Coffee','Other'].map((t,i)=>{
+                  const list=es.filter(e=>t==='Other'?!MEAL_TYPES.includes(e.mealType)&&e.mealType!=='Coffee':e.mealType===t);if(!list.length)return null;
                   const mm=list.reduce((a,e)=>{const x=entryMacros(e);return{cal:a.cal+x.cal,pro:a.pro+x.pro};},{cal:0,pro:0});
                   return(<section key={t} aria-label={t}>
                     <div style={{display:'flex',alignItems:'center',gap:10,padding:'10px 8px 2px'}}>
-                      <Shape kind={['cookie9','cookie12','sunny','flower','cookie4'][i]} size={34} fill={['var(--amber-c)','var(--pri-c)','var(--pink-c)','var(--violet-c)','var(--s3)'][i]} font={16}>{t==='Other'?'🍽️':MEAL_ICONS[t]}</Shape>
+                      <Shape kind={['cookie9','cookie12','sunny','flower','cookie9','cookie4'][i]} size={34} fill={['var(--amber-c)','var(--pri-c)','var(--pink-c)','var(--violet-c)','var(--amber-c)','var(--s3)'][i]} font={16}>{t==='Other'?'🍽️':MEAL_ICONS[t]}</Shape>
                       <div style={{flex:1,minWidth:0}}><b style={{fontSize:15.5}}>{t}</b>
                         <span className="x-sub" style={{fontSize:12.5,marginLeft:8}}>{fmtN(mm.cal)} kcal · {rnd(mm.pro)} g protein</span></div>
-                      {t!=='Other'&&<button className="x-ibtn sm" aria-label={`Add ${t} on ${dateLong(dk)}`} onClick={()=>openFood(dk,t)}><Ico d={ICON.add} size={20}/></button>}
+                      {t!=='Other'&&<button className="x-ibtn sm" aria-label={`Add ${t} on ${dateLong(dk)}`} onClick={()=>t==='Coffee'?openCaf(dk):openFood(dk,t)}><Ico d={ICON.add} size={20}/></button>}
                     </div>
                     {list.map(renderEntry)}
                   </section>);})}
@@ -7905,6 +8141,7 @@ Reply with ONLY this JSON:
               {showDayInsight[dk]&&<div style={{padding:'0 12px 12px'}}>{renderCoach(dk)}</div>}
               <div className="x-chips" style={{padding:'4px 16px 16px'}}>
                 <button className="x-chip pri" onClick={()=>openFood(dk,'Breakfast')}>+ Food</button>
+                {cafCfg.on&&<button className="x-chip" onClick={()=>openCaf(dk)}>+ Coffee</button>}
                 <button className="x-chip" onClick={()=>openFeel(dk)}>+ Feeling</button>
                 {!showDayInsight[dk]&&<button className="x-chip" onClick={()=>openCoach(dk)}>🧠 Coach</button>}
                 {pending&&<button className="x-chip amber" disabled={splittingDays[dk]} onClick={()=>splitDay(dk,es)}>{splittingDays[dk]?<><BtnSpinner size={16}/>Working…</>:'⚡ Break down macros'}</button>}
@@ -8913,6 +9150,14 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
             <span className="x-sub" style={{display:'block'}}>{tummyCfg.on?'How full you are and when you’ll be hungry, from what you log. It times your snack and dinner: in Rest of today, on Home and as a widget.':'Off: no fullness, and your snack and dinner keep their usual times.'}{tummyCfg.on&&Math.abs((tummyCfg.k||1)-1)>0.01?` From your taps, you empty ${tummyCfg.k>1?'faster':'slower'} than most.`:''}</span></span>
           <span className={`m3-switch${tummyCfg.on?' on':''}`} aria-hidden="true"><span className="m3-switch-thumb"/></span>
         </button>
+        <button className="x-card" data-caf-setting="" onClick={()=>setCaf({on:!cafCfg.on})} role="switch" aria-checked={cafCfg.on}
+            style={{display:'flex',alignItems:'center',gap:14,textAlign:'left',border:'none',color:'var(--fg)',cursor:'pointer'}}>
+          <Shape kind="cookie9" size={48} fill="var(--amber-c)" font={24}>☕</Shape>
+          <span style={{flex:1,minWidth:0}}><b style={{display:'block',fontSize:16}}>Caffeine</b>
+            <span className="x-sub" style={{display:'block'}}>{cafCfg.on?`Coffee and tea in cups, up to ${cafLim.day} mg a day${cafLast!=null?`, the last by ${cafClock(cafLast)}`:''}. On Home, in Food and in Tummy.`:'Off: no caffeine card. Coffees you logged stay in your food.'}</span></span>
+          <span className={`m3-switch${cafCfg.on?' on':''}`} aria-hidden="true"><span className="m3-switch-thumb"/></span>
+        </button>
+        {cafCfg.on&&<button className="x-btn ghost sm" data-caf-setting-limit="" style={{alignSelf:'flex-start'}} onClick={()=>openSheet('caflimit')}>Change your caffeine limit</button>}
         {tummyCfg.on&&Math.abs((tummyCfg.k||1)-1)>0.01&&<button className="x-btn ghost sm" style={{alignSelf:'flex-start'}} onClick={()=>{setPrefs(p=>({...p,tummy:{...tummyCfg,k:1,fb:null}}));showToast('Tummy’s pace is back to the usual','var(--ok)');}}>Reset Tummy’s pace</button>}
       </div>
       :<div className="x-wrap" style={{paddingTop:0}}>
@@ -9305,7 +9550,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
       :<button className="x-btn outline" onClick={()=>setArm(true)}>{label}</button>;
     if(s.type==='log'){
       title='Log';sub='What would you like to add?';
-      const opts=[['🍽️','Food','AI works out the macros','pri',()=>openFood(TODAY,null)],['💧','Water','Glass, bottle or custom','sky',()=>openSheet('water',{date:TODAY},{amt:300})],
+      const opts=[['🍽️','Food','AI works out the macros','pri',()=>openFood(TODAY,null)],['💧','Water','Glass, bottle or custom','sky',()=>openSheet('water',{date:TODAY},{amt:300})],...(cafCfg.on?[['☕','Coffee','Cups and caffeine','amber',()=>openCaf(TODAY)]]:[]),
         ['▶️','Start a walk','Record route, pace and steps','mint',()=>startRecording('walk')],['🥾','Start a hike','Route, climb, height and pace','mint',()=>startRecording('hike')],['🚶','Add a walk','Times, steps, distance','mint',()=>openWalk(TODAY)],['😴','Sleep','Last night','night',()=>openSleep(TODAY)],['💤','Nap','During the day','night',()=>openNap(TODAY)],
         ['⚖️','Weight','Today’s weigh-in','violet',()=>openWeight(TODAY)],['😶','Feeling',MED?'Symptoms & energy':'Energy, mood & tummy','pink',()=>openFeel(TODAY)],
         MED&&['🩺','BP','Blood pressure','pink',()=>openVital('bp',TODAY)],MED&&['🩸','Sugar','Blood glucose','amber',()=>openVital('sugar',TODAY)],
@@ -9475,11 +9720,11 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
       }[it.kind]||null;
       body=<div className="x-list" data-item-menu="" style={{display:'flex',flexDirection:'column',gap:6}}>
         {e?<>
-          {rowB('✏',e.skip?'I did eat: write what':'Edit',()=>go(()=>{setEditText(e.skip?'':e.food);setEditMT(e.mealType);openSheet('meal',{id:e.id},{edit:true});}))}
-          <div style={{padding:'6px 4px 2px'}}><div className="x-eyebrow" style={{marginBottom:8}}>Move to</div>
+          {rowB('✏',e.skip?'I did eat: write what':'Edit',()=>go(()=>{if(e.caf){openCaf(null,e.id);return;}setEditText(e.skip?'':e.food);setEditMT(e.mealType);openSheet('meal',{id:e.id},{edit:true});}))}
+          {!e.caf&&<div style={{padding:'6px 4px 2px'}}><div className="x-eyebrow" style={{marginBottom:8}}>Move to</div>
             <div className="x-chips">{MEAL_TYPES.map(t=><button key={t} className={`x-chip${e.mealType===t?' on':''}`} data-move-to={t}
-              onClick={()=>{if(t!==e.mealType){setDietEntries(p=>p.map(x=>x.id===e.id?{...x,mealType:t,...(x.timeSet?{}:{timestamp:pastMealTs(day,t),approxTime:true})}:x));showToast(`Moved to ${t.toLowerCase()}`);}closeSheet();}}>{MEAL_ICONS[t]} {t}</button>)}</div></div>
-          {!e.skip&&rowB('🔁','Log again now',()=>{const now=new Date().toISOString(),mt=defaultMeal();
+              onClick={()=>{if(t!==e.mealType){setDietEntries(p=>p.map(x=>x.id===e.id?{...x,mealType:t,...(x.timeSet?{}:{timestamp:pastMealTs(day,t),approxTime:true})}:x));showToast(`Moved to ${t.toLowerCase()}`);}closeSheet();}}>{MEAL_ICONS[t]} {t}</button>)}</div></div>}
+          {!e.skip&&rowB('🔁','Log again now',()=>{const now=new Date().toISOString(),mt=e.caf?'Coffee':defaultMeal();
             setDietEntries(p=>[...p,{...e,id:Date.now(),timestamp:now,day:getDayKey(now),mealType:mt,timeSet:false,approxTime:false}]);
             showToast(`Logged again for ${mt.toLowerCase()}`);closeSheet();})}
           {rowB('⎘','Copy the words',()=>{try{navigator.clipboard.writeText(e.food);showToast('Copied');}catch(_){showToast('Couldn’t copy','var(--warn)',{report:null});}closeSheet();})}
@@ -9551,6 +9796,172 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
         </div>:<div className="x-sub" style={{marginTop:12}}>Target per walk: {fmtN(WALK_GOAL.steps)} steps · {WALK_GOAL.km} km · {WALK_GOAL.min} min</div>}
       </>;
       headAct=topBtn('Save',save);foot=ex?delBtn('Delete',()=>{deleteWalk(date,d.slot);close();}):null;
+    }
+    else if(s.type==='caf'){
+      const date=s.date,isT=date===TODAY,sofar=cafDay(date)-(s.id?cafMg(dietEntries.find(x=>x.id===s.id)):0);
+      const usual=cafUsuals(cafHist,Date.now()),mine=cafCfg.mine||[];
+      const c=cafNew(d.c||(usual[0]?{...usual[0].c,n:1}:{d:'cup'})),dr=cafDrink(c),x=cafCalc(c),tot=sofar+x.mg,keep=e=>e.preventDefault();
+      const hm=d.hm||(isT?hmOf(Date.now()):'09:00'),nm=c.nm||dr.name;
+      // another drink: how many and when stay; its strength, size and sugar start again (or come with a usual)
+      const pickC=(nc,more)=>set({c:{...cafNew(nc),n:c.n},said:null,more:false,name:null,saved:null,...more});
+      const patch=p=>set({c:{...c,...p},saved:null});
+      const mg=(n,on)=><b className="x-num" style={{fontSize:16,whiteSpace:'nowrap',color:on?'var(--fg)':'var(--amber)'}}>≈{n} mg</b>;
+      const look=on=>({border:on?'2px solid var(--amber)':'2px solid transparent',background:on?'var(--amber-c)':'var(--s2)',color:on?'var(--on-amber-c)':'var(--fg)'});
+      const eb=(t,r)=><div style={{display:'flex',alignItems:'baseline',margin:'16px 2px 8px'}}><span className="x-eyebrow" style={{flex:1}}>{t}</span>{r&&<span className="x-sub" style={{fontSize:12.5}}>{r}</span>}</div>;
+      const log=()=>{if(d.busy)return;if(voice)cancelVoice(true);cafSave({...c,mg:undefined},cafTs(date,d.hm),{id:s.id,food:!d.noFood});close();};
+      lead=<Shape kind="cookie9" size={52} fill="var(--amber-c)" font={26}>☕</Shape>;
+      if(d.more){
+        // every drink, by machine: the one you pick stays first
+        const mid=d.mach||cafCfg.machine||'premio',M=CAF_MACHINES.find(m=>m[0]===mid)||CAF_MACHINES[0],q=String(d.q||'').trim().toLowerCase();
+        const own=CAF_MACHINES.slice(0,4).some(m=>m[0]===mid),list=q?CAF_DRINKS.filter(k=>k.name.toLowerCase().includes(q)||k.rx.test(q)):M[2].map(i=>CAF_BY[i]);
+        const order=[...CAF_MACHINES].sort((a,b)=>(b[0]===cafCfg.machine)-(a[0]===cafCfg.machine));
+        title='All coffees';sub='Pick your machine once, it stays first';
+        lead=<button className="x-ibtn" aria-label="Back to log coffee" onClick={()=>set({more:false,q:''})}><Ico d={ICON.left} size={24}/></button>;
+        body=<div data-caf-more="">
+          <input className="x-field" aria-label="Search coffees" placeholder="Search, e.g. flat white" value={d.q||''} onChange={e=>set({q:e.target.value})}/>
+          {!q&&<>{eb('Machine or place')}<div className="x-chips">{order.map(([id,l])=><button key={id} className={`x-chip${mid===id?' on':''}`} data-caf-mach={id} aria-pressed={mid===id}
+            onClick={()=>{set({mach:id});if(CAF_MACHINES.slice(0,4).some(m=>m[0]===id))setCaf({machine:id});}}>{l}</button>)}</div></>}
+          {eb(q?'Found':mid==='home'?'At home':mid==='cafe'?'At a café':mid==='more'?'Tea and others':`On the ${M[1]}`,`${list.length} drink${list.length===1?'':'s'}`)}
+          <div className="x-list">{list.map((k,i)=>{const nc={d:k.id,...(!q&&own&&mid!=='other'?{m:mid}:{})},R=list.length===1?24:i===0?'24px 24px 8px 8px':i===list.length-1?'8px 8px 24px 24px':8;return(
+            <button key={k.id} className="x-item" data-caf-drink={k.id} onClick={()=>pickC(nc,{q:''})} style={{minHeight:56,padding:'8px 14px',borderRadius:R}}>
+              <Shape kind="cookie9" size={38} fill="var(--amber-c)" font={19}>{k.em}</Shape>
+              <span style={{flex:1,minWidth:0}}><span className="t" style={{display:'block'}}>{k.name}</span><span className="s">{k.sub||`${k.ml} ml`}</span></span>{mg(k.mg)}</button>);})}</div>
+          {!list.length&&<div className="x-sub" style={{padding:'4px 2px'}}>Not in the list. Go back and type or say it: it fills in by itself.</div>}
+          <div className="x-sub" style={{marginTop:10,lineHeight:1.5}}>≈ is an estimate for a regular cup. Machine makers don’t publish the caffeine in each cup{mid==='mybistro'&&!q?', and Tata’s drinks differ from model to model':''}.</div></div>;
+      }else{
+      title=s.id?'Edit coffee':'Log coffee';sub=isT?`${fmtN(sofar)} of ${cafLim.day} mg${s.id?' without this':' so far today'}`:dateLong(date);
+      headAct=topBtn(s.id?'Save':'Log',log,!!d.busy||!!voice);
+      const key=cafKey(c),vb=voiceBits('caf',d.text||'',''),typed=!!String(d.text||'').trim();
+      // most logged first; your own saved drinks after them; then the rest, those you've had moving up
+      const top=[...usual.slice(0,4),...mine.filter(m=>!usual.some(u=>u.key===cafKey(m.c))).map(m=>({key:cafKey(m.c),c:m.c,n:0}))].slice(0,6);
+      const cnt=i=>cafHist.filter(h=>!h.c.own&&h.c.d===i).length;
+      const tiles=[{d:'cup',sz:'r'},{d:'cup',sz:'s'},...['filter','cappuccino','black','espresso','cold','chai'].map(i=>({d:i,sz:'r'})).sort((a,b)=>cnt(b.d)-cnt(a.d))].filter(t=>!top.some(u=>u.key===cafKey(cafNew(t))));
+      const tName=t=>t.d==='cup'?(t.sz==='s'?'1 small cup':'1 cup'):CAF_BY[t.d].name,same=(a,b)=>!b.own&&!b.nm&&a.d===b.d&&(a.sz===b.sz||(a.d!=='cup'))&&!b.m;
+      const big=!top.length;
+      const tile=t=>{const k=cafCalc(cafNew(t)),on=!top.some(u=>u.key===key)&&same(t,c);return(
+        <button key={t.d+t.sz} data-caf-tile={t.d+(t.sz==='s'?'-s':'')} aria-pressed={on} onClick={()=>pickC(t)} style={{...look(on),borderRadius:20,padding:'10px 2px',display:'flex',flexDirection:'column',alignItems:'center',gap:3}}>
+          <span style={{fontSize:24,lineHeight:1}}>{CAF_BY[t.d].em}</span><b style={{fontSize:13.5}}>{tName(t)}</b><span style={{fontSize:11.5,fontWeight:700,opacity:.8}}>{k.ml} ml · ≈{k.mg} mg</span></button>);};
+      const pickList=!d.said&&!s.id;
+      const once=x.mg>cafLim.once,late=isT&&cafLast!=null&&hm2m(hm)>cafLast&&x.mg>=20;
+      const notes=[tot>cafLim.day?`That’s ${fmtN(tot-cafLim.day)} mg over your ${cafLim.day} mg for the day.`:tot===cafLim.day?`That is all of the day’s ${cafLim.day} mg.`:null,
+        once?`More than ${cafLim.once} mg in one go: spacing cups out is easier on you.`:null,
+        late?`After ${cafClock(cafLast)}, coffee can still be with you at bedtime.`:null].filter(Boolean);
+      body=<>
+        {pickList&&big&&<div className="x-grid2" style={{gap:8}}>{[{d:'cup',sz:'r'},{d:'cup',sz:'s'}].map((t,i)=>{const k=cafCalc(cafNew(t)),on=same(t,c);return(
+          <button key={t.sz} data-caf-tile={'cup'+(i?'-s':'')} aria-pressed={on} onClick={()=>pickC(t)} style={{...look(on),borderRadius:i?'18px 36px 18px 36px':'36px 18px 36px 18px',padding:'14px 10px',minHeight:136,display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'flex-end',gap:4}}>
+            <span style={{fontSize:i?32:46,lineHeight:1}}>☕</span><b style={{fontSize:16,marginTop:6}}>{i?'1 small cup':'1 cup of coffee'}</b><span style={{fontSize:13,fontWeight:700,opacity:.85}}>{k.ml} ml · ≈{k.mg} mg</span></button>);})}</div>}
+        {pickList&&!big&&<><div style={{marginTop:-6}}>{eb('Your usuals',usual.length?'most logged first':'')}</div>
+          <div className="x-list" data-caf-usuals="">{top.map((u,i)=>{const on=u.key===key,k=cafDrink(u.c),mc=u.c.m&&CAF_MACHINES.find(m=>m[0]===u.c.m),R=top.length===1?24:i===0?'24px 24px 8px 8px':i===top.length-1?'8px 8px 24px 24px':8;return(
+            <button key={u.key} className="x-item" data-caf-usual={u.key} aria-pressed={on} onClick={()=>pickC(u.c)} style={{minHeight:56,padding:'8px 14px',...look(on),borderRadius:R}}>
+              <Shape kind="cookie9" size={38} fill={on?'rgba(0,0,0,.28)':'var(--amber-c)'} color="var(--on-amber-c)" font={19}>{k.em}</Shape>
+              <span style={{flex:1,minWidth:0}}><span className="t" style={{display:'block'}}>{cafName(u.c,true)}</span>
+                <span className="s" style={on?{color:'inherit'}:null}>{[u.c.nm||u.c.own?'Your own drink':mc?mc[1]:u.at!=null?`Usually around ${fmt12(m2hm(u.at)).replace(':00','')}`:null,u.n?`${u.n} time${u.n===1?'':'s'}`:null].filter(Boolean).join(' · ')}</span></span>{mg(cafCalc({...u.c,n:1}).mg,on)}</button>);})}</div>
+          {eb('Everything else')}</>}
+        {pickList&&<><div style={{display:'grid',gridTemplateColumns:'repeat(3,minmax(0,1fr))',gap:6,marginTop:big?8:0}}>{tiles.filter(t=>!big||t.d!=='cup').slice(0,6).map(tile)}</div>
+          <button className="x-item" data-caf-more-open="" onClick={()=>set({more:true})} style={{marginTop:8,borderRadius:22}}><span style={{flex:1,minWidth:0}}><span className="t" style={{display:'block'}}>More coffees and machines</span><span className="s">Nescafé, Tata MyBistro, all types, tea too</span></span><Ico d={ICON.right} size={22}/></button></>}
+        {d.said&&<div className="x-sub" data-caf-said="" style={{margin:'0 2px 10px'}}><span style={{color:'var(--pri)'}}>✨</span> From “{d.said}”{d.by==='guess'&&<span data-caf-guess="" style={{display:'block',marginTop:4,color:'var(--amber)',fontWeight:700}}>The AI couldn’t be reached, so the caffeine is a plain coffee’s. Check the cups, size and strength.</span>}</div>}
+        {(!pickList||!(tiles.some(t=>same(t,c))||top.some(u=>u.key===key)))&&<div className="x-item" data-caf-picked="" style={{...look(true),borderRadius:24,marginTop:pickList?8:0}}>
+          <Shape kind="cookie9" size={42} fill="rgba(0,0,0,.28)" color="var(--on-amber-c)" font={21}>{dr.em}</Shape>
+          <span style={{flex:1,minWidth:0}}><span className="t" style={{display:'block'}}>{nm}</span><span className="s" style={{color:'inherit'}}>{c.own?`Your own drink · ≈${dr.mg} mg a cup`:c.m?(CAF_MACHINES.find(m=>m[0]===c.m)||[])[1]:d.said?'Filled in from what you said':dr.sub||`≈${dr.mg} mg a cup`}</span></span>
+          <button className="x-chip" onClick={()=>pickList||s.id?set({more:true}):set({said:null})} style={{background:'rgba(0,0,0,.28)',color:'inherit'}}>Change</button></div>}
+        <Seg style={{marginTop:14}} items={[['l','Light'],['r','Regular'],['s','Strong']]} value={c.st} onChange={v=>patch({st:v})}/>
+        <div style={{display:'flex',gap:6,marginTop:8}}>
+          <div className="x-item" style={{flex:'1.5 1 0',width:'auto',borderRadius:22,padding:'8px 10px 8px 14px',gap:6}}><span className="t" style={{flex:1}}>{dr.shot&&dr.one?'Shots':'Cups'}</span>
+            <button className="x-ibtn" aria-label="1 less" disabled={c.n<=0.5} onClick={()=>patch({n:c.n<=1?0.5:Math.ceil(c.n)-1})} style={{width:40,height:40,borderRadius:15,background:'var(--s4)',fontSize:20,fontWeight:800}}>−</button>
+            <b className="x-num" data-caf-n="" style={{fontSize:20,minWidth:26,textAlign:'center'}}>{c.n===0.5?'½':c.n}</b>
+            <button className="x-ibtn tonal" aria-label="1 more" onClick={()=>patch({n:Math.min(12,Math.floor(c.n)+1)})} style={{width:40,height:40,borderRadius:15,fontSize:20,fontWeight:800}}>+</button></div>
+          <button className="x-item" data-caf-time="" aria-label={`Had at ${fmt12(hm)}: change`} onClick={()=>set({timeOpen:!d.timeOpen})} style={{flex:'1 1 0',width:'auto',borderRadius:22,padding:'8px 14px',background:d.timeOpen?'var(--s3)':'var(--s2)'}}><span><span className="s" style={{display:'block',margin:0}}>Had at</span><b style={{fontWeight:850,fontSize:17,whiteSpace:'nowrap'}}>{fmt12(hm)}</b></span></button></div>
+        {d.timeOpen&&<div style={{marginTop:8}}><TimePicker value={hm} onChange={v=>set({hm:v})} max={isT?hmOf(Date.now()):undefined} quick={isT?[['Now',hmOf(Date.now())],['30 min ago',hmOf(Date.now()-1800000)],['1 h ago',hmOf(Date.now()-3600000)]]:[]}/></div>}
+        <button className="x-item" data-caf-det="" aria-expanded={!!d.det} onClick={()=>set({det:!d.det})} style={{marginTop:8,borderRadius:22,background:d.det?'var(--s3)':'var(--s2)'}}>
+          <span style={{flex:1,minWidth:0}}><span className="t" style={{display:'block'}}>Size and sugar</span><span className="s">{x.ml} ml · {c.sw==='none'?'no sugar':`${c.tsp} tsp ${c.sw}${c.n>1?' a cup':''}`} · {d.noFood?'calories not counted':`≈${x.kcal} kcal`}</span></span><span style={{color:'var(--fg3)'}}>{d.det?'▴':'▾'}</span></button>
+        {d.det&&<div data-caf-det-open="">
+          {!dr.one&&<>{eb('Size')}<div className="x-chips">{[['s','Small'],['r','Regular'],['l','Large']].map(([k,l])=><button key={k} className={`x-chip${c.sz===k?' on':''}`} aria-pressed={c.sz===k} onClick={()=>patch({sz:k})}>{l} · {cafMl(dr,k)} ml</button>)}</div></>}
+          {eb('Sweetened with')}<div className="x-chips">{[['none','Nothing'],['sugar','Sugar'],['jaggery','Jaggery']].map(([k,l])=><button key={k} className={`x-chip${c.sw===k?' on':''}`} aria-pressed={c.sw===k} onClick={()=>patch({sw:k})}>{l}</button>)}</div>
+          {c.sw!=='none'&&<div className="x-chips" style={{marginTop:6}}>{[0.5,1,2,3].map(t=><button key={t} className={`x-chip${c.tsp===t?' on':''}`} aria-pressed={c.tsp===t} onClick={()=>patch({tsp:t})}>{t===0.5?'½':t} tsp a cup</button>)}</div>}
+          <button className="x-item" data-caf-food="" role="switch" aria-checked={!d.noFood} onClick={()=>set({noFood:!d.noFood})} style={{marginTop:10,borderRadius:22}}><span style={{flex:1,minWidth:0}}><span className="t" style={{display:'block'}}>Count its ≈{x.kcal} kcal</span><span className="s">In Fuel and Tummy, like any food</span></span>
+            <span className={`m3-switch${!d.noFood?' on':''}`} aria-hidden="true"><span className="m3-switch-thumb"/></span></button>
+        </div>}
+        <div className="x-card" data-caf-total="" style={{marginTop:8,background:'var(--amber-c)',color:'var(--on-amber-c)',padding:'12px 16px',borderRadius:22}}>
+          <div style={{display:'flex',alignItems:'baseline',gap:8,flexWrap:'wrap'}}><b className="x-num" style={{fontSize:22,color:'var(--fg)'}}>+{x.mg} mg</b><span style={{fontWeight:750,fontSize:14}}>makes {fmtN(tot)} of {cafLim.day} mg{isT?' today':''}</span></div>
+          <div style={{marginTop:8}}><WavyBar value={Math.min(tot,cafLim.day)} max={cafLim.day} color={tot>cafLim.day?'var(--err)':'var(--amber)'} track="rgba(0,0,0,.3)" h={10}/></div>
+          {notes.length>0&&<div data-caf-notes="" style={{fontSize:13,fontWeight:650,marginTop:8,lineHeight:1.4}}>{notes.join(' ')}</div>}</div>
+        {(d.said||c.own||s.id)&&!c.nm&&!(c.own&&mine.some(m=>cafKey(m.c)===key))&&(d.saved?<div className="x-sub" data-caf-saved="" style={{margin:'12px 2px 0'}}><span style={{color:'var(--pri)'}}>✓</span> Saved as “{d.saved}”. It’s in your usuals now.</div>
+          :d.name!=null?<div style={{display:'flex',gap:8,marginTop:10}}><input className="x-field" data-caf-name="" aria-label="Name for this drink" maxLength={30} value={d.name} onChange={e=>set({name:e.target.value})} placeholder="e.g. Office coffee" style={{flex:1}}/>
+            <button className="x-btn" data-caf-name-save="" disabled={!d.name.trim()} onClick={()=>{const n=d.name.trim(),{mg:_m,nm:_n,...cc}=c,sv={...cc,n:1,nm:n};
+              setCaf({mine:[...mine.filter(m=>m.name.toLowerCase()!==n.toLowerCase()),{name:n,c:sv}].slice(-12)});set({c:{...sv,n:c.n},saved:n,name:null});}}>Save</button></div>
+          :<button className="x-btn tonal wide" data-caf-keep="" style={{marginTop:10}} onClick={()=>set({name:c.own?c.own.name:''})}>⭐ Save as my drink</button>)}
+        {c.nm&&d.saved&&<div className="x-sub" data-caf-saved="" style={{margin:'12px 2px 0'}}><span style={{color:'var(--pri)'}}>✓</span> Saved as “{d.saved}”. It’s with your usuals from now on.</div>}
+        {c.nm&&!d.saved&&!s.id&&<button className="x-btn ghost sm" data-caf-forget="" style={{marginTop:6}} onClick={()=>{setCaf({mine:mine.filter(m=>m.name!==c.nm)});const {nm:_n,...cc}=c;set({c:cc});showToast('Removed from your drinks','var(--text-secondary)');}}>Remove “{c.nm}” from my drinks</button>}
+        {pickList&&<>{eb(speechOn?'Or say it, or type it':'Or type it')}
+          <div style={{position:'relative'}}><textarea className="x-field" data-caf-text="" aria-label="Your drink, in your words" rows={vb.on||typed?3:2} maxLength={300} value={d.text||''} disabled={!!d.busy} placeholder="Something else? e.g. dalgona with 2 spoons of coffee"
+            onChange={e=>{set({text:e.target.value,none:false});setVoiceDone(null);}} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();readCaf(date,d.text);}}} {...vb.ta} style={{fontSize:16,lineHeight:1.45,...vb.ta.style}}/>{!d.busy&&vb.el}</div>
+          <div className="x-sub" style={{marginTop:8}}>{vb.hint||(d.none?'Couldn’t find a drink in that. Try a few plain words, like “strong filter coffee”.':'Say the drink, how many, how strong and when. It fills in by itself.')}</div>
+          {typed&&!vb.on&&<button className="x-btn wide" data-caf-read="" disabled={!!d.busy} style={{marginTop:10}} onMouseDown={keep} onClick={()=>readCaf(date,d.text)}>{d.busy?<><BtnSpinner size={18}/>Reading…</>:'Fill it in'}</button>}</>}
+      </>;
+      if(s.id)foot=delBtn('Delete',()=>{setDietEntries(p=>p.filter(y=>y.id!==s.id));showToast('Deleted','var(--text-secondary)');close();});
+      }
+    }
+    else if(s.type==='cafday'){
+      const date=s.date,isT=date===TODAY,l=cafList(date),mg=cafDay(date),n=cafCups(date),over=mg>cafLim.day,left=cafLim.day-mg;
+      const d0=new Date(date+'T00:00:00').getTime(),H1=3600000,now=isT?Date.now():d0+24*H1,bedM=isT&&!cafCfg.noSleep?cafBed.m:null;
+      const doses=[...cafList(calAddDays(date,-1)),...l].filter(y=>y.mg>0&&y.ts<=now),lv=h=>cafLevel(doses,d0+h*H1);
+      const h0=Math.min(7,...l.map(y=>Math.floor((y.ts-d0)/H1-0.5))),h1=Math.max(24,bedM!=null?Math.min(28,bedM/60+1):24),W=345,H=128,nowH=Math.min(h1,(now-d0)/H1);
+      const X=h=>(h-h0)/(h1-h0)*W,pts=[];for(let h=h0;h<=h1+0.001;h+=0.1)pts.push([h,lv(h)]);
+      const mx=Math.max(100,...pts.map(q=>q[1]))*1.15,Y=v=>H-8-v/mx*(H-26),line=a=>a.map((q,i)=>(i?'L':'M')+X(q[0]).toFixed(1)+' '+Y(q[1]).toFixed(1)).join('');
+      const past=[...pts.filter(q=>q[0]<nowH),[nowH,lv(nowH)]],fut=[[nowH,lv(nowH)],...pts.filter(q=>q[0]>nowH)],r5=v=>Math.round(v/5)*5,cH=cafLast!=null&&isT?cafLast/60:null;
+      const bedMg=bedM!=null?lv(bedM/60):0,one=bedM!=null?cafLevel([{ts:d0+16*H1,mg:60}],d0+bedM*60000):0,tk=Array.from({length:9},(_,i)=>i*4).filter(h=>h>=h0&&h<=h1-1&&(bedM==null||Math.abs(h-bedM/60)>2)),tx={fontSize:11.5,fontWeight:650,fill:'var(--fg3)'};
+      title='Caffeine';sub=dateLong(date);lead=<Shape kind="cookie9" size={52} fill="var(--amber-c)" font={26}>☕</Shape>;
+      headAct=topBtn('+ Add',()=>openCaf(date));
+      body=<div data-caf-day="">
+        <div className="x-card sa" style={{background:'var(--amber-c)',color:'var(--on-amber-c)',display:'flex',gap:16,alignItems:'center'}}>
+          <WavyRing value={mg} max={cafLim.day} size={104} color={over?'var(--err)':'var(--amber)'} track="rgba(0,0,0,.3)" sw={8}><span style={{fontSize:32}}>☕</span></WavyRing>
+          <div style={{flex:1,minWidth:0}}><div className="x-num" style={{fontSize:38,color:'var(--fg)'}}>{fmtN(mg)} mg</div><div style={{fontWeight:750}}>of {cafLim.day} mg · {n?cupsWord(n):'none yet'}</div>
+            <span className="x-tag" style={{marginTop:8,background:'var(--bg)',color:over?'var(--err)':'var(--amber)'}}>{over?`${fmtN(-left)} mg over`:left>=60?`${left} mg left, about ${cupsWord(Math.floor(left/60))}`:left>0?`${left} mg left`:'That’s the limit'}</span></div></div>
+        {doses.length>0&&<><div style={{display:'flex',alignItems:'baseline',margin:'16px 2px 8px'}}><span className="x-eyebrow" style={{flex:1}}>{isT?'Still in your body':'In your body that day'}</span><span className="x-sub" style={{fontSize:12.5}}>estimate</span></div>
+        <div className="x-card" style={{padding:'14px 12px 10px'}}>
+          <svg viewBox={`0 0 ${W} ${H+18}`} width="100%" role="img" aria-label={isT?`About ${r5(lv(nowH))} mg of caffeine in your body now${bedM!=null?`, ${r5(bedMg)} mg at bedtime`:''}`:'Caffeine in your body through the day'} style={{display:'block',overflow:'visible'}}>
+            {bedM!=null&&<rect x={X(bedM/60)} y={0} width={Math.max(0,W-X(bedM/60))} height={H-8} rx={6} style={{fill:'var(--night-c)'}}/>}
+            <path d={line(past)+`L${X(nowH).toFixed(1)} ${H-8}L0 ${H-8}Z`} style={{fill:'var(--amber)',opacity:.22}}/>
+            <path d={line(past)} fill="none" style={{stroke:'var(--amber)'}} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/>
+            {isT&&<path d={line(fut)} fill="none" style={{stroke:'var(--amber)'}} strokeWidth="3" strokeDasharray="2 7" strokeLinecap="round"/>}
+            {cH!=null&&cH>h0&&cH<h1&&<><line x1={X(cH)} x2={X(cH)} y1={14} y2={H-8} style={{stroke:'var(--fg2)'}} strokeWidth="1.5" strokeDasharray="3 4"/>
+              <text x={X(cH)+(cH>h0+(h1-h0)*0.6?-6:6)} y={10} textAnchor={cH>h0+(h1-h0)*0.6?'end':'start'} style={{fontSize:12,fontWeight:700,fill:'var(--fg)'}}>Last coffee by {cafClock(cafLast)}</text></>}
+            {isT&&<circle cx={X(nowH)} cy={Y(lv(nowH))} r="6" style={{fill:'var(--amber)',stroke:'var(--s2)'}} strokeWidth="3"/>}
+            {tk.map(h=><text key={h} x={X(h)} y={H+12} textAnchor={X(h)<14?'start':'middle'} style={tx}>{fmt12(m2hm(h%24*60)).replace(':00','')}</text>)}
+            {bedM!=null&&<text x={Math.min(W-16,X(bedM/60))} y={H+12} textAnchor="middle" style={{...tx,fontWeight:750,fill:'var(--fg2)'}}>Bed {cafClock(bedM).replace(/:00/,'').replace(/ [AP]M/,'')}</text>}</svg>
+          {isT&&<div data-caf-now="" style={{fontSize:14,lineHeight:1.45,fontWeight:600,margin:'10px 4px 4px'}}>About {r5(lv(nowH))} mg now{bedM!=null?`, ${r5(bedMg)} mg left at bedtime.${nowH<16?` A cup at 4 PM would add about ${r5(one)} mg to that.`:''}`:'.'}</div>}</div></>}
+        <div className="x-eyebrow" style={{margin:'16px 2px 8px'}}>{isT?'Today':'That day'}</div>
+        {l.length?<div className="x-list">{[...l].reverse().map((y,i)=>{const R=l.length===1?24:i===0?'24px 24px 8px 8px':i===l.length-1?'8px 8px 24px 24px':8,mc=y.e.caf&&y.e.caf.m&&CAF_MACHINES.find(m=>m[0]===y.e.caf.m);return(
+          <button key={y.e.id} className="x-item" data-caf-row="" onClick={()=>openMeal(y.e.id)} style={{minHeight:56,padding:'8px 14px',borderRadius:R}}><Shape kind="cookie9" size={38} fill="var(--amber-c)" font={19}>{y.e.caf?y.e.emoji:'🍽️'}</Shape>
+            <span style={{flex:1,minWidth:0}}><span className="t" style={{display:'block'}}>{y.e.food}</span><span className="s">{fmtTime(y.ts)}{mealTime(y.e).approx?' ~':''} · {y.e.caf?(mc?mc[1]:`${fmtN(rnd(entryMacros(y.e).cal))} kcal`):`from your ${String(y.e.mealType||'food').toLowerCase()}`}</span></span>
+            <b className="x-num" style={{fontSize:16,whiteSpace:'nowrap',color:'var(--amber)'}}>≈{y.mg} mg</b></button>);})}</div>
+          :<div className="x-sub" style={{margin:'0 2px'}}>No coffee or tea {isT?'yet':'logged'}. Cups named in your food (“poha and chai”) count here too.</div>}
+        <button className="x-item" data-caf-limit-open="" onClick={()=>openSheet('caflimit',{date})} style={{marginTop:10,borderRadius:22}}><span style={{flex:1,minWidth:0}}><span className="t" style={{display:'block'}}>Your limit: {cafLim.day} mg a day</span><span className="s">{cafCfg.limit?'Set by you':'Worked out from your profile'}</span></span><Ico d={ICON.right} size={22}/></button>
+      </div>;
+    }
+    else if(s.type==='caflimit'){
+      const kg=latestWeight?.w||(bodySaved&&bodyMeasure.weightKg),age=+(profile.age||(bodySaved&&bodyMeasure.age)||0),R=(i,n)=>i===0?'24px 24px 8px 8px':i===n-1?'8px 8px 24px 24px':8;
+      const step=v=>setCaf({limit:Math.min(600,Math.max(25,v))===cafLim.auto?null:Math.min(600,Math.max(25,v))});
+      title='Caffeine limit';sub=cafCfg.limit?'Set by you':'Worked out from your profile';lead=<Shape kind="cookie9" size={52} fill="var(--amber-c)" font={26}>☕</Shape>;
+      const why=[['👤',`${cafLim.teen?'Under 18':'Adult'}${kg?`, ${Math.round(kg*10)/10} kg`:''}`,cafLim.teen?`3 mg for each kg you weigh${kg?'':' (add your weight for a closer number)'}`:cafLim.auto===300?'300 mg a day is the advice of ICMR, India’s medical research council':cafCfg.jit||(MED&&cafCfg.preg&&profile.gender!=='male')?'Lowered by what you picked below':'5.7 mg for each kg you weigh, as that’s under India’s 300 mg'],
+        ['⚡',`In one go: up to ${cafLim.once} mg`,'3 mg for each kg you weigh, 200 at most'],
+        ...(cafCfg.noSleep?[]:[['🌙',`${cafBed.usual?'Usually in bed':'Tonight, bed'} by ${cafClock(cafBed.m)}`,`So the last coffee is by ${cafClock(cafLast)}, almost 9 hours before`]])];
+      const tog=[...(MED&&profile.gender!=='male'?[['preg','🌸','Pregnant or breastfeeding','Limit becomes 200 mg']]:[]),['jit','😕','Coffee makes me jittery','Limit becomes 200 mg'],['noSleep','😴','Coffee doesn’t affect my sleep','Turns the last coffee time off']];
+      body=<div data-caf-limit="">
+        <div className="x-card sa" style={{background:'var(--amber-c)',color:'var(--on-amber-c)',display:'flex',alignItems:'center',gap:8}}>
+          <div style={{flex:1,minWidth:0}}><div className="x-num" data-caf-limit-n="" style={{fontSize:38,color:'var(--fg)'}}>{cafLim.day} mg</div><div style={{fontWeight:750}}>a day, about {cupsWord(Math.max(1,Math.round(cafLim.day/60)))}</div></div>
+          <button className="x-ibtn" aria-label="25 mg less" onClick={()=>step(cafLim.day-25)} style={{background:'rgba(0,0,0,.28)',color:'inherit',fontSize:22,fontWeight:800}}>−</button>
+          <button className="x-ibtn" aria-label="25 mg more" onClick={()=>step(cafLim.day+25)} style={{background:'var(--amber)',color:'var(--bg)',fontSize:22,fontWeight:800}}>+</button></div>
+        {cafCfg.limit?<button className="x-btn ghost sm" style={{marginTop:6}} onClick={()=>setCaf({limit:null})}>Back to {cafLim.auto} mg, from your profile</button>:null}
+        {+cafCfg.limit>400&&<div className="x-sub" style={{margin:'8px 2px 0',color:'var(--amber)',fontWeight:700}}>More than 400 mg a day isn’t advised for any adult (EFSA).</div>}
+        <div className="x-eyebrow" style={{margin:'16px 2px 8px'}}>How we got there</div>
+        <div className="x-list">{why.map(([em,a,b],i)=><div key={a} className="x-item" style={{borderRadius:R(i,why.length)}}><Shape kind="cookie9" size={38} fill="var(--amber-c)" font={19}>{em}</Shape><span style={{flex:1,minWidth:0}}><span className="t" style={{display:'block'}}>{a}</span><span className="s">{b}</span></span></div>)}</div>
+        <div className="x-eyebrow" style={{margin:'16px 2px 8px'}}>Does any of this fit you?</div>
+        <div className="x-list">{tog.map(([k,em,a,b],i)=><button key={k} className="x-item" data-caf-tog={k} role="switch" aria-checked={!!cafCfg[k]} onClick={()=>setCaf({[k]:!cafCfg[k]})} style={{borderRadius:R(i,tog.length)}}><Shape kind="cookie9" size={38} fill="var(--amber-c)" font={19}>{em}</Shape>
+          <span style={{flex:1,minWidth:0}}><span className="t" style={{display:'block'}}>{a}</span><span className="s">{b}</span></span><span className={`m3-switch${cafCfg[k]?' on':''}`} aria-hidden="true"><span className="m3-switch-thumb"/></span></button>)}</div>
+        <div className="x-sub" style={{marginTop:10,lineHeight:1.5}}>{MED&&health.conds.some(k=>['bp','heart','acidity'].includes(k))?`You added ${health.conds.filter(k=>['bp','heart','acidity'].includes(k)).map(condName).join(' and ')} to your health profile: ask your doctor how much coffee suits you, and set it here. `:''}{MED?'':'Pregnant or breastfeeding? The usual advice is 200 mg at most. '}General advice for healthy people, not medical advice.</div>
+      </div>;
+      foot=<button className="x-btn" onClick={()=>s.date?openSheet('cafday',{date:s.date}):close()}>Done</button>;
     }
     else if(s.type==='water'){
       const date=s.date;const list=[...(waterLog[date]||[])].sort((a,b)=>a.ts-b.ts);const tot=waterMl(date),goal=WATER_GOAL.ml;
@@ -9810,6 +10221,10 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
           {tm.t.pct>0&&<span className="x-num" style={{fontSize:22,marginLeft:8}}>{tm.t.pct}%</span>}
           <div className="x-sub" style={{fontSize:13.5,marginTop:2}}>{tummyWhen(tm)}</div></div>
         <div style={{padding:'12px 10px 6px',borderRadius:22,background:'var(--s2)'}}>{renderTummyStrip(tm)}</div>
+        {(ct=>ct&&<button data-tummy-coffee="" className="x-item" onClick={()=>openSheet('cafday',{date:TODAY})} style={{borderRadius:22,alignItems:'flex-start',padding:'10px 14px'}}>
+          <span style={{fontSize:19,lineHeight:1.25,color:'var(--amber)'}}>☕</span>
+          <span style={{flex:1,minWidth:0}}><b style={{display:'block',fontSize:14.5}}>{cupsWord(ct.n)} of coffee or tea · {ct.kcal?`≈${fmtN(ct.kcal)} kcal`:'no calories'}</b>
+            <span className="x-sub" style={{display:'block'}}>{ct.kcal?'A drink: it leaves quickly, and won’t hold off hunger for long.':'Black: it doesn’t fill you.'}{ct.near?` ${cafName(ct.near.x.e.caf,true)} was within an hour of ${ct.near.m.mealType.toLowerCase()}: tea and coffee then cut the iron you take in, so ICMR suggests an hour’s gap.`:''}</span></span></button>)(cafTummy())}
         {tm.words.rows.length>0&&<div style={{display:'flex',flexDirection:'column',gap:3}}>
           {tm.words.rows.map(([a,b,amber],i,all)=><div key={a} style={{display:'flex',gap:12,alignItems:'flex-start',background:'var(--s2)',padding:'10px 14px',
             borderRadius:all.length===1?22:i===0?'22px 22px 8px 8px':i===all.length-1?'8px 8px 22px 22px':8}}>
@@ -11264,6 +11679,7 @@ const SEARCH_INDEX=[
   ['goals','Calorie and protein goals','Settings → Goals','s:goals','Daily goals','goal target calories kcal protein how much eat diet limit lose weight gain muscle maintain kitna khana deficit surplus change target'],
   ['goal-kind','Lose, build or keep','Settings → Goals','s:goals','Working towards','lose fat weight loss build muscle gain maintain keep goal aim objective patla mota'],
   ['tummy','Tummy: how full you are','Settings → Goals','s:goals','Tummy','tummy stomach full fullness hungry hunger when to eat snack time skip snack skip meal dinner time digest digestion pet pot bhook bhuk bhukh pet bhara pot bharla bhook lagi bhuk lagli widget'],
+  ['caffeine','Caffeine and coffee limit','Settings → Goals','s:goals','Caffeine','caffeine coffee tea chai cups limit mg nescafe espresso filter coffee last coffee sleep jittery kaapi kofi kapi chaha कॉफी चाय चहा कॅफिन'],
   ['steps-goal','Step goal','Settings → Goals','s:goals','Steps per day','steps goal 10000 daily steps target kadam chalna'],
   ['floors-goal','Floors goal','Settings → Goals','s:goals','Floors per day','floors stairs goal climb jine sidhi'],
   ['water-goal','Water goal','Settings → Goals','s:goals','Water','water goal litres how much water drink paani pani'],
@@ -12082,8 +12498,8 @@ const PRIVACY_URL='https://github.com/yashgumaste/fitness-tracker/blob/main/PRIV
 // KEEP THIS UP TO DATE: every new feature goes in one of the two lists (see CLAUDE.md).
 const AI_FEATURES={
   ai:[['🍽️','Meal calories & macros from what you type or say'],['🧠','Ask the coach: day review & tomorrow’s plan'],['🥗','What to eat next'],['📈','Weekly coaching'],
-    ['📄','Reading prescriptions & reports'],['🏃','Describing an activity: the right details and calories'],['🔍','Search: asking the AI when the app’s own search finds nothing'],['🩺','Health notes on meals'],['😶','Feelings in your own words: sorting what you type or say and filling in the details'],['🏁','Finding a race by its name, and races near you'],['🗣','Coach style: gentle, strict or hype, in Hinglish or Marathi too']],
-  free:[['👟','Steps counted by your phone, floors, charts & widgets (the Dashboard widget has it all in one)'],['🗣','Reminders in your coach’s style and language'],['🚶','Walks, hikes & race mode, on your watch too'],['🏋️','Walk training that adapts to meals and skipped jogs, & workouts'],['💧','Water, sleep, weight & feelings'],['😴','Nap reminders after a short night, at your usual nap time'],['🎤','Voice typing: say what you ate or how you feel, it types into the box'],['😶','Your own feelings, kept in the list to tap next time'],
+    ['📄','Reading prescriptions & reports'],['🏃','Describing an activity: the right details and calories'],['🔍','Search: asking the AI when the app’s own search finds nothing'],['🩺','Health notes on meals'],['😶','Feelings in your own words: sorting what you type or say and filling in the details'],['☕','Unusual coffees in your own words: working out the caffeine and calories'],['🏁','Finding a race by its name, and races near you'],['🗣','Coach style: gentle, strict or hype, in Hinglish or Marathi too']],
+  free:[['👟','Steps counted by your phone, floors, charts & widgets (the Dashboard widget has it all in one)'],['🗣','Reminders in your coach’s style and language'],['🚶','Walks, hikes & race mode, on your watch too'],['🏋️','Walk training that adapts to meals and skipped jogs, & workouts'],['💧','Water, sleep, weight & feelings'],['☕','Caffeine: cups of coffee and tea, your daily limit and last coffee time, your usuals first'],['😴','Nap reminders after a short night, at your usual nap time'],['🎤','Voice typing: say what you ate or how you feel, it types into the box'],['😶','Your own feelings, kept in the list to tap next time'],
     ['🩸','BP, sugar & health conditions'],['🔥','Calories burned, In & out, trends'],['📄','Report for your doctor'],['🫗','Tummy: how full you are, when you’ll be hungry, snack & dinner times'],['🏆','Celebrations, reminders, backup & app size'],['🎠','Carousel Home: cards shrink into pills as you scroll'],['⚡','Shortcuts on the app icon: Start walk, Log meal, Log water'],['🕐','Meal time and meal picked up from what you type or say (“at 1:30 pm”, “for breakfast”)']]};
 function AiSplit(){
   const col=(title,tone,list)=><div style={{flex:'1 1 150px',minWidth:0,display:'flex',flexDirection:'column',gap:6,padding:'12px 14px',borderRadius:22,background:`var(--${tone}-c)`,color:`var(--on-${tone}-c)`}}>

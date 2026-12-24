@@ -27,6 +27,10 @@ The Food page shows each meal of the day with its macros. The coach reads your d
 |:-:|:-:|:-:|
 | <img src="docs/screenshots/food.png" width="200"> | <img src="docs/screenshots/coach.png" width="200"> | <img src="docs/screenshots/food_history.png" width="200"> |
 
+### Caffeine: every coffee, against your own limit
+
+Log coffee and tea in cups: 1 cup, 1 small cup, filter coffee, the drinks of Nescafé and Tata MyBistro machines, or anything you type or say. The drinks you log most come first. The limit comes from your profile (ICMR's 300 mg a day, less when you're light or under 18), with a last coffee time from when you usually go to bed. Amounts are estimates: machine makers don't publish theirs. Milk and sugar count in Fuel and Tummy.
+
 ### Tummy: how full you are, and when to eat next
 A stomach that fills up with what you eat and empties as it digests. It shows how full you are, when you'll be light and when you'll likely be hungry, worked out from what you logged and when, without the AI, on the curve stomach scans show: solid food leaves slowly at first, then quickest, then trails off; drinks go quickly and then slow down. Oily food and big meals stay longer, and food slows in the evening. 100% is about a full plate.
 
