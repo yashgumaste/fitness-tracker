@@ -6412,7 +6412,7 @@ Reply with ONLY this JSON:
     setVoiceDone(null);
     setDraft(p=>c?{...p,busy:null,none:false,c:cafNew(c),hm:r.hm||p.hm||null,text:'',said:text,by,det:true,more:false}:{...p,busy:null,none:true});
   }
-  // coffee in Tummy: today's cups, what they brought, and one near a meal (tea and coffee then cut the iron you take in)
+  // coffee in Tummy, a label under the graph (not a suggestion): today's cups, what they brought, and one near a meal (tea and coffee then cut the iron you take in)
   function cafTummy(){
     const l=cafList(TODAY).filter(x=>x.e.caf&&x.ts<=Date.now());if(!l.length)return null;
     const kcal=Math.round(l.reduce((a,x)=>a+entryMacros(x.e).cal,0)),n=l.reduce((a,x)=>a+(x.e.caf.n||1),0);
@@ -6485,7 +6485,7 @@ Reply with ONLY this JSON:
     const ticks=[[0,'12 AM'],[6*60,'6 AM'],[12*60,'12 PM'],[18*60,'6 PM'],[en,'12 AM']],tx={fontSize:11,fontWeight:650,fill:'var(--fg2)'};
     return(<svg viewBox={`-10 -4 ${W+20} ${H+46}`} width="100%" role="img" aria-label={`How full your tummy is through the day: ${tummyLevel(tm.t)} now. ${tummyWhen(tm)}`} style={{display:'block'}}>
       <line x1="0" x2={W} y1={Y(100)} y2={Y(100)} style={{stroke:'var(--line)'}} strokeWidth="1" strokeDasharray="2 4"/>
-      <text x={W} y={Y(100)-5} textAnchor="end" style={tx}>a full plate</text>
+      <text x={X(nowM)>W-110?0:W} y={Y(100)-5} textAnchor={X(nowM)>W-110?'start':'end'} style={tx}>a full plate</text>
       <path d={area(fut)} style={{fill:'var(--pri)',opacity:.1}}/>
       <path d={line(fut)} fill="none" style={{stroke:'var(--pri)'}} strokeWidth="1.6" strokeDasharray="3 4"/>
       <path d={area(past)} style={{fill:'var(--pri)',opacity:.28}}/>
@@ -10220,12 +10220,15 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
         <div><b style={{fontSize:24,fontStretch:'118%',color:tm.t.low?'var(--amber)':'var(--on-pri-c)'}}>{tm.t.pct<=0?'Empty':tm.t.level}</b>
           {tm.t.pct>0&&<span className="x-num" style={{fontSize:22,marginLeft:8}}>{tm.t.pct}%</span>}
           <div className="x-sub" style={{fontSize:13.5,marginTop:2}}>{tummyWhen(tm)}</div></div>
-        <div style={{padding:'12px 10px 6px',borderRadius:22,background:'var(--s2)'}}>{renderTummyStrip(tm)}</div>
-        {(ct=>ct&&<button data-tummy-coffee="" className="x-item" onClick={()=>openSheet('cafday',{date:TODAY})} style={{borderRadius:22,alignItems:'flex-start',padding:'10px 14px'}}>
-          <span style={{fontSize:19,lineHeight:1.25,color:'var(--amber)'}}>☕</span>
-          <span style={{flex:1,minWidth:0}}><b style={{display:'block',fontSize:14.5}}>{cupsWord(ct.n)} of coffee or tea · {ct.kcal?`≈${fmtN(ct.kcal)} kcal`:'no calories'}</b>
-            <span className="x-sub" style={{display:'block'}}>{ct.kcal?'A drink: it leaves quickly, and won’t hold off hunger for long.':'Black: it doesn’t fill you.'}{ct.near?` ${cafName(ct.near.x.e.caf,true)} was within an hour of ${ct.near.m.mealType.toLowerCase()}: tea and coffee then cut the iron you take in, so ICMR suggests an hour’s gap.`:''}</span></span></button>)(cafTummy())}
+        <div style={{padding:'12px 10px 6px',borderRadius:22,background:'var(--s2)'}}>{renderTummyStrip(tm)}
+          {(ct=>ct&&<div data-tummy-coffee="" style={{margin:'8px 6px 0',padding:'9px 0 6px',borderTop:'1px solid var(--line)',fontSize:12.5,lineHeight:1.45,color:'var(--fg2)'}}>
+            {ct.l.slice(-3).map(x=><div key={x.e.id} style={{display:'flex',alignItems:'center',gap:7}}>
+              <span style={{color:'var(--amber)',fontSize:14,lineHeight:1,width:16,flex:'none',textAlign:'center'}}>☕</span>
+              <span>You had {(x.e.caf.n||1)>1?`${x.e.caf.n} × `:''}{(w=>x.e.caf.own||/.[A-Z]/.test(w)?w:w.toLowerCase())(cafName(x.e.caf,true))} at {fmtTime(x.ts)}</span></div>)}
+            <div style={{marginLeft:23}}>{ct.l.length>3?`and ${ct.l.length-3} more before. `:''}{ct.kcal?`≈${fmtN(ct.kcal)} kcal${ct.l.some(x=>x.e.caf.own)?'':' from milk and sugar'}, gone quickly.`:'No calories, so it didn’t fill you.'}{ct.near?` ${ct.l.length>1?'One':'It'} was within an hour of ${ct.near.m.mealType.toLowerCase()}, which cuts the iron you take in.`:''}</div>
+          </div>)(cafTummy())}</div>
         {tm.words.rows.length>0&&<div style={{display:'flex',flexDirection:'column',gap:3}}>
+          <span className="x-eyebrow" style={{margin:'2px 0 5px'}}>Suggested next</span>
           {tm.words.rows.map(([a,b,amber],i,all)=><div key={a} style={{display:'flex',gap:12,alignItems:'flex-start',background:'var(--s2)',padding:'10px 14px',
             borderRadius:all.length===1?22:i===0?'22px 22px 8px 8px':i===all.length-1?'8px 8px 22px 22px':8}}>
             <span style={{fontSize:19,lineHeight:1.25,color:amber?'var(--amber)':'var(--on-pri-c)'}}>{amber?'⏭':/^Snack/.test(a)?'🍪':'🍽'}</span>
