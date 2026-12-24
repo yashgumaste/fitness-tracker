@@ -1151,7 +1151,8 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
       await p.click('[data-caf-tog="jit"]');await W();await close();
       // in Tummy and in Food, and never as a meal
       await tab(1);await W(500);if(!/Coffee & tea[\s\S]*155 mg/.test(await p.$eval('[data-coffee-food]',e=>e.innerText)))throw new Error('Food should list the coffees');
-      await p.click('[data-tummy-gauge]');await W(600);await expect('2 cups of coffee or tea');if(await p.$$eval('[data-tummy-cup]',e=>e.length)!==2)throw new Error('Tummy’s day should mark 2 coffees');await close();
+      await p.click('[data-tummy-gauge]');await W(600);{const l=await p.$eval('[data-tummy-coffee]',e=>e.innerText);if((l.match(/You had .+ at \d+:\d\d [AP]M/g)||[]).length!==2||!/kcal/.test(l))throw new Error('Tummy should say which coffees you had, and when: '+l);}
+      if(await p.$$eval('[data-tummy-cup]',e=>e.length)!==2)throw new Error('Tummy’s day should mark 2 coffees');await close();
     }finally{
       // leave the day as it was
       for(let i=0;i<4&&(await diet()).length;i++){await tab(1);await W(300);const id=await p.$('[data-coffee-food] .x-entry');if(!id)break;await id.click();await W(400);await click('.x-sheet-foot .x-btn','Delete');await W(200);await click('.x-sheet-foot .x-btn','Confirm delete');await W(1500);}

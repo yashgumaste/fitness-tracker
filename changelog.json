@@ -1,5 +1,14 @@
 {
-  "unreleased": [],
+  "unreleased": [
+    {
+      "icon": "coffee",
+      "title": "Clearer coffee in Tummy",
+      "sub": "What you had, not what to have",
+      "text": "The coffee note in Tummy looked like a suggestion to drink one. It’s now a small label under the graph, with the same cup as on the graph, that says what you had and when, like “You had black coffee at 3:03 PM”. What Tummy suggests is under its own heading, Suggested next. Also fixed: in the evening, “Now” was printed over “a full plate” on the graph.",
+      "img": "docs/whatsnew/tummy-coffee-label.png",
+      "where": "diet"
+    }
+  ],
   "releases": [
     {
       "version": "1.149",
