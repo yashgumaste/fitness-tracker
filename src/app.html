@@ -6294,7 +6294,9 @@ Reply with ONLY this JSON:
     for(let i=0,from=0;i<8;i++){const m=fix.exec(s.slice(from));if(!m)break;const at=from+m.index;
       const strong=/\.{2,}|…|—|–|--/.test(m[1]),comma=/[,:—–]/.test(m[3])||/,/.test(m[2]);
       const before=s.slice(0,at).replace(/[\s.…,;—–-]+$/,''),after=s.slice(at+m[0].length);
-      if(!(strong||comma)||!before||!after){from=at+m[0].length;continue;}   // "no sugar": a plain word, leave it
+      // "no sugar", "black coffee — no sugar", "stop at 8 — wait 30 mins": plain words, leave them. "— no 1 cup curd" is a new pick
+      const pick=/^(?:an?|one|two|three|half|\d)/i.test(after),plain=/^(?:no|nah|wait|rather)$/i.test(m[2]);
+      if(!(comma||(strong&&(!plain||pick)))||/^wait$/i.test(m[2])&&!comma||!before||!after){from=at+m[0].length;continue;}
       const cut=Math.max(before.lastIndexOf(','),before.lastIndexOf('+'));
       s=(cut>0?before.slice(0,cut+1).replace(/\s*$/,' '):'')+after;}
     return s.replace(/\b(1|one) ((?:boiled |hard-boiled )?egg) whites\b/gi,'$1 $2 white')   // "1 boiled egg whites"

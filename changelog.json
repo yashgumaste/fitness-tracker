@@ -1,5 +1,13 @@
 {
-  "unreleased": [],
+  "unreleased": [
+    {
+      "icon": "restaurant",
+      "title": "“No sugar” stays “no sugar”",
+      "sub": "In the coach’s meal suggestions",
+      "text": "When the coach wrote a suggestion like “1 cup black coffee — no sugar” or “grilled fish – no salt”, the app could cut it down to just “sugar” or “salt”. The whole suggestion now shows as the coach wrote it.",
+      "where": "diet"
+    }
+  ],
   "releases": [
     {
       "version": "1.151",
