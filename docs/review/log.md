@@ -50,9 +50,8 @@ number when building `www/` (CI sets both), or the AI and update-check steps fai
 - Smoke test checks added for all three.
 
 **Left open**
-- Needs Yash's go-ahead (changes what's on screen): "chest pain" and the like in "How do you feel?" ask about sharing
-  health data with the AI before the "This can be an emergency" card, the first time. The card should come first
-  (thoughts of self-harm already skip the question).
+- Yash's choice, 25 Dec: keep as it is. "Chest pain" and the like in "How do you feel?" ask about sharing health data
+  with the AI before the "This can be an emergency" card, the first time. Don't raise it again.
 - Low: last week's App Check token reuse stays open until `config/ai` has `oneUseTokens: true` (the code shipped in
   PR 9; the switch is in the Firebase console, so whether it's on can't be seen from here).
 - Low: `npm audit` lists high and moderate advisories under `@capacitor/assets` 3 (sharp, domutils, css-what, glob).
