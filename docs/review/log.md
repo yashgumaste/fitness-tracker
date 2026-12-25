@@ -36,3 +36,36 @@ repeated runs. Home scroll: no long tasks, Carousel Home on or off.
 
 **Note for running it**: locally the smoke test needs `GEMINI_FREE_KEY` set to anything and `APP_VERSION` to a
 number when building `www/` (CI sets both), or the AI and update-check steps fail.
+
+## 2026-12-25 (381faf1 to 2dc35a3, v1.151)
+
+**Fixed**
+- Coach's suggestions: `coachClean` (new this week) took "— no", "... no" and "– wait" for a change of mind, so
+  "1 cup black coffee — no sugar" showed as "sugar" and "grilled fish – no salt" as "salt". After a dash or dots, a plain
+  "no" now needs a new amount after it ("... no, 1 cup low-fat curd").
+- Times in the words (`timeFromWords`): "about 2 and a half chapati" was 2 o'clock and saved as "and a half chapati";
+  "a banana 5 minutes before gym" was 5 minutes ago. "before" now counts only at the end of the phrase.
+- Caffeine (`cafFind`, `cafRead`): "no sugar tea" and "bina cheeni ki chai" counted as no tea; "tea spoon" as a cup of
+  tea; "500 ml coke" as 12 drinks (420 mg); "bina cheeni chai" and "sugar free chai" added sugar.
+- Smoke test checks added for all three.
+
+**Left open**
+- Needs Yash's go-ahead (changes what's on screen): "chest pain" and the like in "How do you feel?" ask about sharing
+  health data with the AI before the "This can be an emergency" card, the first time. The card should come first
+  (thoughts of self-harm already skip the question).
+- Low: last week's App Check token reuse stays open until `config/ai` has `oneUseTokens: true` (the code shipped in
+  PR 9; the switch is in the Firebase console, so whether it's on can't be seen from here).
+- Low: `npm audit` lists high and moderate advisories under `@capacitor/assets` 3 (sharp, domutils, css-what, glob).
+  It only makes the app's icons during the build, from our own pictures, and isn't in the app. 4.0.0 is out: try it on
+  its own, comparing the icons.
+- App report #1: nothing new since last week.
+
+**Checked, nothing found**: `npm audit` for what ships in the app and for the server (0 each), the server's tests,
+Firestore rules, server limits, workflows (unchanged), no keys in the repo, the walk notification's buttons and the
+widgets (not open to other apps), the feelings and coffee prompts (feelings go only with the say-so; coffee sends only
+the words typed), AI answers for both (checked against fixed lists and sizes, shown as plain text), the doctor's report.
+
+**Speed** (vs last week's numbers): cold load 989 → 1046 ms (+6%), bundle 1056 → 1148 KB (+9%, 324 → 355 KB gzipped:
+caffeine, feelings, times in the words). An earlier run gave 1259 ms, so last week's build was timed again today, taking
+turns with this one: 1123 vs 1106 ms over 9 loads each, 916 vs 996 over 20, 963 vs 908 over 5. No real slowdown. No tab
+was 15% slower in repeated runs; no long tasks while scrolling Home, Carousel Home on or off.
