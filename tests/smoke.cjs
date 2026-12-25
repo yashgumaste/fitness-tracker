@@ -836,6 +836,9 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     await p.waitForFunction(()=>(JSON.parse(localStorage.getItem('lm-diet-v1')||'[]')).some(x=>x.food==='2 idli for breakfast'),null,{timeout:5000}).catch(()=>{});
     const e=await p.evaluate(()=>{const e=JSON.parse(localStorage.getItem('lm-diet-v1')).find(x=>x.food==='2 idli for breakfast');return e&&{...e,h:new Date(e.timestamp).getHours()};});
     if(!e||e.mealType!=='Breakfast'||e.h!==9||!e.timeSet)throw new Error('saved wrong: '+JSON.stringify(e&&{f:e.food,m:e.mealType,t:e.timestamp}));
+    // an amount or a workout isn't a time: "about 2 and a half chapati", "a banana 5 minutes before gym"
+    const tw=await p.evaluate(()=>['about 2 and a half chapati','a banana 5 minutes before gym','tea 2 hours before','poha around 2 and a banana'].map(t=>(timeFromWords(t,{now:new Date('2026-11-09T18:00:00+05:30').getTime(),today:true})||{}).hm||'-').join());
+    if(tw!=='-,-,16:00,14:00')throw new Error('times in the words: '+tw);
     // Food's box: "curd rice at 1:30 pm" goes to Lunch at 1:30 PM even with Dinner tapped before
     await click('[data-eat-meal]','Dinner');await p.fill('[data-eat-text]','curd rice at 1:30 pm');await W(300);
     await expect('Goes to Lunch at 1:30 PM');await click('[data-eat-save]','Save');await W(1200);
@@ -1018,9 +1021,9 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     const rm2=await p.evaluate(()=>window.__lmRodMeals([{meal:'breakfast (by 9:50 AM)',by:'9:50 AM'},{meal:'Evening snack',by:'6 PM'}],[{meal:'Breakfast',at:590},{meal:'Snack',at:1080}]).map(x=>x.meal).join());
     if(rm2!=='Breakfast,Snack')throw new Error('loosely named meals should still count: '+rm2);
     // the coach changing its mind mid-line keeps only its final pick ("plain curd... no, 1 cup low-fat curd")
-    const cc=await p.evaluate(()=>{const C=window.__lmCoachClean;return[C('1 boiled egg whites + 1 cup plain curd... no, 1 cup low-fat curd, 1 banana'),C('1 cup tea, no sugar, 2 rusks'),
+    const cc=await p.evaluate(()=>{const C=window.__lmCoachClean;return[C('1 boiled egg whites + 1 cup plain curd... no, 1 cup low-fat curd, 1 banana'),C('1 cup tea, no sugar, 2 rusks'),C('1 cup black coffee — no sugar'),C('grilled fish... no salt, 1 lemon'),
       window.__lmRodMeals([{meal:'Snack',by:'4 PM',eat:'2 roti — actually, 1 katori dal'}],[{meal:'Snack',at:960}])[0].eat];});
-    if(cc.join(' | ')!=='1 boiled egg white + 1 cup low-fat curd, 1 banana | 1 cup tea, no sugar, 2 rusks | 1 katori dal')throw new Error('coach text not cleaned: '+cc.join(' | '));
+    if(cc.join(' | ')!=='1 boiled egg white + 1 cup low-fat curd, 1 banana | 1 cup tea, no sugar, 2 rusks | 1 cup black coffee — no sugar | grilled fish, no salt, 1 lemon | 1 katori dal')throw new Error('coach text not cleaned: '+cc.join(' | '));
     if(!/–[\d,]+ kcal more|kcal over|in range/.test(await p.evaluate(()=>document.querySelector('[data-rod]').innerText)))throw new Error('rest of today should say a range, like the Fuel card');
     const n0=await p.evaluate(()=>window.__rodCalls||0);await p.click('[aria-label="Refresh suggestions"]');await W(1500);
     if(await p.evaluate(()=>window.__rodCalls||0)<=n0)throw new Error('refresh did not ask the coach again');
@@ -1100,12 +1103,13 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
       const rd=t=>{const x=C.read(t,o);return[x.c.nm||x.c.d,x.c.n,x.c.sz,x.c.st,x.c.sw,x.hm,x.sure].join();};
       return{said:rd('two small strong filter coffees with jaggery at 11'),mach:C.read('strong cappuccino from nescafe premio',o).c.m,mine:rd('office coffee'),odd:C.read('coconut coffee',o).sure,sugar:rd('coffee without sugar'),
         mg:[{d:'cup',sz:'r',st:'r',n:1},{d:'cup',sz:'s',st:'r',n:1},{d:'cup',sz:'r',st:'s',n:1},{d:'cappuccino',sz:'l',st:'r',n:2}].map(c=>C.calc(c).mg).join(),black:C.calc({d:'black',n:1}).kcal,
-        food:['poha and 2 cups of chai','tea biscuits','coffee cake','2 chapati, dal','idli, 1 filter coffee'].map(food=>C.mg({food})).join(),
+        food:['poha and 2 cups of chai','tea biscuits','coffee cake','2 chapati, dal','idli, 1 filter coffee','1 cup no sugar tea','bina cheeni ki chai','poha, no tea','2 tea spoons honey','500 ml coke'].map(food=>C.mg({food})).join(),
+        plain:[rd('bina cheeni chai'),rd('sugar free chai').replace(/,\w+$/,'')].join(' '),
         lim:[{kg:62,age:30},{kg:45,age:30},{kg:50,age:15},{kg:80,preg:true},{kg:80,own:400},{}].map(x=>C.limit(x).day).join(),once:C.limit({kg:62}).once,
         half:Math.round(C.level([{ts:H(0),mg:100}],H(5))),none:C.level([{ts:H(1),mg:100}],H(0)),
         us:C.usuals([1,2,3,4].map(i=>({ts:H(-24*i),c:{d:'cappuccino'}})).concat([1,2].map(i=>({ts:H(-24*i-5),c:{d:'chai'}})),[{ts:H(-30),c:{d:'latte'}}]),now).map(u=>u.c.d+u.n).join(),
         bad:C.machines.flatMap(m=>m[2]).filter(i=>!C.drinks.some(d=>d.id===i)).join()};});
-    const want={said:'filter,2,s,s,jaggery,11:00,true',mach:'premio',mine:'Office coffee,1,s,s,jaggery,,true',odd:false,sugar:'cup,1,r,r,none,,true',mg:'60,40,90,126',black:0,food:'90,0,0,0,100',lim:'300,255,150,200,400,300',once:185,half:50,none:0,us:'cappuccino4,chai2',bad:''};
+    const want={said:'filter,2,s,s,jaggery,11:00,true',mach:'premio',mine:'Office coffee,1,s,s,jaggery,,true',odd:false,sugar:'cup,1,r,r,none,,true',mg:'60,40,90,126',black:0,food:'90,0,0,0,100,45,45,0,0,35',plain:'chai,1,r,r,none,,true chai,1,r,r,none,',lim:'300,255,150,200,400,300',once:185,half:50,none:0,us:'cappuccino4,chai2',bad:''};
     for(const k in want)if(r[k]!==want[k])throw new Error(`${k}: got ${r[k]}, want ${want[k]}`);
     const diet=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('lm-diet-v1')||'[]').filter(e=>e.caf));
     const t0=await p.evaluate(()=>Date.now());await p.clock.setFixedTime(new Date('2026-11-09T13:05:00+05:30'));

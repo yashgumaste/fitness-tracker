@@ -54,6 +54,30 @@
           "gzKb": 19.5
         }
       }
+    },
+    {
+      "date": "2026-12-25",
+      "build": "claude/friday-review-2026-12-25 (main 2dc35a3 + this review's fixes)",
+      "coldLoadMs": 1046,
+      "tabMs": {
+        "home": 96,
+        "diet": 83,
+        "fitness": 80,
+        "progress": 106,
+        "settings": 69
+      },
+      "homeScrollLongTaskMs": 0,
+      "carouselScrollLongTaskMs": 0,
+      "bundle": {
+        "index.html": {
+          "kb": 1148.2,
+          "gzKb": 355.1
+        },
+        "native.js": {
+          "kb": 54.7,
+          "gzKb": 19.8
+        }
+      }
     }
   ]
 }

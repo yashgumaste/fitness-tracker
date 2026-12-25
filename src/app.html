@@ -1803,7 +1803,7 @@ function timeFromWords(text,o={}){
   const add=(x,v)=>found.push([x.index,x[0].length,v]);
   let x;
   // "an hour ago", "30 minutes ago", "half an hour back", "1.5 hours ago" (today only)
-  const rel=new RegExp('\\b(?:'+PRE+')?(half an hour|an hour|a couple of hours|(\\d+(?:\\.\\d+)?|a|one|two|three|four|five|ten|fifteen|twenty|thirty|forty|forty[- ]five)\\s*(hours?|hrs?|h|minutes?|mins?|min|m))\\s+(?:ago|back|pehle|before)\\b','gi');
+  const rel=new RegExp('\\b(?:'+PRE+')?(half an hour|an hour|a couple of hours|(\\d+(?:\\.\\d+)?|a|one|two|three|four|five|ten|fifteen|twenty|thirty|forty|forty[- ]five)\\s*(hours?|hrs?|h|minutes?|mins?|min|m))\\s+(?:(?:ago|back|pehle)\\b|before(?=\\s*(?:$|[,.;!])))','gi');   // ("5 mins before gym" isn't 5 mins ago)
   const RELN={a:1,one:1,two:2,three:3,four:4,five:5,ten:10,fifteen:15,twenty:20,thirty:30,forty:40,'forty five':45,'forty-five':45};
   while((x=rel.exec(t))){if(!today)continue;const p=x[1].toLowerCase();
     const mins=p==='half an hour'?30:p==='an hour'?60:p==='a couple of hours'?120:
@@ -1816,7 +1816,7 @@ function timeFromWords(text,o={}){
   // 1 pm, one o'clock, 2 baje, at 9, around 8 in the morning
   const h1=new RegExp('(?:'+PRE+')?\\b'+N+'\\s*(?:'+MER+'|o\'?\\s?clock|baje)'+PART,'gi');
   while((x=h1.exec(t)))add(x,{h:num(x[1]),m:0,mer:x[2],part:x[3]});
-  const h2=new RegExp(PRE.replace('\\s*)',')')+'\\s+'+N+'(?![\\d:.])'+PART+'(?=\\s*(?:$|[,.;!)]|and\\b|for\\b|today\\b|with\\b))','gi');
+  const h2=new RegExp(PRE.replace('\\s*)',')')+'\\s+'+N+'(?![\\d:.])'+PART+'(?=\\s*(?:$|[,.;!)]|and\\b(?! (?:a )?(?:half|quarter)\\b)|for\\b|today\\b|with\\b))','gi');   // ("about 2 and a half chapati" is an amount)
   while((x=h2.exec(t)))add(x,{h:num(x[1]),m:0,part:x[2]});
   // half past one, quarter past 2, quarter to nine
   const qp=new RegExp('(?:'+PRE+')?\\b(half past|quarter past|quarter to)\\s+'+N+'\\s*'+MER+'?(?:\\s*o\'?\\s?clock)?'+PART,'gi');
@@ -1966,10 +1966,11 @@ const CAF_CUP='cups?|mugs?|glass(?:es)?|tumblers?|shots?|cans?|bottles?|katoris?
 function cafFind(text){
   const out=[];
   String(text||'').split(/[,;+&\n]|\b(?:and|with|aur|ani|then|plus)\b/i).forEach(ch=>{
+    ch=ch.replace(/\btea ?spoons?\b/gi,'tsp').replace(/\b(?:no|zero|without|bina|less)\s+(?:added\s+)?(?:sugar|milk|jaggery|cheeni|chini|shakkar|sakhar|gud|doodh)\b/gi,' ');   // "no sugar tea" is still a tea
     if(/\b(no|without|skipped|bina)\b[^,]*\b(coffee|tea|chai)\b/i.test(ch))return;
     const d=CAF_DRINKS.find(x=>x.rx.test(ch));if(!d)return;
     if(CAF_NOT.test(ch.replace(/\bhot chocolate\b/i,'')))return;
-    const before=ch.slice(0,ch.search(d.rx)),q=(before.match(/(\d+(?:\.\d+)?|½|\b(?:one|two|three|four|five|six|half|an?|ek|do|don|teen|tin|char)\b)(?!\s*(?:ml|g|spoons?|tsp|:|am|pm)\b)/i)||
+    const before=ch.slice(0,ch.search(d.rx)),q=(before.match(/(\d+(?:\.\d+)?|½|\b(?:one|two|three|four|five|six|half|an?|ek|do|don|teen|tin|char)\b)(?!\.?\d|\s*(?:ml|l|lit(?:re|er)s?|g|gms?|spoons?|tsp|:|am|pm)\b)/i)||
       ch.match(new RegExp('\\b(\\d{1,2})\\s*(?:'+CAF_CUP+')\\b','i'))||[])[1];
     const n=q==null?1:CAF_NUM[q.toLowerCase()]||parseFloat(q)||1;
     out.push({d:d.id,n:Math.min(12,n),sz:/\b(small|chota|chhota|cutting|half)\b/i.test(before)&&!/half/i.test(q||'')?'s':/\b(large|big|bada|mug)\b/i.test(before)?'l':'r',
@@ -1988,8 +1989,8 @@ function cafRead(text,o={}){
   const c=my?{...my.c,nm:my.name}:{d:hit?hit.id:'cup',sz:'r',st:'r',sw:'none',tsp:1};let rest=my?low.replace(my.name.toLowerCase(),' '):plural.toLowerCase().replace(hit?hit.rx:/$^/,' ');
   const take=(rx,f)=>{const m=rest.match(rx);if(m){f(m);rest=rest.replace(rx,' ');}return !!m;};
   const num=s=>CAF_NUM[s]||parseFloat(s)||1,N='(\\d+(?:\\.\\d+)?|½|half|one|two|three|four|five|six|an?|ek|do|don|teen|tin|char)';
-  take(new RegExp('(?:'+N+'\\s*)?(?:(?:tea)?spoons?|tsp|chamach|chamcha)?\\s*(?:of\\s+)?\\b(sugar|shakkar|cheeni|chini|sakhar|jaggery|gud|gur|gul)\\b','i'),m=>{c.sw=/jag|g[uú]/.test(m[2])?'jaggery':'sugar';if(m[1]&&/spoon|tsp|chamch|chamach/.test(m[0]))c.tsp=Math.min(5,Math.max(0.5,num(m[1])));
-    if(/\b(no|without|bina|less)\s*$/.test(rest.slice(0,m.index)))c.sw='none';});
+  take(new RegExp('(?:(?<![a-z])'+N+'\\s*)?(?:(?:tea)?spoons?|tsp|chamach|chamcha)?\\s*(?:of\\s+)?\\b(sugar|shakkar|cheeni|chini|sakhar|jaggery|gud|gur|gul)\\b','i'),m=>{c.sw=/jag|g[uú]/.test(m[2])?'jaggery':'sugar';if(m[1]&&/spoon|tsp|chamch|chamach/.test(m[0]))c.tsp=Math.min(5,Math.max(0.5,num(m[1])));
+    if(/\b(no|zero|without|bina|less)\s*$/.test(rest.slice(0,m.index))||/^[\s-]*free\b/.test(rest.slice(m.index+m[0].length)))c.sw='none';});
   if(take(/\b(sugar ?free|unsweetened|no|without|bina)\b/i,()=>{c.sw='none';})&&!hit&&!my)c.sw='none';
   take(/\b(extra strong|strong|kadak|dark)\b/i,()=>{c.st='s';});take(/\b(light|weak|mild)\b/i,()=>{c.st='l';});
   take(/\b(small|chota|chhota|cutting|little)\b/i,()=>{c.sz='s';});take(/\b(large|big|bada|tall|full mug)\b/i,()=>{c.sz='l';});take(/\b(regular|medium|normal)\b/i,()=>{});
@@ -6294,7 +6295,9 @@ Reply with ONLY this JSON:
     for(let i=0,from=0;i<8;i++){const m=fix.exec(s.slice(from));if(!m)break;const at=from+m.index;
       const strong=/\.{2,}|…|—|–|--/.test(m[1]),comma=/[,:—–]/.test(m[3])||/,/.test(m[2]);
       const before=s.slice(0,at).replace(/[\s.…,;—–-]+$/,''),after=s.slice(at+m[0].length);
-      if(!(strong||comma)||!before||!after){from=at+m[0].length;continue;}   // "no sugar": a plain word, leave it
+      // "no sugar", "black coffee — no sugar", "stop at 8 — wait 30 mins": plain words, leave them. "— no 1 cup curd" is a new pick
+      const pick=/^(?:an?|one|two|three|half|\d)/i.test(after),plain=/^(?:no|nah|wait|rather)$/i.test(m[2]);
+      if(!(comma||(strong&&(!plain||pick)))||/^wait$/i.test(m[2])&&!comma||!before||!after){from=at+m[0].length;continue;}
       const cut=Math.max(before.lastIndexOf(','),before.lastIndexOf('+'));
       s=(cut>0?before.slice(0,cut+1).replace(/\s*$/,' '):'')+after;}
     return s.replace(/\b(1|one) ((?:boiled |hard-boiled )?egg) whites\b/gi,'$1 $2 white')   // "1 boiled egg whites"
