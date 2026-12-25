@@ -1803,7 +1803,7 @@ function timeFromWords(text,o={}){
   const add=(x,v)=>found.push([x.index,x[0].length,v]);
   let x;
   // "an hour ago", "30 minutes ago", "half an hour back", "1.5 hours ago" (today only)
-  const rel=new RegExp('\\b(?:'+PRE+')?(half an hour|an hour|a couple of hours|(\\d+(?:\\.\\d+)?|a|one|two|three|four|five|ten|fifteen|twenty|thirty|forty|forty[- ]five)\\s*(hours?|hrs?|h|minutes?|mins?|min|m))\\s+(?:ago|back|pehle|before)\\b','gi');
+  const rel=new RegExp('\\b(?:'+PRE+')?(half an hour|an hour|a couple of hours|(\\d+(?:\\.\\d+)?|a|one|two|three|four|five|ten|fifteen|twenty|thirty|forty|forty[- ]five)\\s*(hours?|hrs?|h|minutes?|mins?|min|m))\\s+(?:(?:ago|back|pehle)\\b|before(?=\\s*(?:$|[,.;!])))','gi');   // ("5 mins before gym" isn't 5 mins ago)
   const RELN={a:1,one:1,two:2,three:3,four:4,five:5,ten:10,fifteen:15,twenty:20,thirty:30,forty:40,'forty five':45,'forty-five':45};
   while((x=rel.exec(t))){if(!today)continue;const p=x[1].toLowerCase();
     const mins=p==='half an hour'?30:p==='an hour'?60:p==='a couple of hours'?120:
@@ -1816,7 +1816,7 @@ function timeFromWords(text,o={}){
   // 1 pm, one o'clock, 2 baje, at 9, around 8 in the morning
   const h1=new RegExp('(?:'+PRE+')?\\b'+N+'\\s*(?:'+MER+'|o\'?\\s?clock|baje)'+PART,'gi');
   while((x=h1.exec(t)))add(x,{h:num(x[1]),m:0,mer:x[2],part:x[3]});
-  const h2=new RegExp(PRE.replace('\\s*)',')')+'\\s+'+N+'(?![\\d:.])'+PART+'(?=\\s*(?:$|[,.;!)]|and\\b|for\\b|today\\b|with\\b))','gi');
+  const h2=new RegExp(PRE.replace('\\s*)',')')+'\\s+'+N+'(?![\\d:.])'+PART+'(?=\\s*(?:$|[,.;!)]|and\\b(?! (?:a )?(?:half|quarter)\\b)|for\\b|today\\b|with\\b))','gi');   // ("about 2 and a half chapati" is an amount)
   while((x=h2.exec(t)))add(x,{h:num(x[1]),m:0,part:x[2]});
   // half past one, quarter past 2, quarter to nine
   const qp=new RegExp('(?:'+PRE+')?\\b(half past|quarter past|quarter to)\\s+'+N+'\\s*'+MER+'?(?:\\s*o\'?\\s?clock)?'+PART,'gi');

@@ -836,6 +836,9 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     await p.waitForFunction(()=>(JSON.parse(localStorage.getItem('lm-diet-v1')||'[]')).some(x=>x.food==='2 idli for breakfast'),null,{timeout:5000}).catch(()=>{});
     const e=await p.evaluate(()=>{const e=JSON.parse(localStorage.getItem('lm-diet-v1')).find(x=>x.food==='2 idli for breakfast');return e&&{...e,h:new Date(e.timestamp).getHours()};});
     if(!e||e.mealType!=='Breakfast'||e.h!==9||!e.timeSet)throw new Error('saved wrong: '+JSON.stringify(e&&{f:e.food,m:e.mealType,t:e.timestamp}));
+    // an amount or a workout isn't a time: "about 2 and a half chapati", "a banana 5 minutes before gym"
+    const tw=await p.evaluate(()=>['about 2 and a half chapati','a banana 5 minutes before gym','tea 2 hours before','poha around 2 and a banana'].map(t=>(timeFromWords(t,{now:new Date('2026-11-09T18:00:00+05:30').getTime(),today:true})||{}).hm||'-').join());
+    if(tw!=='-,-,16:00,14:00')throw new Error('times in the words: '+tw);
     // Food's box: "curd rice at 1:30 pm" goes to Lunch at 1:30 PM even with Dinner tapped before
     await click('[data-eat-meal]','Dinner');await p.fill('[data-eat-text]','curd rice at 1:30 pm');await W(300);
     await expect('Goes to Lunch at 1:30 PM');await click('[data-eat-save]','Save');await W(1200);
