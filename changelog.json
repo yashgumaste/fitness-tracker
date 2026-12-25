@@ -1,28 +1,33 @@
 {
-  "unreleased": [
-    {
-      "icon": "restaurant",
-      "title": "“No sugar” stays “no sugar”",
-      "sub": "In the coach’s meal suggestions",
-      "text": "When the coach wrote a suggestion like “1 cup black coffee — no sugar” or “grilled fish – no salt”, the app could cut it down to just “sugar” or “salt”. The whole suggestion now shows as the coach wrote it.",
-      "where": "diet"
-    },
-    {
-      "icon": "schedule",
-      "title": "Amounts aren’t times",
-      "sub": "When you log food in your own words",
-      "text": "“About 2 and a half chapati” was read as eaten at 2 o’clock and saved as “and a half chapati”, and “a banana 5 minutes before gym” as eaten 5 minutes ago. Both now stay part of the food.",
-      "where": "diet"
-    },
-    {
-      "icon": "coffee",
-      "title": "Better caffeine counts",
-      "sub": "“No sugar tea”, teaspoons and big bottles",
-      "text": "“No sugar tea” or “bina cheeni ki chai” in your food now counts as a tea; it was left out. A “tea spoon” of honey no longer counts as a cup of tea, and “500 ml coke” is one drink, not 12. In Log coffee, “bina cheeni chai” and “sugar free chai” no longer add sugar.",
-      "where": "home"
-    }
-  ],
+  "unreleased": [],
   "releases": [
+    {
+      "version": "1.153",
+      "date": "2026-12-26",
+      "items": [
+        {
+          "icon": "restaurant",
+          "title": "“No sugar” stays “no sugar”",
+          "sub": "In the coach’s meal suggestions",
+          "text": "When the coach wrote a suggestion like “1 cup black coffee — no sugar” or “grilled fish – no salt”, the app could cut it down to just “sugar” or “salt”. The whole suggestion now shows as the coach wrote it.",
+          "where": "diet"
+        },
+        {
+          "icon": "schedule",
+          "title": "Amounts aren’t times",
+          "sub": "When you log food in your own words",
+          "text": "“About 2 and a half chapati” was read as eaten at 2 o’clock and saved as “and a half chapati”, and “a banana 5 minutes before gym” as eaten 5 minutes ago. Both now stay part of the food.",
+          "where": "diet"
+        },
+        {
+          "icon": "coffee",
+          "title": "Better caffeine counts",
+          "sub": "“No sugar tea”, teaspoons and big bottles",
+          "text": "“No sugar tea” or “bina cheeni ki chai” in your food now counts as a tea; it was left out. A “tea spoon” of honey no longer counts as a cup of tea, and “500 ml coke” is one drink, not 12. In Log coffee, “bina cheeni chai” and “sugar free chai” no longer add sugar.",
+          "where": "home"
+        }
+      ]
+    },
     {
       "version": "1.151",
       "date": "2026-12-25",
