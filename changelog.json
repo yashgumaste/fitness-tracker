@@ -1,5 +1,13 @@
 {
-  "unreleased": [],
+  "unreleased": [
+    {
+      "icon": "fitness_center",
+      "title": "Workout ticks stay put",
+      "sub": "For your first workout in the app",
+      "text": "If you were new to the app, ticking off your first exercise swapped the day’s workout for another one and your tick disappeared. The plan now stays as it was and the tick stays on.",
+      "where": "fitness"
+    }
+  ],
   "releases": [
     {
       "version": "1.153",

@@ -2578,7 +2578,8 @@ function getDietAdaptedWorkout(scheduledType, dietMacros, fitLogs, dateStr){
     const d=new Date(dateStr+'T00:00:00');d.setDate(d.getDate()-(i+1));return localDate(d);
   });
   const hasRecentWorkout=recentDates.some(d=>fitLogs[d]?._dayComplete);
-  if(!hasRecentWorkout&&Object.keys(fitLogs).length>0){
+  // (away: something was logged on a day before. A new person's first tick today must not swap the plan under it)
+  if(!hasRecentWorkout&&Object.keys(fitLogs).some(d=>d<dateStr)){
     // Been away — start with cardio regardless of schedule
     return{type:'cardio_core',label:'Comeback Cardio',icon:'🏃',adapted:true,
       reason:'No recent sessions — starting back with cardio to ease in'};
