@@ -2,6 +2,7 @@ Yash Fit brings your food, steps, walks, workouts, water and sleep together in o
 
 FOOD
 • Type what you ate in your own words ("2 chapati, dal, kobi sabji") and the AI works out calories, protein, carbs and fat
+• Or say it: your words appear as you speak, and misheard words get fixed. The time counts too ("at 1:30 pm")
 • Daily targets for calories and protein, set from your height, weight, age and goal
 • "Rest of today" suggests what to eat next to land on your target
 • Week and month views of calories and protein
@@ -14,13 +15,17 @@ TUMMY: WHEN TO EAT NEXT
 • Tell it "Hungry" or "Still full" and it learns your pace
 • A Tummy widget for your home screen: a pencil cell that empties as you digest, at any size
 
+CAFFEINE
+• Log coffee and tea in cups, or type or say it
+• Your own daily limit from your profile, a last coffee time, and how much is still in your body at bedtime
+
 STEPS AND WALKS
 • Your phone counts your steps all day, even with the app closed, using almost no battery
 • Steps from a watch or another app come in through Health Connect, and are never counted twice
-• Record walks, hikes and runs with GPS: route on a map, distance, pace, climb and steps
+• Record walks, hikes and runs with GPS: route on a map, distance, pace, climb and steps, with Pause, Skip and Finish on the notification
 • Race mode with pace cues, and walk training plans
 • Floors climbed, with a daily goal
-• Home-screen widgets for steps, calories burned, calories eaten, In & out and Tummy, and a Dashboard with all of them in one
+• Home-screen widgets for steps, calories burned, calories eaten, In & out and Tummy, and a Dashboard with all of them in one. They move gently, or keep them still
 
 WORKOUTS
 • A weekly workout plan for your goal
@@ -28,11 +33,13 @@ WORKOUTS
 
 WATER, SLEEP, WEIGHT AND HOW YOU FEEL
 • Water reminders you can answer straight from the notification
-• Sleep and naps, weight and body measurements
-• Energy, mood and how meals sat with you, through the day
+• Sleep and naps, with a nap reminder after a short night
+• Weight and body measurements
+• Energy, mood and how meals sat with you: tap, type or say it
 
 THE AI COACH (PRO)
 • A daily review of your food, activity and sleep, with plain advice for tomorrow
+• Pick its style: gentle, strict, just numbers or hype, in English, Hinglish or Marathi
 • Reads meal descriptions in your own words, and suggests what to eat next
 • The AI features use Claude by Anthropic. They are part of Pro, free during early access, with a daily allowance. AI answers can be wrong, so check anything important.
 • Health data goes to the AI only if you allow it, and your name is never sent.
