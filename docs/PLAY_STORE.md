@@ -275,7 +275,8 @@ the 14 days); the script takes another track name if that should change.
     collected (routes and the race-morning check stay on the phone).
   - Not collected: name, email, precise location, contacts, financial info, **audio**. Voice typing in Log food
     (RECORD_AUDIO, asked the first time 🎤 is tapped) uses Android's SpeechRecognizer: the phone's speech service
-    (Google's) hears the sound and the app gets only the text, which it treats like typed text. The app never records,
+    (Google's) hears the sound and the app gets only the text, which it treats like typed text (after ✓, what was said in
+    the food boxes goes to the AI as text, to fix misheard words, before the meal is saved). The app never records,
     stores or sends audio. No special declaration is needed for the microphone; if Play asks, the use is *speech to
     text for logging meals, only while the person is talking to the app with the waveform on screen*.
   - Data safety form updated to match (Location → Approximate location: collected, optional, app functionality,
