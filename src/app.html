@@ -6674,6 +6674,11 @@ Reply with ONLY this JSON:
     W.live(prefs.liveWidgets===true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   },[storageReady,prefs.liveWidgets]);
+  // Animated widgets: on unless turned off (the phone keeps the choice too, for redraws while the app is closed)
+  useEffect(()=>{const W=window.LMNative&&window.LMNative.widgets;if(!storageReady||!W||!W.available()||!W.motion||prefs.widgetMotion==null)return;
+    W.motion(prefs.widgetMotion!==false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[storageReady,prefs.widgetMotion]);
   async function setLive(on){const W=window.LMNative&&window.LMNative.widgets;if(!W)return;
     if(!on){setPrefs(p=>({...p,liveWidgets:false,liveAsked:true}));return;}
     const r=W.enableLive?await W.enableLive():await W.live(true);
@@ -11279,6 +11284,11 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
         <span style={{flex:1,minWidth:0}}><span className="t" style={{display:'block'}}>Live widgets</span>
           <span className="s">A quiet notification with today’s steps and kcal deficit keeps the widgets up to the minute (instead of every 15 minutes). Off unless you turn it on.</span></span>
         <Seg items={[['off','Off'],['on','On']]} value={prefs.liveWidgets===true?'on':'off'} onChange={v=>setLive(v==='on')} style={{width:120}}/></div>}
+      {native&&window.LMNative.widgets&&window.LMNative.widgets.available()&&<div className="x-item" data-motion="" style={{cursor:'default'}}>
+        <span style={{fontSize:22,width:30,textAlign:'center'}}><Sym n="animation"/></span>
+        <span style={{flex:1,minWidth:0}}><span className="t" style={{display:'block'}}>Animated widgets</span>
+          <span className="s">The rings, bars and icons on your widgets keep moving while the home screen shows. Uses some battery. They stay still in battery saver.</span></span>
+        <Seg items={[['off','Off'],['on','On']]} value={prefs.widgetMotion===false?'off':'on'} onChange={v=>setPrefs(p=>({...p,widgetMotion:v==='on'}))} style={{width:120}}/></div>}
       <div className="x-sub">Google Health shows your meals with the calories, protein, carbs and fat worked out here. Turning something off stops new syncing; what’s already shared stays in Health Connect.</div>
     </div>);
   }
@@ -11810,6 +11820,7 @@ const SEARCH_INDEX=[
   ['phone-steps','Count steps with this phone','Settings → Health Connect','s:health','Count steps with this phone','steps not counting missing pedometer phone count steps wrong kadam nahi gin'],
   ['steps-src','Where your steps come from','Settings → Health Connect','s:health','Where today','step source watch fitbit samsung mi band steps wrong low'],
   ['live','Live steps notification and widgets','Settings → Health Connect','s:health','Live widgets','live steps notification widget update every minute always notification remove notification'],
+  ['widget-motion','Animated widgets','Settings → Health Connect','s:health','Animated widgets','animated widget animation moving motion home screen battery stop still band chalu hilna'],
   ['floors-phone','Floors counted by the phone','Settings → Health Connect','s:health','Floors','floors stairs barometer counting sidhi'],
   ['theme','Light or dark theme','Settings → Look & feel','s:look','Theme','dark mode light mode theme night black white colour'],
   ['accent','Accent colour','Settings → Look & feel','s:look','Accent colour','colour color accent green blue pink theme colour rang'],
@@ -12591,7 +12602,7 @@ const PRIVACY_URL='https://github.com/yashgumaste/fitness-tracker/blob/main/PRIV
 const AI_FEATURES={
   ai:[['🍽️','Meal calories & macros from what you type or say'],['🎤','Fixing misheard words when you say what you ate'],['🧠','Ask the coach: day review & tomorrow’s plan'],['🥗','What to eat next'],['📈','Weekly coaching'],
     ['📄','Reading prescriptions & reports'],['🏃','Describing an activity: the right details and calories'],['🔍','Search: asking the AI when the app’s own search finds nothing'],['🩺','Health notes on meals'],['😶','Feelings in your own words: sorting what you type or say and filling in the details'],['☕','Unusual coffees in your own words: working out the caffeine and calories'],['🏁','Finding a race by its name, and races near you'],['🗣','Coach style: gentle, strict or hype, in Hinglish or Marathi too']],
-  free:[['👟','Steps counted by your phone, floors, charts & widgets (the Dashboard widget has it all in one)'],['🗣','Reminders in your coach’s style and language'],['🚶','Walks, hikes & race mode, on your watch too, with Pause, Skip and Finish on the notification'],['🏋️','Walk training that adapts to meals and skipped jogs, & workouts'],['💧','Water, sleep, weight & feelings'],['☕','Caffeine: cups of coffee and tea, your daily limit and last coffee time, your usuals first'],['😴','Nap reminders after a short night, at your usual nap time'],['🎤','Voice typing: say what you ate or how you feel, it types into the box'],['😶','Your own feelings, kept in the list to tap next time'],
+  free:[['👟','Steps counted by your phone, floors, charts & animated widgets (the Dashboard widget has it all in one)'],['🗣','Reminders in your coach’s style and language'],['🚶','Walks, hikes & race mode, on your watch too, with Pause, Skip and Finish on the notification'],['🏋️','Walk training that adapts to meals and skipped jogs, & workouts'],['💧','Water, sleep, weight & feelings'],['☕','Caffeine: cups of coffee and tea, your daily limit and last coffee time, your usuals first'],['😴','Nap reminders after a short night, at your usual nap time'],['🎤','Voice typing: say what you ate or how you feel, it types into the box'],['😶','Your own feelings, kept in the list to tap next time'],
     ['🩸','BP, sugar & health conditions'],['🔥','Calories burned, In & out, trends'],['📄','Report for your doctor'],['🫗','Tummy: how full you are, when you’ll be hungry, snack & dinner times'],['🏆','Celebrations, reminders, backup & app size'],['🎠','Carousel Home: cards shrink into pills as you scroll'],['⚡','Shortcuts on the app icon: Start walk, Log meal, Log water'],['🕐','Meal time and meal picked up from what you type or say (“at 1:30 pm”, “for breakfast”)']]};
 function AiSplit(){
   const col=(title,tone,list)=><div style={{flex:'1 1 150px',minWidth:0,display:'flex',flexDirection:'column',gap:6,padding:'12px 14px',borderRadius:22,background:`var(--${tone}-c)`,color:`var(--on-${tone}-c)`}}>

@@ -52,6 +52,9 @@ if(!m.includes('android.speech.action.RECOGNIZE_SPEECH'))
 if(!m.includes('android.permission.RECORD_AUDIO'))m=m.replace('</manifest>','    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n</manifest>');
 if(!m.includes('android.speech.RecognitionService'))
   m=m.replace('</manifest>','    <queries>\n        <intent><action android:name="android.speech.RecognitionService" /></intent>\n    </queries>\n</manifest>');
+// which home screen it is (animated widgets wait for a restart on Niagara, native/WidgetMotion.kt)
+if(!m.includes('android.intent.category.HOME'))
+  m=m.replace('</manifest>','    <queries>\n        <intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.HOME" /></intent>\n    </queries>\n</manifest>');
 if(!m.includes('com.google.android.apps.healthdata'))
   m=m.replace('</manifest>','    <queries>\n        <package android:name="com.google.android.apps.healthdata" />\n    </queries>\n</manifest>');
 if(!m.includes('ACTION_SHOW_PERMISSIONS_RATIONALE'))
@@ -127,7 +130,12 @@ tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
 // work" page. Never change a number here; a new layout or view for the widgets gets a line with one well past the
 // others (0x7f0b0100, 0x7f080200 and up).
 const WIDGET_IDS={'layout/lm_tap':'0x7f0b0023','layout/lm_widget':'0x7f0b0024','id/lm_img':'0x7f080078','id/lm_img_l':'0x7f080079',
-  'id/lm_root':'0x7f08007a','id/lm_tap':'0x7f08007b','id/lm_tap_pad':'0x7f08007c','id/lm_taps':'0x7f08007d'};
+  'id/lm_root':'0x7f08007a','id/lm_tap':'0x7f08007b','id/lm_tap_pad':'0x7f08007c','id/lm_taps':'0x7f08007d',
+  // animated widgets (native/WidgetMotion.kt)
+  'layout/lm_live':'0x7f0b0100','layout/lm_flip':'0x7f0b0101','layout/lm_flip_slow':'0x7f0b0102','layout/lm_frame':'0x7f0b0103','layout/lm_crop':'0x7f0b0104','layout/lm_once':'0x7f0b0105','layout/lm_once_slow':'0x7f0b0106',
+  'id/lm_anim':'0x7f080200','id/lm_anim_l':'0x7f080201','id/lm_live_img':'0x7f080202','id/lm_live_parts':'0x7f080203','id/lm_box1':'0x7f080204','id/lm_flip':'0x7f080205',
+  'id/lm_frame':'0x7f080206','id/lm_box2':'0x7f080207','id/lm_crop':'0x7f080208','id/lm_from':'0x7f080209','id/lm_run':'0x7f08020a',
+  'layout/lm_stage':'0x7f0b0107','id/lm_box3':'0x7f08020b','id/lm_box4':'0x7f08020c','id/lm_sizer':'0x7f08020d','id/lm_stage_in':'0x7f08020e'};
 fs.writeFileSync(path.join(app,'widget-ids.txt'),Object.entries(WIDGET_IDS).map(([n,id])=>`com.yashgumaste.fitnesstracker:${n} = ${id}\n`).join(''));
 if(!ag.includes('--stable-ids')){
   ag+=`
@@ -182,6 +190,7 @@ object ServerConfig {
 }
 fs.copyFileSync(path.join(__dirname,'..','native','LiveWidgets.kt'),path.join(javaDir,'LiveWidgets.kt'));
 fs.copyFileSync(path.join(__dirname,'..','native','WidgetPlugin.kt'),path.join(javaDir,'WidgetPlugin.kt'));
+fs.copyFileSync(path.join(__dirname,'..','native','WidgetMotion.kt'),path.join(javaDir,'WidgetMotion.kt'));
 const ma=path.join(javaDir,'MainActivity.java');
 let j=fs.readFileSync(ma,'utf8');
 if(!j.includes('AppIconPlugin')){
@@ -348,6 +357,10 @@ const WIDGETS=[['StepsWidget','Steps',2,2,40,40,'steps'],['BurnWidget','Calories
         android:scaleType="fitCenter" android:importantForAccessibility="yes" android:visibility="${night?'visible':'gone'}" />
     <ImageView android:id="@+id/lm_img_l" android:layout_width="match_parent" android:layout_height="match_parent"
         android:scaleType="fitCenter" android:importantForAccessibility="yes" android:visibility="${night?'gone':'visible'}" />
+    <FrameLayout android:id="@+id/lm_anim" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:importantForAccessibility="noHideDescendants" android:visibility="${night?'visible':'gone'}" />
+    <FrameLayout android:id="@+id/lm_anim_l" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:importantForAccessibility="noHideDescendants" android:visibility="${night?'gone':'visible'}" />
     <FrameLayout android:id="@+id/lm_taps" android:layout_width="match_parent" android:layout_height="match_parent" />
 </FrameLayout>
 `;
@@ -360,6 +373,47 @@ const WIDGETS=[['StepsWidget','Steps',2,2,40,40,'steps'],['BurnWidget','Calories
 </FrameLayout>
 `);
   fs.writeFileSync(path.join(res,'layout-night','lm_widget.xml'),wl(true));
+  // Animated widgets (native/WidgetMotion.kt)
+  {fs.mkdirSync(path.join(res,'anim'),{recursive:true});
+    const X='<?xml version="1.0" encoding="utf-8"?>\n',NS='xmlns:android="http://schemas.android.com/apk/res/android"',FILL='android:layout_width="match_parent" android:layout_height="match_parent"';
+    const L=(n,s)=>fs.writeFileSync(path.join(res,'layout',n+'.xml'),X+s+'\n'),A=(n,s)=>fs.writeFileSync(path.join(res,'anim',n+'.xml'),X+s+'\n');
+    // exactly over the widget's picture, wherever that lies: a launcher can give a widget a little more or less room than it says
+    L('lm_stage',`<RelativeLayout ${NS} ${FILL}>
+    <ImageView android:id="@+id/lm_sizer" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_centerInParent="true"
+        android:adjustViewBounds="true" android:scaleType="fitCenter" android:visibility="invisible" />
+    <FrameLayout android:id="@+id/lm_stage_in" ${FILL} android:layout_alignLeft="@id/lm_sizer" android:layout_alignTop="@id/lm_sizer"
+        android:layout_alignRight="@id/lm_sizer" android:layout_alignBottom="@id/lm_sizer" />
+</RelativeLayout>`);
+    // the finished picture (only after a change of numbers) with the moving parts on top
+    L('lm_live',`<FrameLayout ${NS} ${FILL}>
+    <ImageView android:id="@+id/lm_live_img" ${FILL} android:scaleType="fitXY" />
+    <FrameLayout android:id="@+id/lm_live_parts" ${FILL} />
+</FrameLayout>`);
+    // a box somewhere in the picture, as a share of it: each step's weightSum (Motion.place) says how much of it the next one takes,
+    // first from the right edge, then from the left, the bottom and the top
+    const W0='android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"',H0='android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"';
+    const box=x=>`<LinearLayout ${NS} android:id="@+id/lm_box1" ${FILL} android:orientation="horizontal" android:gravity="right" android:baselineAligned="false">
+    <LinearLayout android:id="@+id/lm_box2" ${W0} android:orientation="horizontal" android:gravity="left" android:baselineAligned="false">
+        <LinearLayout android:id="@+id/lm_box3" ${W0} android:orientation="vertical" android:gravity="bottom">
+            <LinearLayout android:id="@+id/lm_box4" ${H0} android:orientation="vertical" android:gravity="top">
+                ${x}
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>`;
+    // one moving part: a picture every 80 ms, or 160 for the slow ones
+    for(const [n,ms] of [['lm_flip',80],['lm_flip_slow',160]])
+      L(n,box(`<ViewFlipper android:id="@+id/lm_flip" ${H0} android:autoStart="true" android:flipInterval="${ms}" android:measureAllChildren="false" />`));
+    L('lm_frame',`<ImageView ${NS} android:id="@+id/lm_frame" ${FILL} android:scaleType="fitXY" />`);
+    L('lm_crop',box(`<ImageView android:id="@+id/lm_crop" ${H0} android:scaleType="fitXY" />`));
+    // a change of numbers: the old picture, then each one appears over the one before it, once
+    for(const [n,ms] of [['lm_once',50],['lm_once_slow',90]]){
+      L(n,`<FrameLayout ${NS} ${FILL}>
+    <FrameLayout android:id="@+id/lm_from" ${FILL} />
+    <FrameLayout android:id="@+id/lm_run" ${FILL} android:layoutAnimation="@anim/${n}" />
+</FrameLayout>`);
+      A(n,`<layoutAnimation ${NS} android:delay="100%" android:animationOrder="normal" android:animation="@anim/${n}_in" />`);
+      A(n+'_in',`<alpha ${NS} android:fromAlpha="0" android:toAlpha="1" android:duration="${ms}" android:interpolator="@android:anim/linear_interpolator" />`);}}
   for(const [cls,label,cw,ch,rw,rh,key] of WIDGETS){
     const pv=path.join(__dirname,'..','native','widgets',key+'.png'),has=fs.existsSync(pv);
     if(has)fs.copyFileSync(pv,path.join(res,'drawable-nodpi','lm_preview_'+key+'.png'));
