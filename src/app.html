@@ -9774,7 +9774,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
           <div className="x-card" style={{marginTop:10,background:'var(--s2)',display:'flex',flexDirection:'column',gap:12}}>
             <span className="x-sub" style={{margin:0}}>Duration</span>
             {/* steppers only — no keyboard (typing here made the WebView drop part of the panel) */}
-            <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:10}}>
+            <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(158px,1fr))',gap:10}}>
               {[['h',Math.floor(durN/60),60,'hours',d.dur===''],['min',durN%60,5,'minutes',d.dur==='']].map(([u,v,stp,lab,empty])=>(
                 <div key={u} style={{display:'flex',alignItems:'center',gap:6,background:'var(--s3)',borderRadius:24,padding:6}}>
                   <button className="x-ibtn" aria-label={`Fewer ${lab}`} onClick={()=>stepDur(-stp)} style={{width:44,height:52,borderRadius:18,background:'var(--s4)',fontSize:24,fontWeight:800}}>−</button>
@@ -11540,6 +11540,8 @@ Only facts you actually found; use null when unsure; never guess times, cutoffs 
         {pillsNow.length>0&&<div style={{height:46,flexShrink:0}} aria-hidden="true"/>}
         {overlayEl}</div>}
       <div data-tabroot="" style={{display:sheet||setupOpen||wnPage||overlayEl?'none':'flex',flexDirection:'column',flex:1}}>
+      {/* room for the reminder pills: above the title on these three, whose titles are here; Home and Settings have theirs in the page */}
+      {pillsNow.length>0&&(tab==='diet'||tab==='fitness'||tab==='progress')&&<div style={{height:46,flexShrink:0}} aria-hidden="true"/>}
       {tab==='diet'&&<div>{head('Food',dateLong(TODAY))}<div style={{padding:'0 16px 12px'}}><Seg items={[['today','Today'],['history','History']]} value={pillPreview?.dietView||dietView} onChange={setDietView}/></div></div>}
       {tab==='fitness'&&<div>{head('Fitness',fitView==='day'?'Plan · walks · workout':'Your history')}<div style={{padding:'0 16px 12px'}}><Seg items={[['day','Today'],['calendar','History']]} value={pillPreview?.fitView||fitView} onChange={setFitView}/></div></div>}
       {tab==='progress'&&head('Progress','Body, trends and weekly review')}
@@ -11548,7 +11550,7 @@ Only facts you actually found; use null when unsure; never guess times, cutoffs 
 
         {/* Current page — only the active page renders, ghost is a separate clone below */}
         <div className="page-pad" data-cloth="" style={{flex:1,display:'flex',flexDirection:'column'}}>
-          {pillsNow.length>0&&<div style={{height:46,flexShrink:0}} aria-hidden="true"/>}
+          {pillsNow.length>0&&!(tab==='diet'||tab==='fitness'||tab==='progress')&&<div style={{height:46,flexShrink:0}} aria-hidden="true"/>}
           {pageEl}
         </div>
 

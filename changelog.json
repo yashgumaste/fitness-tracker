@@ -6,6 +6,20 @@
       "sub": "For your first workout in the app",
       "text": "If you were new to the app, ticking off your first exercise swapped the day’s workout for another one and your tick disappeared. The plan now stays as it was and the tick stays on.",
       "where": "fitness"
+    },
+    {
+      "icon": "notifications",
+      "title": "Reminders clear of titles",
+      "sub": "On Food, Fitness and Progress",
+      "text": "The reminder pills at the top, like Log dinner, covered the page’s title on Food, Fitness and Progress. The title now sits below them.",
+      "where": "diet"
+    },
+    {
+      "icon": "directions_walk",
+      "title": "Add a walk fits narrow phones",
+      "sub": "Hours and minutes, one above the other",
+      "text": "On narrow phones the panel for adding a walk was wider than the screen, and the + for minutes could be cut off. Hours and minutes now go one above the other there, so every button fits.",
+      "where": "fitness"
     }
   ],
   "releases": [

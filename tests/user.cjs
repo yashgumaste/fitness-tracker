@@ -93,6 +93,8 @@ async function pickUp(b,o={}){
         const m=t.match(/.{0,30}(\bNaN\b|\bundefined\b|\[object Object\]|\bInfinity\b|Invalid Date).{0,30}/);if(m)r.push('broken text: "'+m[0].trim()+'"');
         if(t.trim().length<20)r.push('the screen is blank');
         const d=document.scrollingElement;if(d.scrollWidth>innerWidth+1)r.push(`wider than the phone (${d.scrollWidth} of ${innerWidth})`);
+        const h=[...document.querySelectorAll('.x-head h1')].find(e=>e.offsetHeight),pill=document.querySelector('.top-pill');
+        if(h&&pill&&d.scrollTop<1&&pill.getBoundingClientRect().bottom>h.getBoundingClientRect().top+1)r.push('a reminder at the top covers the title '+h.innerText);
         const s=document.querySelector('.x-sheet');if(s&&s.scrollWidth>s.clientWidth+1)r.push('the panel is wider than the phone');return r;});
       bad.push(...errors.splice(0));if(bad.length)throw new Error(bad.join('; '));}};
   return me;
