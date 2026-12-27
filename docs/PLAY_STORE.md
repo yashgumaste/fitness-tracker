@@ -162,15 +162,20 @@ separate key in a `PLAY_SERVICE_ACCOUNT` secret is used instead if it exists):
 Closed testing and production still go through Play Console by hand (the closed test release, then production after
 the 14 days); the script takes another track name if that should change.
 
+**Reviews are never interrupted once there's a production release.** Google's API, unless told otherwise, cancels a
+review under way when something new is sent, and starts over with everything. From the first production release on,
+`play-upload.cjs` asks it not to: if something is in review, that night's version isn't sent, and a later build brings
+its changes.
+
 ### The listing updates by itself too
 
-In the Play build, before the new version is sent, `scripts/play-listing.cjs` compares the short and full description and the 8 screenshots in
-`docs/play/` with what's on Play, and sends what differs to Google's review (Yash chose fully automatic, 27 Dec 2026).
+With each new version, `scripts/play-listing.cjs` compares the short and full description and the 8 screenshots in
+`docs/play/` with what's on Play, and sends what differs to Google's review together
+with the version (Yash chose fully automatic, 27 Dec 2026).
 - It sends nothing until the app's public page on Play opens, so the first production review isn't disturbed. To send
   it earlier: Actions → *Build for Google Play* → tick **listing**.
 - One-time setup: Play Console → **Users and permissions** → `github-deploy@…` → App permissions → **Manage store
   presence**. Without it the step fails with a note and the build carries on.
-- It never cancels a review under way: it tries again the next night.
 - It stops by itself if the text is too long, has no medical disclaimer, or names a medical feature.
 - The app name, icon and feature graphic are still changed by hand.
 
