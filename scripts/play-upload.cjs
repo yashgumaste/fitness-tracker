@@ -9,6 +9,11 @@
 // The service account must be a user in Play Console (Users and permissions) with "Release apps to testing
 // tracks" for this app, and the Google Play Android Developer API must be on in its Cloud project.
 // Exits 0 without uploading if that version is already on Play.
+//
+// Once there is a production release, a review under way is never interrupted: Google's default is to cancel it and
+// start over with everything, which every night would keep a public release from ever getting through. The version is
+// then not sent (exit code 3), and a later build brings its changes. Before the first production release the default
+// stays, so testers get each night's version without waiting for the last one's review.
 const fs=require('fs'),crypto=require('crypto');
 const PKG='com.yashgumaste.fitnesstracker';
 const [aab,trackArg='internal',notesFile]=process.argv.slice(2);
@@ -34,11 +39,15 @@ async function signIn(){
 
 (async()=>{
   const auth={authorization:'Bearer '+await signIn()};
-  const call=async(method,url,body)=>{
-    const r=await fetch(url,{method,headers:{...auth,...(body?{'content-type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});
+  const call=async(method,url,body,type)=>{
+    const r=await fetch(url,{method,headers:{...auth,...(body?{'content-type':type||'application/json'}:{})},body:body?(type?body:JSON.stringify(body)):undefined});
     const t=await r.text();if(!r.ok){const e=new Error(`${method} ${url.replace(API,'')}: ${r.status} ${t.slice(0,600)}`);e.status=r.status;e.body=t;throw e;}
     return t?JSON.parse(t):{};
   };
+  // the listing's text and screenshots go along when they changed (one review for both), once the app is public. If
+  // that part fails, the version is sent without it
+  const {putListing,isPublic}=require('./play-listing.cjs');
+  const send=async listing=>{
   let edit;
   try{edit=await call('POST',`${API}/edits`,{});}
   catch(e){
@@ -65,8 +74,24 @@ async function signIn(){
   const vc=String(JSON.parse(ut).versionCode);
   for(const t of tracks)await call('PUT',`${API}/edits/${id}/tracks/${t}`,{track:t,releases:[{name:version||vc,versionCodes:[vc],status:'completed',
     releaseNotes:[{language:lang,text:notes}]}]});
+  // a production release that isn't only a draft: it may be in review now (the API doesn't say), so don't disturb it.
+  // Not knowing (the call failed) counts as yes
+  const prod=await call('GET',`${API}/edits/${id}/tracks/production`).catch(e=>e.status===404?{releases:[]}:{releases:[{status:'unknown'}]});
+  const guard=(prod.releases||[]).some(r=>r.status!=='draft'),how=guard?'changesInReviewBehavior=ERROR_IF_IN_REVIEW':'';
+  let extra='';if(listing)try{extra=await putListing(call,id);}catch(e){e.listing=true;await call('DELETE',`${API}/edits/${id}`).catch(()=>{});throw e;}
   // send it; if Play Console holds other changes that need a review first, this release still goes out on its own
-  try{await call('POST',`${API}/edits/${id}:commit`);}
-  catch(e){if(!/changesNotSentForReview/.test(e.body||''))throw e;await call('POST',`${API}/edits/${id}:commit?changesNotSentForReview=true`);}
-  console.log(`Sent ${version} (version code ${vc}) to Google Play · ${tracks.join(' and ')}`);
+  try{
+    try{await call('POST',`${API}/edits/${id}:commit${how&&'?'+how}`);}
+    catch(e){if(!/changesNotSentForReview/.test(e.body||''))throw e;await call('POST',`${API}/edits/${id}:commit?changesNotSentForReview=true${how&&'&'+how}`);}
+  }catch(e){
+    await call('DELETE',`${API}/edits/${id}`).catch(()=>{});
+    if(!guard||!/in[ _]review/i.test(e.body||'')){e.listing=!!extra;throw e;}
+    console.log(`::warning::${version} wasn't sent: Google is reviewing something for the app, and sending now would start that review over. A later build will bring these changes`);
+    process.exitCode=3;return;}
+  console.log(`Sent ${version} (version code ${vc}) to Google Play · ${tracks.join(' and ')}${extra?`, with the listing's ${extra}`:''}`);
+  };
+  try{await send(await isPublic().catch(()=>false));}
+  catch(e){if(!e.listing)throw e;
+    console.log(`::warning::The Play listing couldn't be updated${e.status===403?` (${sa.client_email} needs “Manage store presence” in Play Console → Users and permissions)`:''}: ${e.message}`);
+    await send(false);}
 })().catch(e=>{console.error(e.message||e);process.exit(1);});

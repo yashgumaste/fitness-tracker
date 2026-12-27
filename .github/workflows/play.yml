@@ -130,17 +130,13 @@ jobs:
           path: FitnessTracker-*.aab
           retention-days: 14
 
-      # the listing's text and screenshots (docs/play/), when they differ from what's on Play; Google reviews them.
-      # Before the new version is sent, so last night's review is most likely over: it waits a night if one is still on.
-      # Until the app is public on Play this sends nothing (unless "listing" is ticked)
-      - name: Update the Google Play listing
-        if: github.event_name != 'workflow_dispatch' || inputs.upload || inputs.listing
-        continue-on-error: true
+      # only when asked for ("listing"): the listing alone, even before the app is public. Otherwise play-upload.cjs
+      # sends it together with the new version, once the app is public
+      - name: Send the Google Play listing now
+        if: github.event_name == 'workflow_dispatch' && inputs.listing
         env:
           PLAY_SERVICE_ACCOUNT: ${{ secrets.PLAY_SERVICE_ACCOUNT || secrets.FIREBASE_DEPLOY_KEY }}
-        run: |
-          [ -n "$PLAY_SERVICE_ACCOUNT" ] || exit 0
-          node scripts/play-listing.cjs ${{ inputs.listing && '--early' || '' }}
+        run: node scripts/play-listing.cjs --early
 
       # to internal testing (testers get it from Play within minutes; no review) and to the closed test, Alpha (the
       # Google Group's testers; each version goes through Google's review first, usually within hours)
@@ -151,7 +147,8 @@ jobs:
         run: |
           if [ -z "$PLAY_SERVICE_ACCOUNT" ]; then
             echo "::notice::No service account for Google Play: upload FitnessTracker-$APP_VERSION.aab (Artifacts) in Play Console"; exit 0; fi
-          node scripts/play-upload.cjs "FitnessTracker-$APP_VERSION.aab" internal,alpha play-notes.txt
+          # 3: not sent, so a review under way isn't started over (no play-v tag then, so the next version's notes have it all)
+          node scripts/play-upload.cjs "FitnessTracker-$APP_VERSION.aab" internal,alpha play-notes.txt || { R=$?; [ $R = 3 ] && exit 0; exit $R; }
           git tag "play-v$APP_VERSION" && git push -q origin "play-v$APP_VERSION" || echo "::warning::Couldn't save the play-v$APP_VERSION tag"
           echo "### Sent $APP_VERSION to Google Play · internal testing and the closed test" >> $GITHUB_STEP_SUMMARY
           cat play-notes.txt >> $GITHUB_STEP_SUMMARY
