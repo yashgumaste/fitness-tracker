@@ -3,6 +3,7 @@ package com.yashgumaste.fitnesstracker
 import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -10,6 +11,7 @@ import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import androidx.activity.result.ActivityResult
+import com.getcapacitor.JSArray
 import com.getcapacitor.JSObject
 import com.getcapacitor.PermissionState
 import com.getcapacitor.Plugin
@@ -24,7 +26,7 @@ import com.getcapacitor.annotation.PermissionCallback
  * Say what you ate.
  *
  * Live (start/stop/cancel): the phone's speech recognizer listens right inside the text box. The words come in as
- * they're said ("partial" events), with the voice's loudness for the waveform ("level", ~16 a second), and "end"
+ * they're said ("partial" events, after "ready" once the microphone is really on), with the voice's loudness for the waveform ("level", ~16 a second), and "end"
  * when it's done (by itself after a pause, or on stop). It needs the microphone permission, asked the first time;
  * the phone's speech service (usually Google's) hears the sound and the app gets only the text.
  *
@@ -71,7 +73,8 @@ class SpeechPlugin : Plugin() {
 
     /**
      * Starts listening in the box (asks for the microphone the first time). lang: the main language ("en-IN");
-     * alt: languages it may switch to when they're spoken ("mr-IN", "hi-IN"; Android 14+ recognizers that can).
+     * alt: languages it may switch to when they're spoken ("mr-IN", "hi-IN"; Android 14+ recognizers that can);
+     * hints: words to expect, like foods (Android 13+; the phone's recognizer may ignore them).
      * It keeps listening through pauses: each time the recognizer finishes a sentence it starts again, and the words
      * add up, until ✓ (stop), ✕ (cancel), leaving the app, or about 8 seconds with nothing said.
      */
@@ -92,20 +95,26 @@ class SpeechPlugin : Plugin() {
     private var stopping = false     // ✓ tapped: the next result is the last
     private var lastSpeech = 0L      // when words last came, for the long-silence stop
     private var startedAt = 0L
+    private var others = JSArray()   // the recognizer's other guesses, for the AI check of the words
+    private var ready = false        // the microphone is on (told once, not after each pause)
 
     private fun joined(t: String?) = listOf(said, t ?: "").map { it.trim() }.filter { it.isNotEmpty() }.joinToString(" ")
 
     private fun begin(call: PluginCall) = main.post {
         drop()
         val id = ++session
-        heard = ""; said = ""; stopping = false
+        heard = ""; said = ""; stopping = false; others = JSArray(); ready = false
         lastSpeech = System.currentTimeMillis(); startedAt = lastSpeech
         val r = try { SpeechRecognizer.createSpeechRecognizer(context) } catch (e: Exception) { null }
         if (r == null) { call.reject("No live speech input on this phone", "unavailable"); return@post }
         val lang = call.getString("lang")?.takeIf { it.isNotBlank() }
         val alt = ArrayList<String>()
         try { call.getArray("alt")?.toList<String>()?.forEach { if (it.isNotBlank()) alt.add(it) } } catch (_: Exception) {}
+        val hints = ArrayList<String>()
+        try { call.getArray("hints")?.toList<String>()?.forEach { if (it.isNotBlank()) hints.add(it) } } catch (_: Exception) {}
         val i = intent(null).apply {
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 4)
+            if (Build.VERSION.SDK_INT >= 33 && hints.isNotEmpty()) putStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS, hints)
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, context.packageName)
             if (lang != null) putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang)
@@ -132,7 +141,7 @@ class SpeechPlugin : Plugin() {
             }
         }
         r.setRecognitionListener(object : RecognitionListener {
-            override fun onReadyForSpeech(params: Bundle?) { if (id == session) notifyListeners("ready", JSObject()) }
+            override fun onReadyForSpeech(params: Bundle?) { if (id == session && !ready) { ready = true; notifyListeners("ready", JSObject()) } }
             override fun onBeginningOfSpeech() { if (id == session) lastSpeech = System.currentTimeMillis() }
             override fun onRmsChanged(rmsdB: Float) {
                 val now = System.currentTimeMillis()
@@ -150,7 +159,9 @@ class SpeechPlugin : Plugin() {
             }
             override fun onResults(b: Bundle?) {
                 if (id != session) return
-                val t = b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.trim()
+                val all = b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                val t = all?.firstOrNull()?.trim()
+                all?.drop(1)?.forEach { if (it.isNotBlank() && others.length() < 9) others.put(it.trim()) }
                 said = joined(if (t.isNullOrEmpty()) heard else t); heard = ""
                 if (said.isNotEmpty()) { val o = JSObject(); o.put("text", said); notifyListeners("partial", o) }
                 again()
@@ -185,7 +196,7 @@ class SpeechPlugin : Plugin() {
     }
 
     private fun end(text: String, error: String?) {
-        val o = JSObject(); o.put("text", text); if (error != null) o.put("error", error)
+        val o = JSObject(); o.put("text", text); o.put("others", others); if (error != null) o.put("error", error)
         drop()
         notifyListeners("end", o)
     }
