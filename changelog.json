@@ -1,5 +1,14 @@
 {
-  "unreleased": [],
+  "unreleased": [
+    {
+      "icon": "animation",
+      "title": "Widgets that move",
+      "sub": "On your home screen, at every size",
+      "text": "Your home-screen widgets are alive now. The step ring waves, a soft light runs along the bars and rings, the flame flickers, and Tummy’s top cell breathes. When you log food or walk, the bars and numbers move to the new values once, and reaching your step goal gives one burst. They stay still in battery saver, or for good if you turn them off in Settings → Health Connect → Animated widgets. On Niagara Launcher they start moving after you restart your phone once.",
+      "img": "docs/whatsnew/animated-widgets.png",
+      "where": "settings:health"
+    }
+  ],
   "releases": [
     {
       "version": "1.153",
