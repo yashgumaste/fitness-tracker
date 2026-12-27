@@ -117,6 +117,9 @@ jobs:
           npx playwright install --with-deps chromium
           node tests/smoke.cjs
 
+      - name: Use the app like a person (real taps through a day; the build stops here if a main step breaks)
+        run: node tests/user.cjs
+
       - name: Keep screenshots of failed checks
         if: failure()
         uses: actions/upload-artifact@v4

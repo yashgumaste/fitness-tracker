@@ -74,6 +74,7 @@ jobs:
           node scripts/build-web.cjs
           npx playwright install --with-deps chromium
           node tests/smoke.cjs
+          node tests/user.cjs
         env:
           STORE: play
           GEMINI_FREE_KEY: test-key
