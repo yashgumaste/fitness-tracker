@@ -7,12 +7,14 @@ import android.app.Service
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import kotlinx.coroutines.CoroutineScope
@@ -87,12 +89,15 @@ class LiveService : Service() {
         scope.launch {
             try { FloorCounter.tick() } catch (e: Exception) { }                       // floors: barometer + steps
             try { Widgets.readSteps(applicationContext) } catch (e: Exception) { }      // Health Connect, as the app reads it
-            try { Widgets.refreshAll(applicationContext) } catch (e: Exception) { }
+            // nobody sees them while the screen is off: they catch up as it turns on
+            try { if ((getSystemService(Context.POWER_SERVICE) as PowerManager).isInteractive) Widgets.refreshAll(applicationContext) } catch (e: Exception) { }
             try { (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).notify(Live.NOTE_ID, Live.note(applicationContext)) } catch (e: Exception) { }
             try { Cheer.check(applicationContext) } catch (e: Exception) { }
         }
         handler.postDelayed(this, 60_000) } }
 
+    private val screenOn = object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) { handler.removeCallbacks(tick); handler.post(tick) } }
+    override fun onCreate() { super.onCreate(); registerReceiver(screenOn, IntentFilter(Intent.ACTION_SCREEN_ON)) }
     override fun onBind(i: Intent?): IBinder? = null
     override fun onStartCommand(i: Intent?, flags: Int, startId: Int): Int {
         if (!Live.on(this)) { stopSelf(); return START_NOT_STICKY }
@@ -102,7 +107,7 @@ class LiveService : Service() {
         handler.removeCallbacks(tick); handler.post(tick)
         return START_STICKY
     }
-    override fun onDestroy() { try { FloorCounter.stop() } catch (e: Exception) { }; handler.removeCallbacks(tick); scope.cancel(); super.onDestroy() }
+    override fun onDestroy() { try { unregisterReceiver(screenOn) } catch (e: Exception) { }; try { FloorCounter.stop() } catch (e: Exception) { }; handler.removeCallbacks(tick); scope.cancel(); super.onDestroy() }
 }
 
 /** After a restart or an app update: start the live notification again (if it's on). */

@@ -9,9 +9,11 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.DashPathEffect
+import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
+import android.graphics.Shader
 import android.graphics.Typeface
 import android.os.Build
 import android.os.Bundle
@@ -66,7 +68,8 @@ import kotlin.math.sin
  * While the app is closed, a worker reads today's steps from Health Connect every 15 minutes (only if you allowed
  * reading in the background) and the widgets recompute what depends on steps and the time of day: distance,
  * calories from steps and resting burn so far. Each widget is drawn as one picture at its exact size, so it can
- * change layout as you resize it (1×1 up to 4×4) and use the app's shapes and colours.
+ * change layout as you resize it (1×1 up to 4×4) and use the app's shapes and colours. The parts that move
+ * (WidgetMotion.kt) lie on top of that picture.
  */
 @CapacitorPlugin(name = "Widgets")
 class WidgetPlugin : Plugin() {
@@ -78,7 +81,7 @@ class WidgetPlugin : Plugin() {
         val data = call.getObject("data")
         if (data == null) { call.reject("no data"); return }
         Widgets.save(context, data.toString())
-        Widgets.refreshAll(context)
+        Widgets.refreshSoon(context)
         try { if (Live.on(context)) (context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager).let { nm ->
             if (nm.activeNotifications.any { it.id == Live.NOTE_ID }) nm.notify(Live.NOTE_ID, Live.note(context)) } } catch (e: Exception) { }
         if (Widgets.count(context).values.sum() > 0) Widgets.schedule(context)
@@ -91,6 +94,17 @@ class WidgetPlugin : Plugin() {
         val on = call.getBoolean("on")
         if (on != null) Live.set(context, on) else Live.start(context)
         val r = JSObject(); r.put("on", Live.on(context)); call.resolve(r)
+    }
+
+    /** The home screen is about to show: from here on the widgets count as seen */
+    override fun handleOnStop() { Motion.seen(context) }
+
+    /** Animated widgets (Settings → Health Connect): on / off */
+    @PluginMethod
+    fun motion(call: PluginCall) {
+        val on = call.getBoolean("on")
+        if (on != null && on != Motion.on(context)) { Motion.set(context, on); Widgets.refreshSoon(context) }
+        val r = JSObject(); r.put("on", Motion.on(context)); call.resolve(r)
     }
 
     /** Which widgets are on the home screen, and whether steps can be read in the background. */
@@ -134,10 +148,13 @@ class WidgetPlugin : Plugin() {
 
 open class LmWidget(private val kind: String) : AppWidgetProvider() {
     override fun onUpdate(c: Context, m: AppWidgetManager, ids: IntArray) {
-        for (id in ids) Widgets.draw(c, m, id, kind)
+        redraw(c, ids)
         Widgets.schedule(c)
     }
-    override fun onAppWidgetOptionsChanged(c: Context, m: AppWidgetManager, id: Int, o: Bundle) { Widgets.draw(c, m, id, kind) }
+    override fun onAppWidgetOptionsChanged(c: Context, m: AppWidgetManager, id: Int, o: Bundle) = redraw(c, intArrayOf(id))
+    override fun onDeleted(c: Context, ids: IntArray) = Motion.forget(c, ids)
+    /** in the background: with its moving parts, a widget takes too long to draw for the main thread */
+    private fun redraw(c: Context, ids: IntArray) { val done = goAsync(); Widgets.drawSoon(c, ids, kind) { done?.finish() } }
     override fun onEnabled(c: Context) { Widgets.schedule(c, now = true) }
     override fun onDisabled(c: Context) { if (Widgets.count(c).values.sum() == 0) WorkManager.getInstance(c).cancelUniqueWork(Widgets.WORK) }
 }
@@ -218,52 +235,36 @@ object Widgets {
         c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("live", o.toString()).apply()
     }
 
+    private val drawing = java.util.concurrent.Executors.newSingleThreadExecutor()
+    private val waiting = java.util.concurrent.atomic.AtomicBoolean(false)
+    /** Redraws in the background, for callers that mustn't wait (one redraw at a time, and at most one more after it) */
+    fun refreshSoon(c: Context, then: () -> Unit = {}) { val app = c.applicationContext
+        if (waiting.getAndSet(true)) then() else drawing.execute { waiting.set(false); try { refreshAll(app) } finally { then() } } }
+    fun drawSoon(c: Context, ids: IntArray, kind: String, then: () -> Unit) { val app = c.applicationContext
+        drawing.execute { try { val m = AppWidgetManager.getInstance(app); for (id in ids) draw(app, m, id, kind, force = true) } finally { then() } } }
     fun refreshAll(c: Context) {
         val m = AppWidgetManager.getInstance(c)
         for ((k, cls) in KINDS) try { for (id in m.getAppWidgetIds(ComponentName(c, cls))) draw(c, m, id, k) } catch (e: Exception) { }
     }
 
-    @Synchronized fun draw(c: Context, m: AppWidgetManager, id: Int, kind: String) {
+    /** Draws one widget and sends it to the home screen; nothing is sent when it looks the same as last time (force: always). */
+    @Synchronized fun draw(c: Context, m: AppWidgetManager, id: Int, kind: String, force: Boolean = false) {
         try {
             val o = m.getAppWidgetOptions(id)
             // on a phone held upright the widget is its narrowest width and tallest height
             var w = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0).toFloat()
             var h = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0).toFloat()
             if (w < 30 || h < 30) { w = if (kind == "dash") 376f else 184f; h = 184f }
-            val dm = c.resources.displayMetrics
-            var k = dm.density
-            val maxPx = 1_000_000f                                   // two pictures (dark and light) per widget
-            if (w * h * k * k > maxPx) k = kotlin.math.sqrt(maxPx / (w * h))
-            val radius = if (Build.VERSION.SDK_INT >= 31) try { c.resources.getDimension(android.R.dimen.system_app_widget_background_radius) / dm.density } catch (e: Exception) { 24f } else 24f
-            val md = model(c)
-            val rv = RemoteViews(c.packageName, R.layout.lm_widget)
-            var zones: List<Draw.Zone> = emptyList()
-            for (lt in listOf(false, true)) {
-                val bmp = Bitmap.createBitmap((w * k).roundToInt().coerceAtLeast(1), (h * k).roundToInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
-                val cv = Canvas(bmp); cv.scale(k, k)
-                C.light = lt
-                val desc = try { Draw(cv, md, w, h, radius.coerceIn(12f, 32f)).let { d -> d.widget(kind).also { zones = d.zones } } } finally { C.light = false }
-                val img = if (lt) R.id.lm_img_l else R.id.lm_img
-                rv.setImageViewBitmap(img, bmp)
-                rv.setContentDescription(img, desc)
-            }
-            rv.setOnClickPendingIntent(R.id.lm_root, open(c, kind))
-            // the Dashboard: a see-through button over each part, which opens that part's page
-            rv.removeAllViews(R.id.lm_taps)
-            for (z in zones) {
-                fun px(v: Float) = (v * dm.density).roundToInt().coerceAtLeast(0)
-                val b = RemoteViews(c.packageName, R.layout.lm_tap)
-                b.setViewPadding(R.id.lm_tap_pad, px(z.x), px(z.y), px(w - z.x - z.w), px(h - z.y - z.h))
-                b.setOnClickPendingIntent(R.id.lm_tap, open(c, z.kind))
-                b.setContentDescription(R.id.lm_tap, z.desc)
-                rv.addView(R.id.lm_taps, b)
-            }
-            m.updateAppWidget(id, rv)
+            val face = Motion.Face(c, id, kind, w, h, model(c))
+            if (!face.changed() && !force) return
+            try { m.updateAppWidget(id, face.views(Motion.allowed(c))) }
+            catch (e: Exception) { android.util.Log.w("Widgets", "moving $kind", e); m.updateAppWidget(id, face.views(false)) }   // too big for this phone: the still picture
+            face.sent()
         } catch (e: Exception) { android.util.Log.w("Widgets", "draw $kind", e) }
     }
 
     /** Tapping a widget opens its page in the app (Steps, In & out, Food; Home for the Dashboard). */
-    private fun open(c: Context, kind: String): PendingIntent? {
+    fun open(c: Context, kind: String): PendingIntent? {
         val i = c.packageManager.getLaunchIntentForPackage(c.packageName) ?: return null
         i.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
         i.putExtra("lm_log_kind", "w-$kind")
@@ -294,7 +295,16 @@ object Widgets {
         val rest: Int, val restDay: Int, val walkKcal: Int, val walkN: Int, val everyday: Int, val workout: Int, val digest: Int,
         val eat: Int, val pro: Int, val carbs: Int, val fat: Int, val tPro: Int, val tCarbs: Int, val tFat: Int,
         val meals: List<Triple<String, String, Int>>, val week: List<Day>, val weekTitle: String, val rod: Rod?, val tummy: Tummy?
-    ) { val move get() = walkKcal + everyday + workout + digest; val out get() = rest + move }
+    ) {
+        val move get() = walkKcal + everyday + workout + digest; val out get() = rest + move
+        /** These numbers on their way here from what the widget showed before (f 0–1): only what the pictures count up */
+        fun after(o: Motion.Shown, f: Float): Model { fun v(a: Int, b: Int) = (a + (b - a) * f).roundToInt()
+            val e = v(o.eat, eat); val s = v(o.steps, steps); val pr = v(o.pro, pro); val rs = v(o.rest, rest); val wk = v(o.walk, walkKcal); val ev = v(o.everyday, everyday); val wo = v(o.workout, workout); val dg = v(o.digest, digest)
+            return Model(ok, accent, goal, stepGoal, lo, hi, s, hours, walkHours, km, walks, nowH, rs, restDay, wk, walkN, ev, wo, dg,
+                e, pr, v(o.carbs, carbs), v(o.fat, fat), tPro, tCarbs, tFat, meals,
+                week.map { if (it.today) Day(it.label, it.date, s, e, rs + wk + ev + wo + dg, rs, restDay, true, false) else it }, weekTitle,
+                rod?.let { Rod(if (it.over > 0) it.left else it.left + eat - e, if (it.over > 0) it.loLeft else it.loLeft + eat - e, it.over, if (it.pro > 0) it.pro + pro - pr else it.pro, it.done, it.closed, it.next, it.head, it.tip, it.meals) }, tummy) }
+    }
 
     /**
      * snapshot: {at, accent, goal, stepGoal, lo, hi, kmStep, kps, restDay, tPro, tCarbs, tFat,
@@ -407,14 +417,26 @@ object C {
 }
 
 /** Draws one widget at its size (in dp). Layouts follow the mockups; sizes in between stretch the nearest one. */
-class Draw(private val cv: Canvas, private val m: Widgets.Model, private val W0: Float, private val H0: Float, private val radius: Float) {
+class Draw(private val cv: Canvas, private val m: Widgets.Model, private val W0: Float, private val H0: Float, private val radius: Float,
+           private val pass: Pass = Pass()) {
+    /** What to draw. ALL: the whole widget, still. BASE: the widget without its moving parts (they're listed in parts).
+     *  PART: only moving part number `only`, at step t of its loop. For a change of numbers, ALL with fade (how much of a new
+     *  meal shows), burst (0–1: the step goal's burst), and pct and lit (Tummy on its way from the old value to the new). */
+    class Pass(val mode: Int = ALL, val only: Int = -1, val t: Int = -1, val fade: Float = 1f, val burst: Float = 0f, val pct: Int = -1, val lit: Float = -1f)
+    /** A moving part: where it is (dp in the widget) and how many pictures its loop has, 80 ms each (160 when slow) */
+    class Part(val x: Float, val y: Float, val w: Float, val h: Float, val steps: Int, val slow: Boolean)
+    val parts = ArrayList<Part>()
+    /** Did this pass draw anything? (a light that rests between two runs is an empty picture) */
+    var painted = false; private set
+    private var vis = pass.mode != PART
+    private var seq = 0
+    private var ga = 1f
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private var W = W0; private var H = H0
     private val acc = C.onWhite(m.accent); private val accC = C.dim(acc, if (C.light) 0.2 else 0.3)
 
     private fun face(w: Int): Typeface = if (Build.VERSION.SDK_INT >= 28) Typeface.create(Typeface.SANS_SERIF, w, false)
         else Typeface.create(Typeface.SANS_SERIF, if (w >= 600) Typeface.BOLD else Typeface.NORMAL)
-    private val faces = HashMap<Int, Typeface>()
     private fun tf(w: Int) = faces.getOrPut(w) { face(w) }
 
     private fun fmt(n: Int) = String.format(Locale.US, "%,d", n)
@@ -422,46 +444,60 @@ class Draw(private val cv: Canvas, private val m: Widgets.Model, private val W0:
     private fun short(n: Int) = if (n < 1000) n.toString() else { val t = floor(n / 100.0) / 10; if (t >= 100) "${t.toInt()}k" else String.format(Locale.US, "%.1fk", t) }
 
     // ── primitives ──
-    private fun fill(x: Float, y: Float, w: Float, h: Float, r: Float, color: Int) { p.style = Paint.Style.FILL; p.color = color; p.pathEffect = null; cv.drawRoundRect(RectF(x, y, x + w, y + h), r, r, p) }
-    private fun width(s: String, size: Float, wt: Int): Float { p.typeface = tf(wt); p.textSize = size; return p.measureText(s) }
+    private fun seen(): Boolean { if (vis) painted = true; return vis }
+    private fun ink(c: Int): Int = if (ga >= 1f) c else (c and 0x00FFFFFF) or (((c ushr 24) * ga).roundToInt() shl 24)
+    private inline fun faded(a: Float, draw: () -> Unit) { val was = ga; ga *= a.coerceIn(0f, 1f); draw(); ga = was }
+    private fun fill(x: Float, y: Float, w: Float, h: Float, r: Float, color: Int) { if (!seen()) return; p.style = Paint.Style.FILL; p.color = ink(color); p.pathEffect = null; cv.drawRoundRect(RectF(x, y, x + w, y + h), r, r, p) }
+    /** Measured once and remembered: a moving part draws the widget over and over */
+    private fun width(s: String, size: Float, wt: Int): Float = widths.getOrPut(Triple(s, size, wt)) { if (widths.size > 1500) widths.clear(); p.typeface = tf(wt); p.textSize = size; p.measureText(s) }
     private fun text(s: String, x: Float, y: Float, size: Float, color: Int, wt: Int = 720, align: Paint.Align = Paint.Align.LEFT, maxW: Float = 0f): Float {
         var sz = size
         if (maxW > 0) while (sz > 7 && width(s, sz, wt) > maxW) sz -= 0.5f
         var str = s
         if (maxW > 0 && width(str, sz, wt) > maxW) { while (str.length > 1 && width("$str…", sz, wt) > maxW) str = str.dropLast(1); str = "$str…" }
-        p.style = Paint.Style.FILL; p.color = color; p.typeface = tf(wt); p.textSize = sz; p.textAlign = align; p.pathEffect = null
-        cv.drawText(str, x, y, p); p.textAlign = Paint.Align.LEFT
-        return p.measureText(str)
+        if (seen()) { p.style = Paint.Style.FILL; p.color = ink(color); p.typeface = tf(wt); p.textSize = sz; p.textAlign = align; p.pathEffect = null
+            cv.drawText(str, x, y, p); p.textAlign = Paint.Align.LEFT }
+        return width(str, sz, wt)
     }
     private fun num(s: String, x: Float, y: Float, size: Float, color: Int = C.FG, align: Paint.Align = Paint.Align.LEFT, maxW: Float = 0f) = text(s, x, y, size, color, 850, align, maxW)
     private fun arc(cx: Float, cy: Float, r: Float, f0: Double, f1: Double, color: Int, sw: Float) {
-        if (f1 - f0 <= 0.002) return
-        p.style = Paint.Style.STROKE; p.strokeWidth = sw; p.strokeCap = Paint.Cap.ROUND; p.color = color; p.pathEffect = null
+        if (f1 - f0 <= 0.002 || !seen()) return
+        p.style = Paint.Style.STROKE; p.strokeWidth = sw; p.strokeCap = Paint.Cap.ROUND; p.color = ink(color); p.pathEffect = null
         cv.drawArc(RectF(cx - r, cy - r, cx + r, cy + r), (-90 + f0 * 360).toFloat(), (min(f1 - f0, 0.999) * 360).toFloat(), false, p)
     }
-    /** Material 3 Expressive wavy progress ring, with a gap before the flat track */
+    /** Material 3 Expressive wavy progress ring, with a gap before the flat track: the wave travels along it. A flat ring has a light running round it. */
     private fun ring(cx: Float, cy: Float, r: Float, f: Double, color: Int, sw: Float, wavy: Boolean) {
+        if (!wavy) { flatRing(cx, cy, r, f, color, sw); glint(cx, cy, r, f, sw); return }
+        track(cx, cy, r, f, sw)
+        if (f <= 0.001) return
+        val o = r * 1.05f + sw / 2
+        part(cx - o, cy - o, 2 * o, 2 * o, 12) { t ->
+            val path = Path(); val n = max(2, (f * 260).toInt()); val amp = r * 0.045f; val waves = 11; val ph = if (t < 0) 0.0 else t / 12.0
+            for (i in 0..n) { val u = i.toDouble() / n * f; val a = -PI / 2 + u * 2 * PI; val rr = r + amp * sin((waves * u - ph) * 2 * PI)
+                val x = (cx + rr * cos(a)).toFloat(); val y = (cy + rr * sin(a)).toFloat(); if (i == 0) path.moveTo(x, y) else path.lineTo(x, y) }
+            p.style = Paint.Style.STROKE; p.strokeWidth = sw; p.strokeCap = Paint.Cap.ROUND; p.strokeJoin = Paint.Join.ROUND; p.color = color; p.pathEffect = null
+            if (seen()) cv.drawPath(path, p) }
+    }
+    private fun track(cx: Float, cy: Float, r: Float, f: Double, sw: Float) {
         val gap = if (f >= 0.999 || f <= 0.001) 0.0 else 0.045
         arc(cx, cy, r, if (f <= 0.001) 0.0 else f + gap, if (f <= 0.001) 1.0 else 1 - gap, C.S4, sw)
-        if (f <= 0.001) return
-        if (!wavy) { arc(cx, cy, r, 0.0, f, color, sw); return }
-        val path = Path(); val n = max(2, (f * 260).toInt()); val amp = r * 0.045f; val waves = 11
-        for (i in 0..n) { val u = i.toDouble() / n * f; val t = -PI / 2 + u * 2 * PI; val rr = r + amp * sin(waves * u * 2 * PI)
-            val x = (cx + rr * cos(t)).toFloat(); val y = (cy + rr * sin(t)).toFloat(); if (i == 0) path.moveTo(x, y) else path.lineTo(x, y) }
-        p.style = Paint.Style.STROKE; p.strokeWidth = sw; p.strokeCap = Paint.Cap.ROUND; p.strokeJoin = Paint.Join.ROUND; p.color = color; p.pathEffect = null
-        cv.drawPath(path, p)
     }
+    private fun flatRing(cx: Float, cy: Float, r: Float, f: Double, color: Int, sw: Float) { track(cx, cy, r, f, sw); if (f > 0.001) arc(cx, cy, r, 0.0, f, color, sw) }
     /** The app's expressive shapes: polar "cookie" (n bumps) and "flower" outlines */
-    private fun shape(cx: Float, cy: Float, R: Float, n: Int, a: Double, color: Int) {
+    private fun shape(cx: Float, cy: Float, R: Float, n: Int, a: Double, color: Int, turn: Double = 0.0) {
+        if (!seen()) return
         val path = Path()
         for (i in 0..120) { val t = i * 2 * PI / 120; val r = R * (1 + a * cos(n * t)) / (1 + a)
-            val x = (cx + r * cos(t)).toFloat(); val y = (cy + r * sin(t)).toFloat(); if (i == 0) path.moveTo(x, y) else path.lineTo(x, y) }
-        path.close(); p.style = Paint.Style.FILL; p.color = color; p.pathEffect = null; cv.drawPath(path, p)
+            val x = (cx + r * cos(t + turn)).toFloat(); val y = (cy + r * sin(t + turn)).toFloat(); if (i == 0) path.moveTo(x, y) else path.lineTo(x, y) }
+        path.close(); p.style = Paint.Style.FILL; p.color = ink(color); p.pathEffect = null; cv.drawPath(path, p)
     }
-    private fun dot(x: Float, y: Float, r: Float, color: Int) { p.style = Paint.Style.FILL; p.color = color; cv.drawCircle(x, y, r, p) }
-    private fun dash(x0: Float, x1: Float, y: Float, color: Int) {
-        p.style = Paint.Style.STROKE; p.strokeWidth = 1.5f; p.color = color; p.strokeCap = Paint.Cap.BUTT; p.pathEffect = DashPathEffect(floatArrayOf(4f, 3f), 0f)
-        cv.drawLine(x0, y, x1, y, p); p.pathEffect = null
+    private fun dot(x: Float, y: Float, r: Float, color: Int) { if (!seen()) return; p.style = Paint.Style.FILL; p.color = ink(color); cv.drawCircle(x, y, r, p) }
+    /** A dashed line whose dashes move along slowly (not in a legend) */
+    private fun dash(x0: Float, x1: Float, y: Float, color: Int, moves: Boolean = false) {
+        val line = { t: Int -> p.style = Paint.Style.STROKE; p.strokeWidth = 1.5f; p.color = color; p.strokeCap = Paint.Cap.BUTT
+            p.pathEffect = DashPathEffect(floatArrayOf(4f, 3f), if (t < 0) 0f else -7f * t / 14)
+            if (seen()) cv.drawLine(x0, y, x1, y, p); p.pathEffect = null }
+        if (moves) part(x0, y - 1.5f, x1 - x0, 3f, 14, slow = true) { line(it) } else line(-1)
     }
     private fun card() = fill(0f, 0f, W, H, radius, C.BG)
     /** Lays the content out in a box of about ref size: scales it down a little or up, keeping proportions. */
@@ -469,6 +505,64 @@ class Draw(private val cv: Canvas, private val m: Widgets.Model, private val W0:
         val s = min(W0 / refW, H0 / refH).coerceIn(0.8f, 1.3f)
         cv.scale(s, s); W = W0 / s; H = H0 / s
     }
+
+    // ── moving parts ── (what they look like still is the t < 0 case)
+    /** Something that moves inside this box: draw gets the step of its loop, or -1 to draw it still */
+    private inline fun part(x: Float, y: Float, w: Float, h: Float, steps: Int, slow: Boolean = false, draw: (Int) -> Unit) {
+        val id = seq++; val s = W0 / W
+        if (pass.mode == BASE) parts.add(Part((x - 1) * s, (y - 1) * s, (w + 2) * s, (h + 2) * s, steps, slow))
+        val was = vis; vis = pass.mode == ALL || (pass.mode == PART && pass.only == id)
+        if (vis) draw(if (pass.mode == PART) pass.t else -1)
+        vis = was
+    }
+    /** How far a light is on its way (0–1), or null while it rests before the next run */
+    private fun run(t: Int, off: Float): Float? = if (t < 0) null else ((t.toFloat() / LIGHT + 1 - off) % 1f / 0.6f).takeIf { it < 1f }
+    private fun light(x: Float, w: Float, u: Float): Shader { val b = max(24f, w * 0.3f); val c = x - b + u * (w + 2 * b); val on = if (C.light) 0x99FFFFFF.toInt() else 0xBFFFFFFF.toInt()
+        return LinearGradient(c - b, 0f, c + b, 0f, intArrayOf(0x00FFFFFF, on, 0x00FFFFFF), null, Shader.TileMode.CLAMP) }
+    /** A soft light that runs along a bar, then rests */
+    private fun sweep(x: Float, y: Float, w: Float, h: Float, off: Float = 0f) {
+        if (w < 5f) return
+        part(x, y, w, h, LIGHT) { t -> run(t, off)?.let { u -> p.shader = light(x, w, u); fill(x, y, w, h, h / 2, 0xFFFFFFFF.toInt()); p.shader = null } }
+    }
+    /** The same light round a flat ring */
+    private fun glint(cx: Float, cy: Float, r: Float, f: Double, sw: Float, off: Float = 0f) {
+        if (f < 0.03) return
+        val o = r + sw / 2
+        part(cx - o, cy - o, 2 * o, 2 * o, LIGHT) { t -> run(t, off)?.let { u -> val len = 0.07; val c = u * (f + 2 * len) - len
+            p.style = Paint.Style.STROKE; p.strokeWidth = sw * 0.9f; p.strokeCap = Paint.Cap.BUTT; p.pathEffect = null
+            for (i in 0..13) { val a = c - len + i / 7.0 * len; val b = a + len / 7; if (a < 0 || b > f || !seen()) continue
+                p.color = ((190 * sin((i + 0.5) / 14 * PI)).toInt() shl 24) or 0x00FFFFFF
+                cv.drawArc(RectF(cx - r, cy - r, cx + r, cy + r), (-90 + a * 360).toFloat(), ((b - a) * 360 + 0.3).toFloat(), false, p) } } }
+    }
+    /** Text (a meal's name) with the same light passing over it; returns its width */
+    private fun shine(s: String, x: Float, y: Float, size: Float, color: Int, wt: Int = 850, maxW: Float = 0f, off: Float = 0.3f): Float {
+        val w = text(s, x, y, size, color, wt, maxW = maxW)
+        if (w > 5f && ga >= 1f) part(x, y - size, w, size * 1.3f, LIGHT) { t -> run(t, off)?.let { u -> p.shader = light(x, w, u); text(s, x, y, size, 0xFFFFFFFF.toInt(), wt, maxW = maxW); p.shader = null } }
+        return w
+    }
+    /** Breathes: now's bar, today, Tummy's top cell */
+    private inline fun glow(x: Float, y: Float, w: Float, h: Float, draw: () -> Unit) =
+        part(x, y, w, h, 12, slow = true) { t -> faded(if (t < 0) 1f else 0.675f + 0.325f * cos(t / 12.0 * 2 * PI).toFloat()) { draw() } }
+    /** A light that passes over a row of bars, one after the other: i of n is drawn white with this much of it */
+    private inline fun wave(x: Float, y: Float, w: Float, h: Float, n: Int, draw: (Int) -> Unit) =
+        part(x, y, w, h, LIGHT) { t -> if (t >= 0) for (i in 0 until n) { val u = (t.toFloat() / LIGHT - 0.6f * i / n) / 0.3f
+            if (u > 0f && u < 1f) faded(0.5f * sin(u * PI).toFloat()) { draw(i) } } }
+    /** A cookie shape that turns by one bump per loop, so it never jumps; what lies on it is drawn by over */
+    private inline fun cookie(cx: Float, cy: Float, R: Float, n: Int, a: Double, color: Int, over: () -> Unit = {}) =
+        part(cx - R, cy - R, 2 * R, 2 * R, 24, slow = true) { t -> shape(cx, cy, R, n, a, color, if (t < 0) 0.0 else t / 24.0 * 2 * PI / n); over() }
+    /** An icon that moves its own way: the shoe steps, the flame flickers, the bolt glows, the cutlery sways */
+    private fun mover(d: String, x: Float, y: Float, s: Float, color: Int) {
+        if (d == IC_TUMMY) { glow(x, y, s, s) { icon(d, x, y, s, color) }; return }
+        val n = if (d == IC_STEPS) 16 else 24; val m = s * 0.2f
+        part(x - m, y - m, s + 2 * m, s + 2 * m, n) { t -> if (t < 0) { icon(d, x, y, s, color); return@part }
+            val u = { k: Int -> sin(t.toDouble() / k * 2 * PI).toFloat() }
+            cv.save()
+            if (d == IC_BURN) { cv.translate(x + s / 2, y + s * 0.95f); cv.skew(0.08f * u(24), 0f); cv.scale(1 + 0.05f * u(8), 1 + 0.11f * u(12)); cv.translate(-x - s / 2, -y - s * 0.95f) }
+            else cv.rotate((if (d == IC_STEPS) 11f else 8f) * u(n), x + s / 2, y + s * 0.8f)
+            icon(d, x, y, s, color); cv.restore() }
+    }
+    /** The step goal was just reached: one burst behind the number */
+    private fun boom(cx: Float, cy: Float, r: Float) { val b = pass.burst; if (b > 0f && b < 1f) faded(0.42f * (1 - b)) { shape(cx, cy, r * 0.86f * (0.35f + 0.65f * min(1f, b * 1.6f)), 9, 0.07, C.MINT) } }
 
     fun widget(kind: String): String {
         if (!m.ok) { card(); text("Open Yash Fit", W / 2, H / 2 - 2, 13f, C.FG, 820, Paint.Align.CENTER, W - 20)
@@ -486,24 +580,25 @@ class Draw(private val cv: Canvas, private val m: Widgets.Model, private val W0:
         val walksTxt = "${String.format(Locale.US, "%.1f", m.km)} km · ${m.walkN} walk${if (m.walkN == 1) "" else "s"}"
         when (size) {
             "1" -> { val R = min(W, H) / 2 - 1; val cx = W / 2; val cy = H / 2
-                shape(cx, cy, R, 12, 0.05, C.BG); ring(cx, cy, R * 0.68f, f, col, R * 0.11f, false)
-                num(short(m.steps), cx, cy + R * 0.12f, R * 0.46f, C.FG, Paint.Align.CENTER, R * 1.1f)
-                text("steps", cx, cy + R * 0.38f, R * 0.22f, C.FG2, 720, Paint.Align.CENTER) }
+                cookie(cx, cy, R, 12, 0.05, C.BG) { boom(cx, cy, R * 0.8f); flatRing(cx, cy, R * 0.68f, f, col, R * 0.11f)
+                    num(short(m.steps), cx, cy + R * 0.12f, R * 0.46f, C.FG, Paint.Align.CENTER, R * 1.1f)
+                    text("steps", cx, cy + R * 0.38f, R * 0.22f, C.FG2, 720, Paint.Align.CENTER) }
+                glint(cx, cy, R * 0.68f, f, R * 0.11f) }
             "w" -> { fit(184f, 88f); card(); val d = min(H - 28, 64f); val cx = 12 + d / 2; val cy = H / 2
-                shape(cx, cy, d * 0.25f, 9, 0.08, accC); ring(cx, cy, d / 2 - 3, f, col, 5f, false)
+                cookie(cx, cy, d * 0.25f, 9, 0.08, accC); boom(cx, cy, d / 2); ring(cx, cy, d / 2 - 3, f, col, 5f, false)
                 val x = 12 + d + 10; num(fmt(m.steps), x, cy + 2, 26f, C.FG, maxW = W - x - 12); text(sub, x, cy + 20, 11.5f, C.FG2, maxW = W - x - 12) }
             "s" -> { fit(184f, 184f); card(); val d = min(W - 40, H - 52); val cx = W / 2; val cy = 10 + d / 2 + (H - 52 - d) / 2
-                ring(cx, cy, d / 2 - 4, f, col, 7f * d / 128, true)
+                boom(cx, cy, d / 2 - 4); ring(cx, cy, d / 2 - 4, f, col, 7f * d / 128, true)
                 num(fmt(m.steps), cx, cy + 6, 30f * d / 128, C.FG, Paint.Align.CENTER, d - 30); text("of ${fmt(m.stepGoal)}", cx, cy + 6 + 18 * d / 128, 11f, C.FG2, align = Paint.Align.CENTER)
                 text(walksTxt, cx, H - 16, 12f, C.FG2, align = Paint.Align.CENTER, maxW = W - 20) }
             "m" -> { fit(376f, 184f); card(); val d = min(H - 40, 150f); val cx = 14 + d / 2; val cy = H / 2
-                ring(cx, cy, d / 2 - 4, f, col, 7f, true)
+                boom(cx, cy, d / 2 - 4); ring(cx, cy, d / 2 - 4, f, col, 7f, true)
                 num(fmt(m.steps), cx, cy + 6, 30f * d / 128, C.FG, Paint.Align.CENTER, d - 30); text("of ${fmt(m.stepGoal)}", cx, cy + 6 + 18 * d / 128, 11f, C.FG2, align = Paint.Align.CENTER)
                 val x = 14 + d + 14; val cw = W - x - 16
                 text("Today", x, 30f, 13f, C.FG, 820); text(walksTxt, W - 16, 30f, 11.5f, C.FG2, align = Paint.Align.RIGHT)
                 stepBars(x, 44f, cw, H - 44 - 34); hourLabels(x, H - 18, cw, false) }
             else -> { fit(376f, 376f); card(); val pad = 18f; val d = 120f; val cx = pad + d / 2; val cy = pad + d / 2
-                ring(cx, cy, d / 2 - 4, f, col, 7f, true)
+                boom(cx, cy, d / 2 - 4); ring(cx, cy, d / 2 - 4, f, col, 7f, true)
                 num(fmt(m.steps), cx, cy + 6, 28f, C.FG, Paint.Align.CENTER, d - 26); text("of ${fmt(m.stepGoal)}", cx, cy + 22, 11f, C.FG2, align = Paint.Align.CENTER)
                 val x = pad + d + 16; var y = pad + 26
                 text(if (met) "Goal reached" else "${fmt(left)} to go", x, y, 15f, if (met) C.MINT else C.FG, 850, maxW = W - x - pad)
@@ -521,7 +616,8 @@ class Draw(private val cv: Canvas, private val m: Widgets.Model, private val W0:
     private fun stepBars(x: Float, y: Float, w: Float, h: Float) {
         val mx = max(1, m.hours.maxOrNull() ?: 1); val step = w / 24; val bw = step * 0.62f
         for (i in 0..23) { val fut = i > m.nowH; val bh = if (fut) 3f else max(3f, m.hours[i].toFloat() / mx * h)
-            fill(x + i * step, y + h - bh, bw, bh, min(bw / 2, 3f), when { i == m.nowH -> acc; i in m.walkHours -> C.MINT; fut -> C.S3; else -> C.BAR }) }
+            val bar = { fill(x + i * step, y + h - bh, bw, bh, min(bw / 2, 3f), when { i == m.nowH -> acc; i in m.walkHours -> C.MINT; fut -> C.S3; else -> C.BAR }) }
+            if (i == m.nowH) glow(x + i * step, y + h - bh, bw, bh) { bar() } else bar() }
     }
     private fun hourLabels(x: Float, y: Float, w: Float, end: Boolean) {
         val l = if (end) listOf("12 AM", "6 AM", "12 PM", "6 PM", "12 AM") else listOf("12 AM", "6 AM", "12 PM", "6 PM")
@@ -533,6 +629,7 @@ class Draw(private val cv: Canvas, private val m: Widgets.Model, private val W0:
         m.week.forEachIndexed { i, d -> val cx = x + slot * i + slot / 2; val met = d.steps >= m.stepGoal
             val col = if (d.today) acc else if (met) C.MINT else C.FG3
             arc(cx, y + 17, 13f, 0.0, 1.0, C.S4, 4f); if (!d.future && d.steps > 0) arc(cx, y + 17, 13f, 0.0, min(1.0, d.steps.toDouble() / m.stepGoal), col, 4f)
+            if (d.today) glint(cx, y + 17, 13f, min(1.0, d.steps.toDouble() / m.stepGoal), 4f, 0.2f)
             text(d.label, cx, y + 47, 10.5f, C.FG2, align = Paint.Align.CENTER)
             text(if (d.future) "" else short(d.steps), cx, y + 61, 11f, if (d.today) acc else if (met) C.MINT else C.FG2, 800, Paint.Align.CENTER) }
     }
@@ -543,14 +640,14 @@ class Draw(private val cv: Canvas, private val m: Widgets.Model, private val W0:
         val moreTxt = "+ about ${fmt((more / 10.0).roundToInt() * 10)} more at rest by midnight"
         when (size) {
             "1" -> { val R = min(W, H) / 2 - 1; val cx = W / 2; val cy = H / 2
-                shape(cx, cy, R, 8, 0.12, C.AMBER_C)
-                num(short(total), cx, cy + R * 0.1f, R * 0.46f, C.ON_AMBER_C, Paint.Align.CENTER, R * 1.3f)
-                text("kcal out", cx, cy + R * 0.38f, R * 0.22f, C.AMBER, 720, Paint.Align.CENTER) }
+                cookie(cx, cy, R, 8, 0.12, C.AMBER_C) {
+                    num(short(total), cx, cy + R * 0.1f, R * 0.46f, C.ON_AMBER_C, Paint.Align.CENTER, R * 1.3f)
+                    text("kcal out", cx, cy + R * 0.38f, R * 0.22f, C.AMBER, 720, Paint.Align.CENTER) } }
             "w" -> { fit(184f, 88f); card(); val d = min(H - 36, 56f); val cx = 12 + d / 2; val cy = H / 2
-                shape(cx, cy, d / 2, 8, 0.12, C.AMBER_C); text("🔥", cx, cy + d * 0.17f, d * 0.42f, C.AMBER, align = Paint.Align.CENTER)
+                cookie(cx, cy, d / 2, 8, 0.12, C.AMBER_C); mover(IC_BURN, cx - d * 0.23f, cy - d * 0.25f, d * 0.46f, C.AMBER)
                 val x = 12 + d + 10; num(fmt(total), x, cy, 26f, maxW = W - x - 14); split(x, cy + 10, W - x - 14, 6f) }
             "s" -> { fit(184f, 184f); card(); val pad = 16f
-                shape(pad + 15, pad + 15, 15f, 8, 0.12, C.AMBER_C); text("🔥", pad + 15, pad + 20, 13f, C.AMBER, align = Paint.Align.CENTER)
+                cookie(pad + 15, pad + 15, 15f, 8, 0.12, C.AMBER_C); mover(IC_BURN, pad + 8, pad + 7.5f, 14f, C.AMBER)
                 text("Burned", pad + 38, pad + 20, 13f, C.FG, 820)
                 val y = pad + 30 + (H - 184) / 2 + 40
                 val w = num(fmt(total), pad, y, 36f, maxW = W - 2 * pad - 30); text("kcal", pad + w + 5, y, 12f, C.FG2)
@@ -563,7 +660,7 @@ class Draw(private val cv: Canvas, private val m: Widgets.Model, private val W0:
                 wrap(moreTxt, pad, pad + 118, lw, 11f, C.FG2, 2)
                 val x = pad + lw + 16; burnBars(x, pad, W - x - pad, H - 2 * pad - 18); hourLabels(x, H - pad, W - x - pad, false) }
             else -> { fit(376f, 376f); card(); val pad = 18f
-                shape(pad + 22, pad + 22, 22f, 8, 0.12, C.AMBER_C); text("🔥", pad + 22, pad + 29, 19f, C.AMBER, align = Paint.Align.CENTER)
+                cookie(pad + 22, pad + 22, 22f, 8, 0.12, C.AMBER_C); mover(IC_BURN, pad + 12, pad + 11.5f, 20f, C.AMBER)
                 val nw = width(fmt(total), 32f, 850); val kw = width("kcal", 12f, 720)
                 num(fmt(total), W - pad - kw - 4, pad + 34, 32f, align = Paint.Align.RIGHT); text("kcal", W - pad, pad + 34, 12f, C.FG2, align = Paint.Align.RIGHT)
                 text("Burned today", pad + 56, pad + 18, 14f, C.FG, 820, maxW = W - pad * 2 - 56 - nw - kw - 8)
@@ -586,6 +683,7 @@ class Draw(private val cv: Canvas, private val m: Widgets.Model, private val W0:
         val tot = max(1, m.out); val rw = (w - 2) * m.rest / tot
         fill(x, y, w, h, h / 2, C.S4); fill(x, y, max(h, rw), h, h / 2, C.REST)
         if (m.move > 0) fill(x + rw + 2, y, max(h, w - rw - 2), h, h / 2, C.AMBER)
+        sweep(x, y, w, h)
     }
     private fun legend(x: Float, y: Float, c: Int, s: String) { fill(x, y - 8.5f, 9f, 9f, 3f, c); text(s, x + 15, y, 11.5f, C.FG, 720) }
     private fun wrap(s: String, x: Float, y: Float, w: Float, size: Float, color: Int, lines: Int) {
@@ -599,12 +697,15 @@ class Draw(private val cv: Canvas, private val m: Widgets.Model, private val W0:
         val moves = DoubleArray(24) { m.hours[it] * perStep }; val top = restH + max(1.0, moves.maxOrNull() ?: 1.0)
         val step = w / 24; val bw = step * 0.62f
         for (i in 0..23) { val fut = i > m.nowH; val rh = (restH / top * h).toFloat(); fill(x + i * step, y + h - rh, bw, rh, 2f, if (fut) C.REST_LATER else C.REST)
-            if (!fut && moves[i] > 0.5) { val mh = (moves[i] / top * h).toFloat(); fill(x + i * step, y + h - rh - mh - 1.5f, bw, mh, 2f, C.AMBER) } }
+            if (!fut && moves[i] > 0.5) { val mh = (moves[i] / top * h).toFloat(); val by = y + h - rh - mh - 1.5f
+                if (i == m.nowH) glow(x + i * step, by, bw, mh) { fill(x + i * step, by, bw, mh, 2f, C.AMBER) } else fill(x + i * step, by, bw, mh, 2f, C.AMBER) } }
+        val rh = (restH / top * h).toFloat()
+        if (moves.any { it > 0.5 }) wave(x, y - 1.5f, w, h - rh, 24) { i -> if (i < m.nowH && moves[i] > 0.5) { val mh = (moves[i] / top * h).toFloat(); fill(x + i * step, y + h - rh - mh - 1.5f, bw, mh, 2f, 0xFFFFFFFF.toInt()) } }
     }
     private fun weekBars(x: Float, y: Float, w: Float) {
         val slot = w / 7; val mx = max(1, m.week.maxOf { it.out })
         m.week.forEachIndexed { i, d -> val cx = x + slot * i + slot / 2
-            if (!d.future && d.out > 0) { val bh = 40f * d.out / mx; text(short(d.out), cx, y + 10, 10f, C.FG2, 780, Paint.Align.CENTER); fill(cx - 9, y + 54 - bh, 18f, bh, 6f, if (d.today) C.AMBER else C.REST) }
+            if (!d.future && d.out > 0) { val bh = 40f * d.out / mx; text(short(d.out), cx, y + 10, 10f, C.FG2, 780, Paint.Align.CENTER); if (d.today) glow(cx - 9, y + 54 - bh, 18f, bh) { fill(cx - 9, y + 54 - bh, 18f, bh, 6f, C.AMBER) } else fill(cx - 9, y + 54 - bh, 18f, bh, 6f, C.REST) }
             text(d.label, cx, y + 68, 10.5f, if (d.today) C.AMBER else C.FG2, 780, Paint.Align.CENTER) }
     }
 
@@ -616,11 +717,12 @@ class Draw(private val cv: Canvas, private val m: Widgets.Model, private val W0:
         val range = "${fmt(m.lo)}–${fmt(m.hi)}"
         when (size) {
             "1" -> { val R = min(W, H) / 2 - 1; val cx = W / 2; val cy = H / 2
-                shape(cx, cy, R, 9, 0.07, C.BG); ring(cx, cy, R * 0.68f, f, col, R * 0.11f, false)
-                num(short(m.eat), cx, cy + R * 0.12f, R * 0.46f, C.FG, Paint.Align.CENTER, R * 1.1f)
-                text("of ${short(m.lo)}", cx, cy + R * 0.38f, R * 0.22f, C.FG2, 720, Paint.Align.CENTER) }
+                cookie(cx, cy, R, 9, 0.07, C.BG) { flatRing(cx, cy, R * 0.68f, f, col, R * 0.11f)
+                    num(short(m.eat), cx, cy + R * 0.12f, R * 0.46f, C.FG, Paint.Align.CENTER, R * 1.1f)
+                    text("of ${short(m.lo)}", cx, cy + R * 0.38f, R * 0.22f, C.FG2, 720, Paint.Align.CENTER) }
+                glint(cx, cy, R * 0.68f, f, R * 0.11f) }
             "w" -> { fit(184f, 88f); card(); val d = min(H - 28, 64f); val cx = 12 + d / 2; val cy = H / 2
-                shape(cx, cy, d * 0.25f, 9, 0.08, accC); ring(cx, cy, d / 2 - 3, f, col, 5f, false)
+                cookie(cx, cy, d * 0.25f, 9, 0.08, accC); ring(cx, cy, d / 2 - 3, f, col, 5f, false)
                 val x = 12 + d + 10; num(fmt(m.eat), x, cy + 2, 26f, maxW = W - x - 12); text("kcal · $status", x, cy + 20, 11.5f, C.FG2, maxW = W - x - 12) }
             "s" -> { fit(184f, 184f); card(); val d = min(W - 40, H - 52); val cx = W / 2; val cy = 10 + d / 2 + (H - 52 - d) / 2
                 ring(cx, cy, d / 2 - 5, f, col, 9f * d / 128, false)
@@ -630,7 +732,7 @@ class Draw(private val cv: Canvas, private val m: Widgets.Model, private val W0:
                 ring(cx, cy, d / 2 - 5, f, col, 9f, false)
                 num(fmt(m.eat), cx, cy + 6, 30f * d / 128, C.FG, Paint.Align.CENTER, d - 30); text(status, cx, cy + 6 + 18 * d / 128, 11f, C.FG2, align = Paint.Align.CENTER, maxW = d - 24)
                 val x = 14 + d + 16; val cw = W - x - 18; val gap = (H - 3 * 26) / 4
-                macros().forEachIndexed { i, mc -> macroBar(mc, x, gap + i * (26 + gap), cw, 8f) } }
+                macros().forEachIndexed { i, mc -> macroBar(mc, x, gap + i * (26 + gap), cw, 8f, 0.08f * i) } }
             else -> { fit(376f, 376f); card(); val pad = 18f; val d = 96f; val cx = pad + d / 2; val cy = pad + d / 2
                 ring(cx, cy, d / 2 - 6, f, col, 8f, false); num("${(m.eat * 100.0 / m.lo).toInt()}%", cx, cy + 5, 15f, C.FG2, Paint.Align.CENTER)
                 val x = pad + d + 16
@@ -641,7 +743,8 @@ class Draw(private val cv: Canvas, private val m: Widgets.Model, private val W0:
                 macros().forEachIndexed { i, mc -> val mx = pad + i * (cw + 10)
                     text(mc.l, mx, top + 12, 11.5f, mc.c, 800)
                     val vw = num(fmt(mc.v), mx, top + 32, 15f); text(" / ${mc.t} g", mx + vw, top + 32, 11.5f, C.FG2, maxW = cw - vw)
-                    fill(mx, top + 40, cw, 6f, 3f, C.S4); fill(mx, top + 40, max(6f, cw * min(1f, mc.v.toFloat() / max(1, mc.t))), 6f, 3f, mc.c) }
+                    fill(mx, top + 40, cw, 6f, 3f, C.S4); fill(mx, top + 40, max(6f, cw * min(1f, mc.v.toFloat() / max(1, mc.t))), 6f, 3f, mc.c)
+                    if (mc.v > 0) sweep(mx, top + 40, max(6f, cw * min(1f, mc.v.toFloat() / max(1, mc.t))), 6f, 0.08f * i) }
                 top += 62; fill(pad, top, W - 2 * pad, 1f, 0f, C.LINE); top += 8
                 val rh = min(26f, (H - pad - top) / max(1, m.meals.size))
                 m.meals.forEachIndexed { i, (l, what, k) -> val y = top + i * rh + rh / 2 + 5; val none = k < 0
@@ -654,10 +757,11 @@ class Draw(private val cv: Canvas, private val m: Widgets.Model, private val W0:
     }
     private class Mac(val l: String, val v: Int, val t: Int, val c: Int)
     private fun macros() = listOf(Mac("Protein", m.pro, m.tPro, C.VIOLET), Mac("Carbs", m.carbs, m.tCarbs, C.AMBER), Mac("Fat", m.fat, m.tFat, C.PINK))
-    private fun macroBar(mc: Mac, x: Float, y: Float, w: Float, h: Float) {
+    private fun macroBar(mc: Mac, x: Float, y: Float, w: Float, h: Float, off: Float) {
         text(mc.l, x, y + 12, 12.5f, mc.c, 800)
         val tw = width(" / ${mc.t} g", 12f, 720); text(" / ${mc.t} g", x + w, y + 12, 12f, C.FG2, align = Paint.Align.RIGHT); num(fmt(mc.v), x + w - tw, y + 12, 13f, align = Paint.Align.RIGHT)
         fill(x, y + 18, w, h, h / 2, C.S4); fill(x, y + 18, max(h, w * min(1f, mc.v.toFloat() / max(1, mc.t))), h, h / 2, mc.c)
+        if (mc.v > 0) sweep(x, y + 18, max(h, w * min(1f, mc.v.toFloat() / max(1, mc.t))), h, off)
     }
 
     // ═══ IN & OUT (this week, like the In & out page) ═══
@@ -701,7 +805,7 @@ class Draw(private val cv: Canvas, private val m: Widgets.Model, private val W0:
                     val cx = pad + cw * i + cw / 2; text(t.first, cx, y + 12, 11f, C.FG2, align = Paint.Align.CENTER); num(fmt(t.second.roundToInt()), cx, y + 38, 22f, t.third, Paint.Align.CENTER) }
                 y += 52; val ch = H - pad - y
                 fill(pad, y, W - 2 * pad, ch, 20f, C.S3)
-                shape(pad + 31, y + ch / 2, 19f, 9, 0.07, C.dim(pc.color, 0.25)); text(if (pc.key == "ok") "✓" else if (pc.key == "partial") "…" else "!", pad + 31, y + ch / 2 + 6, 17f, pc.color, 900, Paint.Align.CENTER)
+                cookie(pad + 31, y + ch / 2, 19f, 9, 0.07, C.dim(pc.color, 0.25)) { text(if (pc.key == "ok") "✓" else if (pc.key == "partial") "…" else "!", pad + 31, y + ch / 2 + 6, 17f, pc.color, 900, Paint.Align.CENTER) }
                 val tx = pad + 62; val tw = W - pad - 12 - tx
                 val lw = text(pc.label, tx, y + ch / 2 - 3, 13f, pc.color, 850, maxW = tw); text(" · $paceTxt", tx + lw, y + ch / 2 - 3, 13f, C.FG, 850, maxW = tw - lw)
                 val td = m.week.firstOrNull { it.today }
@@ -728,14 +832,20 @@ class Draw(private val cv: Canvas, private val m: Widgets.Model, private val W0:
         m.week.forEachIndexed { i, d -> val c = x + slot * i + slot / 2
             if (!d.future) {
                 val low = !d.today && d.logged && d.eat < d.restDay * 0.95
-                if (d.eat > 0) fill(c - gap / 2 - bw, yv(d.eat.toDouble()), bw, (y + ch) - yv(d.eat.toDouble()), r, if (low) C.ERR else if (d.today) C.dim(acc, 0.5) else acc)
+                val bars = { if (d.eat > 0) fill(c - gap / 2 - bw, yv(d.eat.toDouble()), bw, (y + ch) - yv(d.eat.toDouble()), r, if (low) C.ERR else if (d.today) C.dim(acc, 0.5) else acc)
                 if (d.out > 0) { val rest = min(d.rest, d.out); val ry = yv(rest.toDouble()); fill(c + gap / 2, ry, bw, (y + ch) - ry, r, C.REST)
-                    val mv = d.out - rest; if (mv > 0) { val my = yv(d.out.toDouble()); fill(c + gap / 2, my - 1.5f, bw, ry - my, r, C.AMBER) } }
+                    val mv = d.out - rest; if (mv > 0) { val my = yv(d.out.toDouble()); fill(c + gap / 2, my - 1.5f, bw, ry - my, r, C.AMBER) } } }
+                if (d.today && max(d.eat, d.out) > 0) { val ty = yv(max(d.eat, d.out).toDouble()) - 1.5f; glow(c - gap / 2 - bw, ty, 2 * bw + gap, y + ch - ty) { bars() } } else bars()
                 if (dots && d.logged) dot(c, y + ch + 7, 3.2f, Widgets.pace(d.eat.toDouble(), d.out.toDouble(), d.restDay.toDouble(), m.goal, d.today).color)
             }
             if (letters) text(d.label, c, y + h - 2, 10.5f, if (d.today) acc else C.FG2, 780, Paint.Align.CENTER) }
+        val past = { d: Widgets.Day -> !d.future && !d.today && max(d.eat, d.out) > 0 }
+        if (m.week.any(past)) { val ty = yv(m.week.filter(past).maxOf { max(it.eat, it.out) }.toDouble()) - 1.5f
+            wave(x, ty, w, y + ch - ty, 7) { i -> val d = m.week[i]; val c = x + slot * i + slot / 2; val rest = yv(min(d.rest, d.out).toDouble()); val my = yv(d.out.toDouble())
+                if (past(d)) { if (d.eat > 0) fill(c - gap / 2 - bw, yv(d.eat.toDouble()), bw, y + ch - yv(d.eat.toDouble()), r, 0xFFFFFFFF.toInt())
+                    if (d.out > d.rest) fill(c + gap / 2, my - 1.5f, bw, rest - my, r, 0xFFFFFFFF.toInt()) } } }
         val logged = m.week.filter { it.logged && !it.future }
-        if (logged.isNotEmpty()) dash(x, x + w, yv(logged.sumOf { it.restDay }.toDouble() / logged.size), C.VIOLET)
+        if (logged.isNotEmpty()) dash(x, x + w, yv(logged.sumOf { it.restDay }.toDouble() / logged.size), C.VIOLET, moves = true)
     }
 
     // ═══ IN & OUT · TODAY ═══
@@ -744,13 +854,16 @@ class Draw(private val cv: Canvas, private val m: Widgets.Model, private val W0:
         fill(x, y, w, h, h / 2, C.S4)
         if (band != null) { val a = (band.first / top * w).toFloat(); val b = (band.second / top * w).toFloat(); fill(x + a, y - 2, max(2f, b - a), h + 4, 3f, C.dim(acc, 0.28)) }
         var cx = x; val gap = 2f
-        val vis = parts.filter { it.first > 0 }
-        vis.forEachIndexed { i, (v, c) -> val pw = (v / top * w).toFloat(); if (pw < 0.5f) return@forEachIndexed
-            fill(cx, y, max(h * 0.6f, pw - (if (i < vis.size - 1) gap else 0f)), h, h / 2, c); cx += pw }
+        val on = parts.filter { it.first > 0 }
+        on.forEachIndexed { i, (v, c) -> val pw = (v / top * w).toFloat(); if (pw < 0.5f) return@forEachIndexed
+            fill(cx, y, max(h * 0.6f, pw - (if (i < on.size - 1) gap else 0f)), h, h / 2, c); cx += pw }
+        sweep(x, y, min(w, cx - x), h, if (band == null) 0.12f else 0f)
     }
     private val mealCols = listOf(C.AMBER, C.MINT, C.PINK, C.SKY)
     private fun inParts(): List<Pair<Int, Int>> { val ps = m.meals.mapIndexedNotNull { i, (_, _, k) -> if (k > 0) k to mealCols[i % 4] else null }
-        val s = ps.sumOf { it.first }; return if (s > 0) ps + listOf(max(0, m.eat - s) to acc) else listOf(m.eat to acc) }
+        val s = ps.sumOf { it.first }; if (s <= 0) return listOf(m.eat to acc)
+        var left = m.eat   // while the bar grows to a new meal, the meals fill up in order
+        return ps.map { (k, c) -> min(k, left).also { left -= it } to c } + listOf(max(0, m.eat - s) to acc) }
     private fun outParts() = listOf(m.rest to C.VIOLET, m.walkKcal to C.MINT, m.everyday to C.SKY, m.workout to C.AMBER, m.digest to C.PINK)
     private fun leftTxt(): String { val r = m.rod
         return when { r == null -> if (m.eat < m.lo) "Eat ~${fmt((m.lo + m.hi) / 2 - m.eat)} more" else if (m.eat > m.hi) "${fmt(m.eat - m.hi)} over target" else "In range"
@@ -784,7 +897,7 @@ class Draw(private val cv: Canvas, private val m: Widgets.Model, private val W0:
                 text("target ${fmt(m.lo)}–${fmt(m.hi)} · resting ${fmt(m.restDay)}", pad, H - pad, 10.5f, C.FG3, maxW = lw)
                 val x = pad + lw + 18; val rw = W - x - pad
                 num(fmt(abs(net)), x, pad + 46, 28f, netC, maxW = rw); text("kcal $netL so far", x, pad + 62, 10.5f, C.FG2, maxW = rw)
-                text(leftTxt(), x, pad + 92, 13f, acc, 850, maxW = rw); text(proTxt(), x, pad + 110, 11f, C.FG2, maxW = rw)
+                shine(leftTxt(), x, pad + 92, 13f, acc, maxW = rw); text(proTxt(), x, pad + 110, 11f, C.FG2, maxW = rw)
                 val nx = m.rod?.meals?.firstOrNull(); if (nx != null) wrapN("${nx.meal}: ${nx.eat}", x, pad + 132, rw, 11f, C.FG, 2) }
             else -> { fit(376f, 376f); card(); val pad = 17f; val bw = W - 2 * pad
                 text("In & out · today", pad, pad + 12, 14f, C.FG, 820); text(leftTxt(), W - pad, pad + 12, 12f, acc, 850, Paint.Align.RIGHT, bw * 0.5f)
@@ -812,11 +925,11 @@ class Draw(private val cv: Canvas, private val m: Widgets.Model, private val W0:
         if (r.meals.isEmpty()) { text("Next: " + r.next.joinToString(", ") { "${it.first.lowercase()} ~${it.second}" }, x, y, 12.5f, C.FG, 800, maxW = w)
             text("Open the app for the coach’s suggestions", x, y + 18, 11f, C.FG2, maxW = w); return y + 36 }
         val lines = if (h / max(1, min(maxMeals, r.meals.size)) > 80) 3 else 2
-        for (ml in r.meals.take(maxMeals)) { if (y > y0 + h - 14) break
+        r.meals.take(maxMeals).forEachIndexed { i, ml -> if (y <= y0 + h - 14) faded(pass.fade) {
             val kw = text("${fmt(ml.kcal)} kcal · ${ml.pro} g", x + w, y, 11f, C.FG2, 760, Paint.Align.RIGHT)
-            val lw = text(ml.meal, x, y, 12.5f, acc, 850, maxW = w * 0.5f)
+            val lw = shine(ml.meal, x, y, 12.5f, acc, maxW = w * 0.5f, off = 0.3f + 0.12f * i)
             if (ml.by.isNotEmpty() && w - lw - kw - 10 > 40) text(" · by ${ml.by}", x + lw, y, 11f, C.FG2, maxW = w - lw - kw - 10)
-            y = wrapN(ml.eat, x, y + 17, w, 12f, C.FG, lines) + 24 }
+            y = wrapN(ml.eat, x, y + 17, w, 12f, C.FG, lines) + 24 } }
         if (r.tip.isNotEmpty() && y < y0 + h + 4) text("💡 " + r.tip, x, y - 4, 11f, C.FG2, maxW = w)
         return y
     }
@@ -842,12 +955,12 @@ class Draw(private val cv: Canvas, private val m: Widgets.Model, private val W0:
         val desc = "What to eat: $head" + (first?.let { ". ${it.meal}: ${it.eat}" } ?: "")
         when (size) {
             "1" -> { val R = min(W, H) / 2 - 1; val cx = W / 2; val cy = H / 2
-                shape(cx, cy, R, 9, 0.07, C.BG); text("🍽️", cx, cy - R * 0.3f, R * 0.28f, C.FG, 700, Paint.Align.CENTER)
                 val v = if (r != null && r.over > 0) "+" + short(r.over) else short(r?.left ?: max(0, (m.lo + m.hi) / 2 - m.eat))
-                num(v, cx, cy + R * 0.2f, R * 0.42f, if (r != null && r.over > 0) C.AMBER else acc, Paint.Align.CENTER, R * 1.2f)
+                cookie(cx, cy, R, 9, 0.07, C.BG) { num(v, cx, cy + R * 0.2f, R * 0.42f, if (r != null && r.over > 0) C.AMBER else acc, Paint.Align.CENTER, R * 1.2f)
                 text(if (r != null && r.over > 0) "over" else "kcal to eat", cx, cy + R * 0.45f, R * 0.18f, C.FG2, 720, Paint.Align.CENTER, R * 1.3f) }
+                mover(IC_EAT, cx - R * 0.15f, cy - R * 0.62f, R * 0.3f, C.FG) }
             "w" -> { fit(280f, 100f); card(); val pad = 14f; val bw = W - 2 * pad
-                if (first != null) { val lw = text("${first.meal} · ${head}", pad, pad + 10, 12f, acc, 850, maxW = bw); wrapN(first.eat, pad, pad + 30, bw, 12f, C.FG, 2) }
+                if (first != null) { faded(pass.fade) { shine("${first.meal} · ${head}", pad, pad + 10, 12f, acc, maxW = bw); wrapN(first.eat, pad, pad + 30, bw, 12f, C.FG, 2) } }
                 else { text(head, pad, pad + 10, 13f, acc, 850, maxW = bw); eatList(pad, pad + 30, bw, 30f, 1) }
                 val top = max(max(m.out, m.eat), m.hi).toDouble() * 1.06
                 hbar(pad, H - pad - 13, bw, 5f, inParts(), top, m.lo to m.hi); hbar(pad, H - pad - 5, bw, 5f, outParts(), top) }
@@ -875,7 +988,8 @@ class Draw(private val cv: Canvas, private val m: Widgets.Model, private val W0:
 
     // ═══ TUMMY: a pencil cell with 5 slots (about 20% each) that empties as food digests; amber when it's nearly
     // empty, and past 100% the cap band and the + end light up. One widget: the layout follows its shape. ═══
-    private fun tummyPct(t: Widgets.Tummy): Int {
+    fun tummyPct(t: Widgets.Tummy): Int {
+        if (pass.pct >= 0) return pass.pct
         if (t.last <= 0L || t.full <= 0.0) return 0
         val now = System.currentTimeMillis(); val c = t.curve
         // the app's curve: kcal inside every 15 mins from the last meal (the pace changes with the time of day)
@@ -887,14 +1001,20 @@ class Draw(private val cv: Canvas, private val m: Widgets.Model, private val W0:
         return (k * 100 / t.full).roundToInt()
     }
     private fun outline(x: Float, y: Float, w: Float, h: Float, r: Float, color: Int, sw: Float) {
-        p.style = Paint.Style.STROKE; p.strokeWidth = sw; p.color = color; p.pathEffect = null
-        cv.drawRoundRect(RectF(x + sw / 2, y + sw / 2, x + w - sw / 2, y + h - sw / 2), r, r, p)
+        p.style = Paint.Style.STROKE; p.strokeWidth = sw; p.color = ink(color); p.pathEffect = null
+        if (seen()) cv.drawRoundRect(RectF(x + sw / 2, y + sw / 2, x + w - sw / 2, y + h - sw / 2), r, r, p)
     }
     private fun alpha(c: Int, a: Int): Int = (c and 0x00FFFFFF) or (a shl 24)
+    /** One of the cell's five slots: the top one that's lit breathes; while Tummy fills up it's lit in part */
+    private fun slot(i: Int, lit: Float, x: Float, y: Float, w: Float, h: Float, r: Float, col: Int, standing: Boolean) {
+        fill(x, y, w, h, r, C.S4); val f = (lit - i).coerceIn(0f, 1f); if (f <= 0.02f) return
+        if (f < 1f) { if (standing) fill(x, y + h * (1 - f), w, h * f, r, col) else fill(x, y, w * f, h, r, col) }
+        else if (i == lit.toInt() - 1) glow(x, y, w, h) { fill(x, y, w, h, r, col) } else fill(x, y, w, h, r, col)
+    }
     /** The pencil cell at (x, y): len along it, thick across; the + end on top when standing, on the right when lying */
     private fun cell(x: Float, y: Float, len: Float, thick: Float, standing: Boolean, pct: Int) {
         val low = pct <= 20; val col = if (low) C.AMBER else acc; val box = if (low) C.AMBER_C else accC
-        val lit = if (pct <= 0) 0 else min(5, kotlin.math.ceil(pct / 20.0 - 1e-9).toInt()); val stuffed = pct > 100
+        val lit = if (pass.lit >= 0) pass.lit else cells(pct).toFloat(); val stuffed = pct > 100
         val nubL = thick * 0.09f + 2f; val nubT = thick * 0.42f; val bodyL = len - nubL; val r = max(3f, thick * 0.2f)
         val pad = max(2.5f, thick * 0.09f); val cap = bodyL * 0.13f; val g = max(1.5f, thick * 0.06f); val sr = max(1.5f, min(4f, thick * 0.08f))
         val sl = (bodyL - 2 * pad - cap - 4 * g) / 5
@@ -904,14 +1024,14 @@ class Draw(private val cv: Canvas, private val m: Widgets.Model, private val W0:
             fill(x, by, thick, bodyL, r, box); outline(x, by, thick, bodyL, r, col, 1.5f)
             if (stuffed) fill(x + pad, by + pad, thick - 2 * pad, cap - pad - g, sr, alpha(col, 0x99))
             fill(x + 1.5f, by + cap, thick - 3f, 1f, 0f, alpha(col, 0x8C))
-            for (i in 0 until 5) { val sy = by + bodyL - pad - (i + 1) * sl - i * g; fill(x + pad, sy, thick - 2 * pad, sl, sr, if (i < lit) col else C.S4) }
+            for (i in 0 until 5) { val sy = by + bodyL - pad - (i + 1) * sl - i * g; slot(i, lit, x + pad, sy, thick - 2 * pad, sl, sr, col, true) }
         } else {
             val ny = y + (thick - nubT) / 2
             fill(x + bodyL - 3f, ny, nubL + 3f, nubT, 2f, if (stuffed) col else box); outline(x + bodyL - 3f, ny, nubL + 3f, nubT, 2f, col, 1.5f)
             fill(x, y, bodyL, thick, r, box); outline(x, y, bodyL, thick, r, col, 1.5f)
             if (stuffed) fill(x + bodyL - cap + g, y + pad, cap - pad - g, thick - 2 * pad, sr, alpha(col, 0x99))
             fill(x + bodyL - cap, y + 1.5f, 1f, thick - 3f, 0f, alpha(col, 0x8C))
-            for (i in 0 until 5) fill(x + pad + i * (sl + g), y + pad, sl, thick - 2 * pad, sr, if (i < lit) col else C.S4)
+            for (i in 0 until 5) slot(i, lit, x + pad + i * (sl + g), y + pad, sl, thick - 2 * pad, sr, col, false)
         }
     }
     private fun tummy(): String {
@@ -1023,13 +1143,14 @@ class Draw(private val cv: Canvas, private val m: Widgets.Model, private val W0:
             else -> if (tummyOn) { val p = tummyPct(m.tummy!!); S(IC_TUMMY, if (p <= 20) C.AMBER else acc, if (p <= 0) "Empty" else "$p%", if (p <= 0) "tummy" else "tummy full", "tummy") }
                 else S(IC_EAT, C.VIOLET, "${m.pro} g", "protein", "food") }
         tile(x, y, w, h); val px = x + 11; val mw = w - 16; val top = y + (h - 56f) / 2
-        icon(s.icon, px, top, 17f, s.col)
+        if (i == 0) boom(px + 8.5f, top + 8.5f, 30f)
+        mover(s.icon, px, top, 17f, s.col)
         num(s.v, px, top + 37, 20f, maxW = mw); text(s.l, px, top + 53, 10.5f, C.FG2, maxW = mw)
         zone(x, y, w, h, s.kind, "${s.v} ${s.l}")
     }
     private fun dashSteps(x: Float, y: Float, w: Float, h: Float) {
         val d = min(w, h) - 2; val cx = x + w / 2; val cy = y + h / 2
-        ring(cx, cy, d / 2 - d * 0.06f, min(1.0, m.steps.toDouble() / m.stepGoal), if (m.steps >= m.stepGoal) C.MINT else acc, d * 0.055f, true)
+        boom(cx, cy, d / 2 - d * 0.06f); ring(cx, cy, d / 2 - d * 0.06f, min(1.0, m.steps.toDouble() / m.stepGoal), if (m.steps >= m.stepGoal) C.MINT else acc, d * 0.055f, true)
         num(fmt(m.steps), cx, cy, d * 0.235f, C.FG, Paint.Align.CENTER, d * 0.68f)
         text("of ${fmt(m.stepGoal)}", cx, cy + d * 0.125f, max(9.5f, d * 0.095f), C.FG2, align = Paint.Align.CENTER, maxW = d * 0.6f)
         text("steps", cx, cy + d * 0.23f, max(9.5f, d * 0.095f), C.FG2, align = Paint.Align.CENTER)
@@ -1069,7 +1190,8 @@ class Draw(private val cv: Canvas, private val m: Widgets.Model, private val W0:
         macros().forEachIndexed { i, mc -> val by = y + 7 + i * rh + 12; val t = " / ${mc.t} g"
             text(mc.l, px, by, 11.5f, mc.c, 800); val tw = text(t, px + pw, by, 10.5f, C.FG2, align = Paint.Align.RIGHT)
             num(fmt(mc.v), px + pw - tw, by, 13f, align = Paint.Align.RIGHT)
-            fill(px, by + 4, pw, 4f, 2f, C.S4); if (mc.v > 0) fill(px, by + 4, max(4f, pw * min(1f, mc.v.toFloat() / max(1, mc.t))), 4f, 2f, mc.c) }
+            fill(px, by + 4, pw, 4f, 2f, C.S4); if (mc.v > 0) fill(px, by + 4, max(4f, pw * min(1f, mc.v.toFloat() / max(1, mc.t))), 4f, 2f, mc.c)
+            if (mc.v > 0) sweep(px, by + 4, max(4f, pw * min(1f, mc.v.toFloat() / max(1, mc.t))), 4f, 0.08f * i) }
         zone(x, y, w, h, "food", macros().joinToString(", ") { "${it.l} ${it.v} of ${it.t} g" })
     }
     /** The next meal: the coach's when it's up to date, otherwise which meal is next and about when */
@@ -1080,18 +1202,18 @@ class Draw(private val cv: Canvas, private val m: Widgets.Model, private val W0:
         val at = if (!open) "" else if (ml != null) (if (ml.by.isNotEmpty()) "by ${ml.by}" else "") else if (nx != null) "~${nx.second}" else ""
         val amt = if (open && ml != null) "${fmt(ml.kcal)} kcal · ${ml.pro} g" else ""
         val what = when { r == null -> "Open the app for what to eat"; r.closed -> "Water if you’re hungry"; r.done -> "That’s it for today"; ml != null -> ml.eat; else -> "Open the app for what to eat" }
-        if (small) {
+        faded(pass.fade) { if (small) {
             val by = y + (h - (if (open && nx != null && ml == null) 29 else 46)) / 2 + 11
-            text(if (open && (ml != null || nx != null)) "Next: ${name.lowercase()}" else name, px, by, 13f, acc, 850, maxW = pw)
+            shine(if (open && (ml != null || nx != null)) "Next: ${name.lowercase()}" else name, px, by, 13f, acc, maxW = pw)
             if (amt.isNotEmpty()) { text(at, px, by + 17, 11f, C.FG2, maxW = pw); text(amt, px, by + 32, 11f, C.FG2, maxW = pw) }
             else if (at.isNotEmpty()) { text(at, px, by + 17, 11f, C.FG2, maxW = pw) } else wrapN(what, px, by + 17, pw, 11f, C.FG2, 2)
         } else {
             val two = width(what, 12.5f, 720) > pw && h >= 64; val by = y + (h - (if (two) 49 else 34)) / 2 + 12
-            val lw = text(name, px, by, 13f, acc, 850, maxW = pw); var room = pw - lw - 8
+            val lw = shine(name, px, by, 13f, acc, maxW = pw); var room = pw - lw - 8
             if (amt.isNotEmpty() && width(amt, 11f, 760) + width(" · $at", 11f, 720) <= room) room -= text(amt, px + pw, by, 11f, C.FG2, 760, Paint.Align.RIGHT) + 8
             if (at.isNotEmpty() && room > 30) text(" · $at", px + lw, by, 11f, C.FG2, maxW = room)
             wrapN(what, px, by + 18, pw, 12.5f, C.FG, if (two) 2 else 1)
-        }
+        } }
         zone(x, y, w, h, "eat", listOf(if (open) "Next: $name" else name, at, what).filter { it.isNotEmpty() }.joinToString(", "))
     }
     /** This week: each full day's gap between eaten and burned in the colour of its pace, and how the week is going */
@@ -1101,6 +1223,9 @@ class Draw(private val cv: Canvas, private val m: Widgets.Model, private val W0:
         m.week.forEachIndexed { i, d -> val v = gap(d); val b = max(4f, bh * v / mx)
             fill(px + i * slot, base - b, 11f, b, min(4f, b / 2), if (v > 0) Widgets.pace(d.eat.toDouble(), d.out.toDouble(), d.restDay.toDouble(), m.goal, false).color else C.S4)
             text(d.label, px + i * slot + 5.5f, y + h - 9, 9.5f, if (d.today) acc else C.FG2, 780, Paint.Align.CENTER) }
+        val past = { i: Int -> gap(m.week[i]) > 0 }
+        if (m.week.indices.any(past)) wave(px, base - bh, 7 * slot, bh, 7) { i -> if (past(i)) { val b = max(4f, bh * gap(m.week[i]) / mx); fill(px + i * slot, base - b, 11f, b, min(4f, b / 2), 0xFFFFFFFF.toInt()) } }
+        m.week.indexOfFirst { it.today }.let { i -> if (i >= 0) part(px + i * slot, base - 4, 11f, 4f, 12, slow = true) { t -> if (t >= 0) faded(0.5f - 0.5f * cos(t / 12.0 * 2 * PI).toFloat()) { fill(px + i * slot, base - 4, 11f, 4f, 2f, acc) } } }
         val (pc, txt) = weekPace(); val tx = px + 7 * slot + 9; val tw = x + w - 13 - tx; val partial = pc.key == "partial"
         val head = if (partial) "This week" else "${pc.label} this week"
         text(head, tx, y + h / 2 - 4, 13f, if (partial) C.FG else pc.color, 850, maxW = tw)
@@ -1109,15 +1234,24 @@ class Draw(private val cv: Canvas, private val m: Widgets.Model, private val W0:
     }
     /** A Material Symbols Rounded icon (24×24 outline) at (x, y), s dp wide */
     private fun icon(d: String, x: Float, y: Float, s: Float, color: Int) {
+        if (!seen()) return
         val path = PathParser.createPathFromPathData(d) ?: return
         cv.save(); cv.translate(x, y); cv.scale(s / 24f, s / 24f)
-        p.style = Paint.Style.FILL; p.color = color; p.pathEffect = null; cv.drawPath(path, p); cv.restore()
+        p.style = Paint.Style.FILL; p.color = ink(color); p.pathEffect = null; cv.drawPath(path, p); cv.restore()
     }
-    private companion object {
+    companion object {
+        // drawing happens one widget at a time (Widgets.draw)
+        private val faces = HashMap<Int, Typeface>()
+        private val widths = HashMap<Triple<String, Float, Int>, Float>()
+        const val ALL = 0; const val BASE = 1; const val PART = 2
+        /** steps in the loop of a light: about 1.7 s of running and 1.2 s of rest */
+        private const val LIGHT = 36
+        /** how many of Tummy's five cells are lit */
+        fun cells(pct: Int) = if (pct <= 0) 0 else min(5, kotlin.math.ceil(pct / 20.0 - 1e-9).toInt())
         // steps, restaurant, local_fire_department and bolt from src/icons.woff2
-        const val IC_STEPS = "M4.1 8.9Q5.2 8.9 6.3 9.3Q7.3 9.7 8.2 10.5L19.7 21.5H20.4Q20.9 21.5 21.2 21.1Q21.6 20.8 21.6 20.3Q21.6 20 21.5 19.7Q21.5 19.5 21.2 19.2L15.7 13.7L13.6 7.3Q13.6 7.3 13.6 7.3Q13.6 7.3 13.6 7.3L11.4 7.8Q10.2 8.1 9.3 7.4Q8.4 6.7 8.4 5.5V3Q8.4 3 8.4 3Q8.4 3 8.4 3L7.5 2.6Q7.5 2.6 7.5 2.6Q7.5 2.6 7.5 2.6L2.9 8.8Q2.9 8.8 2.9 8.8Q2.9 8.8 2.9 8.9ZM4.1 11.3H2.7Q2.8 11.5 2.9 11.6Q3 11.8 3.2 12L12.9 20.8Q13.3 21.2 13.7 21.3Q14.1 21.5 14.6 21.5H16.2L6.5 12.2Q6 11.7 5.4 11.5Q4.7 11.3 4.1 11.3ZM14.6 23.9Q13.7 23.9 12.8 23.5Q12 23.2 11.3 22.6L1.6 13.7Q0.2 12.5 0 10.7Q-0.1 8.8 1 7.3L5.6 1.1Q6.1 0.5 7 0.2Q7.8 0 8.6 0.4L9.5 0.8Q10.1 1.2 10.4 1.7Q10.8 2.3 10.8 3V5.5L13 5Q13.9 4.7 14.7 5.2Q15.6 5.6 15.9 6.5L17.8 12.4L22.9 17.5Q23.5 18.1 23.7 18.8Q24 19.5 24 20.3Q24 21.8 22.9 22.8Q21.9 23.9 20.4 23.9Z"
-        const val IC_EAT = "M6.6 8.4V1.2Q6.6 0.7 6.9 0.3Q7.3 0 7.8 0Q8.3 0 8.7 0.3Q9 0.7 9 1.2V8.4H10.2V1.2Q10.2 0.7 10.5 0.3Q10.9 0 11.4 0Q11.9 0 12.3 0.3Q12.6 0.7 12.6 1.2V8.4Q12.6 10.1 11.6 11.3Q10.5 12.6 9 13V22.8Q9 23.3 8.7 23.7Q8.3 24 7.8 24Q7.3 24 6.9 23.7Q6.6 23.3 6.6 22.8V13Q5.1 12.6 4 11.3Q3 10.1 3 8.4V1.2Q3 0.7 3.3 0.3Q3.7 0 4.2 0Q4.7 0 5.1 0.3Q5.4 0.7 5.4 1.2V8.4ZM18.6 14.4H16.2Q15.7 14.4 15.3 14.1Q15 13.7 15 13.2V6Q15 3.9 16.5 2Q18.1 0 19.7 0Q20.3 0 20.6 0.4Q21 0.8 21 1.4V22.8Q21 23.3 20.7 23.7Q20.3 24 19.8 24Q19.3 24 18.9 23.7Q18.6 23.3 18.6 22.8Z"
-        const val IC_BURN = "M2.4 13.3Q2.4 9.9 4.4 6.8Q6.4 3.7 9.9 1.3Q10.6 0.9 11.3 1.3Q12 1.7 12 2.5V4.1Q12 5.1 12.7 5.8Q13.4 6.5 14.4 6.5Q14.9 6.5 15.4 6.2Q15.9 6 16.2 5.6Q16.5 5.3 16.8 5.2Q17.2 5.1 17.6 5.4Q19.4 6.7 20.5 8.8Q21.6 10.9 21.6 13.3Q21.6 17.3 18.8 20.1Q16 22.9 12 22.9Q8 22.9 5.2 20.1Q2.4 17.3 2.4 13.3ZM4.8 13.3Q4.8 14.9 5.4 16.3Q6.1 17.7 7.2 18.7Q7.2 18.6 7.2 18.4Q7.2 18.3 7.2 18.2Q7.2 17.2 7.6 16.4Q7.9 15.5 8.6 14.8L12 11.5L15.4 14.8Q16.1 15.5 16.4 16.4Q16.8 17.2 16.8 18.2Q16.8 18.3 16.8 18.4Q16.8 18.6 16.8 18.7Q17.9 17.7 18.6 16.3Q19.2 14.9 19.2 13.3Q19.2 11.8 18.6 10.5Q18.1 9.1 17 8.1Q17 8.1 17 8.1Q17 8.1 17 8.1Q16.4 8.5 15.8 8.7Q15.1 8.9 14.4 8.9Q12.6 8.9 11.2 7.6Q9.8 6.4 9.6 4.6Q9.6 4.6 9.6 4.6Q9.6 4.6 9.6 4.6Q7.3 6.6 6 8.8Q4.8 11.1 4.8 13.3ZM12 14.9 10.3 16.5Q10 16.9 9.8 17.3Q9.6 17.7 9.6 18.2Q9.6 19.1 10.3 19.8Q11 20.5 12 20.5Q13 20.5 13.7 19.8Q14.4 19.1 14.4 18.2Q14.4 17.7 14.2 17.3Q14 16.9 13.7 16.5Z"
-        const val IC_TUMMY = "M10.4 19.4 16.6 12H11.8L12.7 5.1L7.1 13.2H11.3ZM8.5 15.6H4.8Q4.1 15.6 3.8 14.9Q3.4 14.3 3.8 13.7L12.8 0.8Q13.1 0.3 13.6 0.2Q14.1 0 14.6 0.2Q15.1 0.4 15.3 0.8Q15.6 1.3 15.5 1.8L14.5 9.6H19.2Q20 9.6 20.3 10.2Q20.6 10.9 20.1 11.5L10.2 23.4Q9.9 23.7 9.4 23.9Q8.9 24 8.5 23.8Q8 23.6 7.8 23.1Q7.5 22.7 7.6 22.2ZM11.9 12.3Z"
+        private const val IC_STEPS = "M4.1 8.9Q5.2 8.9 6.3 9.3Q7.3 9.7 8.2 10.5L19.7 21.5H20.4Q20.9 21.5 21.2 21.1Q21.6 20.8 21.6 20.3Q21.6 20 21.5 19.7Q21.5 19.5 21.2 19.2L15.7 13.7L13.6 7.3Q13.6 7.3 13.6 7.3Q13.6 7.3 13.6 7.3L11.4 7.8Q10.2 8.1 9.3 7.4Q8.4 6.7 8.4 5.5V3Q8.4 3 8.4 3Q8.4 3 8.4 3L7.5 2.6Q7.5 2.6 7.5 2.6Q7.5 2.6 7.5 2.6L2.9 8.8Q2.9 8.8 2.9 8.8Q2.9 8.8 2.9 8.9ZM4.1 11.3H2.7Q2.8 11.5 2.9 11.6Q3 11.8 3.2 12L12.9 20.8Q13.3 21.2 13.7 21.3Q14.1 21.5 14.6 21.5H16.2L6.5 12.2Q6 11.7 5.4 11.5Q4.7 11.3 4.1 11.3ZM14.6 23.9Q13.7 23.9 12.8 23.5Q12 23.2 11.3 22.6L1.6 13.7Q0.2 12.5 0 10.7Q-0.1 8.8 1 7.3L5.6 1.1Q6.1 0.5 7 0.2Q7.8 0 8.6 0.4L9.5 0.8Q10.1 1.2 10.4 1.7Q10.8 2.3 10.8 3V5.5L13 5Q13.9 4.7 14.7 5.2Q15.6 5.6 15.9 6.5L17.8 12.4L22.9 17.5Q23.5 18.1 23.7 18.8Q24 19.5 24 20.3Q24 21.8 22.9 22.8Q21.9 23.9 20.4 23.9Z"
+        private const val IC_EAT = "M6.6 8.4V1.2Q6.6 0.7 6.9 0.3Q7.3 0 7.8 0Q8.3 0 8.7 0.3Q9 0.7 9 1.2V8.4H10.2V1.2Q10.2 0.7 10.5 0.3Q10.9 0 11.4 0Q11.9 0 12.3 0.3Q12.6 0.7 12.6 1.2V8.4Q12.6 10.1 11.6 11.3Q10.5 12.6 9 13V22.8Q9 23.3 8.7 23.7Q8.3 24 7.8 24Q7.3 24 6.9 23.7Q6.6 23.3 6.6 22.8V13Q5.1 12.6 4 11.3Q3 10.1 3 8.4V1.2Q3 0.7 3.3 0.3Q3.7 0 4.2 0Q4.7 0 5.1 0.3Q5.4 0.7 5.4 1.2V8.4ZM18.6 14.4H16.2Q15.7 14.4 15.3 14.1Q15 13.7 15 13.2V6Q15 3.9 16.5 2Q18.1 0 19.7 0Q20.3 0 20.6 0.4Q21 0.8 21 1.4V22.8Q21 23.3 20.7 23.7Q20.3 24 19.8 24Q19.3 24 18.9 23.7Q18.6 23.3 18.6 22.8Z"
+        private const val IC_BURN = "M2.4 13.3Q2.4 9.9 4.4 6.8Q6.4 3.7 9.9 1.3Q10.6 0.9 11.3 1.3Q12 1.7 12 2.5V4.1Q12 5.1 12.7 5.8Q13.4 6.5 14.4 6.5Q14.9 6.5 15.4 6.2Q15.9 6 16.2 5.6Q16.5 5.3 16.8 5.2Q17.2 5.1 17.6 5.4Q19.4 6.7 20.5 8.8Q21.6 10.9 21.6 13.3Q21.6 17.3 18.8 20.1Q16 22.9 12 22.9Q8 22.9 5.2 20.1Q2.4 17.3 2.4 13.3ZM4.8 13.3Q4.8 14.9 5.4 16.3Q6.1 17.7 7.2 18.7Q7.2 18.6 7.2 18.4Q7.2 18.3 7.2 18.2Q7.2 17.2 7.6 16.4Q7.9 15.5 8.6 14.8L12 11.5L15.4 14.8Q16.1 15.5 16.4 16.4Q16.8 17.2 16.8 18.2Q16.8 18.3 16.8 18.4Q16.8 18.6 16.8 18.7Q17.9 17.7 18.6 16.3Q19.2 14.9 19.2 13.3Q19.2 11.8 18.6 10.5Q18.1 9.1 17 8.1Q17 8.1 17 8.1Q17 8.1 17 8.1Q16.4 8.5 15.8 8.7Q15.1 8.9 14.4 8.9Q12.6 8.9 11.2 7.6Q9.8 6.4 9.6 4.6Q9.6 4.6 9.6 4.6Q9.6 4.6 9.6 4.6Q7.3 6.6 6 8.8Q4.8 11.1 4.8 13.3ZM12 14.9 10.3 16.5Q10 16.9 9.8 17.3Q9.6 17.7 9.6 18.2Q9.6 19.1 10.3 19.8Q11 20.5 12 20.5Q13 20.5 13.7 19.8Q14.4 19.1 14.4 18.2Q14.4 17.7 14.2 17.3Q14 16.9 13.7 16.5Z"
+        private const val IC_TUMMY = "M10.4 19.4 16.6 12H11.8L12.7 5.1L7.1 13.2H11.3ZM8.5 15.6H4.8Q4.1 15.6 3.8 14.9Q3.4 14.3 3.8 13.7L12.8 0.8Q13.1 0.3 13.6 0.2Q14.1 0 14.6 0.2Q15.1 0.4 15.3 0.8Q15.6 1.3 15.5 1.8L14.5 9.6H19.2Q20 9.6 20.3 10.2Q20.6 10.9 20.1 11.5L10.2 23.4Q9.9 23.7 9.4 23.9Q8.9 24 8.5 23.8Q8 23.6 7.8 23.1Q7.5 22.7 7.6 22.2ZM11.9 12.3Z"
     }
 }

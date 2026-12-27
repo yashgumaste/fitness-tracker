@@ -680,6 +680,8 @@
     status:()=>WG?WG.status():Promise.resolve({count:{}}),
     requestBackground:()=>WG.requestBackground(),
     live:on=>WG&&WG.live?WG.live(on==null?{}:{on}).catch(()=>({on:false})):Promise.resolve({on:false}),
+    // animated widgets on or off (native/WidgetMotion.kt)
+    motion:on=>WG&&WG.motion?WG.motion({on}).catch(()=>({on})):Promise.resolve({on}),
     // the person turns the live steps notification on: notifications must be allowed first, or nobody would see it
     enableLive:async()=>{if(!WG||!WG.live)return{on:false};if(!(await notifOk()))return{on:false,reason:'notifications'};
       return WG.live({on:true}).catch(()=>({on:false}));}
