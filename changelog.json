@@ -7,6 +7,27 @@
       "text": "Your phone now gets a list of food words to expect, with the foods you log most. When you tap ✓, the AI looks for words that were misheard, like “who’s licence of bread” for “2 slices of bread”, fixes them and shows you what it changed. Undo brings back the words as they were heard. The app also says Listening only once the mic is really on, with a small buzz, so your first word isn’t cut off. Your voice itself never goes to the AI, only the text.",
       "where": "diet",
       "img": "docs/whatsnew/voice-words.png"
+    },
+    {
+      "icon": "fitness_center",
+      "title": "Workout ticks stay put",
+      "sub": "For your first workout in the app",
+      "text": "If you were new to the app, ticking off your first exercise swapped the day’s workout for another one and your tick disappeared. The plan now stays as it was and the tick stays on.",
+      "where": "fitness"
+    },
+    {
+      "icon": "notifications",
+      "title": "Reminders clear of titles",
+      "sub": "On Food, Fitness and Progress",
+      "text": "The reminder pills at the top, like Log dinner, covered the page’s title on Food, Fitness and Progress. The title now sits below them.",
+      "where": "diet"
+    },
+    {
+      "icon": "directions_walk",
+      "title": "Add a walk fits narrow phones",
+      "sub": "Hours and minutes, one above the other",
+      "text": "On narrow phones the panel for adding a walk was wider than the screen, and the + for minutes could be cut off. Hours and minutes now go one above the other there, so every button fits.",
+      "where": "fitness"
     }
   ],
   "releases": [
