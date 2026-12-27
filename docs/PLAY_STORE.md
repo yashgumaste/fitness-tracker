@@ -72,7 +72,7 @@ The long poles are ID verification and the 14-day test. Starting the account ear
 - [ ] A **support email** for the listing (it's shown publicly).
 - [ ] Government ID for verification; a card for the $25.
 - [x] Phone screenshots and the feature graphic: `docs/play/` (8 screenshots, 1080×1920, from the Play build with
-      sample data: Today, Tummy, Tummy's day picture, Food, the coach, Steps, by the hour, Pro; and `feature-graphic.png`, 1024×500).
+      sample data: Today, Tummy, Tummy's day picture, saying a meal, caffeine, the coach, Steps, Pro; and `feature-graphic.png`, 1024×500).
 - [ ] Testers who use the GitHub version now: when Play is ready they install from Play over it (same key, data kept).
 - [x] Decided: **all AI features in the Play version**, from the app's own AI server; Pro free during early access.
 
@@ -162,6 +162,18 @@ separate key in a `PLAY_SERVICE_ACCOUNT` secret is used instead if it exists):
 Closed testing and production still go through Play Console by hand (the closed test release, then production after
 the 14 days); the script takes another track name if that should change.
 
+### The listing updates by itself too
+
+In the Play build, before the new version is sent, `scripts/play-listing.cjs` compares the short and full description and the 8 screenshots in
+`docs/play/` with what's on Play, and sends what differs to Google's review (Yash chose fully automatic, 27 Dec 2026).
+- It sends nothing until the app's public page on Play opens, so the first production review isn't disturbed. To send
+  it earlier: Actions → *Build for Google Play* → tick **listing**.
+- One-time setup: Play Console → **Users and permissions** → `github-deploy@…` → App permissions → **Manage store
+  presence**. Without it the step fails with a note and the build carries on.
+- It never cancels a review under way: it tries again the next night.
+- It stops by itself if the text is too long, has no medical disclaimer, or names a medical feature.
+- The app name, icon and feature graphic are still changed by hand.
+
 ### The closed test (sent for review 11 Dec 2026; rejected; sent again)
 - **11 Dec, rejected** under *Play Console Requirements*: the Health apps declaration had condition tracking (BP and
   sugar), which counts as medical, and medical apps need an organization account. Fixed by taking the medical
@@ -188,13 +200,14 @@ the 14 days); the script takes another track name if that should change.
 - **App name:** Yash Fit - AI Fitness Tracker (29 of 30). On the phone (app drawer, Health Connect, notifications) the app is called **Yash Fit**.
 - **Short description (80 max):** Food, steps, walks, sleep, and Tummy: when to eat next. AI coach. Made in India.
   (No BP: the Play version has no medical features.)
+- **Short description** is also in `docs/play/short-description.txt`, which is what gets sent.
 - **Full description:** `docs/play/full-description.txt` (paste as it is). It must include, word for word: *"Yash Fit is not a medical device and does not diagnose,
   treat, cure, or prevent any medical condition. Ask your doctor or another healthcare professional for medical
   advice."* Also say: step counts come from Health Connect; walk tracking needs GPS; the AI features (meal reading,
   the coach, prescription reading) use Claude by Anthropic, are part of Pro, and are free during early access, with a
   daily allowance; AI answers can be wrong.
 - **Graphics:** `docs/play/screenshot-1.png` … `screenshot-8.png` (phone screenshots, 1080×1920, 9:16 as Play asks; Today, Tummy,
-  Tummy's day picture, Food, the coach, Steps, by the hour, Pro; made by `scripts/store-shots.cjs`, cropped to 1920 high), `docs/play/feature-graphic.png`
+  Tummy's day picture, saying a meal, caffeine, the coach, Steps, Pro; made by `scripts/listing-shots.cjs`), `docs/play/feature-graphic.png`
   (feature graphic), `docs/play/icon-512.png` (app icon, 512×512).
 - **Category:** Health & Fitness. **Contact:** the support email. **Privacy policy URL:**
   https://github.com/yashgumaste/fitness-tracker/blob/main/PRIVACY.md

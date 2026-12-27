@@ -14,6 +14,10 @@ on:
         description: Send it to Google Play (internal testing and the closed test)
         type: boolean
         default: true
+      listing:
+        description: Send the store listing even if the app isn't public on Play yet
+        type: boolean
+        default: false
 
 permissions:
   contents: write   # the play-v1.N tag
@@ -125,6 +129,18 @@ jobs:
           name: play-bundle
           path: FitnessTracker-*.aab
           retention-days: 14
+
+      # the listing's text and screenshots (docs/play/), when they differ from what's on Play; Google reviews them.
+      # Before the new version is sent, so last night's review is most likely over: it waits a night if one is still on.
+      # Until the app is public on Play this sends nothing (unless "listing" is ticked)
+      - name: Update the Google Play listing
+        if: github.event_name != 'workflow_dispatch' || inputs.upload || inputs.listing
+        continue-on-error: true
+        env:
+          PLAY_SERVICE_ACCOUNT: ${{ secrets.PLAY_SERVICE_ACCOUNT || secrets.FIREBASE_DEPLOY_KEY }}
+        run: |
+          [ -n "$PLAY_SERVICE_ACCOUNT" ] || exit 0
+          node scripts/play-listing.cjs ${{ inputs.listing && '--early' || '' }}
 
       # to internal testing (testers get it from Play within minutes; no review) and to the closed test, Alpha (the
       # Google Group's testers; each version goes through Google's review first, usually within hours)

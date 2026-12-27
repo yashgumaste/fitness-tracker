@@ -194,6 +194,27 @@ jobs:
           done
           exit 1
 
+      # the README's and the Google Play listing's screenshots, retaken from this version; only the ones that look
+      # different are kept (docs/play goes to Play in play.yml). Its own commit, so a problem here can't lose the changelog.
+      - name: Retake the listing screenshots
+        if: github.event_name != 'workflow_dispatch' || inputs.publish
+        continue-on-error: true
+        timeout-minutes: 10
+        env:
+          GEMINI_FREE_KEY: test-key
+        run: |
+          node scripts/build-web.cjs && node scripts/listing-shots.cjs github
+          STORE=play node scripts/build-web.cjs && node scripts/listing-shots.cjs play
+          git config user.name "Yash Gumaste"
+          git config user.email "51663164+yashgumaste@users.noreply.github.com"
+          git add docs/screenshots docs/play
+          git commit -q -m "Listing screenshots: $APP_VERSION" -m "Co-Authored-By: Claude <noreply@anthropic.com>" || { echo "Nothing looks different"; exit 0; }
+          for i in 1 2 3; do
+            git pull -q --rebase origin main && git push -q origin HEAD:main && exit 0
+            git rebase --abort 2>/dev/null; sleep 5
+          done
+          exit 1
+
       # the same update for Google Play testers: play.yml builds the Play version and sends it to internal testing
       - name: Google Play too
         if: github.event_name != 'workflow_dispatch' || inputs.publish
