@@ -797,6 +797,18 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     if(await p.evaluate(()=>window.__psOff)<1)throw new Error('Off should stop counting');
     await p.click('[aria-label="Back to settings"]').catch(()=>{});await W(300);
     await p.evaluate(()=>{const N=window.LMNative;N.phoneSteps=window.__keepPS;N.isNative=window.__keepNat2;});await tab(0);});
+  await step('Animated widgets: on by default, a Settings toggle that tells the phone',async()=>{
+    await p.evaluate(()=>{const N=window.LMNative;window.__keepW=N.widgets;window.__keepNat=N.isNative;N.isNative=true;window.__motion=undefined;
+      N.widgets={available:()=>true,update:async()=>{},status:async()=>({count:{steps:1},hc:true,steps:true,background:true}),requestBackground:async()=>({}),
+        live:async()=>({on:false}),motion:async on=>{window.__motion=on;return{on};}};});
+    await tab(4);await p.click('[aria-label="Back to settings"]').catch(()=>{});await W(300);await click('.x-item','Health Connect');await W(600);
+    const sel=()=>p.evaluate(()=>{const b=document.querySelector('[data-motion] .x-seg button.on');return b&&b.textContent;});
+    const tap=t=>p.evaluate(t=>[...document.querySelectorAll('[data-motion] .x-seg button')].find(b=>b.textContent===t).click(),t);
+    if(await sel()!=='On')throw new Error('Animated widgets should be on by default, shows '+await sel());
+    await tap('Off');await W(500);if(await p.evaluate(()=>window.__motion)!==false||await sel()!=='Off')throw new Error('turning it off should tell the widgets');
+    await tap('On');await W(500);if(await p.evaluate(()=>window.__motion)!==true)throw new Error('turning it on should tell the widgets');
+    await p.click('[aria-label="Back to settings"]').catch(()=>{});await W(300);
+    await p.evaluate(()=>{const N=window.LMNative;N.widgets=window.__keepW;N.isNative=window.__keepNat;});await tab(0);});
   await step('Live widgets: off by default, offered once a widget is on the home screen, a Settings toggle',async()=>{
     await p.evaluate(()=>{const N=window.LMNative;window.__keepW=N.widgets;window.__keepNat=N.isNative;N.isNative=true;window.__live=undefined;
       N.widgets={available:()=>true,update:async()=>{},status:async()=>({count:{steps:1},hc:true,steps:true,background:true}),requestBackground:async()=>({}),
