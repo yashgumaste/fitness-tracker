@@ -3090,6 +3090,53 @@ function calcCal(exId,sets,reps){
 const NF_IN=new Intl.NumberFormat('en-IN');
 const WEEKDAYS=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
 const HEALTH_BRIEF={text:''};   // the person's conditions and the doctor's food advice, for the meal reading below
+/* ── Said food, heard right: the phone's speech service gets food words to expect (voiceHints), and after ✓ the AI looks
+   for words it misheard ("who's licence of bread" → "2 slices of bread"). The AI only names the misheard bits; the app
+   swaps them in itself (applyVoiceFixes), so nothing else in the words can change. ── */
+const VOICE_FOODS=['2 slices of toasted bread','slices','toast','bread and butter','jam','1 katori','bowl','plate','glass','spoon','2 chapati','roti','poli','phulka','bhakri','paratha','thalipeeth','naan',
+  'rice','jeera rice','pulao','biryani','khichdi','curd rice','dal','varan','amti','sambar','rasam','kadhi','rajma','chole','matki usal','misal pav','pav bhaji','vada pav','batata vada','dal vada','medu vada',
+  'idli','dosa','uttapam','upma','poha','sabudana khichdi','besan chilla','sabji','bhaji','aloo gobi','palak paneer','paneer bhurji','bhendi','methi','baingan','kobi','dudhi','soya chunks','sprouts',
+  'boiled eggs','omelette','egg bhurji','chicken curry','fish curry','dahi','curd','raita','chaas','buttermilk','lassi','milk','chai','coffee','protein shake','whey','peanuts','almonds','chutney','pickle','papad',
+  'banana','apple','papaya','salad','samosa','dhokla','biscuits','oats','cornflakes','sandwich','ghee'];
+// the foods this person logs most, newest 300 meals, without the amounts: ["dal vada","sambar",…]
+function voiceUsuals(entries,max=30){
+  const n={};
+  (entries||[]).slice(-300).forEach(e=>{if(e.skip)return;String(e.food||'').split(/[,;+&\n]|\b(?:and|with|aur|ani)\b/i).forEach(x=>{
+    x=x.toLowerCase().replace(/\([^)]*\)/g,' ').replace(/^[\s\d.½¼¾/-]+(?:g|gm|gms|ml)?\b/,' ').replace(/^\s*(?:an?|one|two|three|four|half|small|big|large|medium)\s+/,' ').replace(/\s+/g,' ').trim();
+    if(x.length>2&&x.length<=30&&x.split(' ').length<=4)n[x]=(n[x]||0)+1;});});
+  return Object.keys(n).sort((a,b)=>n[b]-n[a]).slice(0,max);
+}
+const voiceHints=entries=>[...new Set([...voiceUsuals(entries),...VOICE_FOODS])].slice(0,120);
+function voiceFixPrompt(said,{before='',others=[],usuals=[]}={}){
+  const q=t=>String(t).replace(/"""/g,'"');
+  return `Check speech-to-text for a food diary used in India. A person said what they ate and the phone wrote it down, sometimes as wrong words that sound alike ("who's licence of bread" was "2 slices of bread").
+
+The phone wrote: """${q(said)}"""
+${others.length?`The phone's other guesses: ${JSON.stringify(others.slice(0,9))}
+`:''}${before?`Already in the diary box before that: """${q(before).slice(-300)}"""
+`:''}${usuals.length?`Foods they often log: ${usuals.join(', ')}
+`:''}
+List only the bits that make no sense in a food diary AND sound like a food, amount or other word that does. Rules:
+- "heard" is copied exactly from what the phone wrote, as short as possible; "meant" is what they said, in the same language and letters.
+- Leave alone anything that makes sense as it is: Indian food names, unusual foods, other languages, times, reasons ("skipped lunch, too busy"). Never change an amount that was heard as a number, never tidy the wording, never add a food.
+- Not sure? Leave it out. Usually the list is empty.
+
+Reply ONLY with JSON: {"changes":[{"heard":"<bit>","meant":"<bit>"}]}`;
+}
+// the misheard bits swapped in: {text, done:[{heard, meant}]}. A bit that isn't in the words, or that would change a
+// number that was heard, is dropped
+function applyVoiceFixes(said,changes){
+  let text=String(said||'');const done=[],nums=t=>t.match(/\d+(?:[.:/]\d+)*/g)||[];
+  (Array.isArray(changes)?changes:[]).slice(0,6).forEach(c=>{
+    const h=String(c&&c.heard||'').trim(),m=String(c&&c.meant||'').replace(/\s+/g,' ').trim();
+    if(!h||!m||h.length>60||m.length>60||h.toLowerCase()===m.toLowerCase())return;
+    const have=nums(m);if(!nums(h).every(x=>{const i=have.indexOf(x);if(i<0)return false;have.splice(i,1);return true;}))return;
+    // whole words only, whichever way the apostrophe was written
+    const rx=new RegExp('(^|[^\\p{L}\\p{M}\\p{N}])('+h.replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/['’‘]/g,"['’‘]").replace(/\s+/g,'\\s+')+')(?![\\p{L}\\p{M}\\p{N}])','iu');
+    const f=rx.exec(text);if(!f)return;
+    text=text.slice(0,f.index)+f[1]+m+text.slice(f.index+f[0].length);done.push({heard:f[2],meant:m});});
+  return{text,done};
+}
 function buildMacroPrompt(mealType,food){
   return `You are a precise Indian food nutritionist. Estimate macros accurately.
 
@@ -3122,6 +3169,8 @@ Does this meal contain ANY of these SPECIFIC foods in a real serving (not a trac
 If the meal contains ONLY items NOT on this list (e.g. roti, chapati, phulka, rice, paneer, eggs, chicken, fish, dahi, chaas, regular sabji, one bowl of dal, regular onion/garlic in cooking) — gasRisk MUST be false. Chaas/buttermilk is NEVER a gas risk. A single roti or chapati meal is NEVER a gas risk.
 
 NOT ONLY FOOD: people also write why they ate or didn't ("didn't have lunch, too busy", "skipped dinner, not hungry", "ate late because of a meeting", "left half, felt full"). Put that in "context": their reason or situation in plain words, max 14 words, "" if none. In "skipped" list ONLY a meal they name and clearly say they skipped or won't eat ("skipped lunch", "no dinner tonight"); a meal they don't mention is NOT skipped — they may simply not have eaten it yet. Usually "skipped" is []. If they ate nothing, "items" is [] — never invent food.
+
+SPOKEN WORDS: the meal may have been said aloud and misheard by the phone. If a bit makes no sense as food but sounds like one, read it as that ("who's licence of bread" = 2 slices of bread).
 
 Meal: ${mealType}: "${food}"
 
@@ -6717,20 +6766,43 @@ Reply with ONLY this JSON:
   // recognizer on the phone: Google's "Speak now" popup instead. where: 'sheet' (Log food) or 'box' (Food → Today)
   const [speechOn,setSpeechOn]=useState(false);
   useEffect(()=>{window.LMNative?.speech?.available().then(setSpeechOn).catch(()=>{});window.__lmSpeechOn=setSpeechOn;},[]);
-  const [voice,setVoice]=useState(null);           // listening: {where, before (the text already in the box)}
-  const [voiceDone,setVoiceDone]=useState(null);   // just heard: {where, before}, for "Added from your voice · Undo"
+  const [voice,setVoice]=useState(null);           // listening: {where, before (the text already in the box), ready (the microphone is on)}
+  const [voiceDone,setVoiceDone]=useState(null);   // just heard: {where, before, checking, fix:{heard (the words before the fix), done}}, for "Added from your voice · Undo"
   const voiceCtl=useRef(null);
   const voiceSet=(where,t)=>{if(where==='box')setEatBox(p=>({...p,text:t}));else setDraft(p=>({...p,text:t}));
     requestAnimationFrame(()=>{const el=document.querySelector(`[data-voice-ta="${where}"]`);if(el)el.scrollTop=el.scrollHeight;});};
+  // after ✓ in the food boxes: the AI looks for misheard words. It never holds anything up: Save works meanwhile, typing or
+  // closing drops the check, and with no AI, no internet or no answer in 8 s the words stay as they were heard
+  const voiceNow=useRef({});voiceNow.current={box:eatBox.text||'',sheet:(draft&&draft.text)||'',done:voiceDone};
+  const checkVoice=async(where,b,said,join,others)=>{
+    const N=window.LMNative,ai=N&&(aiState.hasKey||aiState.gemKey||N.hasFreeKey?.()||N.provider?.()==='app');
+    if((where!=='box'&&where!=='sheet')||!ai||navigator.onLine===false){setVoiceDone({where,before:b});return;}
+    const id={},full=join(said);setVoiceDone({where,before:b,checking:id});
+    let fix=null;
+    const shown=new Promise(ok=>setTimeout(ok,350));   // the line shows for a moment, and voiceNow has caught up, even if the answer is instant
+    try{const raw=await Promise.race([callAI(voiceFixPrompt(said,{before:b,others,usuals:voiceUsuals(dietEntries)}),300,'fast',true),new Promise((_,no)=>setTimeout(()=>no(new Error('too slow')),8000))]);
+      fix=applyVoiceFixes(said,JSON.parse(raw).changes);}
+    catch(e){console.warn('voice: words kept as heard',e&&e.message);}
+    await shown;
+    // nothing to fix; or typed over, saved, undone or closed meanwhile
+    const now=voiceNow.current;if(!fix||!fix.done.length||!now.done||now.done.checking!==id||now[where]!==full){setVoiceDone(d=>d&&d.checking===id?{where,before:b}:d);return;}
+    voiceSwap(where,full,join(fix.text));setVoiceDone({where,before:b,fix:{heard:full,done:fix.done}});};
+  // other words for the same thing said: a meal tapped after saying them stays tapped (see mealFromCues)
+  const voiceSwap=(where,from,to)=>{
+    if(where==='box')setEatBox(p=>p.mealText===from?{...p,mealText:to}:p);
+    else setDraft(p=>p.mealPick&&p.mealPick.text===from?{...p,mealPick:{...p.mealPick,text:to}}:p);
+    voiceSet(where,to);};
   const startVoice=async(where,before,meal)=>{const W=window.LMNative?.speech;if(!W||voiceCtl.current)return;
-    const b=(before||'').trim(),join=t=>{t=(t||'').trim();return !t?b:b?b+', '+t:t;};
+    const b=(before||'').trim(),join=t=>{t=(t||'').trim();return !t?b:b?b.replace(/[\s,]+$/,'')+', '+t:t;};
     setVoiceDone(null);
     const a=document.activeElement;if(a&&a.blur)a.blur();   // the keyboard goes down while listening
-    if(W.live){const me={};voiceCtl.current=me;setVoice({where,before:b});
+    if(W.live){const me={};voiceCtl.current=me;setVoice({where,before:b,ready:false});
+      // "Listening" and a buzz only once the microphone is on, so the first word isn't lost
+      let on=false;const ready=()=>{if(on||voiceCtl.current!==me)return;on=true;setVoice(v=>v&&{...v,ready:true});try{navigator.vibrate&&navigator.vibrate(18);}catch(_){}};
       // Indian English first (food names like poha and matki usal come out in English letters), switching to
       // Marathi or Hindi when they're spoken, on phones whose recognizer can (Android 14+); the coach's language first
       const cl=coachStyleOf(prefs).lang,alt=cl==='hi'?['hi-IN','mr-IN']:['mr-IN','hi-IN'];
-      try{const c=await W.live({partial:t=>voiceSet(where,join(t)),level:v=>{if(window.__lmVoiceLevel)window.__lmVoiceLevel(v);},
+      try{const c=await W.live({ready,partial:t=>{ready();voiceSet(where,join(t));},level:v=>{if(window.__lmVoiceLevel)window.__lmVoiceLevel(v);},
         end:e=>{if(voiceCtl.current!==me)return;   // ✕, saved or closed: already handled
           voiceCtl.current=null;setVoice(null);
           const t=(e.text||'').trim();
@@ -6738,13 +6810,13 @@ Reply with ONLY this JSON:
             if(!e.cancelled&&e.error)showToast({nothing:'Didn’t catch that. Tap 🎤 and try again.',network:'Voice typing needs the internet on this phone',
               busy:'The phone’s voice typing is busy. Try again.',mic:'Couldn’t use the microphone',denied:'The microphone isn’t allowed'}[e.error]||'Voice typing stopped. Try again.','var(--warn)');
             return;}
-          voiceSet(where,join(t));setVoiceDone({where,before:b});}},'en-IN',alt);
+          voiceSet(where,join(t));checkVoice(where,b,t,join,Array.isArray(e.others)?e.others:[]);}},'en-IN',alt,where==='box'||where==='sheet'?voiceHints(dietEntries):[]);
         me.c=c;if(voiceCtl.current!==me)c.cancel();   // closed before it started
         return;}
       catch(e){if(voiceCtl.current===me)voiceCtl.current=null;setVoice(null);}}
     // the popup: what was said comes back once it's closed
     const t=await W.listen(where==='feel'?'How do you feel?':where==='caf'?'Which coffee did you have?':`What did you have for ${String(meal||mealType).toLowerCase()}?`);if(!t)return;
-    voiceSet(where,join(t));setVoiceDone({where,before:b});};
+    voiceSet(where,join(t));checkVoice(where,b,t,join,[]);};
   const stopVoice=()=>{const m=voiceCtl.current;if(m&&m.c)m.c.stop();};
   // ✕: stop and put back what was in the box; keep=true (Save tapped while listening): stop and keep the words
   const cancelVoice=keep=>{const m=voiceCtl.current;voiceCtl.current=null;if(m&&m.c)m.c.cancel();
@@ -6756,12 +6828,17 @@ Reply with ONLY this JSON:
       ta:{'data-voice-ta':where,readOnly:on,style:{paddingRight:speechOn&&!on?64:undefined,paddingBottom:on?70:done?52:undefined,borderColor:on?'var(--pri)':undefined}},
       el:!speechOn?null:on?<div style={{position:'absolute',left:8,right:8,bottom:10}}><VoiceBar onCancel={()=>cancelVoice()} onDone={stopVoice}/></div>
         :<>{done&&<div data-voice-done="" style={{position:'absolute',left:14,bottom:14,right:70,display:'flex',alignItems:'center',gap:6,fontSize:13.5,fontWeight:700,color:'var(--fg2)'}}>
-            <span style={{color:'var(--pri)'}}>✓</span> {where==='feel'?'From your voice':'Added from your voice'} ·
-            <button data-voice-undo="" onMouseDown={keep} onClick={()=>{voiceSet(where,voiceDone.before);setVoiceDone(null);}}
+            <span style={{color:'var(--pri)'}}>{voiceDone.checking?'✨':'✓'}</span> {voiceDone.checking?'Checking the words…':voiceDone.fix?`Fixed ${voiceDone.fix.done.length} misheard ${voiceDone.fix.done.length>1?'bits':'bit'}`:where==='feel'?'From your voice':'Added from your voice'} ·
+            <button data-voice-undo="" onMouseDown={keep} onClick={()=>{const f=voiceDone.fix;   // a fix first: back to the words as heard
+              if(f){voiceSwap(where,text,f.heard);setVoiceDone({where,before:voiceDone.before});}else{voiceSet(where,voiceDone.before);setVoiceDone(null);}}}
               style={{border:'none',background:'none',padding:'8px 2px',color:'var(--pri)',font:'inherit',cursor:'pointer'}}>Undo</button></div>}
           <button className="x-ibtn" data-speak={where} aria-label={where==='feel'?'Say how you feel':where==='caf'?'Say what you drank':'Say what you ate'} onMouseDown={keep} onClick={()=>startVoice(where,text,meal)}
             style={{position:'absolute',right:10,bottom:12,background:'var(--pri-c)',color:'var(--on-pri-c)'}}>🎤</button></>,
-      hint:on?<><b style={{color:'var(--pri)'}}>● Listening</b> · say it the way you’d tell a friend, pauses are fine. Tap ✓ when you’re done, ✕ throws it away.</>:null};};
+      // what was changed, under the box
+      fixed:done&&voiceDone.fix?<div data-voice-fixed="" style={{margin:'10px 2px 0',fontSize:14,lineHeight:1.4,color:'var(--fg2)'}}>{voiceDone.fix.done.map((c,i)=>
+        <div key={i}>Heard “{c.heard}”, changed to <b style={{color:'var(--fg)'}}>{c.meant}</b></div>)}</div>:null,
+      hint:on&&!voice.ready?<><b style={{color:'var(--amber)'}}>● One moment</b> · the mic is starting. Speak when the phone buzzes and this says Listening.</>
+        :on?<><b style={{color:'var(--pri)'}}>● Listening</b> · say it the way you’d tell a friend, pauses are fine. Tap ✓ when you’re done, ✕ throws it away.</>:null};};
   const speakFood=meal=>startVoice('sheet','',meal);   // the shortcut: Log food opens and listens straight away
   // Log food closed or another page opened while listening: stop, and drop the Undo line
   const voiceHere=w=>w==='caf'?!!(sheet&&sheet.type==='caf'&&!draft.more):w==='feel'?!!(sheet&&sheet.type==='feel'):w==='sheet'?!!(sheet&&sheet.type==='food'):tab==='diet'&&dietView==='today';
@@ -7951,6 +8028,7 @@ Reply with ONLY this JSON:
           {...vb.ta} style={{fontSize:17,width:'100%',resize:'none',...vb.ta.style}}/>
         {vb.el}
         </div>
+        {vb.fixed}
         <div style={{display:'flex',gap:5,marginTop:10}}>{MEAL_TYPES.map(t=>
           <button key={t} className={`x-chip${b.meal&&meal===t?' on':''}`} data-eat-meal={t} aria-pressed={!!b.meal&&meal===t} onMouseDown={keep}
             onClick={()=>set(b.meal&&meal===t?{meal:null,mealText:null,time:null}:{meal:t,mealText:text,time:null})} style={{flex:'1 1 auto',justifyContent:'center',padding:'0 6px',minWidth:0,fontSize:13.5,gap:3}}>{MEAL_ICONS[t]} {t}</button>)}</div>
@@ -9613,6 +9691,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
           onChange={e=>{set({text:e.target.value});setVoiceDone(null);}} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();submit();}}} {...vb.ta} style={{fontSize:17,...vb.ta.style}}/>
         {vb.el}
         </div>
+        {vb.fixed}
         <button className="x-item" onClick={()=>set({timeOpen:!d.timeOpen})} style={{marginTop:12,borderRadius:24,background:d.timeOpen?'var(--s3)':'var(--s2)'}}>
           <Shape kind="cookie12" size={44} fill="var(--violet-c)" color="var(--on-violet-c)" font={20}>🕐</Shape>
           <span style={{flex:1,minWidth:0}}><span className="s" style={{display:'block',margin:0}}>Eaten at</span>
@@ -12510,7 +12589,7 @@ const PRIVACY_URL='https://github.com/yashgumaste/fitness-tracker/blob/main/PRIV
 // What needs the AI and what works without it: shown in the setup and in Settings → AI.
 // KEEP THIS UP TO DATE: every new feature goes in one of the two lists (see CLAUDE.md).
 const AI_FEATURES={
-  ai:[['🍽️','Meal calories & macros from what you type or say'],['🧠','Ask the coach: day review & tomorrow’s plan'],['🥗','What to eat next'],['📈','Weekly coaching'],
+  ai:[['🍽️','Meal calories & macros from what you type or say'],['🎤','Fixing misheard words when you say what you ate'],['🧠','Ask the coach: day review & tomorrow’s plan'],['🥗','What to eat next'],['📈','Weekly coaching'],
     ['📄','Reading prescriptions & reports'],['🏃','Describing an activity: the right details and calories'],['🔍','Search: asking the AI when the app’s own search finds nothing'],['🩺','Health notes on meals'],['😶','Feelings in your own words: sorting what you type or say and filling in the details'],['☕','Unusual coffees in your own words: working out the caffeine and calories'],['🏁','Finding a race by its name, and races near you'],['🗣','Coach style: gentle, strict or hype, in Hinglish or Marathi too']],
   free:[['👟','Steps counted by your phone, floors, charts & widgets (the Dashboard widget has it all in one)'],['🗣','Reminders in your coach’s style and language'],['🚶','Walks, hikes & race mode, on your watch too, with Pause, Skip and Finish on the notification'],['🏋️','Walk training that adapts to meals and skipped jogs, & workouts'],['💧','Water, sleep, weight & feelings'],['☕','Caffeine: cups of coffee and tea, your daily limit and last coffee time, your usuals first'],['😴','Nap reminders after a short night, at your usual nap time'],['🎤','Voice typing: say what you ate or how you feel, it types into the box'],['😶','Your own feelings, kept in the list to tap next time'],
     ['🩸','BP, sugar & health conditions'],['🔥','Calories burned, In & out, trends'],['📄','Report for your doctor'],['🫗','Tummy: how full you are, when you’ll be hungry, snack & dinner times'],['🏆','Celebrations, reminders, backup & app size'],['🎠','Carousel Home: cards shrink into pills as you scroll'],['⚡','Shortcuts on the app icon: Start walk, Log meal, Log water'],['🕐','Meal time and meal picked up from what you type or say (“at 1:30 pm”, “for breakfast”)']]};

@@ -64,6 +64,7 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
         text:async()=>JSON.stringify({error:{message:'You exceeded your current quota.'}}),json:async()=>({}),clone(){return this;}};
       if(window.__busyModel&&String(u).includes('/models/'+window.__busyModel+':'))return{ok:false,status:503,
         text:async()=>JSON.stringify({error:{message:'This model is currently experiencing high demand.'}}),json:async()=>({}),clone(){return this;}};
+      if(/Check speech-to-text for a food diary/.test(body))return window.__fixDown?reply('not json'):reply(JSON.stringify({changes:/who's licence/.test(body.split('The phone wrote:')[1]||'')?[{heard:'who’s licence',meant:'2 slices'},{heard:'butter milk tea',meant:'x'}]:[]}));
       if(/Split each meal/.test(body))return reply('[]');
       if(/Which of these places in the app answer it/.test(body))return reply('{"ids":["backup"]}');
       if(/You log one coffee, tea/.test(body))return reply(JSON.stringify({drink:null,name:'Bulletproof coffee',icon:'☕',cups:1,size:'r',strength:'r',sweet:'none',tsp:null,ml:250,mg:95,kcal:230,protein:1,carbs:1,fat:25}));
@@ -493,7 +494,7 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     await close();});
   await step('Voice typing in the box: live words and waveform, ✓ keeps them, ✕ puts back what was there, Undo',async()=>{
     // a stand-in for the phone's speech recognizer (native/SpeechPlugin.kt): the test plays the words and loudness
-    await p.evaluate(()=>{window.LMNative.speech={available:async()=>true,listen:async()=>'',live:async(on,lang,alt)=>{window.__vlang=[lang,...(alt||[])].join(' ');let last='';window.__vo={...on,partial:t=>{last=t;on.partial(t);}};
+    await p.evaluate(()=>{window.LMNative.speech={available:async()=>true,listen:async()=>'',live:async(on,lang,alt,hints)=>{window.__vlang=[lang,...(alt||[])].join(' ');window.__vhints=hints||[];let last='';window.__vo={...on,partial:t=>{last=t;on.partial(t);}};
       return{stop:()=>setTimeout(()=>on.end({text:last}),30),cancel:()=>setTimeout(()=>on.end({text:'',cancelled:true}),30)};}};window.__lmSpeechOn(true);});
     await W();
     const val=sel=>p.evaluate(s=>document.querySelector(s).value,sel);
@@ -501,7 +502,9 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     await p.evaluate(()=>window.__lmLogOpen('Dinner'));await W(600);
     await p.evaluate(()=>document.querySelector('.x-sheet [data-speak=sheet]').click());await W();
     if(!(await p.evaluate(()=>!!document.querySelector('.x-sheet [data-voice-bar]'))))throw new Error('no waveform while listening');
-    await expect('Listening');
+    // Listening only once the microphone is on, so the first word isn't cut off
+    await expect('One moment');await p.evaluate(()=>window.__vo.ready());await W(100);await expect('● Listening');
+    if(!(await p.evaluate(()=>window.__vhints.includes('sambar')&&window.__vhints.slice(0,6).includes('matki usal'))))throw new Error('no food hints for the phone');
     await p.evaluate(()=>{window.__vo.partial('poha and');[.2,.8,.5].forEach(v=>window.__lmVoiceLevel(v));});await W(200);
     if(await val('.x-sheet textarea')!=='poha and')throw new Error('words not typed in while speaking');
     // Indian English first, so English words aren't written in Devanagari; Marathi and Hindi when they're spoken
@@ -509,7 +512,7 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     await p.evaluate(()=>window.__vo.partial('poha and chai'));await p.evaluate(()=>document.querySelector('[data-voice-stop]').click());await W(300);
     if(await val('.x-sheet textarea')!=='poha and chai')throw new Error('✓ lost the words: '+await val('.x-sheet textarea'));
     if(await p.evaluate(()=>!!document.querySelector('[data-voice-bar]')))throw new Error('waveform still there after ✓');
-    await expect('Added from your voice');
+    await W(500);await expect('Added from your voice');
     await p.evaluate(()=>document.querySelector('[data-voice-undo]').click());await W();
     if(await val('.x-sheet textarea')!=='')throw new Error('Undo didn’t take the words out');
     await close();
@@ -520,6 +523,27 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     if(await val('[data-eat-text]')!=='2 chapati, and dal')throw new Error('box: words not added after what was typed: '+await val('[data-eat-text]'));
     await p.evaluate(()=>document.querySelector('[aria-label="Stop and throw it away"]').click());await W(300);
     if(await val('[data-eat-text]')!=='2 chapati')throw new Error('✕ didn’t put back the typed words: '+await val('[data-eat-text]'));
+    // a misheard bit: the AI names it, the app swaps it in and says so; Undo brings back the words as heard, then takes them out
+    const say=async t=>{await p.evaluate(()=>document.querySelector('[data-speak=box]').click());await W();
+      await p.evaluate(t=>window.__vo.partial(t),t);await p.evaluate(()=>document.querySelector('[data-voice-stop]').click());};
+    await p.fill('[data-eat-text]','2 dal vada, sambar,');
+    await p.evaluate(()=>{window.__slowAI=true;});await say("who's licence of roasted bread");await W(300);await expect('Checking the words');
+    await p.click('[data-eat-meal=Dinner]');await p.evaluate(()=>{window.__slowAI=false;});await W(500);
+    if(await val('[data-eat-text]')!=='2 dal vada, sambar, 2 slices of roasted bread')throw new Error('misheard words not fixed: '+await val('[data-eat-text]'));
+    await expect('Fixed 1 misheard bit');await expect('changed to 2 slices');
+    await p.evaluate(()=>document.querySelector('[data-voice-undo]').click());await W();
+    if(await val('[data-eat-text]')!=="2 dal vada, sambar, who's licence of roasted bread")throw new Error('Undo didn’t bring back the words as heard: '+await val('[data-eat-text]'));
+    await p.evaluate(()=>document.querySelector('[data-voice-undo]').click());await W();
+    if(await val('[data-eat-text]')!=='2 dal vada, sambar,')throw new Error('second Undo: '+await val('[data-eat-text]'));
+    // typed over while it checks: what was typed stays. No answer from the AI: the words stay as heard
+    await p.evaluate(()=>{window.__slowAI=true;});await say("who's licence of bread");await W(300);await p.fill('[data-eat-text]','just poha');
+    await p.evaluate(()=>{window.__slowAI=false;});await W(700);if(await val('[data-eat-text]')!=='just poha')throw new Error('the check changed typed words');
+    await p.fill('[data-eat-text]','');await p.evaluate(()=>{window.__fixDown=true;});await say("who's licence of bread");await W(900);
+    if(await val('[data-eat-text]')!=="who's licence of bread")throw new Error('AI down: words lost');await expect('Added from your voice');
+    await p.evaluate(()=>{window.__fixDown=false;});
+    // only whole words change, and never a number that was heard
+    const fx=await p.evaluate(()=>[applyVoiceFixes('2 chapati and rice',[{heard:'2 chapati',meant:'3 chapati'},{heard:'ric',meant:'dal'}]).text,applyVoiceFixes('दोन पोळी, some bar',[{heard:'some bar',meant:'sambar'}]).text]);
+    if(fx.join('|')!=='2 chapati and rice|दोन पोळी, sambar')throw new Error('applyVoiceFixes: '+fx.join('|'));
     await p.fill('[data-eat-text]','');
     await p.evaluate(()=>{delete window.LMNative.speech.live;window.__lmSpeechOn(false);});await tab(0);});
   await step('Feelings in your own words: said or typed, filled in, kept in the list, Undo',async()=>{
