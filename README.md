@@ -7,6 +7,10 @@ A personal diet, walking, workout, sleep and water tracker with an AI coach, and
 A Google Play version is in testing. It's the same app with its own built-in AI, but without the medical features (health conditions, BP and sugar, prescriptions).
 
 <p align="center">
+  <a href="docs/screenshots/day.png"><img src="docs/screenshots/day.png" width="100%" alt="A day with Yash Fit, in 8 pictures: calories in and out, sleep, a morning walk on the map, coffee against its limit, Tummy at lunch, dinner logged by voice, the coach in the evening, and the home-screen widgets"></a>
+</p>
+
+<p align="center">
   <img src="docs/screenshots/home.png" width="200" alt="Home">&nbsp;
   <img src="docs/screenshots/food.png" width="200" alt="Food">&nbsp;
   <img src="docs/screenshots/fitness.png" width="200" alt="Fitness">&nbsp;
@@ -113,7 +117,7 @@ Changes are committed during the day. Every night at about 2 AM IST, `.github/wo
 2. runs `tests/smoke.cjs`, which opens the app in a headless phone-sized browser and goes through every page and log panel, and `tests/user.cjs`, which uses it like a person through a day. If anything fails, nothing is published;
 3. creates the Android project with Capacitor and applies `scripts/patch-android.cjs`;
 4. builds the APK, signs it with the release key from the repository's secrets (it is never stored in the code), and publishes it as a release (nightly beta);
-5. retakes the screenshots here and in the Google Play listing (`scripts/listing-shots.cjs`), and keeps the ones that look different;
+5. retakes the screenshots here and in the Google Play listing (`scripts/listing-shots.cjs`; the day in 8 pictures is drawn by `scripts/listing-art.cjs`), and keeps the ones that look different;
 6. starts the Google Play build, which also sends the Play listing when its text or pictures changed (`scripts/play-listing.cjs`).
 
 A build can also be started by hand from the Actions tab (**Run workflow**).
