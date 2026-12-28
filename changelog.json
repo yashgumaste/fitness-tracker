@@ -2,6 +2,18 @@
   "unreleased": [],
   "releases": [
     {
+      "version": "1.159",
+      "date": "2026-12-29",
+      "items": [
+        {
+          "text": "Store pictures: one day from first light to night, on Play and GitHub"
+        },
+        {
+          "text": "Listing screenshots: 1.157"
+        }
+      ]
+    },
+    {
       "version": "1.157",
       "date": "2026-12-28",
       "items": [
