@@ -1,5 +1,6 @@
 // The pictures in the README (docs/screenshots/) and in the Google Play listing (docs/play/screenshot-N.png), taken
-// from a built www/ with sample data and a stand-in AI. The nightly build retakes them after each release; a picture
+// from a built www/ with sample data and a stand-in AI. Play's are drawn around the app's screens by listing-art.cjs, and
+// all 8 side by side are the banner at the top of the README (docs/screenshots/day.png). The nightly build retakes them after each release; a picture
 // is replaced only when the app really looks different (waves that moved a little don't count).
 //   node scripts/build-web.cjs            && node scripts/listing-shots.cjs github
 //   STORE=play node scripts/build-web.cjs && node scripts/listing-shots.cjs play
@@ -7,14 +8,17 @@
 // The widget pictures (dashboard_widget, tummy_widget) are drawn by Android, not by the app's page: made by hand.
 const path=require('path'),fs=require('fs');
 const {chromium}=require(process.env.PW_PATH||'playwright');
+const {listingArt}=require('./listing-art.cjs');
 const root=path.join(__dirname,'..'),kind=process.argv[2],outArg=process.argv[3];
 if(!['github','play'].includes(kind))throw new Error('usage: listing-shots.cjs github|play [folder]');
 const PLAY=kind==='play';
+// the built version, marked as seen already: What's new opens by itself after an update, over the screens
+const VERSION=(fs.readFileSync(path.join(root,'www','native.js'),'utf8').match(/ver:'([^']+)'/)||[])[1];
+if(!VERSION)throw new Error('no version in www/native.js: build www/ first');
 const out=outArg?path.resolve(outArg):path.join(root,'docs',PLAY?'play':'screenshots');fs.mkdirSync(out,{recursive:true});
-// Play asks for 9:16 (1080×1920): pages are taken on a taller phone and cut above the island, sheets sit at the
-// bottom so they get a 9:16 phone. The README shows 540×1170
-const SIZE=PLAY?{viewport:{width:360,height:720},deviceScaleFactor:3}:{viewport:{width:360,height:780},deviceScaleFactor:1.5};
-const EVENING='2026-11-09T20:30:00+05:30',LUNCH='2026-11-09T14:15:00+05:30';
+// Play's cards are enlarged up to 3 times; the README shows 540×1170
+const SIZE={viewport:{width:360,height:780},deviceScaleFactor:PLAY?3:1.5};
+const EVENING='2026-11-09T20:30:00+05:30',LUNCH='2026-11-09T14:15:00+05:30',WALK='2026-11-09T06:49:00+05:30';
 
 // the sample week and the stand-in AI come from the smoke test: the ()=>{…} of its first addInitScript
 const smoke=fs.readFileSync(path.join(root,'tests','smoke.cjs'),'utf8');
@@ -22,8 +26,8 @@ const a=smoke.indexOf('await p.addInitScript(()=>{')+'await p.addInitScript('.le
 const sample=eval(smoke.slice(a,z).replace(/\);\s*$/,''));
 
 // on top of it: set up already, more of a normal life, and fuller answers from the coach (a function run in the page)
-function more({theme,play,fresh}){
-  localStorage.setItem('lm-seen-version','1.99');window.__lmNoCheer=true;
+function more({theme,play,fresh,version}){
+  localStorage.setItem('lm-seen-version',version);window.__lmNoCheer=true;
   if(fresh){for(const k of ['lm-diet-v1','lm-walk-v1','lm-steps-v1','lm-weight-v1'])localStorage.removeItem(k);return;}
   localStorage.removeItem('kv:anthropic_key');
   const day=i=>{const d=new Date('2026-11-09T12:00:00+05:30');d.setDate(d.getDate()-i);return d.toLocaleDateString('en-CA');};
@@ -59,12 +63,16 @@ function more({theme,play,fresh}){
     return{ok:true,status:200,clone(){return this;},text:async()=>t,json:async()=>gem?{candidates:[{content:{parts:[{text:t}]}}],usageMetadata:{promptTokenCount:1,candidatesTokenCount:1}}
       :{content:[{type:'text',text:t}],usage:{input_tokens:1,output_tokens:1},...(play?{allowance:{plan:'early',used:1,limit:40,resetsAt:Date.now()+3*3600e3}}:{})}};};
 }
-// a phone with Health Connect connected (only for its settings page; elsewhere the page runs as in a browser)
-function phoneWithHealth(){
+// a phone with Health Connect connected (only for its settings page, and for a walk being recorded; elsewhere the page
+// runs as in a browser)
+function phoneWithHealth(walking){
   const own={HealthConnect:{available:async()=>({available:true}),granted:async()=>({read:['Steps','FloorsClimbed'],write:['Nutrition','Hydration','ExerciseSession','Weight','SleepSession','Steps','Distance']})},
     Preferences:{get:async({key})=>({value:localStorage.getItem('kv:'+key)}),set:async({key,value})=>localStorage.setItem('kv:'+key,value)},
     Filesystem:{readFile:async()=>{throw new Error('File does not exist');}},
-    WalkTracker:{status:async()=>({state:'idle'})},
+    WalkTracker:{status:async o=>{if(!walking)return{state:'idle'};
+      const start=Date.now()-34*60000,n=170,points=Array.from({length:n},(_,i)=>{const a=i/200*2*Math.PI+.6,r=1+.22*Math.sin(3*a)+.1*Math.cos(5*a);
+        return[start+i*12000,18.5204+.0034*r*Math.sin(a),73.8567+.0042*r*Math.cos(a),560+6*Math.sin(a),5,null,i*22];}),from=(o&&o.from)||0;
+      return{state:'recording',kind:'walk',start,end:Date.now(),movingMs:33.5*60000,distanceM:2740,steps:3740,spm:114,stepSrc:'counter',gps:'ok',accuracy:4,count:n,from,points:points.slice(from)};}},
     LocalNotifications:{checkPermissions:async()=>({display:'granted'}),getPending:async()=>({notifications:[]})}};
   const plugin=n=>new Proxy({},{get:(_,m)=>m==='then'?undefined:m==='addListener'?async()=>({remove(){}}):(own[n]||{})[m]||(async()=>({}))});
   window.Capacitor={isNativePlatform:()=>true,getPlatform:()=>'android',Plugins:{},registerPlugin:plugin};
@@ -74,17 +82,17 @@ function phoneWithHealth(){
   const br=await chromium.launch(process.env.CHROME?{executablePath:process.env.CHROME}:{});
   const taken={},failed=[];
   // one phone: opens the app at a time of day, then runs its shots one after the other
-  const phone=async({theme='dark',at=EVENING,fresh=false,health=false,sheets=false},shots)=>{
-    const ctx=await br.newContext({...SIZE,...(PLAY&&sheets?{viewport:{width:360,height:640}}:{}),timezoneId:'Asia/Kolkata',locale:'en-IN',isMobile:true,hasTouch:true,colorScheme:theme});
+  const phone=async({theme='dark',at=EVENING,fresh=false,health=false,walking=false},shots)=>{
+    const ctx=await br.newContext({...SIZE,timezoneId:'Asia/Kolkata',locale:'en-IN',isMobile:true,hasTouch:true,colorScheme:theme});
     const p=await ctx.newPage();p.setDefaultTimeout(8000);
     p.on('pageerror',e=>console.log('page error',e.message));
     const blank=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=','base64');
     await p.route(/^https?:/,r=>r.fulfill({status:200,contentType:'image/png',body:blank}));
     await p.clock.setFixedTime(new Date(at));
-    await p.addInitScript(sample);await p.addInitScript(more,{theme,play:PLAY,fresh});if(health)await p.addInitScript(phoneWithHealth);
+    await p.addInitScript(sample);await p.addInitScript(more,{theme,play:PLAY,fresh,version:VERSION});if(health||walking)await p.addInitScript(phoneWithHealth,walking);
     await p.goto('file://'+path.join(root,'www','index.html'));await p.waitForTimeout(2500);
     // passing prompts (the floating pills, island tips, toasts) aren't part of the screens
-    await p.addStyleTag({content:'.top-pill,.fab-tip,.x-snack{display:none!important}'});
+    await p.addStyleTag({content:'.top-pill,.fab-tip,.x-snack'+(PLAY?',.dock,.lm-ping':'')+'{display:none!important}'});
     const W=ms=>p.waitForTimeout(ms||400);
     const u={p,W,
       tab:async i=>{await p.evaluate(()=>{document.querySelector('.x-sheet [aria-label=Close]')?.click();});await W();
@@ -94,35 +102,63 @@ function phoneWithHealth(){
       top:async(sel,gap=80)=>{const ok=await p.evaluate(([s,g])=>{const e=document.querySelector(s);if(e)window.scrollTo(0,e.getBoundingClientRect().top+window.scrollY-g);return!!e;},[sel,gap]);if(!ok)throw new Error('no '+sel);},
       open:async k=>{await p.evaluate(k=>window.__lmLogOpen(k),k);await W(900);}};
     for(const [name,go] of shots){
-      try{await go(u);await W(2600);taken[name]=await p.screenshot(PLAY?{clip:{x:0,y:0,width:360,height:640}}:{});}
+      try{const after=await go(u);await W(2600);if(after)await after();else taken[name]=await p.screenshot();}
       catch(e){failed.push(name);console.log(`::warning::${name}: ${e.message.split('\n')[0]} (its old picture stays)`);}}
     await ctx.close();
   };
   // the app hears a sentence: a stand-in for the phone's speech recognizer, with a waveform
-  const listening=async u=>{await u.tab(1);
-    await u.p.evaluate(()=>{window.LMNative.speech={available:async()=>true,listen:async()=>'',live:async on=>{window.__vo=on;return{stop(){},cancel(){on.end({text:'',cancelled:true});}};}};window.__lmSpeechOn(true);});await u.W();
+  const hears=async u=>{await u.p.evaluate(()=>{window.LMNative.speech={available:async()=>true,listen:async()=>'',live:async on=>{window.__vo=on;return{stop(){},cancel(){on.end({text:'',cancelled:true});}};}};window.__lmSpeechOn(true);});await u.W();};
+  const says=u=>u.p.evaluate(()=>{window.__vo.ready();window.__vo.partial('2 chapati, dal, paneer bhurji and a bowl of curd');
+      for(let i=0;i<60;i++)window.__lmVoiceLevel(.25+.6*Math.abs(Math.sin(i*1.7)*Math.cos(i*.45)));});
+  const listening=async u=>{await u.tab(1);await hears(u);
     await u.p.evaluate(()=>window.__lmLogOpen('Dinner'));await u.W(700);
     await u.p.evaluate(()=>document.querySelector('.x-sheet [data-speak=sheet]').click());await u.W();
-    await u.p.evaluate(()=>{window.__vo.ready();window.__vo.partial('2 chapati, dal, paneer bhurji and a bowl of curd');
-      for(let i=0;i<60;i++)window.__lmVoiceLevel(.25+.6*Math.abs(Math.sin(i*1.7)*Math.cos(i*.45)));});};
+    await says(u);};
   const caffeine=async u=>{await u.tab(0);
     for(const [at,size] of [['08:10','r'],['11:20','s']]){await u.p.clock.setFixedTime(new Date(`2026-11-09T${at}:00+05:30`));await u.p.click(`[data-caf-add="${size}"]`);await u.W(1200);}
     await u.p.clock.setFixedTime(new Date(LUNCH));await u.W(300);
     await u.p.click('[data-caf-card]>button');await u.W(700);};
-  const tummy=async u=>{await u.tab(1);await u.W(900);await u.top('[data-rod]',PLAY?70:90);};
+  const tummy=async u=>{await u.tab(1);await u.W(900);await u.top('[data-rod]',90);};
   const sheet=async u=>{await tummy(u);await u.p.click('[data-tummy-gauge]');await u.W(700);};
   const steps=async u=>{await u.tab(0);await u.p.click('[aria-label="Steps and walks"]');await u.W(700);};
   const page=(t,then)=>async u=>{await u.tab(4);await u.p.evaluate(()=>document.querySelector('[aria-label="Back to settings"]')?.click());await u.W();
     if(t)await u.click('.x-item',t);if(then)await then(u);};
   const history=i=>async u=>{await u.tab(i);await u.click('.x-seg button','History');};
 
+  // for Play: a screen, with the places of its cards. Each entry of `cards` is a card or the first and last of a few that
+  // belong together: [selector, text it has]. `room` puts plain content on a card of its own: some space, a colour, corners
+  const screens={};let day=null;
+  const screen=(name,cards,{top=0,room={}}={})=>u=>async()=>{
+    const found=await u.p.evaluate(([cards,room])=>{
+      const find=([sel,has])=>{const e=[...document.querySelectorAll(sel)].find(e=>!has||e.innerText.replace(/^[^\p{L}\d]+/u,'').toLowerCase().startsWith(has.toLowerCase()));if(!e)throw new Error(`no ${sel} ${has||''}`);return e;};
+      const page=document.body.innerText;
+      return{page,cards:cards.map((c,i)=>{const [a,b]=Array.isArray(c[0])?c.map(find):[find(c),find(c)],A=a.getBoundingClientRect(),B=b.getBoundingClientRect(),q=room[i]||{},m=q.by||0;
+        const x=Math.min(A.left,B.left)-m,y=A.top-m,w=Math.max(A.right,B.right)+m-x,h=B.bottom+m-y;if(y<0||y+h>innerHeight+1)throw new Error(`${c} isn't all on the screen`);
+        const ca=getComputedStyle(a),cb=getComputedStyle(b),px=v=>parseFloat(v)||0;
+        return{x,y,w,h,bg:q.bg||'transparent',r:q.r?[q.r,q.r,q.r,q.r]:[ca.borderTopLeftRadius,ca.borderTopRightRadius,cb.borderBottomRightRadius,cb.borderBottomLeftRadius].map(px),
+          text:a===b?a.innerText:a.innerText+'\n'+b.innerText};})};},[cards,room]);
+    screens[name]={png:await u.p.screenshot(),w:360,top,boxes:found.cards,text:Object.assign(found.cards.map(c=>c.text),{page:found.page})};};
+  const shot=(go,take)=>async u=>{await go(u);return take(u);};
+  // the numbers for the widgets: what the app sends them, and what the Tummy sheet and Home's Burned card say
+  const numbers=async u=>{const s=await u.p.evaluate(()=>window.__lmWidgetSnap()),t=s.today,next=t.rod.meals[0],full=await u.p.evaluate(()=>document.querySelector('[data-tummy-sheet]').innerText.match(/(\d+)%/)[1]);
+    if(!next)throw new Error('the plan for the rest of today is missing');
+    day={...day,steps:t.steps,stepGoal:s.stepGoal,lo:s.lo,hi:s.hi,eat:t.eat,pro:t.pro,carbs:t.carbs,fat:t.fat,tPro:s.tPro,tCarbs:s.tCarbs,tFat:s.tFat,tummy:+full,hungry:t.tummy.hungry,
+      km:t.walks.reduce((a,w)=>a+w[1],0)+Math.max(0,t.steps-t.walkSteps)*s.kmStep,walks:t.walks.length,next:{meal:next[0],by:next[1],eat:next[2],kcal:next[3],pro:next[4]}};};
+  const burned=async u=>{const t=await u.p.evaluate(()=>[...document.querySelectorAll('.x-card')].find(e=>/^\W*burned/i.test(e.innerText)).innerText.replace(/,/g,''));
+    day={...day,out:+t.match(/(\d+)\s*kcal so far/)[1],rest:+t.match(/Resting\s+\D*(\d+)/)[1]};};
+  // speaking into the box on the Food page
+  const speaking=async u=>{await u.tab(1);await hears(u);await u.p.evaluate(()=>document.querySelector('[data-speak=box]').click());await u.W();await says(u);
+    await u.p.evaluate(()=>{let e=document.querySelector('textarea');while(e&&!(parseFloat(getComputedStyle(e).borderTopWidth)>0&&parseFloat(getComputedStyle(e).borderTopLeftRadius)>8))e=e.parentElement;if(!e)throw new Error('no box around the words');e.dataset.shot='voice';});};
+
   const jobs=PLAY?[
-    phone({},[['screenshot-1',u=>u.tab(0)],['screenshot-6',u=>u.open('coach')]]),
-    phone({at:LUNCH},[['screenshot-2',tummy]]),
-    phone({at:LUNCH,sheets:true},[['screenshot-3',sheet],['screenshot-5',caffeine]]),
-    phone({},[['screenshot-7',steps]]),
-    phone({sheets:true},[['screenshot-4',listening]]),
-    phone({},[['screenshot-8',async u=>{await u.tab(4);await u.p.click('[data-pro-banner]');}]]),
+    phone({theme:'light',at:LUNCH},[['home',shot(async u=>{await u.tab(0);},u=>async()=>{await burned(u);await screen('home',[['.x-card','Fuel'],['.x-card','Burned']],{top:30})(u)();})]]),
+    phone({theme:'light',at:LUNCH},[['tummy',shot(sheet,u=>async()=>{await screen('tummy',[[['[data-tummy-sheet]>div:nth-child(1)'],['[data-tummy-sheet]>div:nth-child(2)']],[['[data-tummy-sheet]>div:nth-child(3)>div:nth-of-type(1)'],['[data-tummy-sheet]>div:nth-child(3)>div:last-child']]],
+      {room:{0:{by:12,bg:'#fff',r:30}}})(u)();await numbers(u);})]]),
+    phone({theme:'light',at:LUNCH},[['caffeine',shot(caffeine,screen('caffeine',[['.x-sheet .x-card'],['.x-sheet .x-card','Last coffee']]))]]),
+    phone({theme:'light'},[['sleep',shot(async u=>{await u.tab(0);await u.open('sleep');},screen('sleep',[['.x-sheet .x-card'],[['.x-sheet .x-item','Went to bed'],['.x-sheet .x-item','Woke up']]]))]]),
+    phone({theme:'light',at:WALK,walking:true},[['walk',shot(async u=>{await u.W(1500);},screen('walk',[['div:has(>[aria-label="Route map"])'],[['.x-card','Distance'],['.x-card','Steps a minute']]],{top:30}))]]),
+    phone({},[['voice',shot(speaking,screen('voice',[['[data-shot=voice]']]))]]),
+    phone({},[['coach',shot(u=>u.open('coach'),screen('coach',[['.x-card','Food'],['.x-card','Walks']]))]]),
   ]:[
     phone({},[['home',u=>u.tab(0)],['food',async u=>{await u.tab(1);}],['food_history',async u=>{await history(1)(u);await u.click('.x-seg button','Every day');}],['fitness',u=>u.tab(2)],
       ['fitness_week',async u=>{await history(2)(u);await u.click('.x-seg button','Week');await u.p.click('.x-ibtn[aria-label="Earlier"]');}],['progress',u=>u.tab(3)],
@@ -141,6 +177,8 @@ function phoneWithHealth(){
     phone({health:true},[['health',page('Health Connect')]]),
   ];
   await Promise.all(jobs);
+  if(PLAY){const art=await listingArt(br,screens,day&&day.next&&day.out?day:null);Object.assign(taken,art.pictures);failed.push(...art.failed);
+    if(art.banner)taken.day=art.banner;}
 
   // how much of the picture differs, in percent: each 8×8 block's average colour, so moved waves and font edges don't count
   const cmp=await(await br.newContext()).newPage();
@@ -152,7 +190,7 @@ function phoneWithHealth(){
     return n/(A.d.length/4)*100;},[x.toString('base64'),y.toString('base64')]);
   let changed=0;
   for(const [n,img] of Object.entries(taken).sort()){
-    const f=path.join(out,n+'.png'),d=fs.existsSync(f)?await differs(fs.readFileSync(f),img):100;
+    const f=path.join(PLAY&&n==='day'&&!outArg?path.join(root,'docs','screenshots'):out,n+'.png'),d=fs.existsSync(f)?await differs(fs.readFileSync(f),img):100;
     if(outArg||d>0.1){fs.writeFileSync(f,img);changed++;}
     console.log(`${d>0.1?'new ':'same'} ${n} (${d.toFixed(2)}% different)`);}
   await br.close();

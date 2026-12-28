@@ -211,8 +211,9 @@ with the version (Yash chose fully automatic, 27 Dec 2026).
   advice."* Also say: step counts come from Health Connect; walk tracking needs GPS; the AI features (meal reading,
   the coach, prescription reading) use Claude by Anthropic, are part of Pro, and are free during early access, with a
   daily allowance; AI answers can be wrong.
-- **Graphics:** `docs/play/screenshot-1.png` … `screenshot-8.png` (phone screenshots, 1080×1920, 9:16 as Play asks; Today, Tummy,
-  Tummy's day picture, saying a meal, caffeine, the coach, Steps, Pro; made by `scripts/listing-shots.cjs`), `docs/play/feature-graphic.png`
+- **Graphics:** `docs/play/screenshot-1.png` … `screenshot-8.png` (phone screenshots, 1080×1920, 9:16 as Play asks; one day
+  from first light to night: calories, sleep, a walk, coffee, Tummy, saying a meal, the coach, widgets; made by
+  `scripts/listing-shots.cjs` and `scripts/listing-art.cjs`), `docs/play/feature-graphic.png`
   (feature graphic), `docs/play/icon-512.png` (app icon, 512×512).
 - **Category:** Health & Fitness. **Contact:** the support email. **Privacy policy URL:**
   https://github.com/yashgumaste/fitness-tracker/blob/main/PRIVACY.md
