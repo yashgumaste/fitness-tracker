@@ -1,5 +1,12 @@
 {
-  "unreleased": [],
+  "unreleased": [
+    {
+      "icon": "rocket_launch",
+      "title": "Simpler version numbers",
+      "sub": "A new whole number means something big",
+      "text": "From version 2.0 on, a new whole number (2.0, 3.0) means a big change to the app. The number after the dot goes up with every small update and fix. You don’t have to do anything: updates install as before and your data stays."
+    }
+  ],
   "releases": [
     {
       "version": "1.159",

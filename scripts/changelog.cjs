@@ -10,6 +10,7 @@
 // moves "unreleased" into a new 1.14 entry (or uses the commit subjects if nothing was written)
 // and writes release-notes.md for the GitHub release page. CI commits changelog.json back afterwards.
 const fs=require('fs'),path=require('path'),{execSync}=require('child_process');
+const {compare}=require('./version.cjs');
 const root=path.join(__dirname,'..'),file=path.join(root,'changelog.json');
 const RAW='https://raw.githubusercontent.com/yashgumaste/fitness-tracker/main/';
 const [cmd,version]=process.argv.slice(2);
@@ -47,8 +48,8 @@ ${notes}
   // fold into this one, so the app's history doesn't list them twice. Also writes play-notes.txt, the short
   // "What's new" for the Play Store (500 characters at most).
   if(!version)throw new Error('usage: changelog.cjs play <version> [last Play version]');
-  const lastPlay=process.argv[4]||'',num=v=>+String(v||'').split('.')[1]||0,ok=i=>i&&i.text&&i.store!=='github';
-  const since=(c.releases||[]).filter(r=>lastPlay?num(r.version)>=num(lastPlay):r===(c.releases||[])[0]);
+  const lastPlay=process.argv[4]||'',ok=i=>i&&i.text&&i.store!=='github';
+  const since=(c.releases||[]).filter(r=>lastPlay?compare(r.version,lastPlay)>=0:r===(c.releases||[])[0]);
   const seen=new Set(),items=[];
   for(const i of [...(c.unreleased||[]),...since.flatMap(r=>(r.items||[]))]){
     // without a last Play version, only the latest release's Play-only changes (the first Play build's rule)

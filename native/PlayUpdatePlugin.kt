@@ -24,6 +24,7 @@ class PlayUpdatePlugin : Plugin() {
                     val r = JSObject()
                     r.put("available", info.updateAvailability() == UpdateAvailability.UPDATE_AVAILABLE)
                     r.put("versionCode", info.availableVersionCode())
+                    r.put("version", UpdateCheck.nameOf(context, info.availableVersionCode()))
                     r.put("staleDays", info.clientVersionStalenessDays() ?: -1)
                     call.resolve(r)
                 }

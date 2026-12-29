@@ -143,13 +143,26 @@ secrets), so both are the same app and testers can move from GitHub to Play keep
 **Settings that need no redeploy** (Firestore → `config/ai`): daily allowance, the ceiling for everyone, pausing the
 AI, and later Pro. See `server/README.md`.
 
+## Version numbers
+
+`<big>.<small>`, such as 2.3 (Yash, 29 Dec 2026). A whole number (2.0, 3.0) is for a big change, and only Yash decides
+when. The small number counts up by itself with every build, from 0, over the GitHub and Play versions together.
+Android's hidden build number (versionCode) always goes up by one, through a new whole number too: 1.159 is 159, so
+2.0 is 160. `scripts/version.cjs` works both out from the release tags (`v…`, `play-v…`); `tests/version.cjs` checks it.
+
+**To start a new big version, only when Yash says so:** change `"version"` in `package.json` (`2.0.0`) on `main`. The
+first build after that is 2.0. The nightly builds GitHub first, so for 2.0 to be the *Play* version, start *Build for
+Google Play* alone before the next nightly. That build is sent (and tagged `play-v2.0`) only if Google isn't
+reviewing something already; if it's uploaded by hand instead, push the `play-v2.0` tag by hand too, or the name and
+build number would be used again. Going to the public (production) is done in Play Console.
+
 ## Updates go to Play by themselves
 
 After each nightly GitHub release, the nightly build starts *Build for Google Play* (`play.yml`), which tests and
 builds the Play version (one above the latest GitHub release, or the last Play version if that's higher) and sends it
 to **internal testing** with the Play Developer API (`scripts/play-upload.cjs`). Internal testing needs no review:
 testers see the update in Play within minutes. Its What's new (in the app and on Play) is everything since the last
-Play version, and a `play-v1.N` tag records that version. Without a service account that may release the app, the
+Play version, and a `play-v…` tag records that version. Without a service account that may release the app, the
 bundle is kept under the run's Artifacts to upload by hand.
 
 One-time setup (the service account is `github-deploy`, whose key is already the `FIREBASE_DEPLOY_KEY` secret; a

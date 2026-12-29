@@ -502,7 +502,7 @@
   async function checkPlayUpdate(){
     if(window.__lmPlayUpdStub)return window.__lmPlayUpdStub;   // the tests
     if(!PU)return null;
-    try{const r=await PU.check();return r&&r.available?{newer:true,play:true,latest:'1.'+r.versionCode,items:[]}:{newer:false,play:true};}catch(_){return null;}
+    try{const r=await PU.check();return r&&r.available?{newer:true,play:true,latest:r.version||String(r.versionCode),items:[]}:{newer:false,play:true};}catch(_){return null;}
   }
   // the app's page in the Play Store app (Update is one tap there)
   function openStore(){if(window.__lmOpenStoreStub)return window.__lmOpenStoreStub();if(PU&&PU.openListing)return PU.openListing().catch(()=>openUrl(APP_LINK));openUrl(APP_LINK);return Promise.resolve();}
