@@ -233,11 +233,11 @@ ${PLAY?'        registerPlugin(AiServerPlugin.class);\n        registerPlugin(Pl
   fs.writeFileSync(ma,j);
 }
 
-// Version: 1.<build number>
+// Version: the name people see (APP_VERSION) and Android's build number (RUN), both from scripts/version.cjs
 for(const f of ['build.gradle','build.gradle.kts']){
   const p=path.join(app,f);if(!fs.existsSync(p))continue;
   let g=fs.readFileSync(p,'utf8');
-  g=g.replace(/versionCode\s*(=\s*)?\d+/,(s,eq)=>`versionCode ${eq||''}${run}`).replace(/versionName\s*(=\s*)?"[^"]*"/,(s,eq)=>`versionName ${eq||''}"1.${run}"`);
+  g=g.replace(/versionCode\s*(=\s*)?\d+/,(s,eq)=>`versionCode ${eq||''}${run}`).replace(/versionName\s*(=\s*)?"[^"]*"/,(s,eq)=>`versionName ${eq||''}"${process.env.APP_VERSION||'1.'+run}"`);
   fs.writeFileSync(p,g);
 }
 

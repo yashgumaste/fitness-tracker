@@ -5,7 +5,7 @@ name: Build for Google Play
 # reminders don't use USE_EXACT_ALARM, and the AI comes from the app's own server (server/, App Check) instead of a
 # built-in key. The nightly build starts it after each GitHub release; it also runs from the Actions tab.
 # With a service account that may release this app (PLAY_SERVICE_ACCOUNT, or else FIREBASE_DEPLOY_KEY; see
-# docs/PLAY_STORE.md) it goes straight to internal testing, and a play-v1.N tag marks the last Play version.
+# docs/PLAY_STORE.md) it goes straight to internal testing, and a play-v… tag marks the last Play version.
 # Without one, the bundle is kept to upload in Play Console by hand.
 on:
   workflow_dispatch:
@@ -20,7 +20,7 @@ on:
         default: false
 
 permissions:
-  contents: write   # the play-v1.N tag
+  contents: write   # the play-v… tag
 
 concurrency:
   group: play-build
@@ -45,15 +45,10 @@ jobs:
       # version sees Update on Play (same key, data kept); its What's new is everything since the last Play version
       - name: Version number and What's new
         run: |
-          LAST=$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || echo v1.0)
-          # the last Play version: its play-v tag (1.99, the first one, was uploaded by hand on 7 Dec 2026)
-          PLAYV=$(git tag -l 'play-v1.*' --sort=-v:refname | head -1); PLAYV=${PLAYV:-play-v1.99}
-          G=${LAST#v1.}; P=${PLAYV#play-v1.}
-          N=$(( (G > P ? G : P) + 1 ))
-          echo "BUILD=$N" >> $GITHUB_ENV
-          echo "APP_VERSION=1.$N" >> $GITHUB_ENV
-          echo "Building 1.$N for Google Play (latest GitHub release: $LAST, last Play version: ${PLAYV:-none})"
-          node scripts/changelog.cjs play "1.$N" "${PLAYV#play-v}"
+          node scripts/version.cjs play > version.env
+          cat version.env | tee -a $GITHUB_ENV
+          . ./version.env; rm version.env
+          node scripts/changelog.cjs play "$APP_VERSION" "$LAST_PLAY"
 
       - uses: actions/setup-node@v5
         with:
@@ -77,6 +72,7 @@ jobs:
         run: |
           node scripts/build-web.cjs
           npx playwright install --with-deps chromium
+          node tests/version.cjs
           node tests/smoke.cjs
           node tests/user.cjs
         env:

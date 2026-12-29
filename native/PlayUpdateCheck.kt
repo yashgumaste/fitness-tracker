@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.pm.PackageInfoCompat
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -39,6 +40,19 @@ object UpdateCheck {
         WorkManager.getInstance(c).enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.KEEP, req)
     }
 
+    /**
+     * The name of the version with this build number, which is all Play tells us. Both count up together within a big
+     * version (2.1 is 161, so 165 is 2.5; scripts/version.cjs), so it's worked out from the installed one.
+     */
+    fun nameOf(c: Context, code: Int): String {
+        if (code <= 0) return ""
+        return try {
+            val p = c.packageManager.getPackageInfo(c.packageName, 0)
+            val (big, small) = (p.versionName ?: "").split(".").map { it.toInt() }
+            "$big.${small + code - PackageInfoCompat.getLongVersionCode(p).toInt()}"
+        } catch (e: Exception) { "" }
+    }
+
     fun check(c: Context) {
         val info = Tasks.await(AppUpdateManagerFactory.create(c).appUpdateInfo, 30, TimeUnit.SECONDS)
         if (info.updateAvailability() != UpdateAvailability.UPDATE_AVAILABLE) return
@@ -58,7 +72,7 @@ object UpdateCheck {
         val target = if (store.resolveActivity(c.packageManager) != null) store
             else Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=${c.packageName}")).apply { flags = Intent.FLAG_ACTIVITY_NEW_TASK }
         val pi = PendingIntent.getActivity(c, NOTE_ID, target, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val v = if (code > 0) "1.$code" else "A new version"
+        val v = nameOf(c, code).ifEmpty { "A new version" }
         val body = "$v is waiting on Google Play, with fixes and new things. Tap to update: your data stays."
         val n = NotificationCompat.Builder(c, CHANNEL)
             .setSmallIcon(Water.smallIcon(c)).setColor(0xFF5CF2A6.toInt())

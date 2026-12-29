@@ -76,16 +76,12 @@ jobs:
         with:
           fetch-depth: 0
 
-      # Build numbers continue from the old private repo (last release there was 1.6), so new versions always install
-      # over old ones: the run number + 10, or one above the highest version already out (GitHub v… or Google Play
-      # play-v… tags) if that's higher, so a number Google Play already has is never used again for another build
+      # the next name (2.3) and Android's build number, one above everything already out on GitHub or Google Play
       - name: Version number
         run: |
-          N=$((GITHUB_RUN_NUMBER + 10))
-          for t in $(git tag -l 'v1.*' 'play-v1.*'); do M=${t##*v1.}; case "$M" in ''|*[!0-9]*) continue;; esac; [ $((M + 1)) -gt $N ] && N=$((M + 1)); done
-          echo "Version 1.$N (run number $GITHUB_RUN_NUMBER)"
-          echo "BUILD=$N" >> $GITHUB_ENV
-          echo "APP_VERSION=1.$N" >> $GITHUB_ENV
+          node scripts/version.cjs github > version.env
+          cat version.env | tee -a $GITHUB_ENV
+          rm version.env
 
       - uses: actions/setup-node@v5
         with:
@@ -115,6 +111,7 @@ jobs:
       - name: Test the app (sample data, every page and panel, AI faked)
         run: |
           npx playwright install --with-deps chromium
+          node tests/version.cjs
           node tests/smoke.cjs
 
       - name: Use the app like a person (real taps through a day; the build stops here if a main step breaks)
