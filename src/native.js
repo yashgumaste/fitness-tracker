@@ -494,6 +494,12 @@
 
   /* ── Updates: ask GitHub for the latest release (public repo, no login needed) ── */
   const REPO='yashgumaste/fitness-tracker';
+  // the repository may be renamed to Yash-Fit. GitHub forwards the old name, but if the app can't follow that, ask by the new one
+  const REPOS=[REPO,'yashgumaste/Yash-Fit'];
+  async function fromRepo(urlOf,opts){
+    for(const repo of REPOS){try{const r=await fetch(urlOf(repo),opts);if(r.ok)return{repo,json:await r.json()};}catch(_){}}
+    return null;
+  }
   const newerThan=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);
     for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d>0;}return false;};
   const STORE='__STORE__';   // 'play' in the Google Play build: Play updates the app, so no update checks here
@@ -511,8 +517,8 @@
     if(STORE==='play'){const u=await checkPlayUpdate();return u&&(force||u.newer)?u:null;}
     try{
       if(!force){const c=JSON.parse(localStorage.getItem('lm-update')||'null');if(c&&Date.now()-c.at<6*3600e3)return newerThan(c.latest,cur)?c:null;}
-      const r=await fetch(`https://api.github.com/repos/${REPO}/releases/latest`,{headers:{Accept:'application/vnd.github+json'}});
-      if(!r.ok)return null;const j=await r.json();const latest=String(j.tag_name||'').replace(/^v/,'');if(!latest)return null;
+      const got=await fromRepo(repo=>`https://api.github.com/repos/${repo}/releases/latest`,{headers:{Accept:'application/vnd.github+json'}});
+      if(!got)return null;const j=got.json;const latest=String(j.tag_name||'').replace(/^v/,'');if(!latest)return null;
       const apk=(j.assets||[]).find(a=>/\.apk$/i.test(a.name));
       const newer=newerThan(latest,cur);
       const info={at:Date.now(),latest,url:apk?apk.browser_download_url:j.html_url,page:j.html_url,newer,items:newer?await notesFor(latest,j.body):[]};
@@ -537,11 +543,11 @@
 
   /* What's new for a version: from the changelog on GitHub (icon, title, line, text, picture), else from the release
      notes: their collapsible sections (<details><summary><b>Title</b> · line</summary> text </details>) or bullet lines */
-  const RAW='https://raw.githubusercontent.com/'+REPO+'/main/';
+  const rawOf=repo=>'https://raw.githubusercontent.com/'+repo+'/main/',RAW=rawOf(REPO);
   async function notesFor(version,body){
-    try{const r=await fetch(RAW+'changelog.json',{cache:'no-store'});if(r.ok){const c=await r.json();
+    try{const got=await fromRepo(repo=>rawOf(repo)+'changelog.json',{cache:'no-store'});if(got){const c=got.json,raw=rawOf(got.repo);
       const rel=(c.releases||[]).find(x=>x.version===version);
-      if(rel)return rel.items.filter(i=>!i.store||i.store===STORE).map(i=>({...i,img:i.img?RAW+i.img:null}));}}catch(_){}
+      if(rel)return rel.items.filter(i=>!i.store||i.store===STORE).map(i=>({...i,img:i.img?raw+i.img:null}));}}catch(_){}
     const b=String(body||''),out=[];
     b.replace(/<summary><b>([\s\S]*?)<\/b>(?:\s*·\s*([\s\S]*?))?<\/summary>([\s\S]*?)<\/details>/g,(_,title,sub,text)=>{
       const un=t=>String(t||'').replace(/&lt;/g,'<').replace(/&amp;/g,'&').trim();

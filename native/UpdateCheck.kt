@@ -29,7 +29,8 @@ object UpdateCheck {
     private const val WORK = "lm_update_check"
     private const val CHANNEL = "updates"
     private const val NOTE_ID = 7700
-    private const val REPO = "yashgumaste/fitness-tracker"
+    // the repository may be renamed to Yash-Fit: GitHub forwards the old name, and if that fails, ask by the new one
+    private val REPOS = listOf("yashgumaste/fitness-tracker", "yashgumaste/Yash-Fit")
 
     fun schedule(c: Context) {
         val req = PeriodicWorkRequestBuilder<UpdateWorker>(6, TimeUnit.HOURS)
@@ -45,13 +46,16 @@ object UpdateCheck {
         return false
     }
 
-    fun check(c: Context) {
-        val cur = installed(c); if (cur.isEmpty() || !cur[0].isDigit()) return
-        val con = URL("https://api.github.com/repos/$REPO/releases/latest").openConnection() as HttpURLConnection
+    private fun latestRelease(repo: String): JSONObject? = try {
+        val con = URL("https://api.github.com/repos/$repo/releases/latest").openConnection() as HttpURLConnection
         con.connectTimeout = 15000; con.readTimeout = 15000
         con.setRequestProperty("Accept", "application/vnd.github+json"); con.setRequestProperty("User-Agent", "FitnessTracker-app")
-        if (con.responseCode != 200) return
-        val j = JSONObject(con.inputStream.bufferedReader().readText())
+        if (con.responseCode != 200) null else JSONObject(con.inputStream.bufferedReader().readText())
+    } catch (e: Exception) { null }
+
+    fun check(c: Context) {
+        val cur = installed(c); if (cur.isEmpty() || !cur[0].isDigit()) return
+        val j = REPOS.firstNotNullOfOrNull { latestRelease(it) } ?: return
         val latest = j.optString("tag_name").removePrefix("v"); if (latest.isEmpty() || !newer(latest, cur)) return
         val p = c.getSharedPreferences("lm_update", Context.MODE_PRIVATE)
         if (System.currentTimeMillis() - p.getLong("toldAt", 0L) < 7 * 24 * 3600_000L) return   // once a week at most

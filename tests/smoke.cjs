@@ -1600,6 +1600,25 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     if(!/github\.com\/yashgumaste\/fitness-tracker\/issues\/new\?labels=app-report/.test(u)||!/Test%3A%20something%20failed/.test(u))throw new Error('Report should open a GitHub issue: '+u.slice(0,160));
     await p.evaluate(()=>window.__lmToast&&window.__lmToast('Saved','var(--ok)'));await W(200);
     if(await p.$('.x-snack [data-report]'))throw new Error('a green message shouldn’t have Report');});
+  await step('Updates: found by the repository’s new name (Yash-Fit) when the old one doesn’t answer; the old one is asked first',async()=>{
+    if(PLAY)return;   // Play updates the Play version
+    const r=await p.evaluate(async()=>{
+      const real=window.fetch,kept=localStorage.getItem('lm-update'),out={};
+      const run=async(name,old)=>{const asked=[];
+        window.fetch=async u=>{u=String(u);asked.push(u);
+          if(/yashgumaste\/fitness-tracker\//.test(u)){if(old==='throws')throw new TypeError('Failed to fetch');if(old==='404')return{ok:false,status:404,json:async()=>({})};}
+          else if(!/yashgumaste\/Yash-Fit\//.test(u)||old==='gone')return{ok:false,status:404,json:async()=>({})};
+          if(old==='gone')return{ok:false,status:404,json:async()=>({})};
+          return{ok:true,status:200,json:async()=>/changelog\.json$/.test(u)?{releases:[{version:'99.2',items:[{title:'New thing',text:'It works',img:'docs/x.png'}]}]}
+            :{tag_name:'v99.2',html_url:'https://github.com/x',body:'',assets:[{name:'a.apk',browser_download_url:'https://github.com/x/a.apk'}]}};};
+        out[name]={u:await window.LMNative.checkUpdate(true),asked};};
+      try{await run('now','ok');await run('throws','throws');await run('404','404');await run('gone','gone');}
+      finally{window.fetch=real;if(kept==null)localStorage.removeItem('lm-update');else localStorage.setItem('lm-update',kept);}
+      return out;});
+    const img=x=>x.u&&x.u.items[0]&&x.u.items[0].img||'';
+    if(r.now.asked.some(u=>/Yash-Fit/.test(u))||!/\/fitness-tracker\/main\/docs/.test(img(r.now)))throw new Error('today’s name should be enough: '+JSON.stringify(r.now));
+    for(const k of['throws','404'])if(!r[k].u||r[k].u.latest!=='99.2'||!r[k].u.newer||!/\/Yash-Fit\/main\/docs/.test(img(r[k])))throw new Error('new name not used ('+k+'): '+JSON.stringify(r[k]));
+    if(r.gone.u!==null)throw new Error('neither name answers: no update expected');});
   await step('Settings → Reminders → On your watch: walks on your watch, off until turned on, kept',async()=>{
     await tab(4);await click('.x-item','Reminders');await W(400);
     await p.evaluate(()=>document.querySelector('[data-watch-settings]').scrollIntoView({block:'center'}));await W(200);
