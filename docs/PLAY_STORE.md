@@ -180,6 +180,11 @@ review under way when something new is sent, and starts over with everything. Fr
 `play-upload.cjs` asks it not to: if something is in review, that night's version isn't sent, and a later build brings
 its changes.
 
+**A beta of the next big version is never replaced by a night's 1.x.** If internal testing or the closed test already
+has a later build (2.0-beta.2 is build 2002, a 1.x night about 162), `play-upload.cjs` leaves it there and doesn't send
+the night's version; the store listing is still sent if it changed. GitHub's nightly releases go on as usual. 2.0 itself
+has a higher build number than its betas, so it goes through.
+
 ### The listing updates by itself too
 
 With each new version, `scripts/play-listing.cjs` compares the short and full description and the 8 screenshots in
