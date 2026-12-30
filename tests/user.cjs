@@ -143,6 +143,7 @@ async function day(b){
     await me.tap(p.locator('.x-sheet').getByLabel('Close'));await me.gone();if(await p.getByText(/Butter biscuits/).count())throw new Error('only looking logged the packet');
     await me.tap(me.btn(/^\W*Scan a packet/),900);await me.tap(me.btn('Add to my food'),700);await me.tap(p.getByLabel('Less'));await me.tap('[data-sheet-save]',900);await me.gone();
     await me.see('Butter biscuits, 3 biscuits, 30 g');await me.see('144 kcal');});
+  await part(me,'Floors from Home: each tap adds',async()=>{await me.tab('Home');await me.tap(me.btn('Add 1 floor'));await me.tap(me.btn('Add 3 floors'));await me.see(/\b4\s*of \d+[\s\S]*Logged by you/);});
   await part(me,'Water from Home',async()=>{await me.tab('Home');await me.tap(me.btn('Add 250 ml'));await me.tap(me.btn('Add 500 ml'));await me.see(/\b0?\.?75 ?L|750/i);});
   await part(me,'A coffee',async()=>{await me.tab('Home');await me.tap(me.btn('Add 1 cup of coffee'),700);await me.tap(me.btn('Caffeine: the day'),700);await me.see(/\d+ ?mg/);await me.pic('coffee');
     await me.open();});

@@ -155,8 +155,8 @@ says `2.0.0`: run *Build Android app*, then *Build for Google Play*, on that bra
 (`gh api -X POST repos/yashgumaste/fitness-tracker/actions/workflows/android.yml/dispatches -f ref=<branch> -f 'inputs[publish]=true' -f 'inputs[beta]=true'`;
 the same with `play.yml` and `inputs[upload]`). GitHub gets a *pre-release* (`2.0-beta.1`), which the app doesn't offer to
 anyone by itself; Play's testers get the next number. The tags (`2.0-beta.1`, `play-2.0-beta.2`), the public listing and
-`main` don't get in the way of 1.x's nights. A 1.x Play build has a lower build number than a beta, so testers who have
-the beta stay on it, and Google may refuse the 1.x build for a testing track while the beta is on it.
+`main` don't get in the way of 1.x's nights. A 1.x Play build has a lower build number than a beta, so
+`play-upload.cjs` leaves the beta on the testing tracks and doesn't send the 1.x one.
 A Play beta can't read label photos until **Photos** is in the Data safety form (`labelPhotos` in `src/app.html`).
 
 **To start a new big version, only when Yash says so:** change `"version"` in `package.json` (`2.0.0`) on `main`. The
@@ -188,6 +188,11 @@ the 14 days); the script takes another track name if that should change.
 review under way when something new is sent, and starts over with everything. From the first production release on,
 `play-upload.cjs` asks it not to: if something is in review, that night's version isn't sent, and a later build brings
 its changes.
+
+**A beta of the next big version is never replaced by a night's 1.x.** If internal testing or the closed test already
+has a later build (2.0-beta.2 is build 2002, a 1.x night about 162), `play-upload.cjs` leaves it there and doesn't send
+the night's version; the store listing is still sent if it changed. GitHub's nightly releases go on as usual. 2.0 itself
+has a higher build number than its betas, so it goes through.
 
 ### The listing updates by itself too
 
