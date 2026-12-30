@@ -1414,6 +1414,23 @@ function sensorFloors(pts,h,S){
     q.push(c);}
   return n;
 }
+// Floors when there's only GPS height, which drifts by several metres: only climbs of 20 m or more, bottom to top, count
+// (3 m a floor). Smaller ups and downs cancel out, and coming back down doesn't take a climb away. An estimate, so it's
+// shown as "about". Ordinary stairs are too small to see this way. h: heights from gpsHeight, averaged over a minute.
+function gpsFloors(pts,h){
+  const MIN=20,a=[];let i0=0,i1=0,sum=0,cnt=0;
+  for(let i=0;i<pts.length;i++){
+    while(i1<pts.length&&pts[i1][0]-pts[i][0]<=30){if(h[i1]!=null){sum+=h[i1];cnt++;}i1++;}
+    while(pts[i][0]-pts[i0][0]>30){if(h[i0]!=null){sum-=h[i0];cnt--;}i0++;}
+    if(cnt>0)a.push(sum/cnt);}
+  if(!a.length)return 0;
+  let lo=a[0],hi=a[0],up=false,m=0;
+  for(const x of a){
+    if(up){if(x>hi)hi=x;else if(hi-x>=MIN){m+=hi-lo;up=false;lo=x;}}
+    else if(x<lo)lo=x;else if(x-lo>=MIN){up=true;hi=x;}}
+  if(up)m+=hi-lo;
+  return Math.floor(m/3);
+}
 if(typeof window!=='undefined')window.__lmTrackStats=(p,a)=>trackStats(p,a);   // for the tests
 function trackStats(pts,altSrc){
   const out={trend:[],dist:0,splits:[],gain:0,loss:0,profile:[],speed:[],maxKmh:0,hasAlt:false,maxAlt:null,minAlt:null,movingSec:0,climbSec:0,
@@ -1444,7 +1461,7 @@ function trackStats(pts,altSrc){
   }
   const rest=d-(next-1000);if(rest>=100)out.splits.push({km:+(d/1000).toFixed(2),sec:mt-lastSplitT,part:rest,gain:splitGain,loss:splitLoss});
   out.dist=d;out.movingSec=mt;
-  out.floors=baro?sensorFloors(pts,sm,S):Math.floor(out.gain/3);
+  out.floors=baro?sensorFloors(pts,sm,S):gpsFloors(pts,alt);
   // speed along the way (over the last ~400 m) and the steepest stretch (over at least 200 m)
   // top speed: straight-line speed over 10+ s of moving time, and it has to hold for the next 10 s too,
   // so one GPS fix that jumps away and back doesn't count
@@ -5650,12 +5667,14 @@ Reply with ONLY this JSON:
      also written to Health Connect, so they can be in its count too: the most of the two, never both added. */
   const floorGoal=()=>+({...DEFAULT_GOALS,...(prefs.goals||{})}).floors||10;
   function walkFloors(day){return (moveDay(day).walks||[]).filter(w=>w.src==='gps'&&w.stats).reduce((a,w)=>a+(w.stats.floors||0),0);}
+  // walks with only GPS height: their floors are an estimate (gpsFloors)
+  const gpsWalks=day=>(moveDay(day).walks||[]).filter(w=>w.src==='gps'&&w.track&&w.track.altSrc!=='baro'&&w.stats&&w.stats.hasAlt);
   // Floors you tapped in come on top of all that. Health Connect's count has the ones already sent there (floorsIncl).
   function floorsDay(day){
     const w=walkLog[day]||{},all=floorLogsOf(w),logs=all.filter(e=>!e.add),adds=all.reduce((a,e)=>a+(e.add?e.n:0),0);
     // counted three ways (Health Connect, recorded walks, the phone's barometer): the highest, never added up
     const hc=w.floorsSrc==='hc'?Math.max(0,Math.round(+w.floors||0)-(+w.floorsIncl||0)):0,wf=walkFloors(day),pf=Math.round(+w.pfloors||0);
-    const auto=pf>hc&&pf>wf?{n:pf,src:'phone'}:hc>=wf?{n:hc,src:hc?'hc':''}:{n:wf,src:'walks'};
+    const gps=gpsWalks(day),auto=pf>hc&&pf>wf?{n:pf,src:'phone'}:hc>wf||!wf?{n:hc,src:hc?'hc':'',noClimb:!hc&&gps.length>0}:{n:wf,src:'walks',est:gps.some(x=>x.stats.floors>0)};
     if(!all.length)return auto;
     // floors typed in before tapping came, each with its time. The same stairs aren't counted twice: in an hour when the
     // phone also counted floors, the higher of the two; for the day, never less than what was counted
@@ -5665,7 +5684,8 @@ Reply with ONLY this JSON:
       n=lh.reduce((a,v,h)=>a+Math.max(v,+ph[h]||0),0)+untimed;}
     n=Math.max(n,auto.n)+adds;
     const logged=typed+adds;
-    return{n,src:adds?(n>logged?'both':'manual'):n===auto.n&&auto.n>typed?auto.src:'manual',logged,logs:all};
+    const est=auto.est&&auto.n>typed;
+    return{n,est,src:adds?(n>logged?'both':'manual'):n===auto.n&&auto.n>typed?auto.src:'manual',logged,logs:all};
   }
   const floorAt=day=>day===TODAY?hmOf(Date.now()):'12:00';
   function addFloors(day,n,at){
@@ -7958,8 +7978,9 @@ Reply with ONLY this JSON:
                 <WavyRing value={f.n} max={g} size={58} color="var(--amber)" track="rgba(0,0,0,.28)" sw={6} wave={0}><span aria-hidden="true" style={{fontSize:22}}>🪜</span></WavyRing>
                 <span style={{minWidth:0}}>
                   <span className="x-eyebrow" style={{color:'inherit',display:'block'}}>Floors</span>
-                  <span style={{whiteSpace:'nowrap'}}><b className="x-num" style={{fontSize:24,color:'var(--fg)'}}>{f.n}</b><span style={{fontWeight:750}}> of {g}</span></span>
-                  <span style={{display:'block',fontSize:12.5,fontWeight:650}}>{!f.n?'None yet':f.src==='both'?`${f.n-f.logged} counted + ${f.logged} added`
+                  <span style={{whiteSpace:'nowrap'}}>{f.est&&<b style={{color:'var(--fg)'}}>about </b>}<b className="x-num" style={{fontSize:24,color:'var(--fg)'}}>{f.n}</b><span style={{fontWeight:750}}> of {g}</span></span>
+                  <span style={{display:'block',fontSize:12.5,fontWeight:650}}>{!f.n?(f.noClimb?'No big climb. Tap to add stairs':'None yet'):f.src==='both'?`${f.n-f.logged} ${f.est?'by GPS':'counted'} + ${f.logged} added`
+                    :f.est?'Estimated by GPS'
                     :`${f.src==='manual'?(f.logs&&f.logs.length>1?`Logged ${f.logs.length} times`:'Logged by you'):f.src==='hc'?'From Health Connect':f.src==='phone'?'Counted by this phone':'From your recorded walks'}${fk?` · ${fk} kcal`:''}`}</span>
                 </span>
               </button>
@@ -10288,7 +10309,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
       // each time you climb, its own entry with one time (no finish time: it doesn't take long); the list and the day's
       // total sit above, like naps. Tap an entry to change or delete it
       const date=s.date,w0=walkLog[date]||{},logs=floorLogsOf(w0),f=floorsDay(date),idx=d.i;
-      const hcN=w0.floorsSrc==='hc'?Math.max(0,Math.round(+w0.floors||0)-(+w0.floorsIncl||0)):0,wf=walkFloors(date),pfN=Math.round(+w0.pfloors||0);
+      const hcN=w0.floorsSrc==='hc'?Math.max(0,Math.round(+w0.floors||0)-(+w0.floorsIncl||0)):0,wf=walkFloors(date),gpsW=gpsWalks(date),noBaro=!!phoneSt&&phoneSt.barometer===false,pfN=Math.round(+w0.pfloors||0);
       title=idx!=null?'Change floors':'Floors';sub=`Climbed on ${dateNice(date)}`;
       lead=<Shape kind="cookie12" size={52} fill="var(--amber-c)" font={24}>🪜</Shape>;
       const v=Math.max(1,Math.min(200,+d.v||1)),at=d.at||hmOf(Date.now());
@@ -10321,7 +10342,8 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
         {d.open==='at'&&<div style={{marginTop:8}}><TimePicker value={at} onChange={t=>set({at:t})} max={nowMax}/></div>}
         <div className="x-sub" style={{textAlign:'center',marginTop:12,lineHeight:1.5}} data-floors-src="">
           A floor is one flight of stairs, about 3 m up. Your goal: {floorGoal()} a day.
-          {pfN>0&&<><br/>This phone counted {pfN}.</>}{hcN>0&&<><br/>Health Connect counted {hcN}.</>}{wf>0&&<><br/>Your recorded walks climbed {wf}.</>}
+          {pfN>0&&<><br/>This phone counted {pfN}.</>}{hcN>0&&<><br/>Health Connect counted {hcN}.</>}{wf>0&&<><br/>Your recorded walks climbed {gpsW.some(x=>x.stats.floors>0)?`about ${wf}, estimated by GPS`:wf}.</>}
+          {(noBaro||gpsW.length>0)&&<><br/><span data-floors-gps="">{noBaro?'This phone has no air-pressure sensor':'Your walk’s height came from GPS'}, so only big climbs (about 20 m or more) are found. Add ordinary stairs here.</span></>}
           {(hcN>0||wf>0||pfN>0)&&<><br/>What you add here comes on top of that.</>}</div></>;
       headAct=topBtn('Save',save);
       foot=idx!=null?<>{delBtn('Delete',()=>{store(logs.filter((_,j)=>j!==idx));close();setTimeout(()=>syncHC(false),300);})}
@@ -11261,7 +11283,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
         :inSetup?(on?<span className="x-chip mint" style={{alignSelf:'flex-start'}}>Counting ✓</span>:<button className="x-btn" onClick={enablePhone}>Turn on</button>)
         :<Seg items={[['off','Off'],['on','On']]} value={on?'on':'off'} onChange={v=>v==='on'?enablePhone():disablePhone()}/>}
       {!inSetup&&st.barometer!==undefined&&<div className="x-sub" data-phone-floors="" style={{fontSize:14,lineHeight:1.5,borderTop:'1px solid var(--line)',paddingTop:10}}>
-        {!st.barometer?<>🪜 <b>Floors:</b> this phone has no barometer (air-pressure sensor), so it can’t count floors by itself. Add them with + → Floors, or use a watch that shares floors with Health Connect.</>
+        {!st.barometer?<>🪜 <b>Floors:</b> this phone has no barometer (air-pressure sensor), so it can’t count stairs. Walks you record find big climbs (about 20 m or more) by GPS. Add the rest on Home, or use a watch that shares floors with Health Connect.</>
           :!st.permission?<>🪜 <b>Floors:</b> this phone can count floors all day too (barometer + steps). Turn on counting steps above first.</>
           :prefs.liveWidgets===true?<>🪜 <b>Floors:</b> counted all day from the barometer and your steps · {fmtN(Math.round(+walkLog[TODAY]?.pfloors||0))} today. Lifts don’t count.</>
           :<>🪜 <b>Floors:</b> this phone can count floors all day (barometer + steps) while Live steps is on.

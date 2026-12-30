@@ -1045,6 +1045,13 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     if(r.slope.f!==0)throw new Error('a gentle slope is not floors: '+r.slope.f);
     if(r.stairs.f!==5||r.back.f!==5)throw new Error('15.5 m of stairs is 5 floors, also after coming back down: '+r.stairs.f+', '+r.back.f);
     if(r.lift.f>1)throw new Error('a 10-floor lift is not floors (smoothing may leave one): '+r.lift.f);});
+  await step('Floors from GPS height: only big climbs, and coming down doesn’t take them away',async()=>{
+    // 30 min, a fix every 4 s; the height drifts by a few metres, slowly
+    const r=await p.evaluate(()=>{const run=h=>{const pts=[];for(let t=0;t<=1800;t+=4)pts.push([t,18.52+t*1.2/111000,73.85,560+4*Math.sin(t/50)+2*Math.sin(t/17)+h(t),Math.round(t/60*110)]);return window.__lmTrackStats(pts,'gps').floors;};
+      const up=(t,a,b,h)=>t<a?0:t>b?h:h*(t-a)/(b-a);
+      return{flat:run(()=>0),stairs:run(t=>up(t,600,700,9)),hill:run(t=>up(t,300,900,36)),back:run(t=>up(t,200,700,36)-up(t,1000,1500,36))};});
+    if(r.flat!==0||r.stairs!==0)throw new Error('a flat walk or one small climb should be 0: '+JSON.stringify(r));
+    if(r.hill<10||r.hill>15||r.back<10||r.back>15)throw new Error('36 m up is about 12, also after coming back down: '+JSON.stringify(r));});
   await step('Tabs grow out of what you tapped',async()=>{await tab(0);await W(300);await p.click('.x-card.pri.sa');await W(900);await expect('Today');
     if(await p.evaluate(()=>[...document.querySelectorAll('*')].some(e=>e.style&&e.style.viewTransitionName==='lm-hero')))throw new Error('a hero name was left behind');
     await tab(0);await W(600);});
