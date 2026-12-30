@@ -160,17 +160,23 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     await p.click('[aria-label="Back to settings"]');await W(300);await tab(0);});
   await step('Home loads',async()=>{await expect('Fuel');await expect('Timeline');});
   await step('Food today',async()=>{await tab(1);await expect('Breakfast');await expect('Water');});
-  await step('Floors: typed in, a ring on Home, in calories burned; the report for the doctor',async()=>{
+  await step('Floors: tapped in, a ring on Home, in calories burned; the report for the doctor',async()=>{
     await tab(0);await p.evaluate(()=>document.querySelector('.dock-add').click());await W();
     await click('.x-sheet .x-card','Floors');await expect('A floor is one flight of stairs');
-    await p.fill('input[aria-label="Floors climbed"]','7');await click('[data-sheet-save]','Save');await W(500);
+    for(let i=0;i<6;i++)await p.click('[data-floor-more]');await click('[data-sheet-save]','Save');await W(500);
     const t=await p.$eval('[data-floors-card]',e=>e.innerText);if(!/7\s*of 10/.test(t)||!/Logged by you/.test(t)||!/kcal/.test(t))throw new Error('floors card: '+t);
-    // a second climb later on: its own entry with its time, listed with the total, like naps
-    await p.click('[data-floors-card]');await W(300);
+    // a tap on Home adds to it; taps within 5 minutes join into one entry
+    await p.click('[data-floor-add="1"]');await W(300);await p.click('[data-floor-add="3"]');await W(300);
+    const t1=await p.$eval('[data-floors-card]',e=>e.innerText);if(!/11\s*of 10/.test(t1)||!/Logged by you/.test(t1))throw new Error('+1 and +3 on top of 7 should be 11, in one entry: '+t1);
+    await p.click('[data-floors-open]');await W(300);await p.click('[data-floor-row="0"]');await W(200);
+    for(let i=0;i<4;i++)await p.click('[data-floor-less]');await click('[data-sheet-save]','Save');await W(400);
+    // a second climb, at another time: its own entry, listed with the total, like naps
+    await p.evaluate(()=>{window.__now0=Date.now;const n=Date.now.bind(Date);Date.now=()=>n()+10*60000;});
+    await p.click('[data-floors-open]');await W(300);
     if(await p.$$eval('[data-floor-row]',r=>r.length)!==1)throw new Error('the first entry should be listed');
-    await p.fill('[data-floor-n]','3');await click('[data-sheet-save]','Save');await W(400);
+    for(let i=0;i<2;i++)await p.click('[data-floor-more]');await click('[data-sheet-save]','Save');await W(400);await p.evaluate(()=>{Date.now=window.__now0;});
     const t2=await p.$eval('[data-floors-card]',e=>e.innerText);if(!/10\s*of 10/.test(t2)||!/Logged 2 times/.test(t2))throw new Error('two entries should add up to 10: '+t2);
-    await p.click('[data-floors-card]');await W(300);
+    await p.click('[data-floors-open]');await W(300);
     if(await p.$eval('[data-floor-total]',e=>e.textContent)!=='10')throw new Error('the sheet should show 10 floors logged');
     await p.click('[data-floor-row="1"]');await W(200);await click('.x-sheet-foot .x-btn','Delete');await W(200);await click('.x-sheet-foot .x-btn','Confirm delete');await W(400);
     const bu=await p.evaluate(()=>[...document.querySelectorAll('button')].find(b=>/kcal so far today/.test(b.textContent))?.innerText||'');
@@ -187,7 +193,7 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     if(PLAY&&/Feverish|Cough|Sore throat|Vomiting|BP|[Ss]ugar|[Pp]rescription/.test(rep))throw new Error('the Play report should have nothing medical');
     await p.evaluate(()=>document.querySelector('.x-sheet [aria-label=Close]')?.click());await W(300);await p.click('[aria-label="Back to settings"]');await W(300);}
     // back to the counted floors
-    await tab(0);await p.click('[data-floors-card]');await W(300);await p.click('[data-floor-row="0"]');await W(200);await click('.x-sheet-foot .x-btn','Delete');await W(200);await click('.x-sheet-foot .x-btn','Confirm delete');await W(400);
+    await tab(0);await p.click('[data-floors-open]');await W(300);await p.click('[data-floor-row="0"]');await W(200);await click('.x-sheet-foot .x-btn','Delete');await W(200);await click('.x-sheet-foot .x-btn','Confirm delete');await W(400);
     if(!/0\s*of 10/.test(await p.$eval('[data-floors-card]',e=>e.innerText)))throw new Error('floors should go back to the counted ones');
     await tab(1);await W(300);});
   await step('Food history',async()=>{await click('.x-seg button','History');
@@ -1029,6 +1035,23 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
       const tr=window.__lmTrackStats(pts).trend;return{cad:tr.map(x=>x.cad).filter(x=>x!=null),st:tr.map(x=>x.stride).filter(x=>x!=null)};});
     if(Math.min(...r.cad)<95||Math.max(...r.cad)>125)throw new Error('cadence '+r.cad.join(','));
     if(Math.max(...r.st)>85||Math.min(...r.st)<60)throw new Error('stride '+r.st.join(','));});
+  await step('Floors on a walk: stairs count, small ups and downs and lifts don’t',async()=>{
+    // 30 min at 1.2 m/s with the air-pressure sensor's height, a fix every 4 s, 110 steps a minute
+    const r=await p.evaluate(()=>{const run=(h,steps=t=>Math.round(t/60*110))=>{const pts=[];for(let t=0;t<=1800;t+=4)pts.push([t,18.52+t*1.2/111000,73.85,560+h(t),steps(t)]);const s=window.__lmTrackStats(pts,'baro');return{f:s.floors,g:s.gain};};
+      const up=(t,a,b,h)=>t<a?0:t>b?h:h*(t-a)/(b-a);
+      return{wobble:run(t=>1.3*Math.cos(t/40)),slope:run(t=>t/1800*20),stairs:run(t=>up(t,600,700,15.5)),back:run(t=>up(t,300,400,15.5)-up(t,900,1000,15.5)),
+        lift:run(t=>up(t,600,640,30),t=>Math.round((t<600?t:t<660?600:t-60)/60*110))};});
+    if(!(r.wobble.g>=9)||r.wobble.f!==0)throw new Error('small ups and downs should not be floors: '+JSON.stringify(r.wobble));
+    if(r.slope.f!==0)throw new Error('a gentle slope is not floors: '+r.slope.f);
+    if(r.stairs.f!==5||r.back.f!==5)throw new Error('15.5 m of stairs is 5 floors, also after coming back down: '+r.stairs.f+', '+r.back.f);
+    if(r.lift.f>1)throw new Error('a 10-floor lift is not floors (smoothing may leave one): '+r.lift.f);});
+  await step('Floors from GPS height: only big climbs, and coming down doesn’t take them away',async()=>{
+    // 30 min, a fix every 4 s; the height drifts by a few metres, slowly
+    const r=await p.evaluate(()=>{const run=h=>{const pts=[];for(let t=0;t<=1800;t+=4)pts.push([t,18.52+t*1.2/111000,73.85,560+4*Math.sin(t/50)+2*Math.sin(t/17)+h(t),Math.round(t/60*110)]);return window.__lmTrackStats(pts,'gps').floors;};
+      const up=(t,a,b,h)=>t<a?0:t>b?h:h*(t-a)/(b-a);
+      return{flat:run(()=>0),stairs:run(t=>up(t,600,700,9)),hill:run(t=>up(t,300,900,36)),back:run(t=>up(t,200,700,36)-up(t,1000,1500,36))};});
+    if(r.flat!==0||r.stairs!==0)throw new Error('a flat walk or one small climb should be 0: '+JSON.stringify(r));
+    if(r.hill<10||r.hill>15||r.back<10||r.back>15)throw new Error('36 m up is about 12, also after coming back down: '+JSON.stringify(r));});
   await step('Tabs grow out of what you tapped',async()=>{await tab(0);await W(300);await p.click('.x-card.pri.sa');await W(900);await expect('Today');
     if(await p.evaluate(()=>[...document.querySelectorAll('*')].some(e=>e.style&&e.style.viewTransitionName==='lm-hero')))throw new Error('a hero name was left behind');
     await tab(0);await W(600);});

@@ -64,7 +64,7 @@ There are also widgets for steps, calories burned, calories eaten, In & out, wha
 - **Walks, hikes and runs:** recorded with GPS, with the route on a map, distance, pace, climb and steps a minute. The notification shows what's next, with Pause, Skip and Finish, and works on your watch.
 - **Walk training:** each walk becomes a plan with spoken cues for when to speed up, jog and ease off. It adapts to what you ate and to jogs you skipped.
 - **Race mode:** run, walk and drink cues for your race, a rehearsal before the day, and races near you.
-- **Floors:** typed in or counted by the phone, with a daily goal.
+- **Floors:** add them with a tap (+1 or +3) or let the phone count them, with a daily goal.
 
 <img src="docs/screenshots/steps.png" width="200">
 
