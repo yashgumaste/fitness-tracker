@@ -3456,7 +3456,9 @@ function App(){
   const [addDayLoading,setAddDayLoading]=useState(false);
   const [,setDayTick]=useState(0);
   const [sysLight,setSysLight]=useState(()=>{try{return matchMedia('(prefers-color-scheme: light)').matches;}catch(_){return false;}});
-  useEffect(()=>{let mq;try{mq=matchMedia('(prefers-color-scheme: light)');}catch(_){return;}
+  useEffect(()=>{
+    if(window.LMNative&&window.LMNative.watchTheme)return window.LMNative.watchTheme(setSysLight);   // the phone's own answer
+    let mq;try{mq=matchMedia('(prefers-color-scheme: light)');}catch(_){return;}
     const f=e=>setSysLight(e.matches);mq.addEventListener?mq.addEventListener('change',f):mq.addListener(f);
     return()=>{mq.removeEventListener?mq.removeEventListener('change',f):mq.removeListener(f);};},[]);
   const themeMode=prefs.theme||'system';

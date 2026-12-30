@@ -14,6 +14,13 @@
       "text": "The Floors card on Home has two buttons, +1 and +3. Each tap adds floors at the current time, on top of what your phone or walks counted. Taps within 5 minutes join into one entry. Tap the rest of the card to see the day’s entries, change one, or add floors for another time with − and +.",
       "img": "docs/whatsnew/floors-tap.png",
       "where": "home"
+    },
+    {
+      "icon": "dark_mode",
+      "title": "System theme follows your phone",
+      "sub": "Light and dark switch with it again",
+      "text": "With Theme on System, the app could stay dark after you turned your phone’s dark theme off. It now asks your phone directly, and changes as soon as your phone does, also while the app is open.",
+      "where": "settings:look"
     }
   ],
   "releases": [

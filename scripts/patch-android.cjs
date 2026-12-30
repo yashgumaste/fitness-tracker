@@ -160,6 +160,7 @@ fs.copyFileSync(path.join(__dirname,'..','native','WalkTrackerPlugin.kt'),path.j
 fs.copyFileSync(path.join(__dirname,'..','native','WalkCard.kt'),path.join(javaDir,'WalkCard.kt'));
 fs.copyFileSync(path.join(__dirname,'..','native','DriveBackupPlugin.kt'),path.join(javaDir,'DriveBackupPlugin.kt'));
 fs.copyFileSync(path.join(__dirname,'..','native','LogReminderPlugin.kt'),path.join(javaDir,'LogReminderPlugin.kt'));
+fs.copyFileSync(path.join(__dirname,'..','native','ThemePlugin.kt'),path.join(javaDir,'ThemePlugin.kt'));
 fs.copyFileSync(path.join(__dirname,'..','native','PrintPlugin.kt'),path.join(javaDir,'PrintPlugin.kt'));
 fs.copyFileSync(path.join(__dirname,'..','native','PhoneStepsPlugin.kt'),path.join(javaDir,'PhoneStepsPlugin.kt'));
 fs.copyFileSync(path.join(__dirname,'..','native','PredictiveBackPlugin.kt'),path.join(javaDir,'PredictiveBackPlugin.kt'));
@@ -206,6 +207,7 @@ ${PLAY?'':'        registerPlugin(AppUpdatePlugin.class);\n'}        registerPlu
         registerPlugin(DriveBackupPlugin.class);
         registerPlugin(LogReminderPlugin.class);
         registerPlugin(WidgetPlugin.class);
+        registerPlugin(ThemePlugin.class);
         registerPlugin(PrintPlugin.class);
         registerPlugin(PhoneStepsPlugin.class);
         registerPlugin(PredictiveBackPlugin.class);
