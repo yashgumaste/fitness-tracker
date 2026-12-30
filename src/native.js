@@ -687,6 +687,22 @@
       return WG.live({on:true}).catch(()=>({on:false}));}
   };
 
+  /* ── Scan a packet: Google's barcode scanner, and the open database Open Food Facts (native/ScanPlugin.kt) ── */
+  const SC=plug('Scan');
+  const SCAN_FIELDS='code,product_name,product_name_en,generic_name,generic_name_en,brands,quantity,product_quantity,product_quantity_unit,serving_size,serving_quantity,nutriments,ingredients_text,ingredients_text_en,additives_tags,allergens_tags,traces_tags,nova_group,ingredients_analysis_tags,categories_tags,lang';
+  const scan={
+    // the number under the barcode, '' if the scanner was closed. Rejects: code 'downloading' or 'unavailable'
+    start:()=>SC?SC.start().then(r=>(r&&r.code)||''):Promise.reject(lmErr('No scanner here','unavailable')),
+    // the product as Open Food Facts gives it, null if it isn't there. Rejects: code 'offline' or 'busy'
+    lookup:async code=>{let status,body;
+      if(SC){const r=await SC.lookup({code,fields:SCAN_FIELDS});status=+r.status;body=r.body;}
+      else{let r;try{r=await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?lc=en&fields=${SCAN_FIELDS}`);}catch(_){throw lmErr('Couldn’t reach Open Food Facts','offline');}status=r.status;body=await r.text();}
+      if(status===404)return null;
+      if(status!==200)throw lmErr('Open Food Facts is busy','busy');
+      let j;try{j=JSON.parse(body);}catch(_){throw lmErr('Open Food Facts is busy','busy');}
+      return j&&j.status!==0&&j.product?j.product:null;}
+  };
+
   /* ── Say what you ate: the phone's speech input turns it into text (native/SpeechPlugin.kt) ── */
   const SP=plug('Speech');
   let speechOk=null;
@@ -714,7 +730,7 @@
       return{stop:()=>SP.stop().catch(()=>{}),cancel:()=>SP.cancel().catch(()=>{})};}
   };
 
-  window.LMNative={hc,speech,phoneSteps,backGesture,widgets,printer,provider,setProvider:p=>{try{localStorage.setItem('lm-ai-provider',p);}catch(_){}},hasFreeKey,
+  window.LMNative={hc,speech,scan,phoneSteps,backGesture,widgets,printer,provider,setProvider:p=>{try{localStorage.setItem('lm-ai-provider',p);}catch(_){}},hasFreeKey,
     appAI:{on:IS_PLAY,status:appStatus,allowance},
     setGeminiKey:async k=>{gemKeyCache=k||null;await kv.set('gemini_key',k||null);},hasGeminiKey:async()=>!!(await kv.get('gemini_key')),
 isNative,kv,ask:askChecked,online,usage,MODELS,setKey:async k=>{keyCache=k||null;await kv.set('anthropic_key',k||null);},hasKey:async()=>!!(await apiKey()),

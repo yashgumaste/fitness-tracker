@@ -1,5 +1,15 @@
 {
-  "unreleased": [],
+  "unreleased": [
+    {
+      "icon": "barcode_scanner",
+      "title": "Scan a packet",
+      "sub": "See what’s inside before you buy",
+      "text": "Scan a packet’s barcode, from Food or from +, and see a simple rating with the reasons, sugar, fat and salt marked high, medium or low, and the ingredients in plain words, with palm oil, hidden sugars and additives pointed out. It’s only a look: nothing is logged until you tap Add to my food and say how much you ate. If a packet isn’t found, photograph its label or type the numbers, and your phone remembers it. Product facts come from Open Food Facts, an open database filled in by volunteers.",
+      "where": "diet",
+      "show": true,
+      "img": "docs/whatsnew/scan-packet.png"
+    }
+  ],
   "releases": [
     {
       "version": "1.160",

@@ -305,6 +305,10 @@ with the version (Yash chose fully automatic, 27 Dec 2026).
     location** (the name of the person's city, sent to the AI once a week to look up races; and, if they tap *Use my
     last walk's area*, a point rounded to about 10 km sent to OpenStreetMap to name the city). Precise location: not
     collected (routes and the race-morning check stay on the phone).
+  - **Scan a packet** (2.0): the barcode number goes straight from the phone to Open Food Facts to look the product up,
+    with nothing that says who asked. A photo of a label (only when the person takes one) goes to the AI like a typed
+    meal, but it's a photo: before 2.0 goes out, add **Photos and videos → Photos** (collected, optional, app
+    functionality, not shared) to the form. The camera belongs to Google's code scanner, so the app has no CAMERA permission.
   - Not collected: name, email, precise location, contacts, financial info, **audio**. Voice typing in Log food
     (RECORD_AUDIO, asked the first time 🎤 is tapped) uses Android's SpeechRecognizer: the phone's speech service
     (Google's) hears the sound and the app gets only the text, which it treats like typed text (after ✓, what was said in
