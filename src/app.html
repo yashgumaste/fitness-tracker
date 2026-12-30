@@ -1949,7 +1949,7 @@ const PK_ING=[
 // "Refined Wheat Flour (Maida), Sugar, Raising Agents [503(ii), 500(ii)]" → the parts, brackets kept together
 function pkSplit(text){
   const out=[];let depth=0,cur='';
-  for(const ch of pkTidy(text).replace(/^\s*ingredients?\b\s*[:\-]?\s*/i,'')){
+  for(const ch of pkTidy(text).replace(/^\s*ingredients?\b\s*[:\-]?\s*/i,'').replace(/[.,;\s]*\bcontains\s+(?=(?:permitted|added)\b)/gi,', ')){
     if('([{'.includes(ch))depth++;else if(')]}'.includes(ch))depth=Math.max(0,depth-1);
     if((ch===','||ch===';')&&!depth){out.push(cur);cur='';}else cur+=ch;}
   // a bracket that never closes would swallow the rest of the list: leave it out, and split what follows it
@@ -2001,6 +2001,7 @@ function packetFromOff(p,code){
   const brand=pkTidy(String(p.brands||'').split(',')[0]),name=pkTidy(p.product_name_en)||pkTidy(p.product_name)||pkTidy(p.generic_name_en)||pkTidy(p.generic_name);
   const n={kcal:kcal==null?null:Math.round(kcal),pro:g('proteins'),carbs:g('carbohydrates'),fat:g('fat'),sugar:g('sugars'),sat:g('saturated-fat'),salt};
   if(!name&&!brand&&n.kcal==null&&!ing.length)return null;
+  if(n.sat==null&&n.fat===0)n.sat=0;   // no fat at all, so no saturated fat either (labels then leave that line out)
   if(n.salt===0&&/\b(?:salt|sodium)\b/i.test(text))n.salt=null;   // "0 g" on a salted snack: left empty, not none
   // calories missing, or a typing slip (3 kcal for biscuits): worked out from the protein, carbs and fat, and marked so
   const est=n.pro!=null&&n.carbs!=null&&n.fat!=null?Math.round(4*n.pro+4*n.carbs+9*n.fat):0,calc=est>=40&&est<=950&&(n.kcal==null||n.kcal<est*.3)&&!/sweetener|chewing-gum/.test((p.categories_tags||[]).join(' '));
@@ -2037,11 +2038,13 @@ function packetRating(p){
   if(!bits.length)bits.push(mid.length?`some ${and(mid)}, nothing high`:'low in sugar, saturated fat and salt');
   const t=bits.join(', ');return{v,why:t[0].toUpperCase()+t.slice(1)+'.'};
 }
-const PK_EMOJI=[[/biscuit|cookie|cracker|rusk/i,'🍪'],[/chocolate|cocoa/i,'🍫'],[/noodle|pasta|vermicelli/i,'🍜'],[/\bbread|\bbun\b|\bpav\b/i,'🍞'],[/ice.?cream|kulfi/i,'🍨'],[/\bmilk\b|lassi|buttermilk|chaas/i,'🥛'],[/juice|drink|soda|cola|beverage|sherbet/i,'🥤'],[/cheese|paneer/i,'🧀'],[/nuts?\b|almond|cashew|peanut|chikki/i,'🥜'],[/candy|toffee|sweets\b/i,'🍬'],[/oats|muesli|flakes|cereal/i,'🥣']];
+const PK_EMOJI=[[/biscuit|cookie|cracker|rusk/i,'🍪'],[/chocolate|cocoa/i,'🍫'],[/noodle|pasta|vermicelli/i,'🍜'],[/\bbread|\bbun\b|\bpav\b/i,'🍞'],[/ice.?cream|kulfi/i,'🍨'],[/\bmilk\b|lassi|buttermilk|chaas/i,'🥛'],[/juice|drink|soda|cola|beverage|sherbet|squash|sharbat|cordial/i,'🥤'],[/cheese|paneer/i,'🧀'],[/nuts?\b|almond|cashew|peanut|chikki/i,'🥜'],[/candy|toffee|sweets\b/i,'🍬'],[/oats|muesli|flakes|cereal/i,'🥣']];
 const packetEmoji=p=>(PK_EMOJI.find(([re])=>re.test(p.name))||PK_EMOJI.find(([re])=>re.test(p.cat||''))||[0,'🍽️'])[1];
 // the ways to say how much: [id, name]
 const packetUnits=p=>[p.pc&&['pc',p.pc.word[0].toUpperCase()+p.pc.word.slice(1)],!p.pc&&p.serv&&['srv','Servings'],['g',p.liquid?'ml':'Grams'],p.pack&&['pack','Part of the pack']].filter(Boolean);
-const packetStart=p=>p.pc?{u:'pc',q:p.pc.n}:p.serv?{u:'srv',q:1}:{u:'g',q:Math.min(p.pack||1e9,p.liquid?200:30)};
+// a squash or syrup is mixed with water: about 30 ml of it makes a glass
+const PK_CONC=/\b(?:squash|concentrate|syrup|cordial|sharbat|sherbet)\b/i;
+const packetStart=p=>p.pc?{u:'pc',q:p.pc.n}:p.serv?{u:'srv',q:1}:{u:'g',q:Math.min(p.pack||1e9,p.liquid&&!PK_CONC.test(p.name)?200:30)};
 const PK_PARTS=[[.25,'A quarter'],[.5,'Half'],[.75,'Three quarters'],[1,'All of it']];
 const packetGrams=(p,a)=>a.u==='pc'?a.q*p.pc.g:a.u==='srv'?a.q*p.serv:a.u==='pack'?a.q*p.pack:a.q;
 function packetAmount(p,a){
@@ -2069,9 +2072,9 @@ function labelForm(x){
 const packetForm=p=>({name:p?p.name:'',brand:p?p.brand:'',liquid:!!(p&&p.liquid),...Object.fromEntries(['kcal','pro','carbs','sugar','fat','sat'].map(k=>[k,p&&p.n[k]!=null?String(pk1(p.n[k])):''])),na:p&&p.n.salt!=null?String(Math.round(p.n.salt*400)):'',
   pack:p&&p.pack?String(p.pack):'',ing:p?p.ing.concat(p.add.length?[`INS ${p.add.join(', INS ')}`]:[]).join(', '):'',serving:''});
 function packetFromForm(f,code,old,src){
-  const {ing,add}=packetIngredients(f.ing),na=pkNum(f.na),sg=/([\d.]+)\s*(?:g|gm|ml)\b/i.exec(f.serving||''),pack=pkNum(f.pack);
+  const {ing,add}=packetIngredients(f.ing),na=pkNum(f.na),fat=pkNum(f.fat),sg=/([\d.]+)\s*(?:g|gm|ml)\b/i.exec(f.serving||''),pack=pkNum(f.pack);
   return{code,name:pkTidy(f.name),brand:f.brand||'',src,off:!!(old&&old.off),at:Date.now(),liquid:!!f.liquid,
-    n:{kcal:pkNum(f.kcal),pro:pkNum(f.pro),carbs:pkNum(f.carbs),fat:pkNum(f.fat),sugar:pkNum(f.sugar),sat:pkNum(f.sat),salt:na==null?null:na/400},
+    n:{kcal:pkNum(f.kcal),pro:pkNum(f.pro),carbs:pkNum(f.carbs),fat,sugar:pkNum(f.sugar),sat:pkNum(f.sat)??(fat===0?0:null),salt:na==null?null:na/400},
     pack:pack>0?pack:null,serv:sg&&+sg[1]>0?+sg[1]:(old&&old.serv)||null,pc:f.liquid?null:pkPiece(f.serving)||(old&&old.pc)||null,ing,add,
     allerg:f.allerg||(old&&old.allerg)||[],traces:(old&&old.traces)||[],nova:(old&&old.nova)||null,palm:ing.some(x=>/palm(?!yra)|palmolein/i.test(x)),cat:(old&&old.cat)||''};
 }
