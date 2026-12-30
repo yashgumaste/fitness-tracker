@@ -160,17 +160,23 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     await p.click('[aria-label="Back to settings"]');await W(300);await tab(0);});
   await step('Home loads',async()=>{await expect('Fuel');await expect('Timeline');});
   await step('Food today',async()=>{await tab(1);await expect('Breakfast');await expect('Water');});
-  await step('Floors: typed in, a ring on Home, in calories burned; the report for the doctor',async()=>{
+  await step('Floors: tapped in, a ring on Home, in calories burned; the report for the doctor',async()=>{
     await tab(0);await p.evaluate(()=>document.querySelector('.dock-add').click());await W();
     await click('.x-sheet .x-card','Floors');await expect('A floor is one flight of stairs');
-    await p.fill('input[aria-label="Floors climbed"]','7');await click('[data-sheet-save]','Save');await W(500);
+    for(let i=0;i<6;i++)await p.click('[data-floor-more]');await click('[data-sheet-save]','Save');await W(500);
     const t=await p.$eval('[data-floors-card]',e=>e.innerText);if(!/7\s*of 10/.test(t)||!/Logged by you/.test(t)||!/kcal/.test(t))throw new Error('floors card: '+t);
-    // a second climb later on: its own entry with its time, listed with the total, like naps
-    await p.click('[data-floors-card]');await W(300);
+    // a tap on Home adds to it; taps within 5 minutes join into one entry
+    await p.click('[data-floor-add="1"]');await W(300);await p.click('[data-floor-add="3"]');await W(300);
+    const t1=await p.$eval('[data-floors-card]',e=>e.innerText);if(!/11\s*of 10/.test(t1)||!/Logged by you/.test(t1))throw new Error('+1 and +3 on top of 7 should be 11, in one entry: '+t1);
+    await p.click('[data-floors-open]');await W(300);await p.click('[data-floor-row="0"]');await W(200);
+    for(let i=0;i<4;i++)await p.click('[data-floor-less]');await click('[data-sheet-save]','Save');await W(400);
+    // a second climb, at another time: its own entry, listed with the total, like naps
+    await p.evaluate(()=>{window.__now0=Date.now;const n=Date.now.bind(Date);Date.now=()=>n()+10*60000;});
+    await p.click('[data-floors-open]');await W(300);
     if(await p.$$eval('[data-floor-row]',r=>r.length)!==1)throw new Error('the first entry should be listed');
-    await p.fill('[data-floor-n]','3');await click('[data-sheet-save]','Save');await W(400);
+    for(let i=0;i<2;i++)await p.click('[data-floor-more]');await click('[data-sheet-save]','Save');await W(400);await p.evaluate(()=>{Date.now=window.__now0;});
     const t2=await p.$eval('[data-floors-card]',e=>e.innerText);if(!/10\s*of 10/.test(t2)||!/Logged 2 times/.test(t2))throw new Error('two entries should add up to 10: '+t2);
-    await p.click('[data-floors-card]');await W(300);
+    await p.click('[data-floors-open]');await W(300);
     if(await p.$eval('[data-floor-total]',e=>e.textContent)!=='10')throw new Error('the sheet should show 10 floors logged');
     await p.click('[data-floor-row="1"]');await W(200);await click('.x-sheet-foot .x-btn','Delete');await W(200);await click('.x-sheet-foot .x-btn','Confirm delete');await W(400);
     const bu=await p.evaluate(()=>[...document.querySelectorAll('button')].find(b=>/kcal so far today/.test(b.textContent))?.innerText||'');
@@ -187,7 +193,7 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     if(PLAY&&/Feverish|Cough|Sore throat|Vomiting|BP|[Ss]ugar|[Pp]rescription/.test(rep))throw new Error('the Play report should have nothing medical');
     await p.evaluate(()=>document.querySelector('.x-sheet [aria-label=Close]')?.click());await W(300);await p.click('[aria-label="Back to settings"]');await W(300);}
     // back to the counted floors
-    await tab(0);await p.click('[data-floors-card]');await W(300);await p.click('[data-floor-row="0"]');await W(200);await click('.x-sheet-foot .x-btn','Delete');await W(200);await click('.x-sheet-foot .x-btn','Confirm delete');await W(400);
+    await tab(0);await p.click('[data-floors-open]');await W(300);await p.click('[data-floor-row="0"]');await W(200);await click('.x-sheet-foot .x-btn','Delete');await W(200);await click('.x-sheet-foot .x-btn','Confirm delete');await W(400);
     if(!/0\s*of 10/.test(await p.$eval('[data-floors-card]',e=>e.innerText)))throw new Error('floors should go back to the counted ones');
     await tab(1);await W(300);});
   await step('Food history',async()=>{await click('.x-seg button','History');
