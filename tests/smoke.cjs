@@ -1759,12 +1759,14 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
       low:packetRating(mk({})).v,none:packetRating(mk({sugar:null})).v,two:packetRating(mk({sugar:30,salt:2})).v,salt:packetRating(mk({salt:98})).v,
       kj:packetFromOff({product_name:'x',nutriments:{energy_100g:2008}},'1').n.kcal,odd:[packetOdd(mk({kcal:480,pro:7,carbs:68,fat:20})),packetOdd(mk({kcal:2008,pro:7,carbs:68,fat:20})),packetOdd(mk({kcal:40,pro:7,carbs:68,fat:20}))].join(),
       nums:packetIngredients('Water, Colour (150d), Acidity Regulator (INS 338), Oats 100%, Flavour Enhancers (627, 631)').add.join(),piece:JSON.stringify(pkPiece('2 pcs (25g)')),
+      // a real label (Chaska Maska): the serving with the grams first, and sodium in mg, which is rated as salt
+      real:(x=>[x.n.kcal,x.n.salt.toFixed(2),packetLevel(x,'salt'),packetLevel(x,'sat'),packetLevel(x,'sugar'),packetRating(x).v,x.pc.n,x.pc.word,x.pc.g,x.serv,packetOdd(x),packetMacros(x,packetStart(x)).calories].join())(packetFromForm(labelForm({name:'Chaska Maska',per:100,kcal:525,protein_g:7.7,carbs_g:63.8,sugar_g:9.8,fat_g:26.5,sat_g:13,sodium_mg:1065,serving:'12 g (5 Biscuits)'}),'8901063367456',null,'label')),
       // a real entry with its first lines lost and a bracket left open (Bourbon, 60 g): the colours' numbers aren't ingredients
       lost:(x=>[x.ing.length,x.ing[1],x.add.join(' '),x.rough].join())(packetIngredients('EDIBLE MAIZI CH, 122, 110, 13 & 102), COCOA SOLIDS (2.7%), EMULSIFIERS [471 & 322(1), M.K CHOCOLATE (0.1%), IODSED SALT.')),whole:packetIngredients('Maida, Sugar, Colours (150a, 122 & 102), Raising Agents [500(ii)& [503(ii)], Salt').ing.join(),
       // slips seen in the real database: 3 kcal biscuits, sodium in mg entered as g, 0 salt on a salted snack, a web address as the ingredients
       slip:(x=>[x.n.kcal,x.calc,x.n.salt,packetOdd(x),x.ing[0]].join())(packetFromOff({product_name:'x',ingredients_text:'INGREDIENTS MAIDA, Sugar, Salt',nutriments:{'energy-kcal_100g':3,proteins_100g:6.9,carbohydrates_100g:77.3,fat_100g:13,salt_100g:0}},'1')),
       mg:packetFromOff({product_name:'x',nutriments:{salt_100g:702.5}},'1').n.salt,web:packetFromOff({product_name:'x',ingredients_text:'Find us on: facebook.com/x'},'1').ing.length,empty:packetFromOff({},'1')};});
-    const want={ok:'true,false,true',low:0,none:null,two:2,salt:1,kj:480,odd:'false,true,true',nums:'150d,338,627,631',piece:'{"n":2,"word":"pieces","g":12.5}',lost:'4,COCOA SOLIDS (2.7%),122 110 102 471 322,true',whole:'Maida,Sugar,Salt',slip:'454,true,,false,MAIDA',mg:null,web:0,empty:null};
+    const want={ok:'true,false,true',low:0,none:null,two:2,salt:1,kj:480,odd:'false,true,true',nums:'150d,338,627,631',piece:'{"n":2,"word":"pieces","g":12.5}',real:'525,2.66,High,High,Medium,2,5,biscuits,2.4,12,false,63',lost:'4,COCOA SOLIDS (2.7%),122 110 102 471 322,true',whole:'Maida,Sugar,Salt',slip:'454,true,,false,MAIDA',mg:null,web:0,empty:null};
     for(const k in want)if(u[k]!==want[k])bad(`${k}: ${u[k]}, not ${want[k]}`);
     const n0=(await diet()).length;
     await tab(1);await tap('[data-scan-btn]');await p.waitForSelector('[data-scan-look]');await W(500);
