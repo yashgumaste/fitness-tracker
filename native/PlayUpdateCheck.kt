@@ -48,7 +48,9 @@ object UpdateCheck {
         if (code <= 0) return ""
         return try {
             val p = c.packageManager.getPackageInfo(c.packageName, 0)
-            val (big, small) = (p.versionName ?: "").split(".").map { it.toInt() }
+            val name = p.versionName ?: ""
+            if (name.contains("-beta.")) return name.substringBefore("-")   // from 2.0-beta.2: the next beta or 2.0, Play doesn't say which
+            val (big, small) = name.split(".").map { it.toInt() }
             "$big.${small + code - PackageInfoCompat.getLongVersionCode(p).toInt()}"
         } catch (e: Exception) { "" }
     }

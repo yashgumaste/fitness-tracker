@@ -147,8 +147,17 @@ AI, and later Pro. See `server/README.md`.
 
 `<big>.<small>`, such as 2.3 (Yash, 29 Dec 2026). A whole number (2.0, 3.0) is for a big change, and only Yash decides
 when. The small number counts up by itself with every build, from 0, over the GitHub and Play versions together.
-Android's hidden build number (versionCode) always goes up by one, through a new whole number too: 1.159 is 159, so
-2.0 is 160. `scripts/version.cjs` works both out from the release tags (`v…`, `play-v…`); `tests/version.cjs` checks it.
+Android's hidden build number (versionCode) only goes up: in 1.x it's the small number, and a new whole number carries
+on from the last build before it, betas included (2.0-beta.2 is 2002, so 2.0 after it is 2003). `scripts/version.cjs` works both out from the release tags (`v…`, `play-v…`); `tests/version.cjs` checks it.
+
+**Betas of a big version** (Yash asked for the first on 30 Dec 2026) come from its branch, where `package.json` already
+says `2.0.0`: run *Build Android app*, then *Build for Google Play*, on that branch with **beta** ticked
+(`gh api -X POST repos/yashgumaste/fitness-tracker/actions/workflows/android.yml/dispatches -f ref=<branch> -f 'inputs[publish]=true' -f 'inputs[beta]=true'`;
+the same with `play.yml` and `inputs[upload]`). GitHub gets a *pre-release* (`2.0-beta.1`), which the app doesn't offer to
+anyone by itself; Play's testers get the next number. The tags (`2.0-beta.1`, `play-2.0-beta.2`), the public listing and
+`main` don't get in the way of 1.x's nights. A 1.x Play build has a lower build number than a beta, so testers who have
+the beta stay on it, and Google may refuse the 1.x build for a testing track while the beta is on it.
+A Play beta can't read label photos until **Photos** is in the Data safety form (`labelPhotos` in `src/app.html`).
 
 **To start a new big version, only when Yash says so:** change `"version"` in `package.json` (`2.0.0`) on `main`. The
 first build after that is 2.0. The nightly builds GitHub first, so for 2.0 to be the *Play* version, start *Build for

@@ -1735,8 +1735,11 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
       ok:[barcodeOk('8901234567890'),barcodeOk('8901234567891'),barcodeOk('96385074')].join(),
       low:packetRating(mk({})).v,none:packetRating(mk({sugar:null})).v,two:packetRating(mk({sugar:30,salt:2})).v,salt:packetRating(mk({salt:98})).v,
       kj:packetFromOff({product_name:'x',nutriments:{energy_100g:2008}},'1').n.kcal,odd:[packetOdd(mk({kcal:480,pro:7,carbs:68,fat:20})),packetOdd(mk({kcal:2008,pro:7,carbs:68,fat:20})),packetOdd(mk({kcal:40,pro:7,carbs:68,fat:20}))].join(),
-      nums:packetIngredients('Water, Colour (150d), Acidity Regulator (INS 338), Oats 100%, Flavour Enhancers (627, 631)').add.join(),piece:JSON.stringify(pkPiece('2 pcs (25g)')),empty:packetFromOff({},'1')};});
-    const want={ok:'true,false,true',low:0,none:null,two:2,salt:1,kj:480,odd:'false,true,true',nums:'150d,338,627,631',piece:'{"n":2,"word":"pieces","g":12.5}',empty:null};
+      nums:packetIngredients('Water, Colour (150d), Acidity Regulator (INS 338), Oats 100%, Flavour Enhancers (627, 631)').add.join(),piece:JSON.stringify(pkPiece('2 pcs (25g)')),
+      // slips seen in the real database: 3 kcal biscuits, sodium in mg entered as g, 0 salt on a salted snack, a web address as the ingredients
+      slip:(x=>[x.n.kcal,x.calc,x.n.salt,packetOdd(x),x.ing[0]].join())(packetFromOff({product_name:'x',ingredients_text:'INGREDIENTS MAIDA, Sugar, Salt',nutriments:{'energy-kcal_100g':3,proteins_100g:6.9,carbohydrates_100g:77.3,fat_100g:13,salt_100g:0}},'1')),
+      mg:packetFromOff({product_name:'x',nutriments:{salt_100g:702.5}},'1').n.salt,web:packetFromOff({product_name:'x',ingredients_text:'Find us on: facebook.com/x'},'1').ing.length,empty:packetFromOff({},'1')};});
+    const want={ok:'true,false,true',low:0,none:null,two:2,salt:1,kj:480,odd:'false,true,true',nums:'150d,338,627,631',piece:'{"n":2,"word":"pieces","g":12.5}',slip:'454,true,,false,MAIDA',mg:null,web:0,empty:null};
     for(const k in want)if(u[k]!==want[k])bad(`${k}: ${u[k]}, not ${want[k]}`);
     const n0=(await diet()).length;
     await tab(1);await tap('[data-scan-btn]');await p.waitForSelector('[data-scan-look]');await W(500);
@@ -1763,13 +1766,17 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     await p.evaluate(()=>{window.__scanDown=false;const f=window.fetch;window.fetch=async(u,o)=>{if(!/Read this food packet/.test(String(o&&o.body||'')))return f(u,o);window.__labelSent=/image\/jpeg|inline_?data/i.test(o.body);
       const t=JSON.stringify({name:'Masala oats',brand:null,liquid:false,per:40,kcal:156,protein_g:4.8,carbs_g:26,sugar_g:1,fat_g:3.6,sat_g:.8,sodium_mg:320,pack:40,serving:null,ingredients:'Rolled oats (73%), Spices, Salt',allergens:['Gluten']}),gem=/generativelanguage/.test(String(u));
       return{ok:true,status:200,clone(){return this;},text:async()=>t,json:async()=>gem?{candidates:[{content:{parts:[{text:t}]}}]}:{content:[{type:'text',text:t}],usage:{input_tokens:1,output_tokens:1}}};};});
-    await tap('[data-scan-retry]');await p.waitForSelector('[data-scan-missing]');await W(700);await tap('[data-scan-label]');await W();
+    await tap('[data-scan-retry]');await p.waitForSelector('[data-scan-missing]');await W(700);
+    const photos=await p.evaluate(()=>labelPhotos());   // off in a Google Play beta: typed instead
+    if(!photos){if(await p.$('[data-scan-label]'))bad('no label photos in a Google Play beta');await tap('[data-scan-type]');await W();
+      for(const [k,v]of Object.entries({name:'Masala oats',kcal:'390',pro:'12',carbs:'65',fat:'9',na:'800',ing:'Rolled oats (73%), Spices, Salt'}))await p.fill(`[data-pk=${k}]`,v);}
+    else{await tap('[data-scan-label]');await W();
     await p.setInputFiles('[data-label-photo]',{name:'label.png',mimeType:'image/png',buffer:blank});await p.waitForSelector('[data-label-read]');await W();await tap('[data-label-read]');await p.waitForSelector('[data-pk=kcal]');await W(700);
     if(await p.$eval('[data-pk=kcal]',e=>e.value)!=='390'||await p.$eval('[data-pk=na]',e=>e.value)!=='800')bad('the label is per 40 g: it should be turned into per 100 g');
-    if(!(await p.evaluate(()=>window.__labelSent)))bad('the photo should go to the AI');
+    if(!(await p.evaluate(()=>window.__labelSent)))bad('the photo should go to the AI');}
     await tap('[data-sheet-save]');await p.waitForSelector('[data-scan-look]');await expect('Masala oats');await expect('Whole grain');await close();await W(1200);
     if((await diet()).length!==n0+1)bad('reading a label should log nothing');
-    if(!(await p.evaluate(()=>{const k=JSON.parse(localStorage.getItem('lm-packets-v1')||'{}');return k['8901234500019']&&k['8901234500019'].src==='label'&&!!k['8901234567890'];})))bad('packets should be kept on the phone');
+    if(!(await p.evaluate(()=>{const k=JSON.parse(localStorage.getItem('lm-packets-v1')||'{}');return k['8901234500019']&&k['8901234500019'].src===(labelPhotos()?'label':'typed')&&!!k['8901234567890'];})))bad('packets should be kept on the phone');
     // typed numbers aren't lost by closing; the scanner not opening: the number can be typed
     await p.evaluate(()=>{window.__scanNext='8901234500026';});await tap('[data-scan-btn]');await p.waitForSelector('[data-scan-missing]');await W(700);await tap('[data-scan-type]');await W();
     await p.fill('[data-pk=name]','Test');await tap('.x-sheet [aria-label=Close]');await W();if(!(await p.$('[data-leave-ask]')))bad('closing should ask first');await tap('[data-leave-drop]');await W(500);

@@ -66,6 +66,8 @@ class ScanPlugin : Plugin() {
                 val status = c.responseCode
                 val body = (if (status < 400) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() } ?: ""
                 call.resolve(JSObject().put("status", status).put("body", body))
+            } catch (e: java.net.SocketTimeoutException) {   // slow, which isn't the same as no internet
+                call.reject("Open Food Facts is slow to answer", "busy")
             } catch (e: Exception) {
                 call.reject("Couldn't reach Open Food Facts", "offline")
             } finally {

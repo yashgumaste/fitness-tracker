@@ -21,7 +21,7 @@ const tracks=trackArg.split(',').map(t=>t.trim()).filter(Boolean),track=tracks[0
 if(!aab||!fs.existsSync(aab))throw new Error('usage: play-upload.cjs <app.aab> [track] [notes.txt]');
 const sa=JSON.parse(process.env.PLAY_SERVICE_ACCOUNT||'{}');
 if(!sa.client_email||!sa.private_key)throw new Error('PLAY_SERVICE_ACCOUNT is not a service account key');
-const version=(aab.match(/(\d+\.\d+)\.aab$/)||[])[1]||'';
+const version=(aab.match(/(\d+\.\d+(?:-beta\.\d+)?)\.aab$/)||[])[1]||'';
 const notes=(notesFile&&fs.existsSync(notesFile)?fs.readFileSync(notesFile,'utf8'):'Improvements and fixes.').trim().slice(0,500);
 const API=`https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${PKG}`;
 const UP=`https://androidpublisher.googleapis.com/upload/androidpublisher/v3/applications/${PKG}`;
@@ -90,7 +90,8 @@ async function signIn(){
     process.exitCode=3;return;}
   console.log(`Sent ${version} (version code ${vc}) to Google Play · ${tracks.join(' and ')}${extra?`, with the listing's ${extra}`:''}`);
   };
-  try{await send(await isPublic().catch(()=>false));}
+  // a beta never touches the public listing: it would show people things their version doesn't have
+  try{await send(!version.includes('beta')&&await isPublic().catch(()=>false));}
   catch(e){if(!e.listing)throw e;
     console.log(`::warning::The Play listing couldn't be updated${e.status===403?` (${sa.client_email} needs “Manage store presence” in Play Console → Users and permissions)`:''}: ${e.message}`);
     await send(false);}

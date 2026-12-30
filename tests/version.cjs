@@ -23,9 +23,22 @@ for(let i=0;i<60;i++)for(const store of['github','play']){
 }
 assert(seen.has('2.59')&&seen.has('3.0'));
 
+// betas: their own names and build numbers, whatever 1.x does meanwhile, and 2.0 above the last of them
+const b1=[...old,'v1.160'];
+is({tags:b1,big:2,store:'github',beta:true},'2.0-beta.1',2001,'1.158');
+is({tags:[...b1,'2.0-beta.1'],big:2,store:'play',beta:true},'2.0-beta.2',2002,'1.158');
+const b2=[...b1,'2.0-beta.1','play-2.0-beta.2','v1.161','play-v1.162'];
+is({tags:b2,big:1,store:'github'},'1.163',163,'1.162');   // 1.x nights carry on as if there were no betas
+is({tags:b2,big:2,store:'github'},'2.0',2003,'1.162');
+is({tags:[...b2,'v2.0'],big:2,store:'play'},'2.1',2004,'1.162');
+is({tags:[...b2,'v2.0','play-v2.1'],big:3,store:'github'},'3.0',2005,'2.1');
+is({tags:[...b2,'v2.0','play-v2.1'],big:3,store:'github',beta:true},'3.0-beta.1',3001,'2.1');
+assert.throws(()=>next({tags:[...b2,'v2.0'],big:2,store:'github',beta:true}),/already out/);
+assert.throws(()=>next({tags:b1,big:1,store:'github',beta:true}),/already out/);
+
 // the GitHub app's own check, as it is in the code
-const src=fs.readFileSync(path.join(__dirname,'../src/native.js'),'utf8'),fn=/const newerThan=([\s\S]*?return false;\});?/.exec(src);
+const src=fs.readFileSync(path.join(__dirname,'../src/native.js'),'utf8'),fn=/const newerThan=([\s\S]*?return false;\};)/.exec(src);
 const newerThan=eval('('+fn[1].replace(/;$/,'')+')');
-for(const[a,b]of[['2.0','1.159'],['2.0','1.6'],['2.1','2.0'],['2.10','2.9'],['3.0','2.99']]){assert(newerThan(a,b),a+' > '+b);assert(!newerThan(b,a),b+' > '+a);}
-assert(!newerThan('2.0','2.0'));
+for(const[a,b]of[['2.0','1.159'],['2.0','1.6'],['2.1','2.0'],['2.10','2.9'],['3.0','2.99'],['2.0','2.0-beta.1'],['2.0-beta.10','2.0-beta.9'],['2.0-beta.1','1.999'],['2.1-beta.1','2.0']]){assert(newerThan(a,b),a+' > '+b);assert(!newerThan(b,a),b+' > '+a);}
+assert(!newerThan('2.0','2.0'));assert(!newerThan('2.0-beta.1','2.0-beta.1'));
 console.log('version numbers: ok');

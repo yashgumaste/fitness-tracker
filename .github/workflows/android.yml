@@ -11,13 +11,17 @@ on:
         description: Publish the APK as a release (untick for a test build)
         type: boolean
         default: true
+      beta:
+        description: A pre-release of the next big version (2.0-beta.1), from its own branch; main and the nightly builds stay as they are
+        type: boolean
+        default: false
 
 permissions:
   contents: write
   actions: write   # starts the Google Play build after a release
 
 concurrency:
-  group: android-build
+  group: android-build${{ inputs.beta && '-beta' || '' }}
   cancel-in-progress: true
 
 jobs:
@@ -29,7 +33,12 @@ jobs:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
+      - name: A release comes from main, a beta from another branch
+        if: github.event_name == 'workflow_dispatch' && inputs.publish && inputs.beta == (github.ref_name == 'main')
+        run: |
+          echo "::error::Publish from main without beta, or from another branch with beta (this is ${{ github.ref_name }})"; exit 1
       - name: Keep release tags on main
+        if: github.ref_name == 'main'
         run: |
           # If main's history was rewritten (e.g. to put every commit in Yash's name), each release tag still points at
           # the old commit. Move it to the commit on main with the same time, title and files, so "changed since the
@@ -79,7 +88,7 @@ jobs:
       # the next name (2.3) and Android's build number, one above everything already out on GitHub or Google Play
       - name: Version number
         run: |
-          node scripts/version.cjs github > version.env
+          node scripts/version.cjs github ${{ inputs.beta && 'beta' || '' }} > version.env
           cat version.env | tee -a $GITHUB_ENV
           rm version.env
 
@@ -170,14 +179,17 @@ jobs:
         if: github.event_name != 'workflow_dispatch' || inputs.publish
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v${{ env.APP_VERSION }}
-          name: Yash Fit ${{ env.APP_VERSION }} (nightly beta)
-          make_latest: true
+          tag_name: ${{ inputs.beta && env.APP_VERSION || format('v{0}', env.APP_VERSION) }}
+          target_commitish: ${{ github.sha }}
+          name: Yash Fit ${{ env.APP_VERSION }} (${{ inputs.beta && 'pre-release' || 'nightly beta' }})
+          # a beta isn't the latest release, so the app doesn't offer it to everyone
+          prerelease: ${{ inputs.beta || false }}
+          make_latest: ${{ !inputs.beta }}
           files: FitnessTracker-${{ env.APP_VERSION }}.apk
           body_path: release-notes.md
 
       - name: Save the changelog
-        if: github.event_name != 'workflow_dispatch' || inputs.publish
+        if: (github.event_name != 'workflow_dispatch' || inputs.publish) && !inputs.beta
         continue-on-error: true
         run: |
           # in Yash's name, so release nights show on his contribution graph
@@ -194,7 +206,7 @@ jobs:
       # the README's and the Google Play listing's screenshots, retaken from this version; only the ones that look
       # different are kept (docs/play goes to Play in play.yml). Its own commit, so a problem here can't lose the changelog.
       - name: Retake the listing screenshots
-        if: github.event_name != 'workflow_dispatch' || inputs.publish
+        if: (github.event_name != 'workflow_dispatch' || inputs.publish) && !inputs.beta
         continue-on-error: true
         timeout-minutes: 10
         env:
@@ -214,7 +226,7 @@ jobs:
 
       # the same update for Google Play testers: play.yml builds the Play version and sends it to internal testing
       - name: Google Play too
-        if: github.event_name != 'workflow_dispatch' || inputs.publish
+        if: (github.event_name != 'workflow_dispatch' || inputs.publish) && !inputs.beta
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}

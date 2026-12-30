@@ -1907,7 +1907,7 @@ const PK_ING=[
 // "Refined Wheat Flour (Maida), Sugar, Raising Agents [503(ii), 500(ii)]" → the parts, brackets kept together
 function pkSplit(text){
   const out=[];let depth=0,cur='';
-  for(const ch of pkTidy(text).replace(/^\s*ingredients?\s*[:\-]\s*/i,'')){
+  for(const ch of pkTidy(text).replace(/^\s*ingredients?\b\s*[:\-]?\s*/i,'')){
     if('([{'.includes(ch))depth++;else if(')]}'.includes(ch))depth=Math.max(0,depth-1);
     if((ch===','||ch===';')&&!depth){out.push(cur);cur='';}else cur+=ch;}
   out.push(cur);return out.map(x=>x.trim().replace(/[.\s]+$/,'')).filter(Boolean).slice(0,60);
@@ -1936,17 +1936,23 @@ function pkPiece(t){
 const pkOne=w=>w==='candies'?'candy':w.replace(/s$/,'');
 function packetFromOff(p,code){
   if(!p)return null;
-  const N=p.nutriments||{},g=k=>pkNum(N[k+'_100g']);
+  // volunteers type these in: more than 100 g of something in 100 g is a slip (mg entered as g), so it isn't known
+  const N=p.nutriments||{},g=k=>{const v=pkNum(N[k+'_100g']);return v>100&&!/^energy/.test(k)?null:v;};
   let kcal=g('energy-kcal');if(kcal==null){const kj=g('energy-kj')??g('energy');if(kj!=null)kcal=kj/4.184;}
-  const salt=g('salt')??(g('sodium')!=null?g('sodium')*2.5:null);
+  let salt=g('salt')??(g('sodium')!=null?g('sodium')*2.5:null);if(salt>100)salt=null;
   const q=pkTidy(p.quantity),liquid=/^(?:ml|l|cl)$/i.test(p.product_quantity_unit||'')||(!p.product_quantity_unit&&/\d\s*(?:ml|l|ltr|litres?|cl)\b/i.test(q));
-  const text=pkTidy(p.ingredients_text_en)||pkTidy(p.ingredients_text),{ing,add}=packetIngredients(text,p.additives_tags);
+  // a web address or phone line read off the pack isn't the ingredients
+  const text=[p.ingredients_text_en,p.ingredients_text].map(pkTidy).find(t=>t&&!/https?:|www\.|\.com\b/i.test(t))||'',{ing,add}=packetIngredients(text,p.additives_tags);
   const tags=l=>[...new Set((l||[]).map(t=>PK_ALLERG[t.replace(/^en:/,'')]).filter(Boolean))];
   const brand=pkTidy(String(p.brands||'').split(',')[0]),name=pkTidy(p.product_name_en)||pkTidy(p.product_name)||pkTidy(p.generic_name_en)||pkTidy(p.generic_name);
   const n={kcal:kcal==null?null:Math.round(kcal),pro:g('proteins'),carbs:g('carbohydrates'),fat:g('fat'),sugar:g('sugars'),sat:g('saturated-fat'),salt};
   if(!name&&!brand&&n.kcal==null&&!ing.length)return null;
+  if(n.salt===0&&/\b(?:salt|sodium)\b/i.test(text))n.salt=null;   // "0 g" on a salted snack: left empty, not none
+  // calories missing, or a typing slip (3 kcal for biscuits): worked out from the protein, carbs and fat, and marked so
+  const est=n.pro!=null&&n.carbs!=null&&n.fat!=null?Math.round(4*n.pro+4*n.carbs+9*n.fat):0,calc=est>=40&&est<=950&&(n.kcal==null||n.kcal<est*.3)&&!/sweetener|chewing-gum/.test((p.categories_tags||[]).join(' '));
+  if(calc)n.kcal=est;
   const pack=pkNum(p.product_quantity),serv=pkNum(p.serving_quantity);
-  return{code,name:name||brand||'Packet '+code,brand:name?brand:'',src:'off',off:true,at:Date.now(),liquid,n,pack:pack>0?pack:null,serv:serv>0&&serv<=1000?serv:null,pc:liquid?null:pkPiece(p.serving_size),
+  return{code,name:name||brand||'Packet '+code,brand:name?brand:'',src:'off',off:true,at:Date.now(),liquid,n,pack:pack>0?pack:null,serv:serv>0&&serv<=1000&&serv!==100?serv:null,...(calc?{calc:true}:{}),pc:liquid?null:pkPiece(p.serving_size),
     ing,add,allerg:tags(p.allergens_tags),traces:tags(p.traces_tags),nova:+p.nova_group||null,palm:(p.ingredients_analysis_tags||[]).includes('en:palm-oil'),cat:(p.categories_tags||[]).slice(-6).join(' ')};
 }
 // High / Medium / Low, by the UK Food Standards Agency's label levels for 100 g (for drinks, 100 ml)
@@ -9747,8 +9753,8 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
     const big=(em,t,s,on,tone,extra)=><button className="x-item" onClick={on} style={{borderRadius:28,padding:16,...(tone?{background:'var(--pri-c)',color:'var(--on-pri-c)'}:{})}} {...extra}>
       <Shape kind="cookie12" size={48} fill={tone?'rgba(0,0,0,.18)':'var(--s4)'} color={tone?'var(--on-pri-c)':undefined} font={24}>{em}</Shape><span style={{flex:1,minWidth:0}}><b style={{display:'block',fontSize:17,color:'var(--fg)'}}>{t}</b><span style={{fontSize:13.5,fontWeight:650,color:tone?'inherit':'var(--fg2)'}}>{s}</span></span></button>;
     const ways=<div style={{display:'flex',flexDirection:'column',gap:6}}>
-      {big('📷','Photograph the label','The nutrition table and ingredients. The AI reads them, you check them.',()=>go({view:'label',photos:[]}),true,{'data-scan-label':''})}
-      {big('✏','Type the numbers','From the back of the pack. Works without the AI.',()=>go({view:'form',from:'typed',f:packetForm(p)}),false,{'data-scan-type':''})}</div>;
+      {labelPhotos()&&big('📷','Photograph the label','The nutrition table and ingredients. The AI reads them, you check them.',()=>go({view:'label',photos:[]}),true,{'data-scan-label':''})}
+      {big('✏','Type the numbers','From the back of the pack. Works without the AI.',()=>go({view:'form',from:'typed',f:packetForm(p)}),!labelPhotos(),{'data-scan-type':''})}</div>;
 
     if(d.view==='code'){
       const ok=barcodeOk(d.num||'');
@@ -9763,7 +9769,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
       <div className="t-reading" style={{fontSize:16,marginBottom:14}}>{d.busy?'The open product database isn’t answering just now.':'The first scan of a packet needs internet. After that your phone remembers it.'}</div>
       <button className="x-btn wide" data-scan-retry="" onClick={()=>findPacket(d.code)}>Try again</button><div style={{height:10}}/>{ways}</>,foot:again};
     if(d.view==='missing')return{title:'Not found yet',sub:d.code,lead,body:<div data-scan-missing="">
-      <div className="t-reading" style={{fontSize:16,marginBottom:14}}>The open database doesn’t have this packet. Two quick ways to see what’s inside:</div>{ways}
+      <div className="t-reading" style={{fontSize:16,marginBottom:14}}>The open database doesn’t have this packet. {labelPhotos()?'Two quick ways':'A quick way'} to see what’s inside:</div>{ways}
       <div className="x-sub" style={{marginTop:14}}>Your phone remembers it, so the next scan of this packet opens straight away.</div></div>,foot:again};
     if(d.view==='label'){
       const ph=d.photos||[],pick=(label,main)=><label className={'x-btn'+(main?'':' tonal')} style={{position:'relative',flex:1}}>{label}<input type="file" accept="image/*" {...(/Take|Another/.test(label)?{capture:'environment'}:{})} aria-label={label} disabled={d.reading} data-label-photo="" style={{position:'absolute',inset:0,opacity:0,width:'100%'}} onChange={e=>{addLabelPhoto(e.target.files&&e.target.files[0]);e.target.value='';}}/></label>;
@@ -9812,7 +9818,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
           <span style={{flex:1,minWidth:0}}><span className="s" style={{display:'block',margin:0}}>Eaten at</span><span style={{fontFamily:'var(--font-ui)',fontStretch:'120%',fontWeight:850,fontSize:22}}>{!d.time&&!e0?'Now':fmt12(tv)}</span></span>
           <span className="x-chip" style={{background:'var(--s4)'}}>{d.timeOpen?'Done':'Change'}</span></button>
         {d.timeOpen&&<TimePicker kind={meal} value={tv} onChange={v=>set({time:v})} max={isT?hmOf(Date.now()):undefined} quick={isT?[['Now',hmOf(Date.now())],['30 min ago',hmOf(Date.now()-1800000)],['1 h ago',hmOf(Date.now()-3600000)]]:[]}/>}
-        <div className="x-sub" style={{marginTop:12}}>From the packet’s own numbers, not an estimate.</div></>};
+        <div className="x-sub" style={{marginTop:12}}>{p.calc?'The calories are worked out from the packet’s protein, carbs and fat.':'From the packet’s own numbers, not an estimate.'}</div></>};
     }
     // look: only looking
     const rt=packetRating(p),odd=packetOdd(p),a=packetStart(p),m=packetMacros(p,a),left=Math.round(GOALS.calories.max-todayMacros.cal),un=p.liquid?'100 ml':'100 g',noK=p.n.kcal==null;
@@ -9820,7 +9826,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
     const what=packetAmount(p,a),fits=m.calories<=left,many=a.u==='pc'&&a.q>1;
     const rows=[...p.ing.map((t,i)=>({t,...(pkIngNote(t)||{}),first:i===0})),...(p.add.length?[{t:`Additives: ${p.add.map(x=>'INS '+x).join(', ')}`,note:p.add.map(x=>PK_ADD[x]?`${x} is ${PK_ADD[x]}`:null).filter(Boolean).join('; ').replace(/$/,'.').replace(/^\.$/,''),tag:p.add.length===1?'1 additive':`${p.add.length} additives`}]:[])];
     return{title:p.name,sub:[p.brand,p.pack&&`${pkShow(p.pack)} ${p.liquid?'ml':'g'} pack`].filter(Boolean).join(' · ')||p.code,lead,
-      foot:<>{again}<button className="x-btn" data-scan-add="" onClick={()=>noK?go({view:'label',photos:[]}):go({view:'add',amt:a,meal:defaultMeal()})}>{noK?'Add the numbers':'Add to my food'}</button></>,
+      foot:<>{again}<button className="x-btn" data-scan-add="" onClick={()=>noK?go(labelPhotos()?{view:'label',photos:[]}:{view:'form',from:'typed',f:packetForm(p)}):go({view:'add',amt:a,meal:defaultMeal()})}>{noK?'Add the numbers':'Add to my food'}</button></>,
       body:<div data-scan-look="">
         <div style={{display:'flex',alignItems:'center',gap:8,background:'var(--s2)',borderRadius:18,padding:'9px 14px',fontSize:14,fontWeight:700,marginBottom:10}}><Sym n="visibility"/> Just looking. This isn’t in your food.</div>
         {odd&&<div data-pk-odd="" style={{marginBottom:10,padding:'12px 14px',borderRadius:22,background:'var(--err-c)',color:'var(--on-err-c)',fontSize:14.5,fontWeight:650,lineHeight:1.4}}>⚠ These numbers don’t add up, so someone may have entered them wrong. Check the pack.</div>}
@@ -9831,6 +9837,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
         {!noK&&!odd&&<div className="x-item" data-scan-fit="" style={{marginTop:8,borderRadius:22,background:fits?'var(--mint-c)':'var(--pink-c)',color:fits?'var(--on-mint-c)':'var(--on-pink-c)'}}><span style={{fontSize:22}}>🎯</span><span style={{flex:1,fontSize:14.5,fontWeight:700,lineHeight:1.4}}>
           {what[0].toUpperCase()+what.slice(1)}: {fmtN(m.calories)} kcal. {left<=0?'You’ve already reached today’s calories.':fits?`You have ${fmtN(left)} left today, so ${many?'they fit':'it fits'}.`:`That’s ${fmtN(m.calories-left)} more than you have left today.`}</span></div>}
         {eb('In '+un)}{noK?<><div className="t-reading" style={{fontSize:15.5,marginBottom:10}}>The nutrition numbers are missing for this packet. Add them from the pack:</div>{ways}</>:four([p.n.kcal,p.n.pro,p.n.carbs,p.n.fat])}
+        {p.calc&&<div className="x-sub" data-pk-calc="" style={{marginTop:8}}>The calories are worked out from the protein, carbs and fat. Check the pack.</div>}
         <div className="x-list" style={{marginTop:8}}>{levels.map(([em,l,k],i)=>{const v=packetLevel(p,k);return(<div key={k} className="x-item" data-scan-level={k} style={{minHeight:52,padding:'8px 14px',borderRadius:R(i,3)}}><span style={{fontSize:22,width:28}}>{em}</span>
           <span style={{flex:1}}><span className="t" style={{display:'block'}}>{l}</span><span className="s">{p.n[k]==null?'Not listed':(p.n[k]>0&&p.n[k]<.1?'under 0.1':pk1(p.n[k]))+' g'}</span></span>
           {v&&<span className="x-tag" style={{background:`var(--${LV[v]}-c)`,color:`var(--on-${LV[v]}-c)`,fontSize:13,padding:'5px 12px'}}>{v}</span>}</div>);})}</div>
@@ -12916,7 +12923,8 @@ function MadeInIndia({size=15,link=true,style}){
 }
 // Google Play's health-app rules: say plainly that it isn't a medical device, and to ask a professional
 const MED_NOTE='Yash Fit isn’t a medical device and doesn’t diagnose, treat, cure or prevent any condition. Ask your doctor or another healthcare professional for medical advice.';
-const PRIVACY_URL='https://github.com/yashgumaste/fitness-tracker/blob/main/PRIVACY.md';
+// (a beta's own policy is at its commit: main's doesn't have its new things yet)
+const PRIVACY_URL=`https://github.com/yashgumaste/fitness-tracker/blob/${/fitness-tracker\/([0-9a-f]{40})\/$/.exec(window.LMNative?.rawBase||'')?.[1]||'main'}/PRIVACY.md`;
 // What needs the AI and what works without it: shown in the setup and in Settings → AI.
 // KEEP THIS UP TO DATE: every new feature goes in one of the two lists (see CLAUDE.md).
 const AI_FEATURES={
@@ -12929,7 +12937,7 @@ function AiSplit(){
     <b style={{fontSize:14.5,color:'var(--fg)',display:'flex',alignItems:'center',gap:6,flexWrap:'wrap'}}>{title}{tone==='violet'&&<ProChip label="Pro · free now"/>}</b>
     {list.map(([e,t])=><div key={t} style={{display:'flex',gap:8,fontSize:13,lineHeight:1.35,fontWeight:650}}><span style={{width:18,textAlign:'center',flex:'none'}}>{e}</span><span>{t}</span></div>)}</div>;
   // Google Play: no medical features (see medOK)
-  const keep=([e,t])=>medOK()||!(['🩺','🩸'].includes(e)||/prescription/i.test(t));
+  const keep=([e,t])=>(labelPhotos()||!/photo of the label/.test(t))&&(medOK()||!(['🩺','🩸'].includes(e)||/prescription/i.test(t)));
   return(<div data-ai-split="" style={{display:'flex',gap:8,flexWrap:'wrap'}}>{col('✨ Needs AI','violet',AI_FEATURES.ai.filter(keep))}{col('✓ Works without AI','mint',AI_FEATURES.free.filter(keep))}</div>);
 }
 // ── Pro (the Google Play version only). The AI features come from the app's own AI server and are Pro, which is
@@ -12937,6 +12945,9 @@ function AiSplit(){
 // daily allowance (server/README.md); later, Pro will be bought through Google Play and checked by the server.
 // The GitHub version has no Pro: its AI is free Gemini or your own key. ──
 const isPlay=()=>window.LMNative?.store==='play';
+// Scan a packet: reading a photo of the label with the AI. Off in Google Play betas until the Data safety form there says
+// that photos are sent (docs/PLAY_STORE.md); it comes on by itself in the full version, so the form must be done by then
+const labelPhotos=()=>!(isPlay()&&/beta/.test(window.LMNative?.version||''));
 /* Medical features (health conditions, BP and sugar, prescriptions and reports, the report for your doctor, illness
    symptoms) are in the GitHub version only. The report for your doctor is on Play too, in Data & backup: it holds only
    food, activity, sleep and how you felt (Play's feelings), is printed on the phone and sends nothing. On Google Play, medical apps need an organization developer account

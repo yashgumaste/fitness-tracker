@@ -494,8 +494,10 @@
 
   /* ── Updates: ask GitHub for the latest release (public repo, no login needed) ── */
   const REPO='yashgumaste/fitness-tracker';
-  const newerThan=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);
-    for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d>0;}return false;};
+  // 2.0-beta.3 comes after 2.0-beta.2 and before 2.0
+  const newerThan=(a,b)=>{const n=v=>{const [m,p]=String(v).split('-beta.');return[...m.split('.').map(Number),p?+p:Infinity];},x=n(a),y=n(b);
+    while(x.length<y.length)x.splice(-1,0,0);while(y.length<x.length)y.splice(-1,0,0);
+    for(let i=0;i<x.length;i++)if((x[i]||0)!==(y[i]||0))return(x[i]||0)>(y[i]||0);return false;};
   const STORE='__STORE__';   // 'play' in the Google Play build: Play updates the app, so no update checks here
   // Google Play build: Play's own in-app updates check (PlayUpdatePlugin) says whether a newer version is waiting
   const PU=plug('PlayUpdate');
@@ -734,6 +736,7 @@
     appAI:{on:IS_PLAY,status:appStatus,allowance},
     setGeminiKey:async k=>{gemKeyCache=k||null;await kv.set('gemini_key',k||null);},hasGeminiKey:async()=>!!(await kv.get('gemini_key')),
 isNative,kv,ask:askChecked,online,usage,MODELS,setKey:async k=>{keyCache=k||null;await kv.set('anthropic_key',k||null);},hasKey:async()=>!!(await apiKey()),
-    report,reportInfo,walk,drive,planLogs,testLog,clearLog,planWater,reminderExtras,testNotification,takeLoggedWater,planMove,testMove,shareBackup,openUrl,bars,setIcon,iconFor,logo:LOGO,checkUpdate,openStore,downloadUpdate,updateStatus,installUpdate,installSource,rawBase:RAW,version:'__APP_VERSION__',
+    report,reportInfo,walk,drive,planLogs,testLog,clearLog,planWater,reminderExtras,testNotification,takeLoggedWater,planMove,testMove,shareBackup,openUrl,bars,setIcon,iconFor,logo:LOGO,checkUpdate,openStore,downloadUpdate,updateStatus,installUpdate,installSource,rawBase:/beta/.test('__APP_VERSION__')?RAW.replace('/main/','/__COMMIT__/'):RAW,   // a beta's pictures aren't on main yet
+    version:'__APP_VERSION__',
     tick,cheer,shareApp,eraseAll,appLink:APP_LINK,store:'__STORE__',releasesUrl:'https://github.com/'+REPO+'/releases/latest'};
 })();

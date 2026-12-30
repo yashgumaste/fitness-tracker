@@ -12,8 +12,9 @@
 const fs=require('fs'),path=require('path'),{execSync}=require('child_process');
 const {compare}=require('./version.cjs');
 const root=path.join(__dirname,'..'),file=path.join(root,'changelog.json');
-const RAW='https://raw.githubusercontent.com/yashgumaste/fitness-tracker/main/';
-const [cmd,version]=process.argv.slice(2);
+const [cmd,version]=process.argv.slice(2),beta=/beta/.test(version||'');
+// a beta's pictures are on its branch, not on main yet
+const RAW=`https://raw.githubusercontent.com/yashgumaste/fitness-tracker/${beta&&process.env.GITHUB_SHA||'main'}/`;
 const c=JSON.parse(fs.readFileSync(file,'utf8'));
 
 if(cmd==='stamp'){
@@ -34,8 +35,7 @@ if(cmd==='stamp'){
     ?`<details><summary><b>${esc(i.title)}</b>${i.sub?' · '+esc(i.sub):''}</summary>\n\n${i.text}\n`+(i.img?`\n<img src="${RAW}${i.img}" width="260">\n`:'')+`\n</details>`
     :`- ${i.text}`+(i.img?`\n\n  <img src="${RAW}${i.img}" width="260">\n`:'')).join('\n');
   fs.writeFileSync(path.join(root,'release-notes.md'),
-`Download **FitnessTracker-${version}.apk** below and open it on your phone, or tap **Update** in the app.
-Updates install over the old version and keep your data.
+`Download **FitnessTracker-${version}.apk** below and open it on your phone, ${beta?'and it installs over the version you have.\nThis is a **pre-release**, for trying the next big version early: some things may still change. Your data stays, but going back to 1.x means uninstalling, so make a backup first (Settings → Backup).':'or tap **Update** in the app.\nUpdates install over the old version and keep your data.'}
 
 **What's new**
 ${notes}
