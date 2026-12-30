@@ -2,13 +2,15 @@
 // Sends the signed App Bundle to Google Play, straight to a testing track (internal testing by default), with
 // the Play Developer API. No extra packages: signs in as the service account with its key (a JWT, RS256).
 //
-//   PLAY_SERVICE_ACCOUNT='{…json key…}' node scripts/play-upload.cjs FitnessTracker-1.102.aab [track[,track…]] [notes.txt]
+//   BUILD=102 PLAY_SERVICE_ACCOUNT='{…json key…}' node scripts/play-upload.cjs FitnessTracker-1.102.aab [track[,track…]] [notes.txt]
 //
 // Several tracks (internal,alpha): one upload, released on each. A closed track (alpha) goes to Google's review first.
 //
 // The service account must be a user in Play Console (Users and permissions) with "Release apps to testing
 // tracks" for this app, and the Google Play Android Developer API must be on in its Cloud project.
 // Exits 0 without uploading if that version is already on Play.
+//
+// Never replaces a later version on those tracks (a beta of the next big one) with an earlier one: exit code 3 too.
 //
 // Once there is a production release, a review under way is never interrupted: Google's default is to cancel it and
 // start over with everything, which every night would keep a public release from ever getting through. The version is
@@ -20,6 +22,8 @@ const [aab,trackArg='internal',notesFile]=process.argv.slice(2);
 const tracks=trackArg.split(',').map(t=>t.trim()).filter(Boolean),track=tracks[0];
 if(!aab||!fs.existsSync(aab))throw new Error('usage: play-upload.cjs <app.aab> [track] [notes.txt]');
 const sa=JSON.parse(process.env.PLAY_SERVICE_ACCOUNT||'{}');
+const build=+process.env.BUILD;   // Android's version code, from scripts/version.cjs
+if(!build)throw new Error('BUILD is missing: the build number from node scripts/version.cjs play');
 if(!sa.client_email||!sa.private_key)throw new Error('PLAY_SERVICE_ACCOUNT is not a service account key');
 const version=(aab.match(/(\d+\.\d+)\.aab$/)||[])[1]||'';
 const notes=(notesFile&&fs.existsSync(notesFile)?fs.readFileSync(notesFile,'utf8'):'Improvements and fixes.').trim().slice(0,500);
@@ -58,9 +62,25 @@ async function signIn(){
     throw e;
   }
   const id=edit.id;
-  // already there? (a second run for the same version)
-  const cur=await call('GET',`${API}/edits/${id}/tracks/${track}`).catch(()=>({releases:[]}));
-  const codes=(cur.releases||[]).flatMap(r=>r.versionCodes||[]);
+  // what the testing tracks have now. A track that can't be read stops the run: this version might replace a newer one
+  let codes=[];
+  try{for(const t of tracks){const cur=await call('GET',`${API}/edits/${id}/tracks/${t}`).catch(e=>{if(e.status===404)return{};throw e;});
+    codes.push(...(cur.releases||[]).flatMap(r=>r.versionCodes||[]).map(Number));}}
+  catch(e){await call('DELETE',`${API}/edits/${id}`).catch(()=>{});throw e;}
+  // the testers have a later one already (a 2.0 beta, build 2002, while the nights are still 1.x, build 162): leave it
+  // there, and send only the listing's changes, which would have gone with this version
+  const newest=Math.max(0,...codes);
+  if(newest>build){
+    let what='';
+    try{
+      if(listing&&(what=await putListing(call,id)))await call('POST',`${API}/edits/${id}:commit?changesInReviewBehavior=ERROR_IF_IN_REVIEW`);
+      else await call('DELETE',`${API}/edits/${id}`).catch(()=>{});
+    }catch(e){await call('DELETE',`${API}/edits/${id}`).catch(()=>{});
+      if(!/in[ _]review/i.test(e.body||'')){e.listing=true;throw e;}
+      what='';console.log('::notice::The listing’s changes wait for another night: Google is reviewing something for the app');}
+    console.log(`::notice::${version} (build ${build}) wasn't sent: the testers already have a later one, build ${newest}${what?`. Sent the listing's ${what}`:''}`);
+    process.exitCode=3;return;
+  }
   let lang='en-US';try{lang=(await call('GET',`${API}/edits/${id}/details`)).defaultLanguage||lang;}catch(_){}
   const buf=fs.readFileSync(aab);
   console.log(`Uploading ${aab} (${(buf.length/1048576).toFixed(1)} MB) to ${tracks.join(' and ')}…`);

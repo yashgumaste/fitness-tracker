@@ -1,23 +1,24 @@
 // The Google Play pictures: one long day in 8 pictures, from first light to night, with the app's own cards enlarged
 // over a faint phone (the "big numbers" style Yash chose, 28 Dec 2026). Used by listing-shots.cjs, which takes the
-// screens; everything shown, the numbers in the headlines too, is read from the app, so it changes when the app does.
+// screens; everything shown, the numbers under the headlines too, is read from the app, so it changes when the app does.
 // At most 8 pictures (Play's limit). To show a new feature, change the least important entry in DAY and take its screen
 // in listing-shots.cjs. Play's rules: no "best", "new" or "free", no "download now", nothing medical.
 const path=require('path'),fs=require('fs'),os=require('os');
 const {pathToFileURL}=require('url');
 const root=path.join(__dirname,'..'),N=1080,H=1920;
 
-// time, headline (from what the app shows), badge icon, badge colour, its ink, then the enlarged cards:
+// time, headline (what you do there, so a picture makes sense by itself; never a bare number), the line under it (what the
+// app shows, read from its screen), badge icon, badge colour, its ink, then the enlarged cards:
 // [which box of the screen, x, y, width]
 const DAY=[
-  {screen:'home',light:1,clock:'2:15',time:'TODAY',head:()=>'Calories in,<br>calories out',icon:'restaurant',col:'#00857F',ink:'#fff',cards:[[0,70,640,840],[1,170,1402,840]]},
-  {screen:'sleep',light:1,clock:'6:10',time:'6:10 AM',head:t=>{const [,h,m]=need(t[0],/(\d+)\s*hrs?\s*(\d+)\s*min/);return`${h} hours,<br>${m} minutes`;},icon:'bedtime',col:'#5746C9',ink:'#fff',cards:[[0,50,720,980],[1,50,1150,980]]},
-  {screen:'walk',light:1,clock:'6:49',time:'6:49 AM',head:t=>`${need(t.page,/Steps\s+([\d,]+)/)[1]} steps<br>before breakfast`,icon:'directions_walk',col:'#08713F',ink:'#fff',cards:[[0,50,700,980],[1,50,1380,980]]},
-  {screen:'caffeine',light:1,clock:'2:00',time:'2:00 PM',head:t=>`${need(t[0],/(\d+)\s*mg/)[1]} mg.<br>${need(t[0],/(\d+)\s*mg left/)[1]} to go`,icon:'coffee',col:'#9A5B00',ink:'#fff',cards:[[0,50,700,980],[1,50,1135,980]]},
-  {screen:'tummy',light:1,clock:'2:15',time:'2:15 PM',head:t=>`${need(t[0],/(\d+)%/)[1]}% full,<br>hungry by ${need(t[0],/hungry by ~?(\d+(?::\d+)?)/i)[1]}`,icon:'gastroenterology',col:'#00857F',ink:'#fff',cards:[[0,50,720,980],[1,50,1374,980]]},
-  {screen:'voice',clock:'8:30',time:'8:30 PM',head:()=>'Said, not<br>typed',icon:'mic',col:'#B9A2FF',ink:'#22104F',cards:[[0,50,860,980]]},
-  {screen:'coach',clock:'8:30',time:'AFTER DINNER',head:()=>'Tomorrow,<br>planned',icon:'psychology',col:'#FF6FD1',ink:'#4A0035',cards:[[0,50,710,980],[1,50,1206,980]]},
-  {screen:'widgets',clock:'2:15',time:'ALL DAY',head:t=>`${t.steps} steps,<br>at a glance`,icon:'widgets',col:'#7AB8FF',ink:'#002B52',cards:[]},
+  {screen:'home',light:1,clock:'2:15',time:'TODAY',head:'Calories in,<br>calories out',sub:()=>'What you ate and what you burned',icon:'restaurant',col:'#00857F',ink:'#fff',cards:[[0,70,602,745],[1,265,1290,745]]},
+  {screen:'sleep',light:1,clock:'6:10',time:'6:10 AM',head:'Enter your<br>sleep',sub:t=>{const [,h,m]=need(t[0],/(\d+)\s*hrs?\s*(\d+)\s*min/);return`${h} hours ${m} minutes last night`;},icon:'bedtime',col:'#5746C9',ink:'#fff',cards:[[0,50,720,980],[1,50,1150,980]]},
+  {screen:'walk',light:1,clock:'6:49',time:'6:49 AM',head:'Record your<br>walks',sub:t=>`${need(t.page,/Steps\s+([\d,]+)/)[1]} steps before breakfast`,icon:'directions_walk',col:'#08713F',ink:'#fff',cards:[[0,50,700,980],[1,50,1380,980]]},
+  {screen:'caffeine',light:1,clock:'2:00',time:'2:00 PM',head:'Track your<br>caffeine',sub:t=>`${need(t[0],/(\d+)\s*cups?/)[1]} cups so far, about ${need(t[0],/left, about (\d+)\s*cup/)[1]} left today`,icon:'coffee',col:'#9A5B00',ink:'#fff',cards:[[0,50,700,980],[1,50,1135,980]]},
+  {screen:'tummy',light:1,clock:'2:15',time:'2:15 PM',head:'Know when<br>to eat next',sub:t=>`Tummy: ${need(t[0],/(\d+)%/)[1]}% full, hungry by ${need(t[0],/hungry by ~?(\d+(?::\d+)?\s*[AP]M)/i)[1]}`,icon:'gastroenterology',col:'#00857F',ink:'#fff',cards:[[0,50,720,980],[1,50,1374,980]]},
+  {screen:'voice',clock:'8:30',time:'8:30 PM',head:'Say what<br>you ate',sub:()=>'The AI counts the calories',icon:'mic',col:'#B9A2FF',ink:'#22104F',cards:[[0,50,860,980]]},
+  {screen:'coach',clock:'8:30',time:'AFTER DINNER',head:'Meet your<br>AI coach',sub:()=>'Reviews your food, walks and sleep',icon:'psychology',col:'#FF6FD1',ink:'#4A0035',cards:[[0,50,710,980],[1,50,1206,980]]},
+  {screen:'widgets',clock:'2:15',time:'ALL DAY',head:'Your day on the<br>home screen',sub:()=>'Widgets for steps, food and Tummy',icon:'widgets',col:'#7AB8FF',ink:'#002B52',cards:[]},
 ];
 function need(text,re){const m=String(text||'').match(re);if(!m)throw new Error(`the screen no longer says ${re}`);return m;}
 const uri=png=>'data:image/png;base64,'+png.toString('base64');
@@ -38,7 +39,7 @@ const scene=(()=>{
     `<path d="${hill(1330,90,5,1)}" fill="url(#h1)" opacity=".75"/><path d="${hill(1560,70,7,0)}" fill="url(#h2)" opacity=".85"/><path d="${line}" fill="none" stroke="url(#ln)" stroke-width="44" stroke-linecap="round" stroke-linejoin="round"/></svg>`+
     cookie(765,-90,290,'#FFB347',16,.035)+cookie(806,-49,209,'#FFD27A',16,.035)+
     `<svg style="position:absolute;left:7270px;top:90px" width="340" height="340" viewBox="0 0 100 100"><mask id="mo"><rect width="100" height="100" fill="#fff"/><path transform="translate(28 -9) scale(.82)" d="${shape(12,.05)}" fill="#000"/></mask><path d="${shape(12,.05)}" fill="#F4EBC8" mask="url(#mo)"/></svg>`+
-    stars+cloud(3020,90)+cloud(3960,60)+cloud(5060,110);
+    stars+cloud(3020,90)+cloud(3960,60)+cloud(5110,70);
 })();
 
 // ---- the phone and its cards ----
@@ -57,7 +58,8 @@ const picture=(d,i,s,icons)=>{
   if(!icons[d.icon])throw new Error(`the icon ${d.icon} isn't in the icon fonts`);
   return`<div class="f" style="background:${SKY} ${-i*N}px 0/${W}px ${H}px no-repeat"><div style="position:absolute;left:${-i*N}px;top:0">${scene}</div>`+
     `<div style="position:absolute;left:74px;top:78px;font-size:42px;font-weight:850;font-stretch:115%;letter-spacing:.06em;color:${d.light?'#00655F':'#A8FFF9'}">${d.time}</div>`+
-    `<div style="position:absolute;left:70px;top:138px;width:1000px;font-size:108px;font-weight:850;font-stretch:120%;line-height:1;letter-spacing:-.015em;color:${d.light?'#0E2B2A':'#fff'}">${d.head(s.text)}</div>`+
+    `<div style="position:absolute;left:70px;top:138px;width:1000px;font-size:108px;font-weight:850;font-stretch:120%;line-height:1;letter-spacing:-.015em;color:${d.light?'#0E2B2A':'#fff'}">${d.head}</div>`+
+    `<div style="position:absolute;left:74px;top:372px;font-size:42px;font-weight:650;white-space:nowrap;color:${d.light?'#28504D':'#E3E6FF'}">${d.sub(s.text)}</div>`+
     `<div style="position:absolute;left:0;top:${d.screen==='widgets'?20:36}px">${phone(inner,d.light,d.clock)}${cards}`+
     `<div style="position:absolute;left:812px;top:346px;width:216px;height:216px;display:grid;place-items:center">${cookie(0,0,216,d.col,9,.07)}<span style="position:relative;font:112px/1 Sym;color:${d.ink}">&#${icons[d.icon]};</span></div></div></div>`;};
 
@@ -113,7 +115,7 @@ async function listingArt(browser,screens,day){
   const pictures={},failed=[];
   try{
     if(day){await show('<p style="font-weight:720">0</p><p style="font-weight:850">0</p>');const w=await p.evaluate(drawWidgets,day);
-      screens={...screens,widgets:{...Object.fromEntries(Object.entries(w).map(([k,v])=>[k,Buffer.from(v,'base64')])),text:{steps:day.steps.toLocaleString('en-US')}}};}
+      screens={...screens,widgets:{...Object.fromEntries(Object.entries(w).map(([k,v])=>[k,Buffer.from(v,'base64')])),text:[]}};}
     for(const [i,d] of DAY.entries()){const name='screenshot-'+(i+1);
       try{if(!screens[d.screen])throw new Error(`no ${d.screen} screen`);await show(picture(d,i,screens[d.screen],icons));pictures[name]=await p.screenshot();}
       catch(e){failed.push(name);console.log(`::warning::${name}: ${e.message.split('\n')[0]} (its old picture stays)`);}}
