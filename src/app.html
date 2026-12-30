@@ -1396,10 +1396,26 @@ function smoothSteps(pts){
       a=i;}}
   return S;
 }
+// Floors on a recorded walk, from the air-pressure sensor's height: the same rule as the phone's all-day counter
+// (FloorCounter in PhoneStepsPlugin.kt). A floor is 3 m up within 2 minutes, with at least 8 steps. Small ups and downs
+// and slow drift start the count again instead of adding up. h: heights, S: steps so far, both one for each point.
+// Points can be far apart in time on stairs (GPS hardly moves there), so one gap can hold several floors.
+function sensorFloors(pts,h,S){
+  const hasSteps=S.some(x=>x!=null);let n=0,b=-1,base=0;
+  for(let i=0;i<pts.length;i++){if(h[i]==null)continue;
+    if(b<0){b=i;base=h[i];continue;}
+    const rise=h[i]-base,sec=pts[i][0]-pts[b][0];
+    if(rise<=-1){b=i;base=h[i];}
+    else if(rise>=3){const k=Math.floor(rise/3),st=S[i]!=null&&S[b]!=null?S[i]-S[b]:0;
+      if(sec<=120*k&&(!hasSteps||st>=8*k)){n+=k;base+=3*k;}else base=h[i];   // else a lift, or too slow for stairs
+      b=i;}
+    else if(sec>120){b=i;base=h[i];}}
+  return n;
+}
 if(typeof window!=='undefined')window.__lmTrackStats=(p,a)=>trackStats(p,a);   // for the tests
 function trackStats(pts,altSrc){
   const out={trend:[],dist:0,splits:[],gain:0,loss:0,profile:[],speed:[],maxKmh:0,hasAlt:false,maxAlt:null,minAlt:null,movingSec:0,climbSec:0,
-    steepUp:0,steepDown:0,kcalPerKg:0,jogs:[],jogSec:0,jogM:0};
+    floors:0,steepUp:0,steepDown:0,kcalPerKg:0,jogs:[],jogSec:0,jogM:0};
   if(!pts||pts.length<2)return out;
   const baro=altSrc==='baro',win=baro?2:6,band=baro?1.5:4,S=smoothSteps(pts);
   const raw=pts.map(p=>p[3]);out.hasAlt=raw.filter(a=>a!=null).length>pts.length*.6;
@@ -1426,6 +1442,7 @@ function trackStats(pts,altSrc){
   }
   const rest=d-(next-1000);if(rest>=100)out.splits.push({km:+(d/1000).toFixed(2),sec:mt-lastSplitT,part:rest,gain:splitGain,loss:splitLoss});
   out.dist=d;out.movingSec=mt;
+  out.floors=baro?sensorFloors(pts,sm,S):Math.floor(out.gain/3);
   // speed along the way (over the last ~400 m) and the steepest stretch (over at least 200 m)
   // top speed: straight-line speed over 10+ s of moving time, and it has to hold for the next 10 s too,
   // so one GPS fix that jumps away and back doesn't count
@@ -5621,10 +5638,10 @@ Reply with ONLY this JSON:
     return Math.round((sets*1.5/60*(4-1)+cardioMin/60*(6-1))*kg)+extra;
   }
   /* Floors climbed on a day: typed in (always wins), else the most of Health Connect's count (a phone with a pressure
-     sensor, a watch, Samsung Health…) and the climb of walks recorded here (3 m of climbing = a floor). Walk floors are
+     sensor, a watch, Samsung Health…) and the floors of walks recorded here (stats.floors, see sensorFloors). Walk floors are
      also written to Health Connect, so they can be in its count too: the most of the two, never both added. */
   const floorGoal=()=>+({...DEFAULT_GOALS,...(prefs.goals||{})}).floors||10;
-  function walkFloors(day){return (moveDay(day).walks||[]).filter(w=>w.src==='gps'&&w.stats&&w.stats.gain>=3).reduce((a,w)=>a+Math.floor(w.stats.gain/3),0);}
+  function walkFloors(day){return (moveDay(day).walks||[]).filter(w=>w.src==='gps'&&w.stats).reduce((a,w)=>a+(w.stats.floors||0),0);}
   function floorsDay(day){
     const w=walkLog[day]||{},logs=floorLogsOf(w);
     // counted three ways (Health Connect, recorded walks, the phone's barometer): the highest, never added up
@@ -11105,14 +11122,15 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
               if(!ch){n={...p};ch=true;}n[x.date]={...cur,dayTotal:String(x.steps),dayTotalSrc:'hc'};}}
           return n;});
       }
-      // 1b. Floors climbed (a phone with a pressure sensor, a watch, Samsung Health…); what you typed in stays
-      if(hcT.floors&&g.read.includes('FloorsClimbed')){
-        try{const r=await H.readFloors(7);
+      const readHcFloors=async days=>{try{const r=await H.readFloors(days);
           setWalkLog(p=>{let n=p,ch=false;
             for(const x of r.days||[]){const cur=p[x.date]||{};
               if(cur.floorsSrc!=='manual'&&(x.floors>0||cur.floorsSrc==='hc')&&String(cur.floors||'')!==String(x.floors)){
                 if(!ch){n={...p};ch=true;}n[x.date]={...cur,floors:String(x.floors),floorsSrc:'hc'};}}
-            return n;});}catch(_){}
+            return n;});}catch(_){}};
+      // 1b. Floors climbed (a phone with a pressure sensor, a watch, Samsung Health…); what you typed in stays
+      if(hcT.floors&&g.read.includes('FloorsClimbed')){
+        await readHcFloors(7);
       }
       // 2. Our logs → Health Connect (only what changed since last time)
       const can=t=>g.write.includes(t);
@@ -11143,7 +11161,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
           route:(h=>t.pts.map((p,i)=>[t.start+p[0]*1000,p[1],p[2],h[i]]))(t.altSrc==='baro'?t.pts.map(p=>p[3]):gpsHeight(t.pts))});
         if(can('Steps')&&t.steps>0&&phKnown&&!(phSince&&t.start>=phSince))recs.push({type:'Steps',id:'trsteps-'+t.id,start:t.start,end:t.end,count:t.steps});
         if(can('Distance')&&mv)recs.push({type:'Distance',id:'trdist-'+t.id,start:t.start,end:t.end,meters:Math.round(mv.km*1000)});});
-      // floors: a day you typed in goes as that day's total; otherwise each recorded walk's climb (3 m a floor)
+      // floors: a day you typed in goes as that day's total; otherwise each recorded walk's floors
       if(hcT.floors&&can('FloorsClimbed')){
         const days=new Set([...Object.keys(walkLog),...Object.values(tracks).filter(Boolean).map(t=>localDate(new Date(t.start)))]);
         days.forEach(dk=>{if(dk<since||dk>TODAY)return;const w=walkLog[dk]||{};
@@ -11157,9 +11175,9 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
           // the phone's count for each hour, less what you logged in that hour (the same stairs), so nothing is added twice
           const lh=Array(24).fill(0);floorLogsOf(w).forEach(e=>{if(e.at)lh[+e.at.slice(0,2)]+=e.n;});
           if(ph)ph.forEach((n,h)=>{const s0=a0+h*3600000,e0=Math.min(s0+3600000,Date.now()-1000),k=(+n||0)-lh[h];if(k>0&&e0>s0)recs.push({type:'FloorsClimbed',id:'phfl-'+dk+'-'+h,start:s0,end:e0,floors:k,auto:true});});
-          (moveDay(dk).walks||[]).forEach(x=>{const t=x.trackId&&tracks[x.trackId];if(!t||x.src!=='gps'||!x.stats||!(x.stats.gain>=3))return;
+          (moveDay(dk).walks||[]).forEach(x=>{const t=x.trackId&&tracks[x.trackId];if(!t||x.src!=='gps'||!x.stats||!(x.stats.floors>0))return;
             if(ph){let c=0;for(let h=new Date(t.start).getHours();h<=new Date(t.end).getHours()&&h<24;h++)c+=+ph[h]||0;if(c>0)return;}   // the phone counted these
-            recs.push({type:'FloorsClimbed',id:'trfloors-'+t.id,start:t.start,end:t.end,floors:Math.floor(x.stats.gain/3),auto:true});});});
+            recs.push({type:'FloorsClimbed',id:'trfloors-'+t.id,start:t.start,end:t.end,floors:x.stats.floors,auto:true});});});
       }
       if(hcT.weight&&can('Weight'))Object.entries(weightLog).forEach(([dk,v])=>{if(dk<since||!(+v>0))return;recs.push({type:'Weight',id:'weight-'+dk,time:new Date(dk+'T08:00:00').getTime(),kg:+v});});
       if(hcT.sleep&&can('SleepSession'))Object.entries(sleepLog).forEach(([dk,sl])=>{if(dk<since)return;const mn=sleepMin(sl);if(!mn)return;
@@ -11175,6 +11193,8 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
       for(const [id,v] of Object.entries(synced))if(!want[id]&&v.s>=new Date(since+'T00:00:00').getTime()){(gone[v.t]=gone[v.t]||[]).push(id);delete synced[id];}
       if(put.length)await H.upsert(put);
       for(const [t,ids] of Object.entries(gone))await H.remove(t,ids);
+      // floors we sent are in the count read above: when they changed, read it again, or the old number would stay
+      if(hcT.floors&&g.read.includes('FloorsClimbed')&&(gone.FloorsClimbed||put.some(r=>r.type==='FloorsClimbed')))await readHcFloors(30);
       try{localStorage.setItem('lm-hc-synced',JSON.stringify(synced));}catch(_){}
       setHcState(s=>({...s,last:Date.now(),lastCount:put.length}));
       if(manual)showToast(hcToday==null?`Synced with Health Connect · ${put.length} sent`:`Synced · Health Connect has ${fmtN(hcToday)} steps for today`,hcToday===0?'var(--warn)':'var(--ok)');

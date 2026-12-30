@@ -1,5 +1,13 @@
 {
-  "unreleased": [],
+  "unreleased": [
+    {
+      "icon": "stairs",
+      "title": "Floors on walks counted properly",
+      "sub": "Gentle slopes no longer add up to floors",
+      "text": "On a phone with an air-pressure sensor, a recorded walk now counts a floor only when you go up about 3 m within 2 minutes while stepping, like stairs or a flyover. Before, every small rise along the way was added up, so a nearly flat walk could show many floors. Your earlier walks are counted again too, and the last 30 days are corrected in Health Connect.",
+      "where": "home"
+    }
+  ],
   "releases": [
     {
       "version": "1.160",
