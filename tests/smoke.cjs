@@ -1831,6 +1831,29 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
       if(process.env.SHOT_DIR)await q.waitForTimeout(700).then(()=>q.screenshot({path:path.join(process.env.SHOT_DIR,'finish.png')}));
       await q.evaluate(()=>{location.hash='finish';});await q.reload();await ask.waitFor({timeout:15000});
     }finally{await c3.close();}});
+  // Theme → System follows what the phone says (PhoneTheme, native/ThemePlugin.kt), also when the web page's own
+  // prefers-color-scheme keeps the old answer; a theme picked in the app stays
+  await step('System theme follows the phone',async()=>{
+    const www=path.join(__dirname,'..','www'),c4=await b.newContext({viewport:{width:393,height:860},colorScheme:'dark',isMobile:true,hasTouch:true});
+    try{const q=await c4.newPage();q.on('pageerror',e=>errors.push('page error (System theme): '+e.message));
+      await q.route(/^https?:/,r=>{const u=new URL(r.request().url());if(u.origin!=='https://localhost')return r.abort();
+        const f=path.join(www,decodeURIComponent(u.pathname));return f.startsWith(www+path.sep)&&fs.existsSync(f)?r.fulfill({path:f}):r.fulfill({status:404,body:''});});
+      await q.addInitScript(()=>{window.__lmNoCheer=true;window.__lmNetStub=true;
+        if(!localStorage.getItem('lm-prefs-v1'))localStorage.setItem('lm-prefs-v1',JSON.stringify({setupDone:true}));
+        const on=[];window.__phoneLight=l=>{localStorage.setItem('t:light',l?'1':'');on.forEach(f=>f({light:l}));};
+        const own={Filesystem:{readFile:async()=>{throw new Error('File does not exist');}},Preferences:{get:async()=>({value:null})},WalkTracker:{status:async()=>({state:'idle'})},
+          PhoneTheme:{get:async()=>({light:!!localStorage.getItem('t:light')})}};
+        const plugin=n=>new Proxy({},{get:(_,m)=>m==='then'?undefined:m==='addListener'?async(ev,f)=>{if(n==='PhoneTheme')on.push(f);return{remove(){}};}:(own[n]||{})[m]||(async()=>({}))});
+        window.Capacitor={isNativePlatform:()=>true,getPlatform:()=>'android',Plugins:{},registerPlugin:plugin};});
+      const want=async(t,when)=>{try{await q.waitForFunction(t=>document.documentElement.dataset.theme===t,t,{timeout:10000});}catch(_){throw new Error(when+': the app should be '+t);}};
+      const open=async()=>{await q.goto('https://localhost/index.html');await q.waitForTimeout(2500);};
+      await open();await want('dark','phone in dark mode');
+      await q.evaluate(()=>window.__phoneLight(true));await want('light','phone changed to light');
+      await q.evaluate(()=>window.__phoneLight(false));await want('dark','phone changed back to dark');
+      await q.evaluate(()=>window.__phoneLight(true));await open();await want('light','opened with the phone in light mode');
+      await q.evaluate(()=>{const p=JSON.parse(localStorage.getItem('lm-prefs-v1'));localStorage.setItem('lm-prefs-v1',JSON.stringify({...p,theme:'dark'}));});
+      await open();await want('dark','Dark picked in the app');
+    }finally{await c4.close();}});
   await step('Saved to storage',async()=>{await W(1200);const ok=await p.evaluate(()=>Object.keys(localStorage).some(k=>k.startsWith('fs:')));if(!ok)throw new Error('nothing was saved');});
 
   await b.close();

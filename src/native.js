@@ -615,6 +615,14 @@
     try{const g=await AppIcon.geometry();if(g&&g.screenH>0)bootSave({top:+g.top.toFixed(1),sh:+g.screenH.toFixed(1)});}catch(_){}}
   setTimeout(bootGeometry,1500);
 
+  /* ── Light or dark: what the phone itself says (native/ThemePlugin.kt). The page's prefers-color-scheme can miss a
+     change made while the app is open. watchTheme(f) calls f(true for light) now and on every change ── */
+  const ThemeP=plug('PhoneTheme');
+  const watchTheme=!ThemeP?null:f=>{
+    let off=false,h=null;const tell=r=>{if(!off&&r&&typeof r.light==='boolean')f(r.light);};
+    Promise.resolve(ThemeP.addListener('change',tell)).then(x=>{h=x;if(off&&h&&h.remove)h.remove();}).catch(()=>{});
+    Promise.resolve(ThemeP.get()).then(tell).catch(()=>{});
+    return()=>{off=true;if(h&&h.remove)h.remove();};};
   /* ── System bars follow the app theme ── */
   async function bars(light){
     if(!StatusBar)return;
@@ -739,4 +747,5 @@ isNative,kv,ask:askChecked,online,usage,MODELS,setKey:async k=>{keyCache=k||null
     report,reportInfo,walk,drive,planLogs,testLog,clearLog,planWater,reminderExtras,testNotification,takeLoggedWater,planMove,testMove,shareBackup,openUrl,bars,setIcon,iconFor,logo:LOGO,checkUpdate,openStore,downloadUpdate,updateStatus,installUpdate,installSource,rawBase:/beta/.test('__APP_VERSION__')?RAW.replace('/main/','/__COMMIT__/'):RAW,   // a beta's pictures aren't on main yet
     version:'__APP_VERSION__',
     tick,cheer,shareApp,eraseAll,appLink:APP_LINK,store:'__STORE__',releasesUrl:'https://github.com/'+REPO+'/releases/latest'};
+  window.LMNative.watchTheme=watchTheme;
 })();
