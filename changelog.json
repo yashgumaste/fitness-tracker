@@ -1,29 +1,34 @@
 {
-  "unreleased": [
-    {
-      "icon": "stairs",
-      "title": "Floors on walks counted properly",
-      "sub": "Gentle slopes no longer add up to floors",
-      "text": "On a phone with an air-pressure sensor, a recorded walk now counts a floor only when you go up about 3 m within 2 minutes while stepping, like stairs or a flyover. Before, every small rise along the way was added up, so a nearly flat walk could show many floors. On a phone without that sensor, only big climbs (about 20 m or more) are counted from GPS, shown as “about 12”; add ordinary stairs yourself. Your earlier walks are counted again too, and the last 30 days are corrected in Health Connect.",
-      "where": "home"
-    },
-    {
-      "icon": "stairs",
-      "title": "Add floors with a tap",
-      "sub": "+1 and +3 on Home, like water",
-      "text": "The Floors card on Home has two buttons, +1 and +3. Each tap adds floors at the current time, on top of what your phone or walks counted. Taps within 5 minutes join into one entry. Tap the rest of the card to see the day’s entries, change one, or add floors for another time with − and +.",
-      "img": "docs/whatsnew/floors-tap.png",
-      "where": "home"
-    },
-    {
-      "icon": "dark_mode",
-      "title": "System theme follows your phone",
-      "sub": "Light and dark switch with it again",
-      "text": "With Theme on System, the app could stay dark after you turned your phone’s dark theme off. It now asks your phone directly, and changes as soon as your phone does, also while the app is open.",
-      "where": "settings:look"
-    }
-  ],
+  "unreleased": [],
   "releases": [
+    {
+      "version": "1.161",
+      "date": "2026-12-31",
+      "items": [
+        {
+          "icon": "stairs",
+          "title": "Floors on walks counted properly",
+          "sub": "Gentle slopes no longer add up to floors",
+          "text": "On a phone with an air-pressure sensor, a recorded walk now counts a floor only when you go up about 3 m within 2 minutes while stepping, like stairs or a flyover. Before, every small rise along the way was added up, so a nearly flat walk could show many floors. On a phone without that sensor, only big climbs (about 20 m or more) are counted from GPS, shown as “about 12”; add ordinary stairs yourself. Your earlier walks are counted again too, and the last 30 days are corrected in Health Connect.",
+          "where": "home"
+        },
+        {
+          "icon": "stairs",
+          "title": "Add floors with a tap",
+          "sub": "+1 and +3 on Home, like water",
+          "text": "The Floors card on Home has two buttons, +1 and +3. Each tap adds floors at the current time, on top of what your phone or walks counted. Taps within 5 minutes join into one entry. Tap the rest of the card to see the day’s entries, change one, or add floors for another time with − and +.",
+          "img": "docs/whatsnew/floors-tap.png",
+          "where": "home"
+        },
+        {
+          "icon": "dark_mode",
+          "title": "System theme follows your phone",
+          "sub": "Light and dark switch with it again",
+          "text": "With Theme on System, the app could stay dark after you turned your phone’s dark theme off. It now asks your phone directly, and changes as soon as your phone does, also while the app is open.",
+          "where": "settings:look"
+        }
+      ]
+    },
     {
       "version": "1.160",
       "date": "2026-12-30",
