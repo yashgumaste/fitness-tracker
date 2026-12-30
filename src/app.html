@@ -1397,19 +1397,21 @@ function smoothSteps(pts){
   return S;
 }
 // Floors on a recorded walk, from the air-pressure sensor's height: the same rule as the phone's all-day counter
-// (FloorCounter in PhoneStepsPlugin.kt). A floor is 3 m up within 2 minutes, with at least 8 steps. Small ups and downs
-// and slow drift start the count again instead of adding up. h: heights, S: steps so far, both one for each point.
-// Points can be far apart in time on stairs (GPS hardly moves there), so one gap can hold several floors.
+// (FloorCounter in PhoneStepsPlugin.kt). A floor is 3 m up within 2 minutes, with at least 8 steps, so small ups and
+// downs, slow drift and lifts don't count. Each rise is measured from the latest point that was 3 m lower, so the flat
+// walking before the stairs adds neither time nor steps. What's left over after a floor goes towards the next one.
+// h: heights, smoothed so gusts of wind don't count (which can leave one floor from a lift); S: steps so far at each point. Points can be far apart in time on stairs (GPS hardly moves there), so one gap can
+// hold several floors.
 function sensorFloors(pts,h,S){
-  const hasSteps=S.some(x=>x!=null);let n=0,b=-1,base=0;
+  const hasSteps=S.some(x=>x!=null);let n=0,q=[];
   for(let i=0;i<pts.length;i++){if(h[i]==null)continue;
-    if(b<0){b=i;base=h[i];continue;}
-    const rise=h[i]-base,sec=pts[i][0]-pts[b][0];
-    if(rise<=-1){b=i;base=h[i];}
-    else if(rise>=3){const k=Math.floor(rise/3),st=S[i]!=null&&S[b]!=null?S[i]-S[b]:0;
-      if(sec<=120*k&&(!hasSteps||st>=8*k)){n+=k;base+=3*k;}else base=h[i];   // else a lift, or too slow for stairs
-      b=i;}
-    else if(sec>120){b=i;base=h[i];}}
+    const c={t:pts[i][0],h:h[i],s:S[i]};
+    while(q.length>1&&c.t-q[0].t>120)q.shift();
+    let j=q.length-1;while(j>=0&&c.h-q[j].h<3)j--;
+    if(j>=0){const b=q[j],k=Math.floor((c.h-b.h)/3);
+      if(c.t-b.t<=120*k&&(!hasSteps||(c.s!=null&&b.s!=null&&c.s-b.s>=8*k))){n+=k;q=[{t:c.t,h:b.h+3*k,s:c.s}];}
+      else q=[];}   // a lift, or too slow for stairs: start again from here
+    q.push(c);}
   return n;
 }
 if(typeof window!=='undefined')window.__lmTrackStats=(p,a)=>trackStats(p,a);   // for the tests
