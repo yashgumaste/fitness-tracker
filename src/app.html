@@ -1932,7 +1932,7 @@ const PK_ADD={'100':'turmeric yellow, a colour','102':'tartrazine, a yellow colo
   '401':'sodium alginate, thickens','406':'agar, sets like jelly','407':'carrageenan, thickens','410':'locust bean gum, thickens','412':'guar gum, thickens','414':'gum arabic, thickens','415':'xanthan gum, thickens','420':'sorbitol, a sweetener','422':'glycerine, keeps it soft','440':'pectin, sets jam','442':'helps chocolate flow','450':'a phosphate, raising agent','451':'a phosphate, holds texture','452':'a phosphate, holds texture','460':'cellulose, adds bulk','466':'cellulose gum, thickens','471':'mono- and diglycerides, keep it soft','472e':'strengthens dough','476':'PGPR, helps chocolate flow','481':'softens bread','491':'helps oil and water mix','492':'helps oil and water mix',
   '500':'baking soda, makes it rise','501':'potassium carbonate, controls sourness','503':'baking ammonia, makes it rise','504':'magnesium carbonate, anti-caking','508':'potassium chloride, a salt','509':'calcium chloride, firms','551':'silica, keeps powder from clumping','621':'MSG, a savoury flavour enhancer','627':'a savoury flavour enhancer','631':'a savoury flavour enhancer','635':'a savoury flavour enhancer','900':'an anti-foam','901':'beeswax, a shine','903':'carnauba wax, a shine','904':'shellac, a shine','920':'cysteine, softens dough',
   '950':'acesulfame K, a sweetener','951':'aspartame, a sweetener (not for people with phenylketonuria)','952':'cyclamate, a sweetener','954':'saccharin, a sweetener','955':'sucralose, a sweetener','960':'stevia, a sweetener','965':'maltitol, a sweetener','967':'xylitol, a sweetener','968':'erythritol, a sweetener','1101':'an enzyme, softens dough','1102':'an enzyme','1422':'modified starch, thickens','1442':'modified starch, thickens','1450':'modified starch, thickens'};
-const PK_CLASS=/\b(emulsif(?:ier|ying)|raising agents?|leavening|colou?rs?|preservatives?|class i{1,2}|acidity regulators?|acidulants?|stabili[sz]ers?|antioxidants?|flavou?r enhancers?|thicken(?:er|ing)|sweeteners?|humectants?|anti-?caking|firming|improvers?|flour treatment|glazing|sequestrants?|gelling|bulking|dough conditioners?|agents?|permitted|synthetic|natural|contains?|added|food|and|ins|e)\b/gi;
+const PK_CLASS=/\b(emulsif(?:iers?|ying)|raising agents?|leavening|colou?rs?|preservatives?|class i{1,2}|acidity regulators?|acidulants?|stabili[sz]ers?|antioxidants?|flavou?r enhancers?|thicken(?:ers?|ing)|sweeteners?|humectants?|anti-?caking|firming|improvers?|flour treatment|glazing|sequestrants?|gelling|bulking|dough conditioners?|agents?|permitted|synthetic|natural|contains?|added|food|and|ins|e)\b/gi;
 const PK_ING=[
   [/refined wheat flour|\bmaida\b|refined flour/i,'Maida: the bran and fibre are taken out','Refined'],
   [/hydrogenated|vanaspati|partially hardened/i,'A hardened oil, which can hold trans fat','Hardened oil'],
@@ -1952,7 +1952,11 @@ function pkSplit(text){
   for(const ch of pkTidy(text).replace(/^\s*ingredients?\b\s*[:\-]?\s*/i,'')){
     if('([{'.includes(ch))depth++;else if(')]}'.includes(ch))depth=Math.max(0,depth-1);
     if((ch===','||ch===';')&&!depth){out.push(cur);cur='';}else cur+=ch;}
-  out.push(cur);return out.map(x=>x.trim().replace(/[.\s]+$/,'')).filter(Boolean).slice(0,60);
+  // a bracket that never closes would swallow the rest of the list: leave it out, and split what follows it
+  if(depth){const open=[];[...cur].forEach((ch,i)=>{if('([{'.includes(ch))open.push(i);else if(')]}'.includes(ch))open.pop();});
+    const at=open[0],l=[...cur];l[at]=' ';out.push(...pkSplit(l.join('')));}
+  else out.push(cur);
+  return out.map(x=>x.trim().replace(/[.\s]+$/,'')).filter(Boolean).slice(0,60);
 }
 // the INS/E numbers in one part: with INS or E in front, or bare in a part that says what they do ("Emulsifier (322)")
 function pkNums(part){
@@ -1961,12 +1965,16 @@ function pkNums(part){
   return[...part.matchAll(/(?:^|[^\d.])(\d{3,4})\s?([a-f])?(?![\d%.]|\s?(?:g|mg|ml|kcal)\b)/gi)].filter(m=>+m[1]>=100&&+m[1]<1600).map(m=>m[1]+(m[2]&&(PK_ADD[m[1]+m[2].toLowerCase()]||!PK_ADD[m[1]])?m[2].toLowerCase():''));
 }
 function packetIngredients(text,tags){
-  const parts=pkSplit(text),add=[],ing=[];
-  for(const p of parts){const nums=pkNums(p);nums.forEach(x=>{if(!add.includes(x))add.push(x);});
+  const parts=pkSplit(text),add=[],ing=[];let rough=false;
+  for(const p of parts){
+    // numbers on their own ("122", "110", "133 & 102)"): colours whose heading was lost when the label was typed in, so
+    // other things may be missing too, and the first one left needn't be the main one
+    if(/^[\s()[\]{}&.\-\da-f]*$/i.test(p)&&/\d/.test(p)){rough=true;(p.match(/\d{3,4}[a-f]?/gi)||[]).map(x=>x.toLowerCase()).forEach(x=>{if(PK_ADD[x]&&!add.includes(x))add.push(x);});continue;}
+    const nums=pkNums(p);nums.forEach(x=>{if(!add.includes(x))add.push(x);});
     if(nums.length&&!p.replace(PK_CLASS,'').replace(/\b[ivx]+\b/gi,'').replace(/\d+[a-f]?/gi,'').replace(/[^a-z]/gi,''))continue;   // only additives
     ing.push(p);}
   for(const t of tags||[]){const m=/^en:e(\d{3,4})([a-f])?/.exec(t);if(!m)continue;const x=m[1]+(m[2]&&PK_ADD[m[1]+m[2]]?m[2]:'');if(!add.some(a=>a.replace(/\D/g,'')===m[1]))add.push(x);}
-  return{ing,add};
+  return{ing,add,rough};
 }
 const pkIngNote=t=>{const r=PK_ING.find(([re])=>re.test(t));return r?{note:r[1],tag:r[2],good:r[2]==='Whole grain'}:null;};
 // "4 biscuits (40 g)" → {n: 4, word: 'biscuits', g: 10}
@@ -1976,6 +1984,7 @@ function pkPiece(t){
   let w=m[2].toLowerCase().replace(/^pcs?$/,'pieces');if(!/s$/.test(w))w+='s';return{n,word:w,g:g/n};
 }
 const pkOne=w=>w==='candies'?'candy':w.replace(/s$/,'');
+const PK_V=2;   // goes up when packets are read differently: ones kept on the phone are then looked up again
 function packetFromOff(p,code){
   if(!p)return null;
   // volunteers type these in: more than 100 g of something in 100 g is a slip (mg entered as g), so it isn't known
@@ -1984,7 +1993,7 @@ function packetFromOff(p,code){
   let salt=g('salt')??(g('sodium')!=null?g('sodium')*2.5:null);if(salt>100)salt=null;
   const q=pkTidy(p.quantity),liquid=/^(?:ml|l|cl)$/i.test(p.product_quantity_unit||'')||(!p.product_quantity_unit&&/\d\s*(?:ml|l|ltr|litres?|cl)\b/i.test(q));
   // a web address or phone line read off the pack isn't the ingredients
-  const text=[p.ingredients_text_en,p.ingredients_text].map(pkTidy).find(t=>t&&!/https?:|www\.|\.com\b/i.test(t))||'',{ing,add}=packetIngredients(text,p.additives_tags);
+  const text=[p.ingredients_text_en,p.ingredients_text].map(pkTidy).find(t=>t&&!/https?:|www\.|\.com\b/i.test(t))||'',{ing,add,rough}=packetIngredients(text,p.additives_tags);
   const tags=l=>[...new Set((l||[]).map(t=>PK_ALLERG[t.replace(/^en:/,'')]).filter(Boolean))];
   const brand=pkTidy(String(p.brands||'').split(',')[0]),name=pkTidy(p.product_name_en)||pkTidy(p.product_name)||pkTidy(p.generic_name_en)||pkTidy(p.generic_name);
   const n={kcal:kcal==null?null:Math.round(kcal),pro:g('proteins'),carbs:g('carbohydrates'),fat:g('fat'),sugar:g('sugars'),sat:g('saturated-fat'),salt};
@@ -1994,7 +2003,7 @@ function packetFromOff(p,code){
   const est=n.pro!=null&&n.carbs!=null&&n.fat!=null?Math.round(4*n.pro+4*n.carbs+9*n.fat):0,calc=est>=40&&est<=950&&(n.kcal==null||n.kcal<est*.3)&&!/sweetener|chewing-gum/.test((p.categories_tags||[]).join(' '));
   if(calc)n.kcal=est;
   const pack=pkNum(p.product_quantity),serv=pkNum(p.serving_quantity);
-  return{code,name:name||brand||'Packet '+code,brand:name?brand:'',src:'off',off:true,at:Date.now(),liquid,n,pack:pack>0?pack:null,serv:serv>0&&serv<=1000&&serv!==100?serv:null,...(calc?{calc:true}:{}),pc:liquid?null:pkPiece(p.serving_size),
+  return{code,v:PK_V,...(rough?{rough}:{}),name:name||brand||'Packet '+code,brand:name?brand:'',src:'off',off:true,at:Date.now(),liquid,n,pack:pack>0?pack:null,serv:serv>0&&serv<=1000&&serv!==100?serv:null,...(calc?{calc:true}:{}),pc:liquid?null:pkPiece(p.serving_size),
     ing,add,allerg:tags(p.allergens_tags),traces:tags(p.traces_tags),nova:+p.nova_group||null,palm:(p.ingredients_analysis_tags||[]).includes('en:palm-oil'),cat:(p.categories_tags||[]).slice(-6).join(' ')};
 }
 // High / Medium / Low, by the UK Food Standards Agency's label levels for 100 g (for drinks, 100 ml)
@@ -2017,7 +2026,7 @@ function packetRating(p){
   const hi=at('High'),mid=at('Medium'),unknown=Object.keys(names).filter(k=>L[k]==null).map(k=>names[k]);
   // sugar, salt, oil, ghee: used by the spoon, so 100 g says little
   if(p.n.salt>30||p.n.sugar>90||p.n.fat>78)return{v:1,why:'A cooking ingredient: a little at a time.'};
-  const first=p.ing[0]||'',refined=/refined wheat flour|\bmaida\b|refined flour/i.test(first),sweet=/^(?:cane |refined )?sugar\b|glucose syrup|invert/i.test(first);
+  const first=p.ing[0]||'',refined=/refined wheat flour|\bmaida\b|refined flour/i.test(first),sweet=!p.rough&&/^(?:cane |refined )?sugar\b|glucose syrup|invert/i.test(first);
   const bits=[];if(hi.length)bits.push('high in '+and(hi));if(refined)bits.push('made mostly from maida');else if(sweet)bits.push('sugar is the main ingredient');
   if(p.nova===4&&bits.length<2)bits.push('highly processed');
   const v=hi.length>1||hi.length&&(refined||sweet)?2:hi.length||mid.length>1||refined||p.nova===4?1:0;
@@ -7078,7 +7087,7 @@ Reply with ONLY this JSON:
   }
   async function findPacket(code){
     const have=packetsRef.current[code],show=(p,extra)=>setDraft(x=>x.view==='load'&&x.code===code?{view:'look',code,p,...extra}:x);
-    if(have&&(have.src!=='off'||Date.now()-have.at<30*864e5)){openSheet('scan',{date:TODAY},{view:'look',code,p:have});return;}
+    if(have&&(have.src!=='off'||have.v===PK_V&&Date.now()-have.at<30*864e5)){openSheet('scan',{date:TODAY},{view:'look',code,p:have});return;}
     openSheet('scan',{date:TODAY},{view:'load',code});
     try{const p=packetFromOff(await window.LMNative.scan.lookup(code),code);
       if(p){keepPacket(p);show(p);}else setDraft(x=>x.view==='load'&&x.code===code?{view:'missing',code}:x);
@@ -9880,7 +9889,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
     const rt=packetRating(p),odd=packetOdd(p),a=packetStart(p),m=packetMacros(p,a),left=Math.round(GOALS.calories.max-todayMacros.cal),un=p.liquid?'100 ml':'100 g',noK=p.n.kcal==null;
     const LV={High:'err',Medium:'amber',Low:'mint'},levels=[['🍬','Sugar','sugar'],['🧈','Saturated fat','sat'],['🧂','Salt','salt']];
     const what=packetAmount(p,a),fits=m.calories<=left,many=a.u==='pc'&&a.q>1;
-    const rows=[...p.ing.map((t,i)=>({t,...(pkIngNote(t)||{}),first:i===0})),...(p.add.length?[{t:`Additives: ${p.add.map(x=>'INS '+x).join(', ')}`,note:p.add.map(x=>PK_ADD[x]?`${x} is ${PK_ADD[x]}`:null).filter(Boolean).join('; ').replace(/$/,'.').replace(/^\.$/,''),tag:p.add.length===1?'1 additive':`${p.add.length} additives`}]:[])];
+    const rows=[...p.ing.map((t,i)=>({t,...(pkIngNote(t)||{}),first:i===0&&!p.rough})),...(p.add.length?[{t:`Additives: ${p.add.map(x=>'INS '+x).join(', ')}`,note:p.add.map(x=>PK_ADD[x]?`${x} is ${PK_ADD[x]}`:null).filter(Boolean).join('; ').replace(/$/,'.').replace(/^\.$/,''),tag:p.add.length===1?'1 additive':`${p.add.length} additives`}]:[])];
     return{title:p.name,sub:[p.brand,p.pack&&`${pkShow(p.pack)} ${p.liquid?'ml':'g'} pack`].filter(Boolean).join(' · ')||p.code,lead,
       foot:<>{again}<button className="x-btn" data-scan-add="" onClick={()=>noK?go(labelPhotos()?{view:'label',photos:[]}:{view:'form',from:'typed',f:packetForm(p)}):go({view:'add',amt:a,meal:defaultMeal()})}>{noK?'Add the numbers':'Add to my food'}</button></>,
       body:<div data-scan-look="">
@@ -9897,7 +9906,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
         <div className="x-list" style={{marginTop:8}}>{levels.map(([em,l,k],i)=>{const v=packetLevel(p,k);return(<div key={k} className="x-item" data-scan-level={k} style={{minHeight:52,padding:'8px 14px',borderRadius:R(i,3)}}><span style={{fontSize:22,width:28}}>{em}</span>
           <span style={{flex:1}}><span className="t" style={{display:'block'}}>{l}</span><span className="s">{p.n[k]==null?'Not listed':(p.n[k]>0&&p.n[k]<.1?'under 0.1':pk1(p.n[k]))+' g'}</span></span>
           {v&&<span className="x-tag" style={{background:`var(--${LV[v]}-c)`,color:`var(--on-${LV[v]}-c)`,fontSize:13,padding:'5px 12px'}}>{v}</span>}</div>);})}</div>
-        {eb('What’s in it',p.ing.length>1?'most first':null)}
+        {eb('What’s in it',p.ing.length>1&&!p.rough?'most first':null)}
         {rows.length?<div className="x-list" data-scan-ing="">{rows.map((r,i)=><div key={i} className="x-item" style={{minHeight:50,padding:'9px 14px',borderRadius:R(i,rows.length)}}><span style={{flex:1,minWidth:0}}><span className="t" style={{display:'block',overflowWrap:'anywhere'}}>{r.t}</span>{(r.note||r.first&&rows.length>1)&&<span className="s">{[r.note,r.first&&rows.length>1&&'the main ingredient'].filter(Boolean).join(' · ').replace(/^t/,'T')}</span>}</span>
           {r.tag&&<span className="x-tag" style={{background:r.good?'var(--mint-c)':'var(--amber-c)',color:r.good?'var(--on-mint-c)':'var(--on-amber-c)',flex:'none',fontSize:12.5}}>{r.tag}</span>}</div>)}</div>
           :<div className="x-sub">The ingredients aren’t listed for this packet. Check the pack.</div>}
