@@ -29,7 +29,8 @@ function memStore(over={}){
     },
     async giveBack(id,day,{count=true,field=null}={}){if(count)phones[day+id].n--;if(field)phones[day+id][field]--;days[day]--;},
     gifts:{},paid:{},tries:0,codes:{},
-    async gift(id){return this.gifts[id]||null;},
+    async gift(id){return this.trying[id]?{kind:'try'}:this.gifts[id]||null;},
+    trying:{},async tryPaid(id){this.trying[id]=!this.trying[id];return{kind:'try',on:this.trying[id]};},
     async isPro(token){return this.paid[token]||{ok:false,until:0,key:'pro-x'};},
     async claim(id,code){const g=this.codes[code];if(!g||(g.phone&&g.phone!==id))return null;g.phone=id;this.gifts[id]={kind:'gift',tag:code.slice(0,4)};return g;},
     async people(what,x){return what==='add'&&!x.name?null:{what,...x,people:[]};},
@@ -252,4 +253,14 @@ test('an invite link opens a page with the code; nothing else does',async()=>{
   const get=path=>new Promise(done=>{const res={statusCode:200,set(){},status(s){this.statusCode=s;return this;},type(){return this;},json(b){done([this.statusCode,b]);},send(b){done([this.statusCode,b]);}};handler({method:'GET',path,get:()=>null},res);});
   const [st,html]=await get('/pro/ABCD2345');assert.equal(st,200);assert.match(html,/ABCD-2345/);assert.match(html,/intent:\/\/pro\/ABCD2345#Intent;scheme=yashfit/);
   for(const p of ['/','/pro/','/pro/%3Cscript%3E','/pro/ABC'])assert.equal((await get(p))[0],404,p);
+});
+
+test('TEST-PAYS: one phone sees the paid page while Pro is still free, can buy there, and goes back',async()=>{
+  const {handler,store}=setup({});store.gifts['phone-test']={kind:'tester',tag:'K7Q2'};
+  const go=(body,id='phone-test',headers={})=>call(handler,{headers:{...H,'x-install-id':id,...headers},body});
+  const a=(await go({op:'claim',code:'test-pays'})).body.allowance;assert.equal(a.plan,'free');assert.equal(a.limit,3);
+  assert.equal((await go({op:'status'},'phone-9999')).body.allowance.plan,'early');
+  store.paid['tok-ok']={ok:true,until:9e15,renews:true,key:'k'};
+  const b=(await go({op:'status'},'phone-test',{'x-pro-token':'tok-ok'})).body.allowance;assert.equal(b.plan,'pro');assert.equal(b.why,'paid');
+  const c=(await go({op:'claim',code:'TESTPAYS'})).body.allowance;assert.equal(c.plan,'early');assert.equal(c.why,'tester');
 });

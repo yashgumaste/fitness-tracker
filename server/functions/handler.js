@@ -66,7 +66,7 @@ function makeHandler({verify,store,callClaude,now=()=>Date.now(),log=logger,owne
       const mine=owner(code);
       if(body.op==='claim'){
         if(mine)return send(200,{owner:true});
-        const g=L.okCode(code)?await store.claim(id,code,t0):null;
+        const g=code===L.TRY_CODE?await store.tryPaid(id,t0):L.okCode(code)?await store.claim(id,code,t0):null;
         if(!g){await store.badTry(id,day,t0);return send(404,err('bad_code',MSG.code));}
       }else{
         if(!mine){await store.badTry(id,day,t0);return send(403,err('bad_code',MSG.code));}
@@ -75,8 +75,8 @@ function makeHandler({verify,store,callClaude,now=()=>Date.now(),log=logger,owne
       }
     }
     const token=String(req.get('x-pro-token')||'').slice(0,1000);
-    const gift=await store.gift(id,day),paid=!gift&&token?await store.isPro(token,t0):null;
-    const plan=L.planFor(cfg,{day,paid:paid&&paid.ok?paid:null,gift});
+    const g=await store.gift(id,day,t0),trying=!!g&&g.kind==='try',gift=trying?null:g,paid=!gift&&token?await store.isPro(token,t0):null;
+    const plan=L.planFor(cfg,{day,paid:paid&&paid.ok?paid:null,gift,trying});
     const pro=plan.plan==='pro';
     // someone who pays has one allowance on all their phones
     const who=pro&&plan.why==='paid'?paid.key:id;
@@ -137,7 +137,7 @@ async function playSub(token,now){
   const headers={authorization:'Bearer '+await auth.getAccessToken(),'content-type':'application/json'};
   const r=await fetch(`${base}subscriptionsv2/tokens/${t}`,{headers,signal:AbortSignal.timeout(10e3)});
   if([400,404,410].includes(r.status))return{ok:false,until:0,renews:false};   // not a real purchase, or long over
-  if(!r.ok)throw new Error(`Google Play answered ${r.status}: ${(await r.text()).slice(0,140)}`);
+  if(!r.ok)throw new Error(`Google Play answered ${r.status}: ${(await r.text()).slice(0,400)}`);
   const s=L.readSub(await r.json(),now);
   if(s.ok&&!s.ack)await fetch(`${base}subscriptions/${L.PRO_ID}/tokens/${t}:acknowledge`,{method:'POST',headers,body:'{}',signal:AbortSignal.timeout(10e3)}).catch(()=>{});
   return s;
@@ -184,7 +184,10 @@ function firestoreStore(db=getFirestore(),{playApi=playSub}={}){
       try{r=await playApi(token,now);}
       catch(e){
         // Google Play can't be asked (no access yet, or down): someone who has paid isn't turned away for that
-        logger.error('play api',{why:String(e&&e.message||e).slice(0,200)});
+        const why=String(e&&e.message||e).split(token).join('…').replace(/\s+/g,' ').slice(0,300);logger.error('play api',{why});
+        // purchases can't be checked until it's fixed, so the server reports it itself (once an hour)
+        try{await this.addReport('play-api',new Date(now).toISOString().slice(0,10),{msg:'Purchases can’t be checked with Google Play: '+why,where:'server',code:'play_api',
+          store:'play',sig:'server|play_api|'+((/answered (\d+)/.exec(why)||[])[1]||'other')},now,{hourly:true});}catch(_){}
         if(had&&!had.ok)return{...had,key};
         return had?{...had,ok:had.until+3*864e5>now,key}:{ok:true,until:0,renews:true,at:now,key};
       }
@@ -193,13 +196,20 @@ function firestoreStore(db=getFirestore(),{playApi=playSub}={}){
     },
     // ── Free Pro: freePro/{code} → {name, kind: 'tester' or 'gift', phone (install id), at, last, removed}, and
     // proPhones/{install id} → {code}. The phone's own request finds its person; removing one works at the next request.
-    async gift(id,day){
+    async gift(id,day,now=Date.now()){
       if(!seeded){try{await this.seedTesters();seeded=true;}catch(e){logger.error('testers',{why:String(e&&e.message||e).slice(0,200)});}}
       const p=await db.collection('proPhones').doc(id).get();if(!p.exists)return null;
+      if(p.data().tryUntil>now)return{kind:'try'};
+      if(!p.data().code)return null;
       const ref=db.collection('freePro').doc(p.data().code),s=await ref.get(),g=s.exists?s.data():null;
       if(!g||g.removed||g.phone!==id)return null;
       if(g.last!==day)await ref.set({last:day},{merge:true});
       return{kind:g.kind,tag:ref.id.slice(0,4)};
+    },
+    // TRY_CODE: this phone sees the paid page for two hours; entered again, it's back to normal. Its own free Pro is kept
+    async tryPaid(id,now){
+      const ref=db.collection('proPhones').doc(id),s=await ref.get(),on=!(s.exists&&s.data().tryUntil>now);
+      await ref.set({tryUntil:on?now+L.TRY_MS:0},{merge:true});return{kind:'try',on};
     },
     claim(id,code,now){
       const ref=db.collection('freePro').doc(code);
