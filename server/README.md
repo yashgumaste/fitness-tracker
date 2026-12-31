@@ -45,7 +45,8 @@ Firestore → `config` → document `ai`; any field here overrides the default i
 Free for everyone until `paidFrom` (how to switch it on: `docs/PLAY_STORE.md`, *Pro: paid*). After it, each request is one of:
 - **paid**: the app sends its Google Play purchase token (`x-pro-token`). `store.isPro` asks the Play Developer API
   (`purchases.subscriptionsv2.get`) and keeps the answer in `pro/{hash of the token}` for 6 hours, so a refund or an ended
-  plan is noticed within that time. If Google can't be asked, someone who sent a token isn't turned away.
+  plan is noticed within that time. If Google can't be asked, someone who sent a token isn't turned away, and the server
+  reports it (a GitHub issue labelled `app-report`, with Google's answer).
 - **tester** or **gift**: `freePro/{code}` → `{name, kind, phone, last, removed}`, with `proPhones/{install id}` → `{code}`.
   Removing someone works at their next request. The testers were copied once from the counts of 6 to 29 Dec 2026
   (`seedTesters`, `meta/testers`), before those were deleted.

@@ -137,7 +137,7 @@ async function playSub(token,now){
   const headers={authorization:'Bearer '+await auth.getAccessToken(),'content-type':'application/json'};
   const r=await fetch(`${base}subscriptionsv2/tokens/${t}`,{headers,signal:AbortSignal.timeout(10e3)});
   if([400,404,410].includes(r.status))return{ok:false,until:0,renews:false};   // not a real purchase, or long over
-  if(!r.ok)throw new Error(`Google Play answered ${r.status}: ${(await r.text()).slice(0,140)}`);
+  if(!r.ok)throw new Error(`Google Play answered ${r.status}: ${(await r.text()).slice(0,400)}`);
   const s=L.readSub(await r.json(),now);
   if(s.ok&&!s.ack)await fetch(`${base}subscriptions/${L.PRO_ID}/tokens/${t}:acknowledge`,{method:'POST',headers,body:'{}',signal:AbortSignal.timeout(10e3)}).catch(()=>{});
   return s;
@@ -184,7 +184,10 @@ function firestoreStore(db=getFirestore(),{playApi=playSub}={}){
       try{r=await playApi(token,now);}
       catch(e){
         // Google Play can't be asked (no access yet, or down): someone who has paid isn't turned away for that
-        logger.error('play api',{why:String(e&&e.message||e).slice(0,200)});
+        const why=String(e&&e.message||e).split(token).join('…').replace(/\s+/g,' ').slice(0,300);logger.error('play api',{why});
+        // purchases can't be checked until it's fixed, so the server reports it itself (once an hour)
+        try{await this.addReport('play-api',new Date(now).toISOString().slice(0,10),{msg:'Purchases can’t be checked with Google Play: '+why,where:'server',code:'play_api',
+          store:'play',sig:'server|play_api|'+((/answered (\d+)/.exec(why)||[])[1]||'other')},now,{hourly:true});}catch(_){}
         if(had&&!had.ok)return{...had,key};
         return had?{...had,ok:had.until+3*864e5>now,key}:{ok:true,until:0,renews:true,at:now,key};
       }
