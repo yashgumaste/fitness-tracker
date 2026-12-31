@@ -7,6 +7,14 @@
       "text": "Settings → About & updates no longer has the “GitHub”, “The app’s code” and “All releases on GitHub” buttons. Updates come from Google Play. The privacy policy, Share the app and earlier versions are still there.",
       "store": "play",
       "where": "settings:app"
+    },
+    {
+      "icon": "redeem",
+      "title": "Pro codes",
+      "sub": "A code from Yash gives you Pro, free",
+      "text": "Settings → Pro now has “I have a code”: a code or link from Yash gives you Pro free on this phone. If you tested the app before it was on Google Play, Pro is yours for good, and the page says so. Pro is still free for everyone; the app will tell you well before that changes.",
+      "store": "play",
+      "where": "settings:pro"
     }
   ],
   "releases": [

@@ -1070,12 +1070,12 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     await p.click('[data-free-add]');await W(500);await p.fill('.x-sheet [data-free-name]','Neha');await p.click('[data-free-make]');await W(800);
     if(await p.evaluate(()=>document.querySelector('[data-free-code]')?.textContent)!=='WXYZ-2345')throw new Error('no code to send');
     await p.evaluate(()=>{window.__shared=null;Object.defineProperty(navigator,'share',{configurable:true,value:async x=>{window.__shared=x.text;}});});
-    await p.click('[data-free-send]');await W(400);const sh=await p.evaluate(()=>window.__shared);if(!/^Hi Neha/.test(sh||'')||!/\/ai\/pro\/WXYZ2345/.test(sh)||!/WXYZ-2345/.test(sh))throw new Error('the invite is off: '+sh);
+    await click('[data-free-send]','Send link');const sh=await p.evaluate(()=>window.__shared);if(!/^Hi Neha/.test(sh||'')||!/\/ai\/pro\/WXYZ2345/.test(sh)||!/WXYZ-2345/.test(sh))throw new Error('the invite is off: '+sh);
     await close();await p.click('[data-free-person=K7Q2MNPR]');await W(500);await p.fill('.x-sheet [data-free-name]','Rohan');await p.click('[data-free-rename]');await W(600);
     if(await p.$('[data-free-remove-yes]'))throw new Error('removing should ask first');
-    await p.click('[data-free-remove]');await W(300);await expect('Remove Rohan’s free Pro?');await p.click('[data-free-remove-yes]');await W(600);
+    await p.click('[data-free-remove]');await W(300);await expect('Remove Rohan’s free Pro?');await click('[data-free-remove-yes]','Remove');await W(400);
     if(!(await p.evaluate(()=>window.__freeL.find(x=>x.name==='Rohan').removed)))throw new Error('not removed');
-    await p.click('[data-free-restore]');await W(600);if(await p.evaluate(()=>window.__freeL.find(x=>x.name==='Rohan').removed))throw new Error('not given back');await close();
+    await click('[data-free-restore]','Give it back');await W(400);if(await p.evaluate(()=>window.__freeL.find(x=>x.name==='Rohan').removed))throw new Error('not given back');await close();
     await p.click('[aria-label="Back to settings"]');await W(300);
     await p.evaluate(()=>{window.LMNative.kv.set('pro_owner',null);window.__appPlan=null;delete window.__lmBillingStub;localStorage.removeItem('lm-ai-allowance');});
     for(let i=errors.length-1;i>=0;i--)if(/3 free meals|part of Pro/.test(errors[i]))errors.splice(i,1);

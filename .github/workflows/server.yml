@@ -54,3 +54,6 @@ jobs:
           echo "Check without App Check: HTTP $CODE (401 expected)"
           [ "$CODE" = "401" ] || { echo "::error::The server should refuse requests without App Check (got $CODE)"; exit 1; }
           echo "The app's AI server is live: $URL" >> "$GITHUB_STEP_SUMMARY"
+          # the account the server runs as: it needs access in Play Console to check purchases (docs/PLAY_STORE.md, "Pro: paid")
+          SA=$(npx --yes firebase-tools@15 functions:list --project "$PROJECT" --json 2>/dev/null | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{try{console.log(JSON.parse(s).result.map(f=>f.serviceAccount||'').filter(Boolean)[0]||'')}catch(_){}})" || true)
+          echo "Server's account, for Play Console: ${SA:-not found; see Google Cloud → Cloud Run → ai → Security}" | tee -a "$GITHUB_STEP_SUMMARY"
