@@ -1,5 +1,14 @@
 {
-  "unreleased": [],
+  "unreleased": [
+    {
+      "icon": "info",
+      "title": "Simpler About page",
+      "sub": "The GitHub buttons are gone",
+      "text": "Settings → About & updates no longer has the “GitHub”, “The app’s code” and “All releases on GitHub” buttons. Updates come from Google Play. The privacy policy, Share the app and earlier versions are still there.",
+      "store": "play",
+      "where": "settings:app"
+    }
+  ],
   "releases": [
     {
       "version": "1.161",
