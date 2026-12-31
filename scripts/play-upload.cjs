@@ -44,9 +44,13 @@ async function signIn(){
 
 (async()=>{
   const auth={authorization:'Bearer '+await signIn()};
-  const call=async(method,url,body,type)=>{
+  // Google's side is down for a moment (503): try again a few times. Never for the commit, which may have gone through
+  const call=async(method,url,body,type,left=4)=>{
     const r=await fetch(url,{method,headers:{...auth,...(body?{'content-type':type||'application/json'}:{})},body:body?(type?body:JSON.stringify(body)):undefined});
-    const t=await r.text();if(!r.ok){const e=new Error(`${method} ${url.replace(API,'')}: ${r.status} ${t.slice(0,600)}`);e.status=r.status;e.body=t;throw e;}
+    const t=await r.text();
+    if(r.status>=500&&left&&method!=='POST'){const s=+(process.env.RETRY_SECONDS||15)*(5-left);
+      console.log(`Google answered ${r.status}; trying again in ${s} seconds`);await new Promise(ok=>setTimeout(ok,s*1000));return call(method,url,body,type,left-1);}
+    if(!r.ok){const e=new Error(`${method} ${url.replace(API,'')}: ${r.status} ${t.slice(0,600)}`);e.status=r.status;e.body=t;throw e;}
     return t?JSON.parse(t):{};
   };
   // the listing's text and screenshots go along when they changed (one review for both), once the app is public. If

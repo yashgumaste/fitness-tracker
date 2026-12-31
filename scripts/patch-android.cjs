@@ -65,6 +65,15 @@ if(!m.includes('ACTION_SHOW_PERMISSIONS_RATIONALE'))
             <intent-filter>
                 <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
             </intent-filter>`);
+// an invite link to free Pro (yashfit://pro/CODE, from the AI server's page; Play build)
+if(PLAY&&!m.includes('android:scheme="yashfit"'))
+  m=m.replace(/(<activity\b[^>]*MainActivity[\s\S]*?>)/,`$1
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="yashfit" android:host="pro" />
+            </intent-filter>`);
 if(!m.includes('ViewPermissionUsageActivity'))
   m=m.replace('</application>',`        <activity-alias
             android:name="ViewPermissionUsageActivity"
@@ -120,6 +129,8 @@ ${PLAY?`    // the app's AI (Google Play build): App Check with Play Integrity, 
     implementation "com.google.firebase:firebase-appcheck-playintegrity"
     // "an update is waiting on Google Play", see native/PlayUpdatePlugin.kt
     implementation "com.google.android.play:app-update:2.1.0"
+    // Pro, bought through Google Play, see native/BillingPlugin.kt
+    implementation "com.android.billingclient:billing:9.2.1"
 `:''}}
 tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
     compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.fromTarget(android.compileOptions.targetCompatibility.toString())) }
@@ -180,6 +191,7 @@ fs.writeFileSync(path.join(javaDir,'StoreKind.kt'),`package com.yashgumaste.fitn
 if(PLAY){
   fs.copyFileSync(path.join(__dirname,'..','native','AiServerPlugin.kt'),path.join(javaDir,'AiServerPlugin.kt'));
   fs.copyFileSync(path.join(__dirname,'..','native','PlayUpdatePlugin.kt'),path.join(javaDir,'PlayUpdatePlugin.kt'));
+  fs.copyFileSync(path.join(__dirname,'..','native','BillingPlugin.kt'),path.join(javaDir,'BillingPlugin.kt'));
   const sc=serverConfig(),q=v=>{if(!/^[\w:./-]*$/.test(v))throw new Error('Unexpected value in FIREBASE_ANDROID_CONFIG: '+v);return JSON.stringify(v);};
   fs.writeFileSync(path.join(javaDir,'ServerConfig.kt'),`package com.yashgumaste.fitnesstracker
 
@@ -219,7 +231,7 @@ ${PLAY?'':'        registerPlugin(AppUpdatePlugin.class);\n'}        registerPlu
         registerPlugin(PredictiveBackPlugin.class);
         registerPlugin(SpeechPlugin.class);
         registerPlugin(ScanPlugin.class);
-${PLAY?'        registerPlugin(AiServerPlugin.class);\n        registerPlugin(PlayUpdatePlugin.class);\n':''}        super.onCreate(savedInstanceState);
+${PLAY?'        registerPlugin(AiServerPlugin.class);\n        registerPlugin(PlayUpdatePlugin.class);\n        registerPlugin(BillingPlugin.class);\n':''}        super.onCreate(savedInstanceState);
         // Android's font size setting enlarges the app's text too. Up to 15% bigger is kept; more than that
         // pushed cards and the dock past the edge of the screen, so the page slid sideways.
         try {

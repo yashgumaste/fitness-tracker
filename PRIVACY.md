@@ -1,6 +1,6 @@
 # Yash Fit: privacy policy
 
-_Last updated: 30 December 2026_
+_Last updated: 31 December 2026_
 
 Yash Fit is a food, walking, workout, sleep, water and health tracker for Android, made by Yash Gumaste in India. This policy explains what the app keeps, where it goes, and how you remove it.
 
@@ -92,7 +92,11 @@ Yash Fit is meant for adults, 18 and over. It isn't directed at children.
 Yash Fit isn't a medical device and doesn't diagnose, treat, cure or prevent any condition. Ask your doctor or another healthcare professional for medical advice.
 
 ## Pro
-In the Google Play version, the AI features are part of **Pro**, which is free while the app is in early access: nothing is sold and no payment details are asked for. If Pro becomes paid, it will be bought through Google Play, and this policy and the app will say so first.
+In the Google Play version, the AI features are part of **Pro**, which is free while the app is in early access: nothing is sold and no payment details are asked for. If Pro becomes paid, the app will say so well before, and it will be bought through Google Play.
+
+Payments are handled by Google: the app never sees your card or bank details. The app sends Google's purchase token to the app's server, which asks Google whether it's valid. The server keeps a scrambled (hashed) form of the token with the date Pro ends, deleted 60 days after that.
+
+If the developer gives you Pro free, the server keeps the name the developer typed for you, your phone's random install id and the last day the app was used, until you're taken off the list. Testers from before the app was public have the same, with a number instead of a name.
 
 ## Changes
 If this policy changes, the new version is posted here with a new date, and the app's What's new says so.

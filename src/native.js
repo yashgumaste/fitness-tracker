@@ -40,7 +40,7 @@
   /* ── Delete everything the app keeps on this phone (Settings → Data & backup) ── */
   async function eraseAll(){
     if(FS){try{await FS.rmdir({path:'store',directory:'DATA',recursive:true});}catch(_){}}
-    for(const k of ['anthropic_key','gemini_key','install_id'])try{await kv.set(k,null);}catch(_){}
+    for(const k of ['anthropic_key','gemini_key','install_id','pro_token','pro_owner'])try{await kv.set(k,null);}catch(_){}
     instCache=undefined;
     try{localStorage.clear();}catch(_){}
   }
@@ -97,16 +97,19 @@
     const s=await aiServer();let tok;
     try{tok=await s.token(false);}catch(e){throw lmErr(CHECK_MSG,'app_check');}
     const id=await installId();
-    const post=t=>fetch(s.url,{method:'POST',headers:{'content-type':'application/json','x-firebase-appcheck':t,'x-install-id':id},body:JSON.stringify(payload)});
+    const pro=await proToken();
+    const post=t=>fetch(s.url,{method:'POST',headers:{'content-type':'application/json','x-firebase-appcheck':t,'x-install-id':id,...(pro?{'x-pro-token':pro}:{})},body:JSON.stringify(payload)});
     let r;try{r=await post(tok);}catch(e){throw lmErr('No internet connection — try again','offline');}
     // a token that just went stale: once more with a fresh one
     if(r.status===401){try{tok=await s.token(true);r=await post(tok);}catch(_){}}
     return r;
   }
-  // today's allowance as the server last said it: {plan, used, limit, resetsAt}
+  // today's allowance as the server last said it: {plan: 'early' (free for everyone), 'pro' or 'free', why it's Pro:
+  // 'paid', 'tester' or 'gift', used, limit, resetsAt, paidFrom (the day Pro becomes paid), until/renews (paid), tag (testers)}
   function saveAllowance(a){
     if(!a||typeof a!=='object')return;
-    try{localStorage.setItem('lm-ai-allowance',JSON.stringify({plan:a.plan,used:+a.used||0,limit:+a.limit||0,resetsAt:+a.resetsAt||0,at:Date.now()}));}catch(_){}
+    try{localStorage.setItem('lm-ai-allowance',JSON.stringify({plan:a.plan,used:+a.used||0,limit:+a.limit||0,resetsAt:+a.resetsAt||0,
+      why:a.why||null,paidFrom:/^\d{4}-\d\d-\d\d$/.test(a.paidFrom||'')?a.paidFrom:null,until:+a.until||0,renews:a.renews!==false,tag:a.tag||null,at:Date.now()}));}catch(_){}
     try{window.dispatchEvent(new Event('lm-allowance'));}catch(_){}
   }
   function allowance(){
@@ -119,6 +122,59 @@
     if(!r.ok){if(r.status===401)throw lmErr(CHECK_MSG,'app_check');throw lmErr(((j||{}).error||{}).message||'The app’s AI isn’t answering — try again later','status');}
     saveAllowance(j.allowance);return j;
   }
+
+  /* ── Pro, bought through Google Play (native Billing plugin, Play version only). The phone only holds the purchase
+        token; the server asks Google whether it's Pro, and says so in the allowance. ── */
+  const BL=IS_PLAY?plug('Billing'):null;
+  let proTok;
+  async function proToken(){
+    if(!IS_PLAY)return null;
+    if(proTok===undefined){let v=null;try{v=await kv.get('pro_token');}catch(_){}if(proTok===undefined)proTok=v||null;}
+    return proTok;}
+  const setProToken=async t=>{proTok=t||null;try{await kv.set('pro_token',proTok);}catch(_){}};
+  const bill=()=>{const b=window.__lmBillingStub||BL;if(!b)throw lmErr('Pro is bought in the Android app from Google Play','not_ready');return b;};
+  const isoDays=p=>{const m=/^P(?:(\d+)M)?(?:(\d+)W)?(?:(\d+)D)?$/.exec(p||'');return m?(+m[1]||0)*30+(+m[2]||0)*7+(+m[3]||0):0;};
+  const billing={
+    // what Google Play sells: {price: '₹99', trialDays: 7 or 0}
+    async plan(){const r=await bill().plan();return{price:String(r.price||'').replace(/[.,]00$/,''),trialDays:isoDays(r.trial)};},
+    // Google Play's payment sheet; {pending:true} while a payment (cash, some UPI) is on its way
+    async buy(){const r=await bill().buy();if(r.pending||!r.token)return{pending:true};await setProToken(r.token);await appStatus();return{ok:true};},
+    // what this Google account has: at each start, and for Restore Pro. Nothing there: any old token goes
+    async sync(){const r=await bill().purchases(),p=(r.purchases||[]).find(x=>x.token),old=await proToken(),t=p?p.token:null;
+      if(t!==old)await setProToken(t);return{has:!!t,changed:t!==old};},
+    async restore(){await billing.sync();const j=await appStatus();return j.allowance.plan==='pro';},
+    manage:()=>bill().manage()
+  };
+  // at each start and when coming back after a while: what's bought, and what the server says (Pro given, removed, paid soon)
+  async function proCheck(force){
+    if(!IS_PLAY||provider()!=='app'||(!isNative&&!force))return;
+    let changed=false;try{changed=(await billing.sync()).changed;}catch(e){console.warn('billing',e&&e.message);}
+    const a=allowance();if(force||changed||!a||Date.now()-(a.at||0)>4*3600e3)try{await appStatus();}catch(e){console.warn('pro',e&&e.message);}
+  }
+  if(IS_PLAY&&isNative){setTimeout(proCheck,5000);window.addEventListener('lm-resume',()=>setTimeout(proCheck,1500));
+    // a payment that finished later, or outside the app
+    if(BL)try{BL.addListener('purchase',r=>{if(r&&r.token)setProToken(r.token).then(appStatus).catch(()=>{});});}catch(_){}}
+  /* ── Free Pro: a code from Yash (typed, or in an invite link: yashfit://pro/CODE), and Yash's own list of people ── */
+  async function appOp(payload,bad){const r=await appPost(payload);let j=null;try{j=await r.json();}catch(_){}
+    if(!r.ok)throw lmErr(r.status===401?CHECK_MSG:((j||{}).error||{}).message||bad,((j||{}).error||{}).type||'status');return j;}
+  async function claim(code){const j=await appOp({op:'claim',code:String(code).slice(0,40)},'Couldn’t check the code. Try again');
+    if(j.owner){await kv.set('pro_owner',String(code).trim());return{owner:true};}
+    saveAllowance(j.allowance);return j;}
+  const isOwner=async()=>IS_PLAY&&!!(await kv.get('pro_owner'));
+  async function people(what,x){
+    try{return await appOp({op:'free',do:what,...(x||{}),owner:await kv.get('pro_owner')},'Couldn’t reach the server. Try again');}
+    catch(e){if(e.code==='bad_code')await kv.set('pro_owner',null);throw e;}}
+  async function shareInvite(name,code){
+    let url='';try{url=(await aiServer()).url.replace(/\/$/,'')+'/pro/'+code;}catch(_){}
+    return shareText(`Hi ${name}, here is Yash Fit Pro, free for you.\n1. Install the app: ${APP_LINK}\n2. Then tap this: ${url}\nIf it doesn’t open the app, type this code in Settings → Pro → I have a code: ${code.slice(0,4)}-${code.slice(4)}`,'Send the link');
+  }
+  let linkCode=null;
+  // (a link that opened the app is told twice, and again after a reload: each code is used once per start)
+  const gotLink=u=>{const m=/^yashfit:\/\/pro\/([A-Za-z0-9-]{8,12})\/?$/.exec(u||'');if(!m)return;
+    try{if(sessionStorage.getItem('lm-pro-link')===m[1])return;sessionStorage.setItem('lm-pro-link',m[1]);}catch(_){}
+    if(window.__lmProCode)window.__lmProCode(m[1]);else linkCode=m[1];};
+  const takeCode=()=>{const c=linkCode;linkCode=null;return c;};
+  if(IS_PLAY&&AppP)try{AppP.addListener('appUrlOpen',e=>gotLink(e&&e.url));AppP.getLaunchUrl().then(r=>gotLink(r&&r.url)).catch(()=>{});}catch(_){}
   let gemKeyCache;
   async function geminiKey(){if(gemKeyCache===undefined)gemKeyCache=await kv.get('gemini_key');return gemKeyCache||(hasFreeKey()?FREE_GEMINI_KEY:null);}
   const GEMINI={fast:'gemini-flash-lite-latest',smart:'gemini-flash-latest'};
@@ -197,6 +253,10 @@
     const search=!!opts.search,files=opts.files||null,prov=provider();
     if(prov==='gemini')return askGemini(prompt,maxTokens,kind,json,search,files);
     const viaApp=prov==='app';
+    // without Pro, only meals (and the words of spoken ones) go to the app's AI; the rest isn't even sent
+    const limitSheet=i=>{if(!opts.quiet)try{window.__lmAiLimit&&window.__lmAiLimit({...i,use:opts.use});}catch(_){}};
+    if(viaApp&&(allowance()||{}).plan==='free'&&!(kind==='fast'&&['meal','voice'].includes(opts.use))){
+      limitSheet({type:'pro_needed',allowance:allowance()});throw lmErr('This is part of Pro. See Settings → Pro','pro_needed');}
     const key=viaApp?null:await apiKey();
     if(!viaApp&&!key)throw new Error(IS_PLAY?'Add your Claude API key in Settings → AI, or switch to the app’s AI':'Add your Claude API key in Settings → AI, or switch to the free AI');
     // the app's AI: meals on Haiku, everything else on Sonnet (the server decides); your own key: your choice per kind
@@ -208,7 +268,7 @@
       const body={model:M.id,max_tokens:room||maxTokens,messages:[{role:'user',content}],
         ...(json?{system:`You are a ${search||files?'':'nutrition '}data API. Reply with only the JSON the user asks for: no words, notes or markdown before or after it.`}:{}),
         ...(search?{tools:[{type:'web_search_20250305',name:'web_search',max_uses:5}]}:{}),...(withExtra?M.extra:{})};
-      if(viaApp){const {model,...rest}=body;return appPost({op:'ask',tier,body:rest});}
+      if(viaApp){const {model,...rest}=body;return appPost({op:'ask',tier,...(opts.use?{use:opts.use}:{}),body:rest});}
       return fetch('https://api.anthropic.com/v1/messages',{method:'POST',
         headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
         body:JSON.stringify(body)});
@@ -229,7 +289,7 @@
         if(r.status===401||type==='app_check')throw lmErr(CHECK_MSG,'app_check');
         if(r.status===413)throw lmErr('That file is too big to send — try a photo of it instead','too_big');
         if(['daily_limit','pro_needed','slow_down','busy_today','paused','setup','upstream'].includes(type)){
-          if(type==='daily_limit'||type==='pro_needed')try{window.__lmAiLimit&&window.__lmAiLimit({type,message:msg,allowance:j.allowance});}catch(_){}
+          if(type==='daily_limit'||type==='pro_needed')limitSheet({type,allowance:j.allowance});
           throw lmErr(msg,type,{allowance:j.allowance});}
       }
       if(r.status===529||r.status===503)throw new Error('Claude is very busy right now — try again in a few minutes');
@@ -382,12 +442,12 @@
   // Share the app: the phone's share sheet with a short line and the Play Store link (from both versions: Play is
   // where new people get it). *…* is bold in WhatsApp.
   const APP_LINK='https://play.google.com/store/apps/details?id=com.yashgumaste.fitnesstracker';
-  async function shareApp(){
-    const text='*Yash Fit*: food, steps, walks, water and an AI coach, in one app. Made with ♥ in India by Yash Gumaste\nInstall from Play Store: '+APP_LINK;
-    if(Share){try{await Share.share({title:'Yash Fit',text,dialogTitle:'Share Yash Fit'});return 'shared';}catch(e){return /cancel/i.test(String(e&&e.message))?'cancel':'failed';}}
+  async function shareText(text,dialogTitle){
+    if(Share){try{await Share.share({title:'Yash Fit',text,dialogTitle});return 'shared';}catch(e){return /cancel/i.test(String(e&&e.message))?'cancel':'failed';}}
     if(navigator.share){try{await navigator.share({title:'Yash Fit',text});return 'shared';}catch(_){return 'cancel';}}
     try{await navigator.clipboard.writeText(text);return 'copied';}catch(_){return 'failed';}
   }
+  const shareApp=()=>shareText('*Yash Fit*: food, steps, walks, water and an AI coach, in one app. Made with ♥ in India by Yash Gumaste\nInstall from Play Store: '+APP_LINK,'Share Yash Fit');
   // Report a problem to the developer (an error's Report button, Settings → About). Only what helps find the fault:
   // the message (anything in quotes, like a food's name, and anything like a key left out), where it happened, the
   // version, the build, the AI in use, and the phone's Android and WebView versions. Google Play: one tap, sent to the
@@ -741,7 +801,7 @@
   };
 
   window.LMNative={hc,speech,scan,phoneSteps,backGesture,widgets,printer,provider,setProvider:p=>{try{localStorage.setItem('lm-ai-provider',p);}catch(_){}},hasFreeKey,
-    appAI:{on:IS_PLAY,status:appStatus,allowance},
+    appAI:{on:IS_PLAY,status:appStatus,allowance,claim,isOwner,people,shareInvite,takeCode,check:proCheck},billing,
     setGeminiKey:async k=>{gemKeyCache=k||null;await kv.set('gemini_key',k||null);},hasGeminiKey:async()=>!!(await kv.get('gemini_key')),
 isNative,kv,ask:askChecked,online,usage,MODELS,setKey:async k=>{keyCache=k||null;await kv.set('anthropic_key',k||null);},hasKey:async()=>!!(await apiKey()),
     report,reportInfo,walk,drive,planLogs,testLog,clearLog,planWater,reminderExtras,testNotification,takeLoggedWater,planMove,testMove,shareBackup,openUrl,bars,setIcon,iconFor,logo:LOGO,checkUpdate,openStore,downloadUpdate,updateStatus,installUpdate,installSource,rawBase:/beta/.test('__APP_VERSION__')?RAW.replace('/main/','/__COMMIT__/'):RAW,   // a beta's pictures aren't on main yet

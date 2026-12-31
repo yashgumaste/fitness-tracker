@@ -18,7 +18,7 @@ phone (Play app) ──App Check token + install id──▶  ai  (Cloud Functio
   Only what the app uses gets through: text, photos and PDFs, a capped length, and a short web search.
 - **Allowances**: each phone (a random id the app makes on install) gets `perDay` requests a day, at most `perMinute`
   a minute, and all phones together `globalPerDay`. A request that fails is given back. Days are IST.
-- **Nothing the person sends to the AI is stored.** Firestore holds only the counts and the settings, and the problem
+- **Nothing the person sends to the AI is stored.** Firestore holds only the counts, the settings, who has Pro (below), and the problem
   reports from the app's Report button (`reports/`: the error message, where, the version and phone; no food, health
   data or keys). Counts and reports are deleted after 30 days by a TTL policy on `expireAt`.
 - **Reports** (op `report`, App Check like the rest, at most 10 a phone a day) are filed as GitHub issues labelled
@@ -31,17 +31,29 @@ Firestore → `config` → document `ai`; any field here overrides the default i
 | Field | Default | What it does |
 |---|---|---|
 | `enabled` | `true` | `false` pauses the app's AI for everyone (the app says so and points to a personal key) |
-| `freeForAll` | `true` | Early access: everyone gets the full allowance, free |
-| `perDay` | `40` | Requests a day per phone (early access, and Pro later) |
-| `freePerDay` | `0` | Later, once Pro is sold: requests a day without Pro |
+| `freeForAll` | `true` | Early access: everyone gets the full allowance, free (until `paidFrom`, if set) |
+| `paidFrom` | none | `YYYY-MM-DD`: the day (IST) Pro becomes paid. The app gives notice until then, and it switches by itself |
+| `perDay` | `40` | Requests a day: per phone (early access, free Pro), or over all the phones of someone who pays |
+| `freePerDay` | `3` | Once Pro is paid: meals a day read without Pro |
+| `freeVoicePerDay` | `6` | …and checks of spoken words for misheard ones |
+| `coachPerDay`, `smartPerDay` | `3`, `6` | On Pro: day reviews, and other requests to the bigger model |
 | `perMinute` | `8` | Bursts from one phone |
-| `globalPerDay` | `800` | All phones together, a ceiling on the day's cost |
+| `globalPerDay` | `800` | All phones without Pro together, a ceiling on the day's cost. While Pro is free that's everyone: raise it as the app grows |
 | `oneUseTokens` | `false` | `true`: each App Check token works once, so a token copied out of a real install can't be replayed. Turn it on once testers have the Play version that sends a new one-time token with every request; older versions then need two tries per request |
 
-## Pro (later)
-Marked "Pro (later)" in the code. The app will send its Google Play purchase token (`x-pro-token`); `store.isPro`
-checks it with the Play Developer API (`purchases.subscriptionsv2.get`), keeps the answer in `pro/{sha256(token)}`,
-and Play's real-time notifications (Pub/Sub) keep it current. Then set `freeForAll` to `false`.
+## Pro
+Free for everyone until `paidFrom` (how to switch it on: `docs/PLAY_STORE.md`, *Pro: paid*). After it, each request is one of:
+- **paid**: the app sends its Google Play purchase token (`x-pro-token`). `store.isPro` asks the Play Developer API
+  (`purchases.subscriptionsv2.get`) and keeps the answer in `pro/{hash of the token}` for 6 hours, so a refund or an ended
+  plan is noticed within that time. If Google can't be asked, someone who sent a token isn't turned away.
+- **tester** or **gift**: `freePro/{code}` → `{name, kind, phone, last, removed}`, with `proPhones/{install id}` → `{code}`.
+  Removing someone works at their next request. The testers were copied once from the counts of 6 to 29 Dec 2026
+  (`seedTesters`, `meta/testers`), before those were deleted.
+- **free**: `freePerDay` meals; anything else gets 402 `pro_needed`.
+
+Ops besides `ask`, `status` and `report`: `claim` (a code: one phone each) and `free` (Yash's list: `list`, `add`, `rename`,
+`remove`, `restore`, `again`), which needs Yash's own code. Only its SHA-256 is in the repo (`OWNER_HASH` in `lib.js`; to change
+the code, put a new hash there). Ten wrong codes a day for each phone. `GET …/ai/pro/CODE` is the page behind an invite link.
 
 ## Deploying
 Pushing a change under `server/` runs the **AI server** workflow: it tests (`npm test`), deploys with the

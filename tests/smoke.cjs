@@ -46,7 +46,7 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
       :{content:[{type:'text',text:t}],usage:{input_tokens:100,output_tokens:50},...(appA?{allowance:appA}:{})}});
     // the Google Play version's own AI: a stand-in for the AI server (App Check token and all)
     window.__lmAiServerStub={url:'https://ai.test/ai',token:async()=>'test-app-check-token'};
-    const allow=n=>({plan:'early',used:n,limit:40,resetsAt:Date.now()+3*3600e3});
+    const allow=n=>({plan:'early',used:n,limit:40,resetsAt:Date.now()+3*3600e3,...(window.__appPlan||{})});   // __appPlan: a Pro step's own plan
     window.__aiCalls=[];
     window.fetch=async(u,o)=>{
       while(window.__slowAI)await new Promise(r=>setTimeout(r,50));   // lets a test see the loading state
@@ -54,9 +54,11 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
       const body=o&&o.body?String(o.body):'';gem=/generativelanguage/.test(String(u));window.__aiCalls.push(String(u));(window.__aiBodies=window.__aiBodies||[]).push(body);
       appA=null;
       if(/ai\.test/.test(String(u))){(window.__appReqs=window.__appReqs||[]).push({h:o.headers,b:JSON.parse(body)});
+        // codes and the free list (the Pro step): __appOp answers {status, body}
+        if(/"op":"(claim|free)"/.test(body)){const a=window.__appOp(JSON.parse(body));return{ok:a.status===200,status:a.status,clone(){return this;},json:async()=>a.body,text:async()=>JSON.stringify(a.body)};}
         if(/"op":"status"/.test(body))return{ok:true,status:200,clone(){return this;},text:async()=>'',json:async()=>({enabled:true,allowance:allow(window.__appUsed||0)})};
         if(window.__appLimit)return{ok:false,status:429,clone(){return this;},json:async()=>({}),
-          text:async()=>JSON.stringify({type:'error',error:{type:'daily_limit',message:'You’ve used today’s 40 AI requests. They come back at midnight.'},allowance:allow(40)})};
+          text:async()=>JSON.stringify({type:'error',error:{type:'daily_limit',message:window.__appPlan?'Today’s 3 free meals are read.':'You’ve used today’s 40 AI requests. They come back at midnight.'},allowance:allow(window.__appPlan?3:40)})};
         window.__appUsed=(window.__appUsed||0)+1;appA=allow(window.__appUsed);}
       // Google's "high demand" answer, for one model
       // a model whose daily allowance is used up
@@ -1005,6 +1007,84 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     if(!(await p.$('[data-pro-home]')))throw new Error('no Pro banner on Home');
     await p.click('[data-pro-home] [aria-label=Hide]');await W(300);
     if(await p.$('[data-pro-home]'))throw new Error('the Home Pro banner should go once closed');});
+  await step('Pro (Play): the notice, 3 free meals, the plan at Google Play’s price, buying and restoring, testers, a code, and Yash’s free list',async()=>{
+    if(!PLAY){if(await p.evaluate(()=>SEARCH_INDEX&&searchIndex().some(e=>e[0]==='pro-code')))throw new Error('the GitHub version should have no Pro codes in search');return;}
+    const plan=async a=>{await p.evaluate(async a=>{window.__appPlan=a;await window.LMNative.appAI.status();},a);await W(400);};
+    const proPage=async()=>{await tab(4);await p.click('[aria-label="Back to settings"]').catch(()=>{});await W(300);await p.click('[data-pro-banner]');await W(600);};
+    const gone=async(t,why)=>{if(await has(t))throw new Error(why);};
+    await p.evaluate(()=>{window.__bill={has:null,buys:0};window.__lmBillingStub={plan:async()=>{if(window.__bill.off)throw new Error('Pro isn’t on sale in Google Play yet');return{price:'₹99.00',period:'P1M',trial:window.__bill.noTrial?null:'P1W'};},
+      buy:async()=>{window.__bill.buys++;if(window.__bill.cancel)throw new Error('Cancelled');window.__bill.has='tok-1';window.__appPlan={plan:'pro',why:'paid',limit:40,until:Date.parse('2026-12-09T12:00:00+05:30'),renews:true};return{token:'tok-1'};},
+      purchases:async()=>({purchases:window.__bill.has?[{token:window.__bill.has}]:[]}),manage:async()=>{window.__bill.managed=true;}};});
+    // before the day: a notice on Home, once, and nothing to buy yet
+    await plan({paidFrom:'2027-02-01'});await tab(0);await W(300);
+    if(!(await p.$('[data-pro-notice]')))throw new Error('no notice on Home');await expect('Pro becomes paid on 1 Feb 2027');
+    await click('[data-pro-notice] button','OK');await W(300);if(await p.$('[data-pro-notice]'))throw new Error('the notice should go after OK');
+    await proPage();await expect('Pro becomes paid on 1 Feb 2027');if(await p.$('[data-pro-buy]'))throw new Error('nothing to buy before the day');
+    // a tester: no notice, theirs for good
+    await plan({paidFrom:'2027-02-01',why:'tester',tag:'K7Q2'});await proPage();await expect('Yours for good');await expect('K7Q2');await gone('Pro becomes paid','a tester shouldn’t be told Pro becomes paid');
+    // without Pro: the plan, with everything Google Play asks an offer to say
+    await p.evaluate(()=>{window.__bill.off=true;});await plan({plan:'free',limit:3,used:1});await proPage();await W(400);
+    await expect('isn’t on sale in Google Play yet');await p.evaluate(()=>{window.__bill.off=false;});await click('[data-pro-plan-err] button','Try again');await W(400);
+    await expect('₹99');await gone('₹99.00','the price should be short');await expect('Try free for 7 days');await expect('It renews every month until you cancel');await expect('you pay nothing');await expect('of 3 free meals left');await expect('3 meals a day read by the AI');
+    // the coach isn't even asked: the sheet says it's in Pro
+    const asks=()=>p.evaluate(()=>(window.__appReqs||[]).filter(r=>r.b.op==='ask').length),n0=await asks();
+    await p.evaluate(()=>window.__lmLogOpen('coach'));await W(900);
+    if(await asks()!==n0)throw new Error('without Pro the coach shouldn’t be asked');
+    if(await p.$('.x-sheet [data-ai-limit=pro]')){await expect('part of Pro');await expect('₹99 a month until you cancel');await click('.x-sheet button','See Pro');await W(700);if(!(await p.$('[data-pro-plan]')))throw new Error('See Pro should open the plan');}
+    else if(!(await p.evaluate(()=>/✅|Coach/.test(document.body.innerText))))throw new Error('no Pro sheet for the coach');
+    await p.click('.dock-pill.bar [aria-label=Back]').catch(()=>{});await W(300);
+    // a meal over the 3: kept, waiting for tomorrow, no red error; then worked out once there's Pro
+    await p.evaluate(()=>{window.__appLimit=true;});await tab(1);await p.evaluate(()=>window.__lmLogOpen('Snack'));await W(600);
+    await p.fill('.x-sheet textarea','1 vada pav');await click('.x-sheet .x-btn','Save');await W(1500);
+    if(!(await p.$('.x-sheet [data-ai-limit=meals]')))throw new Error('no sheet for the 3 free meals');await expect('worked out by themselves tomorrow');await close();
+    await tab(1);await W(300);await expect('Calories worked out tomorrow');
+    const sent=await p.evaluate(()=>window.__appReqs.filter(r=>r.b.op==='ask').pop().b);if(sent.use!=='meal'||sent.tier!=='fast')throw new Error('a meal should say it is one: '+JSON.stringify(sent).slice(0,120));
+    await p.evaluate(()=>{window.__appLimit=false;});
+    // Google Play closed without paying: nothing said, nothing changed. Then bought: the token goes with every request
+    await proPage();await W(300);await p.evaluate(()=>{window.__bill.cancel=true;});await p.click('[data-pro-buy]');await W(500);if(!(await p.$('[data-pro-plan]')))throw new Error('cancelling should leave the plan there');
+    await p.evaluate(()=>{window.__bill.cancel=false;});await p.click('[data-pro-buy]');await W(900);
+    await expect('You have Pro');await expect('renews on 9 Dec');if(await p.$('[data-pro-plan]'))throw new Error('no plan to buy once there is Pro');
+    if((await p.evaluate(()=>window.__appReqs.pop().h['x-pro-token']))!=='tok-1')throw new Error('the purchase token should go to the server');
+    await click('[data-pro-paid] button','Manage or cancel');if(!(await p.evaluate(()=>window.__bill.managed)))throw new Error('no way to cancel');
+    await W(1500);await tab(1);await W(500);await gone('Calories worked out tomorrow','the waiting meal should be worked out once there is Pro');
+    // the coach's own 3 a day used, with requests left: says reviews, not that the whole day's AI is gone
+    await p.evaluate(()=>window.__lmAiLimit({type:'daily_limit',use:'coach',allowance:{plan:'pro',used:9,limit:40}}));await W(700);await expect('That’s today’s reviews used');await close();
+    // ended: restore finds nothing, and the token goes
+    await p.evaluate(()=>{window.__bill.has=null;});await plan({plan:'free',limit:3,used:3});await proPage();await W(300);await p.click('[data-pro-restore]');await W(500);
+    await p.evaluate(()=>window.LMNative.appAI.status());if(await p.evaluate(()=>window.__appReqs.pop().h['x-pro-token']))throw new Error('an ended purchase should be forgotten');
+        // a code: wrong, then right, then Yash's own
+    await p.evaluate(()=>{const L=[{code:'K7Q2MNPR',name:'Tester K7Q2',kind:'tester',at:1,used:true,last:'2026-11-09',removed:false}];window.__appPlan={plan:'free',limit:3};window.__freeL=L;
+      window.__lmBillingStub={plan:async()=>{throw new Error('Pro isn’t on sale in Google Play yet');},purchases:async()=>({purchases:[]})};
+      window.__appOp=b=>{const list=()=>({status:200,body:{people:L.map(x=>({...x}))}}),bad={status:404,body:{error:{type:'bad_code',message:'That code doesn’t work. Check it, or ask Yash for a new link.'}}};
+        if(b.op==='claim'){if(/owner/i.test(b.code))return{status:200,body:{owner:true}};if(b.code.replace('-','').toUpperCase()!=='ABCD2345')return bad;
+          window.__appPlan={plan:'pro',why:'gift',limit:40};return{status:200,body:{allowance:{plan:'pro',why:'gift',used:0,limit:40,resetsAt:Date.now()+3600e3}}};}
+        if(!/owner/i.test(b.owner||''))return{status:403,body:bad.body};
+        const g=L.find(x=>x.code===b.code);
+        if(b.do==='add'){L.unshift({code:'WXYZ2345',name:b.name,kind:'gift',at:2,used:false,last:null,removed:false});const r=list();r.body.added='WXYZ2345';return r;}
+        if(b.do==='rename')g.name=b.name;if(b.do==='remove')g.removed=true;if(b.do==='restore')g.removed=false;return list();};});
+    await plan({plan:'free',limit:3});await proPage();await W(300);
+    await p.click('[data-pro-code]');await W(200);await p.fill('[data-pro-code-box] input','zzzz');await click('[data-pro-code-box] button','Use it');await W(500);
+    if(!(await p.$('[data-pro-code-err]')))throw new Error('a wrong code should say so');
+    await p.fill('[data-pro-code-box] input','abcd-2345');await click('[data-pro-code-box] button','Use it');await W(700);await expect('Yash gave you Pro');
+    if(await p.$('[data-open-free]'))throw new Error('only Yash sees the free list');
+    await p.evaluate(()=>window.__lmProCode('OWNER-CODE'));await W(1000);
+    if(!(await p.$('[data-free-people]')))throw new Error('Yash’s code should open the free list');await expect('Tester K7Q2');
+    await p.click('[data-free-add]');await W(500);await p.fill('.x-sheet [data-free-name]','Neha');await p.click('[data-free-make]');await W(800);
+    if(await p.evaluate(()=>document.querySelector('[data-free-code]')?.textContent)!=='WXYZ-2345')throw new Error('no code to send');
+    await p.evaluate(()=>{window.__shared=null;Object.defineProperty(navigator,'share',{configurable:true,value:async x=>{window.__shared=x.text;}});});
+    await click('[data-free-send]','Send link');const sh=await p.evaluate(()=>window.__shared);if(!/^Hi Neha/.test(sh||'')||!/\/ai\/pro\/WXYZ2345/.test(sh)||!/WXYZ-2345/.test(sh))throw new Error('the invite is off: '+sh);
+    await close();await p.click('[data-free-person=K7Q2MNPR]');await W(500);await p.fill('.x-sheet [data-free-name]','Rohan');await p.click('[data-free-rename]');await W(600);
+    if(await p.$('[data-free-remove-yes]'))throw new Error('removing should ask first');
+    await p.click('[data-free-remove]');await W(300);await expect('Remove Rohan’s free Pro?');await click('[data-free-remove-yes]','Remove');await W(400);
+    if(!(await p.evaluate(()=>window.__freeL.find(x=>x.name==='Rohan').removed)))throw new Error('not removed');
+    await click('[data-free-restore]','Give it back');await W(400);if(await p.evaluate(()=>window.__freeL.find(x=>x.name==='Rohan').removed))throw new Error('not given back');await close();
+    await p.click('[aria-label="Back to settings"]');await W(300);
+    await p.evaluate(()=>{window.LMNative.kv.set('pro_owner',null);window.__appPlan=null;delete window.__lmBillingStub;localStorage.removeItem('lm-ai-allowance');});
+    // leave the day as it was: Pro free for everyone, and without the extra meal (later steps count on the calories)
+    await plan(null);await tab(1);await W(300);await click('.x-entry','vada pav');await W(500);await click('.x-sheet-foot .x-btn','Delete');await W(200);await click('.x-sheet-foot .x-btn','Confirm delete');await W(1500);
+    await gone('1 vada pav','the extra meal should be deleted');
+    for(let i=errors.length-1;i>=0;i--)if(/3 free meals|part of Pro/.test(errors[i]))errors.splice(i,1);
+    });
   await step('Colour picker',async()=>{await tab(4);await click('.x-item','Look & feel');await expect('Cloth-like scrolling');await expect('Springiness');await click('.x-btn','Make your own colour');for(const m of ['RGB','HSV','Hex'])await click('.x-seg button',m);await close();});
   await step('Update check',async()=>{await p.evaluate(()=>{window.LMNative.installSource=async()=>({installedAt:Date.parse('2026-11-01T10:00:00+05:30'),updatedAt:Date.parse('2026-11-09T01:58:00+05:30'),
       installer:'com.google.android.packageinstaller',initiator:'dev.imranr.obtainium',initiatorName:'Obtainium'});});
@@ -1747,6 +1827,7 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
   // Scan a packet: only looking logs nothing; Add to my food logs the packet's own numbers; a packet that isn't found is
   // read from a photo of its label (the scanner and Open Food Facts are stand-ins)
   await step('Scan a packet',async()=>{
+    const ts=await p.evaluate(()=>Date.now());await p.clock.setFixedTime(ts+1000);   // the clock stands still, and an entry's id is its time: not the same as an earlier step's
     const diet=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('lm-diet-v1')||'[]'));
     const txt=sel=>p.$eval(sel,e=>e.innerText),bad=m=>{throw new Error(m);},tap=sel=>p.evaluate(s=>document.querySelector(s).click(),sel);   // (the clock stands still, so real taps would look like double taps)
     await p.evaluate(()=>{window.__scanFetch=window.fetch;});
