@@ -8914,14 +8914,18 @@ Reply with ONLY this JSON:
         :proPlan?<div data-pro-plan-err="" style={{display:'flex',flexDirection:'column',gap:10,fontSize:14.5,lineHeight:1.5}}><span>⚠ {proPlan.err}.</span><button className="x-btn tonal sm" style={{alignSelf:'flex-start'}} onClick={()=>{setProPlan(null);loadPlan();}}>Try again</button></div>
         :<div style={{display:'flex',gap:12,alignItems:'center',minHeight:54}}><LoadingIndicator size={36} label="Asking Google Play"/><span className="x-sub">Asking Google Play for the price…</span></div>}
         <div style={{display:'flex',justifyContent:'center',gap:4,flexWrap:'wrap'}}><button className="x-btn ghost sm" data-pro-restore="" disabled={!!busy} onClick={restorePro}>{busy==='restore'?'Checking…':'Restore Pro'}</button>
-          {proDraft.code==null&&<button className="x-btn ghost sm" data-pro-code="" onClick={()=>setProDraft({code:''})}>I have a code</button>}</div>
+        </div>
       </div>}
-      {proDraft.code!=null&&<div className="x-card" data-pro-code-box="" ref={codeBoxRef} style={{display:'flex',flexDirection:'column',gap:10}}>
-        <b>Your code from Yash</b>
+      {/* a code from Yash: always here, whatever the plan, and the box opens in this same card */}
+      {!proOwner&&<div className="x-card" data-pro-code-card="" ref={proDraft.code!=null?codeBoxRef:null} style={{display:'flex',flexDirection:'column',gap:14}}>
+        <button data-pro-code="" aria-expanded={proDraft.code!=null} onClick={()=>setProDraft(proDraft.code!=null?{}:{code:''})} style={{display:'flex',alignItems:'center',gap:12,textAlign:'left',width:'100%',padding:0,border:0,background:'none',color:'inherit',font:'inherit'}}>
+          <Shape kind="cookie9" size={44} fill="var(--violet-c)"><Sym n="key" size={24}/></Shape><span style={{flex:1,minWidth:0}}><b style={{display:'block',fontSize:17}}>I have a code</b><span className="x-sub">Type the code Yash gave you</span></span>
+          <Ico d={ICON.right} size={22} style={{color:'var(--fg2)',transform:proDraft.code!=null?'rotate(90deg)':'none',transition:'transform .25s'}}/></button>
+        {proDraft.code!=null&&<div data-pro-code-box="" style={{display:'flex',flexDirection:'column',gap:10}}>
         <div style={{display:'flex',gap:8}}><input className="x-field" style={{flex:1,minWidth:0,textTransform:'uppercase',letterSpacing:'.06em',fontWeight:800}} aria-label="Code" autoCapitalize="characters" autoCorrect="off" spellCheck={false} placeholder="ABCD-2345" value={proDraft.code}
             onChange={e=>{const code=e.target.value;setProDraft(d=>({...d,code,err:null}));}} onKeyDown={e=>{if(e.key==='Enter')usePro(proDraft.code);}}/>
           <button className="x-btn" disabled={busy==='code'||!proDraft.code.trim()} onClick={()=>usePro(proDraft.code)}>{busy==='code'?'Checking…':'Use it'}</button></div>
-        {proDraft.err&&<div data-pro-code-err="" style={{color:'var(--err)',fontWeight:700,fontSize:14}}>{proDraft.err}</div>}</div>}
+        {proDraft.err&&<div data-pro-code-err="" style={{color:'var(--err)',fontWeight:700,fontSize:14}}>{proDraft.err}</div>}</div>}</div>}
       {has&&why==='paid'&&<div className="x-card" data-pro-paid="" style={{display:'flex',flexDirection:'column',gap:12}}>
         <div className="x-sub" style={{lineHeight:1.5}}>{!a.until?'Your monthly plan is active.':a.renews?`Your monthly plan renews on ${proDay(localDate(new Date(a.until)))}. If you cancel, Pro stays until that day.`:`You cancelled. Pro stays until ${proDay(localDate(new Date(a.until)))}.`}</div>
         <button className="x-btn tonal wide" onClick={()=>window.LMNative.billing.manage().catch(e=>showToast(e.message,'var(--warn)'))}>{a.renews===false?'Change it in Google Play':'Manage or cancel in Google Play'}</button></div>}
@@ -8935,7 +8939,6 @@ Reply with ONLY this JSON:
         <b style={{fontSize:17,color:'var(--fg)'}}>{proSoon?`Pro becomes paid on ${proDay(proSoon)}`:'Free while in early access'}</b>
         <div style={{fontSize:14.5,lineHeight:1.5}}>{proSoon?'Until then nothing changes. After it, the AI reads 3 meals a day free, and the rest is in Pro. You’re never charged unless you choose the plan here yourself.':PRO_FREE_NOTE}</div>
         {!proSoon&&<div style={{fontSize:14.5,lineHeight:1.5}}>When Pro has plans, they’ll be here, bought through Google Play.</div>}
-        {proDraft.code==null&&<button className="x-btn ghost sm" data-pro-code="" style={{alignSelf:'flex-start',color:'inherit',padding:0}} onClick={()=>setProDraft({code:''})}>I have a code</button>}
       </div>}
       {proFree&&<div className="x-card x-sub" style={{lineHeight:1.5}}>You don’t need Pro to use the app. Tested the app before it was on Google Play? Pro is free for you: if it doesn’t show here, ask Yash for a link.</div>}
       {!own&&<div className="x-card" style={{display:'flex',flexDirection:'column',gap:10}}>
@@ -12048,7 +12051,7 @@ const SEARCH_INDEX=[
   ['coach-lang','Coach in Hinglish or Marathi','Settings → Coach style','s:coach','Language','language hinglish marathi hindi english bhasha coach language भाषा मराठी हिंदी हिंग्लिश'],
   ['coach-reminders','Reminder words: water, moving, walk, meal and sleep reminders','Settings → Coach style','s:coach','Reminder','reminder words notification text message tone language hinglish marathi water reminder walk reminder move reminder sitting phone meal reminder breakfast lunch dinner snack bedtime sleep reminder funny jokes plain emoji सूचना रिमाइंडर आठवण'],
   ['coach-note','Tell your coach','Settings → Coach style','s:coach','Tell your coach','tell coach note instructions custom remember fasting dont nag keep in mind preference coach should know'],
-  ['pro-code','Use a code for free Pro','Settings → Pro','s:pro','Your own Claude key','code invite link free pro redeem coupon promo voucher'],
+  ['pro-code','Use a code for free Pro','Settings → Pro','s:pro','I have a code','code invite link free pro redeem coupon promo voucher'],
   ['pro-cancel','Restore, manage or cancel Pro','Settings → Pro','s:pro','','restore purchase cancel subscription manage unsubscribe refund billing band karo'],
   ['pro','Pro and the daily AI allowance','Settings → Pro','x:pro','','pro premium subscription pay price allowance requests left limit how many ai'],
   ['day-start','When your day starts','Settings → Reminders','s:reminders','Your day starts around','day start wake up morning time usual meal times breakfast time early late shift subah uthna'],
