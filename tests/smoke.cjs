@@ -1047,6 +1047,8 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     if((await p.evaluate(()=>window.__appReqs.pop().h['x-pro-token']))!=='tok-1')throw new Error('the purchase token should go to the server');
     await click('[data-pro-paid] button','Manage or cancel');if(!(await p.evaluate(()=>window.__bill.managed)))throw new Error('no way to cancel');
     await W(1500);await tab(1);await W(500);await gone('Calories worked out tomorrow','the waiting meal should be worked out once there is Pro');
+    // the coach's own 3 a day used, with requests left: says reviews, not that the whole day's AI is gone
+    await p.evaluate(()=>window.__lmAiLimit({type:'daily_limit',use:'coach',allowance:{plan:'pro',used:9,limit:40}}));await W(700);await expect('That’s today’s reviews used');await close();
     // ended: restore finds nothing, and the token goes
     await p.evaluate(()=>{window.__bill.has=null;});await plan({plan:'free',limit:3,used:3});await proPage();await W(300);await p.click('[data-pro-restore]');await W(500);
     await p.evaluate(()=>window.LMNative.appAI.status());if(await p.evaluate(()=>window.__appReqs.pop().h['x-pro-token']))throw new Error('an ended purchase should be forgotten');

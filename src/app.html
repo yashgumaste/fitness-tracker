@@ -10604,9 +10604,9 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
     }
     else if(s.type==='ailimit'){
       // the app's AI said no: today's requests are used up, or it's in Pro
-      const a=s.allowance||aiAllow||{},pro=s.kind==='pro_needed',meals=!pro&&a.plan==='free',coach=s.use==='coach',cap=!pro&&!meals&&coach;
+      const a=s.allowance||aiAllow||{},pro=s.kind==='pro_needed',meals=!pro&&a.plan==='free',coach=s.use==='coach',cap=!pro&&!meals&&a.used<(a.limit||40);   // cap: only this kind of request is used up, not the whole day's
       const price=proPlan&&!proPlan.err?proPlan.price:null;
-      title=pro?(coach?'The coach is part of Pro':s.use==='week'?'The weekly review is part of Pro':'This is part of Pro'):meals?`Today’s ${a.limit||3} free meals are read`:cap?'That’s today’s reviews used':'That’s today’s AI used';
+      title=pro?(coach?'The coach is part of Pro':s.use==='week'?'The weekly review is part of Pro':'This is part of Pro'):meals?`Today’s ${a.limit||3} free meals are read`:cap?(coach?'That’s today’s reviews used':'That’s enough of these today'):'That’s today’s AI used';
       sub=pro?(coach?'A review of your day and a plan for tomorrow':'The AI features of the app'):meals?`${a.limit||3} more tomorrow`:cap?'They come back at midnight':`${a.limit||40} AI requests a day${a.plan==='pro'?'':', free during early access'}`;
       lead=<Shape kind="sunny" size={52} fill="var(--amber)" color="var(--on-bright)"><Sym n={pro||meals?'workspace_premium':'hourglass_top'} size={28} fill/></Shape>;
       const li=(e,t)=><div key={t} className="pro-row"><span style={{width:26,textAlign:'center',flex:'none',fontSize:19}}>{e}</span><span>{t}</span></div>;
@@ -10615,7 +10615,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
             {[['✅','what went well'],['🎯','the one thing to do next'],['🍽️','what to eat at each meal tomorrow'],['🚶','how long and how fast to walk']].map(([e,t])=>li(e,t))}</>
           :pro?<div>With Pro, the AI reads everything you eat, coaches you every day and looks back at your week.</div>
           :meals?<div>What you logged is saved. Its calories and macros are worked out by themselves tomorrow, or now with Pro.</div>
-          :<div>{cap?'The coach does 3 reviews a day.':'Your AI requests come back at midnight.'} Everything that doesn’t need the AI keeps working: logging, steps, walks, water, sleep and the rest.</div>}
+          :<div>{cap?(coach?'The coach does 3 reviews a day.':'Big requests like this one have their own limit a day. Your meals are still read.'):'Your AI requests come back at midnight.'} Everything that doesn’t need the AI keeps working: logging, steps, walks, water, sleep and the rest.</div>}
         {!pro&&!meals&&!cap&&<AllowanceMeter a={a}/>}
         {(pro||meals)&&price&&<div data-pro-terms="" style={{padding:'12px 14px',borderRadius:20,background:'var(--s2)',fontSize:14}}>{proPlan.trialDays?<><b>Free for {proPlan.trialDays} days</b>, then {price} a month until you cancel.</>:<><b>{price} a month</b> until you cancel.</>}</div>}
         {!pro&&!meals&&a.plan!=='pro'&&<div className="x-sub" style={{fontSize:13.5}}>Pro is free during early access, so there’s nothing to buy. Have your own Claude key? Settings → AI lets you use it instead.</div>}
