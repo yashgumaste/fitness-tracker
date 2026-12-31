@@ -1080,6 +1080,9 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     await click('[data-free-restore]','Give it back');await W(400);if(await p.evaluate(()=>window.__freeL.find(x=>x.name==='Rohan').removed))throw new Error('not given back');await close();
     await p.click('[aria-label="Back to settings"]');await W(300);
     await p.evaluate(()=>{window.LMNative.kv.set('pro_owner',null);window.__appPlan=null;delete window.__lmBillingStub;localStorage.removeItem('lm-ai-allowance');});
+    // leave the day as it was: Pro free for everyone, and without the extra meal (later steps count on the calories)
+    await plan(null);await tab(1);await W(300);await click('.x-entry','vada pav');await W(500);await click('.x-sheet-foot .x-btn','Delete');await W(200);await click('.x-sheet-foot .x-btn','Confirm delete');await W(1500);
+    await gone('1 vada pav','the extra meal should be deleted');
     for(let i=errors.length-1;i>=0;i--)if(/3 free meals|part of Pro/.test(errors[i]))errors.splice(i,1);
     });
   await step('Colour picker',async()=>{await tab(4);await click('.x-item','Look & feel');await expect('Cloth-like scrolling');await expect('Springiness');await click('.x-btn','Make your own colour');for(const m of ['RGB','HSV','Hex'])await click('.x-seg button',m);await close();});
