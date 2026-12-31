@@ -30,7 +30,7 @@ The app side is done; what's left is in Play Console. Answers to paste are below
   - **Free for good: only the Google Group's testers** who helped before the public launch (this replaces 13 Dec's
     "everyone who joined before"). They're found by themselves: phones that used the Play version's AI before 30 Dec 2026,
     when only the group could install it. A tester who has changed phones, or never used the AI then, needs a link.
-  - **Yash can give anyone Pro free, and take it back**: Settings → Pro → *I have a code*, Yash's own code, opens *Free Pro*
+  - **Yash can give anyone Pro free, and take it back**: Settings → Pro → *I have a code* (the last thing on the page, never advertised), Yash's own code, opens *Free Pro*
     on that phone. (An app can't look into an ordinary Google Group, so the group itself isn't the list.)
   - **The GitHub version loses its free Gemini key the day Pro becomes paid**, not before.
   - How to switch it on: *Pro: paid*, below. How it works: `server/README.md`, *Pro*.
@@ -350,16 +350,20 @@ with the version (Yash chose fully automatic, 27 Dec 2026).
 ## Pro: paid
 Everything is in the app and on the server; nothing is sold until these are done. In this order:
 
-1. **Payments profile** (Yash): Play Console → Setup → Payments profile: PAN, bank account. Google then shows the
-   developer's **full address** on the Play page. Ask a CA about GST: Google leaves that to developers in India.
+1. **Payments profile** (Yash): Play Console → Download reports → Financial → *Set up a merchant account now*: PAN, legal name
+   and address. It can be linked **only once** and never changed. Google then shows the developer's **full address** on the
+   Play page. Bank account: Settings → Monetization settings → Payments profile. The 15% fee needs enrolling: *Associated
+   developer accounts* → account group → *Review and enrol*. Ask a CA about GST: Google leaves that to developers in India.
 2. **The subscription** (Yash): Monetize with Play → Products → Subscriptions → Create. Product ID **`pro`**, name *Yash Fit
-   Pro*. Add a base plan with ID **`monthly`**: auto-renewing, 1 month, India, ₹99. Add an offer: ID `trial`, new customers,
-   one phase: free trial, 7 days. Activate both. The IDs must be exactly these; the price can change any time.
-3. **Let the server ask Google about purchases** (Yash): Users and permissions → Invite new users → the server's
-   account, which the *AI server* workflow prints in its summary (`…-compute@developer.gserviceaccount.com`) → app
-   permissions for Yash Fit: *View financial data, orders and cancellation survey responses* and *Manage orders and
-   subscriptions*. It can take up to a day to work. Until then a purchase counts as Pro, so nobody who paid is turned away.
-4. **Try it**: Settings → License testing: Yash's Gmail (test payments, no money). With the version that has Pro
+   Pro*. Add a base plan with ID **`monthly`**: auto-renewing, 1 month, India, ₹99 (check the price buyers see: tax may be
+   added). Add an offer: ID `trial`, *New customer acquisition → Never had this subscription*, one phase: free trial, 7 days.
+   Activate both. The IDs must be exactly these and can't be changed; the price can.
+3. **Let the server ask Google about purchases** (Yash): enable *Google Play Android Developer API* in the Google Cloud
+   project; then Users and permissions → Invite new users → the server's account, which the *AI server* workflow prints in
+   its summary (`…-compute@developer.gserviceaccount.com`), with the account permissions *View financial data, orders, and
+   cancellation survey responses* and *Manage orders and subscriptions*. It can take up to a day to work. Until then a
+   purchase counts as Pro, so nobody who paid is turned away.
+4. **Try it**: Settings → Monetization settings → License testing: Yash's Gmail (test payments, no money). With the version that has Pro
    on the phone, set `paidFrom` to today in Firestore for a few minutes only while hardly anyone uses the app, or test before
    the public update. Buy, see Pro, cancel.
 5. **Set the date**: Firestore → `config` → `ai` → `paidFrom` = `2027-02-01` (about a month ahead: the app promised to say

@@ -9,10 +9,10 @@
       "where": "settings:app"
     },
     {
-      "icon": "redeem",
-      "title": "Pro codes",
-      "sub": "A code from Yash gives you Pro, free",
-      "text": "Settings → Pro now has “I have a code”: a code or link from Yash gives you Pro free on this phone. If you tested the app before it was on Google Play, Pro is yours for good, and the page says so. Pro is still free for everyone; the app will tell you well before that changes.",
+      "icon": "workspace_premium",
+      "title": "A clearer Pro page",
+      "sub": "The best features come first",
+      "text": "Settings → Pro now lists the most useful features first, both for Pro and for what’s always free. Pro is still free for everyone; the app will tell you well before that changes.",
       "store": "play",
       "where": "settings:pro"
     }
