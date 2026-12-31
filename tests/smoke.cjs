@@ -674,6 +674,10 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     const mw=await p.$eval('[data-mwl]',e=>[e.textContent,e.getAttribute('href'),getComputedStyle(e.querySelector('[aria-label=Love]')).color]);
     if(mw[0]!=='Made with ♥ in India'||mw[1]!=='https://madewithloveinindia.org'||mw[2]!=='rgb(244, 63, 94)')throw new Error('Made in India badge off: '+mw);
     await click('.x-item','About & updates');await expect('Yash Gumaste');await expect('Powered by');
+    // the Play version doesn't point to another place to download the app; the GitHub version keeps its links
+    const links=await p.evaluate(()=>[...document.querySelectorAll('button')].map(b=>b.textContent.trim()));
+    for(const t of ['GitHub ↗','The app’s code ↗','All releases on GitHub'])if(links.includes(t)===PLAY)throw new Error(`About: "${t}" ${PLAY?'is still on the Play version':'is missing on the GitHub version'}`);
+    if(!links.some(t=>t.includes('Privacy policy')))throw new Error('About: no privacy policy link');
     await p.click('[aria-label="Back to settings"]');await W(300);
     // switching to the free AI (Play: the app's AI) keeps the Claude key (it's stored on its own) and says so
     const FREE=PLAY?'The app’s AI':'Free (Gemini)',OWN=PLAY?'My Claude key':'Claude';

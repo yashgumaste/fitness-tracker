@@ -9768,8 +9768,9 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
               <div style={{flex:1,minWidth:0}}><div className="x-eyebrow">Made by</div><b style={{display:'block',fontSize:18}}>Yash Gumaste</b>
                 <span className="x-sub" style={{fontSize:13}}>Built for his own walks, runs and meals, and shared for yours</span></div></div>
             <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
+              {!isPlay()&&<>
               <button className="x-btn tonal sm" onClick={()=>window.LMNative.openUrl('https://github.com/yashgumaste')}>GitHub ↗</button>
-              <button className="x-btn tonal sm" onClick={()=>window.LMNative.openUrl('https://github.com/yashgumaste/fitness-tracker')}>The app’s code ↗</button>
+              <button className="x-btn tonal sm" onClick={()=>window.LMNative.openUrl('https://github.com/yashgumaste/fitness-tracker')}>The app’s code ↗</button></>}
               <button className="x-btn tonal sm" data-share-app="" onClick={shareApp}>📤 Share the app</button>
               <button className="x-btn tonal sm" onClick={()=>window.LMNative.openUrl(PRIVACY_URL)}>🔒 Privacy policy ↗</button></div>
             <div className="x-sub" style={{fontSize:12.5,lineHeight:1.5}}>{MED_NOTE}</div>
@@ -9791,7 +9792,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
               <span style={{flex:1,minWidth:0}}><b style={{fontSize:17}}>{r.version}</b> <span className="x-sub">· {fmtRelDate(r.date)} · {(r.items||[]).length} change{(r.items||[]).length===1?'':'s'}</span>
                 <span className="x-sub" style={{display:'block',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>{(r.items||[]).map(x=>x.title||x.text).join(' · ')}</span></span>
               <Ico d={ICON.right} size={22} style={{color:'var(--fg3)'}}/></button>)}
-            <button className="x-btn ghost" style={{marginTop:6}} onClick={()=>window.LMNative.openUrl(window.LMNative.releasesUrl)}>All releases on GitHub</button>
+            {!isPlay()&&<button className="x-btn ghost" style={{marginTop:6}} onClick={()=>window.LMNative.openUrl(window.LMNative.releasesUrl)}>All releases on GitHub</button>}
           </div>}
       <button className="x-btn tonal" onClick={()=>setTourAt(0)} data-tour-again="">🧭 Take the tour</button>
       <button className="x-btn outline" onClick={()=>startSetup('welcome')}>🔁 Run the setup again</button>

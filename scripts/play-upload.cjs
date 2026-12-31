@@ -5,6 +5,7 @@
 //   BUILD=102 PLAY_SERVICE_ACCOUNT='{…json key…}' node scripts/play-upload.cjs FitnessTracker-1.102.aab [track[,track…]] [notes.txt]
 //
 // Several tracks (internal,alpha): one upload, released on each. A closed track (alpha) goes to Google's review first.
+// production: everyone, after Google's review (play.yml's "public" box); the testing tracks are left as they are.
 //
 // The service account must be a user in Play Console (Users and permissions) with "Release apps to testing
 // tracks" for this app, and the Google Play Android Developer API must be on in its Cloud project.
@@ -78,7 +79,7 @@ async function signIn(){
     }catch(e){await call('DELETE',`${API}/edits/${id}`).catch(()=>{});
       if(!/in[ _]review/i.test(e.body||'')){e.listing=true;throw e;}
       what='';console.log('::notice::The listing’s changes wait for another night: Google is reviewing something for the app');}
-    console.log(`::notice::${version} (build ${build}) wasn't sent: the testers already have a later one, build ${newest}${what?`. Sent the listing's ${what}`:''}`);
+    console.log(`::notice::${version} (build ${build}) wasn't sent: ${track==='production'?'everyone already has':'the testers already have'} a later one, build ${newest}${what?`. Sent the listing's ${what}`:''}`);
     process.exitCode=3;return;
   }
   let lang='en-US';try{lang=(await call('GET',`${API}/edits/${id}/details`)).defaultLanguage||lang;}catch(_){}
@@ -100,15 +101,20 @@ async function signIn(){
   const guard=(prod.releases||[]).some(r=>r.status!=='draft'),how=guard?'changesInReviewBehavior=ERROR_IF_IN_REVIEW':'';
   let extra='';if(listing)try{extra=await putListing(call,id);}catch(e){e.listing=true;await call('DELETE',`${API}/edits/${id}`).catch(()=>{});throw e;}
   // send it; if Play Console holds other changes that need a review first, this release still goes out on its own
+  let byHand=false;
   try{
     try{await call('POST',`${API}/edits/${id}:commit${how&&'?'+how}`);}
-    catch(e){if(!/changesNotSentForReview/.test(e.body||''))throw e;await call('POST',`${API}/edits/${id}:commit?changesNotSentForReview=true${how&&'&'+how}`);}
+    catch(e){if(!/changesNotSentForReview/.test(e.body||''))throw e;await call('POST',`${API}/edits/${id}:commit?changesNotSentForReview=true${how&&'&'+how}`);byHand=true;}
   }catch(e){
     await call('DELETE',`${API}/edits/${id}`).catch(()=>{});
+    if(e.status===403&&track==='production')
+      console.log(`::error::${sa.client_email} may not be allowed to release to everyone: Play Console → Users and permissions → that account → App permissions → “Release to production, exclude devices, and use Play App Signing”`);
     if(!guard||!/in[ _]review/i.test(e.body||'')){e.listing=!!extra;throw e;}
     console.log(`::warning::${version} wasn't sent: Google is reviewing something for the app, and sending now would start that review over. A later build will bring these changes`);
     process.exitCode=3;return;}
-  console.log(`Sent ${version} (version code ${vc}) to Google Play · ${tracks.join(' and ')}${extra?`, with the listing's ${extra}`:''}`);
+  // on a testing track the release goes out all the same, but a public one waits until someone presses the button
+  if(byHand&&track==='production')console.log(`::warning::${version} is saved in Play Console, but Google wants it sent by hand: Publishing overview → Send for review`);
+  else console.log(`Sent ${version} (version code ${vc}) to Google Play · ${tracks.join(' and ')}${extra?`, with the listing's ${extra}`:''}`);
   };
   // a beta never touches the public listing: it would show people things their version doesn't have
   try{await send(!version.includes('beta')&&await isPublic().catch(()=>false));}

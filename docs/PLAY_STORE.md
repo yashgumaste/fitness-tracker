@@ -181,8 +181,13 @@ separate key in a `PLAY_SERVICE_ACCOUNT` secret is used instead if it exists):
    (`github-deploy@fitness-tracker-b0fb5.iam.gserviceaccount.com`) → **App permissions** → Yash Fit - AI Fitness Tracker →
    **Release apps to testing tracks** (later, for production: **Release to production…**) → **Invite user**.
 
-Closed testing and production still go through Play Console by hand (the closed test release, then production after
-the 14 days); the script takes another track name if that should change.
+**To everyone (production), only when Yash asks:** run *Build for Google Play* on `main` with **public** ticked:
+`gh api -X POST repos/yashgumaste/fitness-tracker/actions/workflows/play.yml/dispatches -f ref=main -f 'inputs[public]=true'`.
+It tests and builds as always, then sends the version to production only. The testing tracks stay as they are, so 1.x can
+go on for everyone while testers have a 2.0 beta (Play gives a tester the highest build among the tracks they're in).
+Google reviews it, then it's public by itself (managed publishing is off). The run fails if it wasn't sent because
+something is in review. `github-deploy` needs **Release to production, exclude devices, and use Play App Signing** in
+Play Console → Users and permissions. Yash asked for this on 31 Dec 2026, so fixes don't wait for 2.0.
 
 **Reviews are never interrupted once there's a production release.** Google's API, unless told otherwise, cancels a
 review under way when something new is sent, and starts over with everything. From the first production release on,
