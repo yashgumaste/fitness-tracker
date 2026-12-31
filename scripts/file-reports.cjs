@@ -21,6 +21,9 @@ const marker=sig=>'<!-- sig: '+Buffer.from(sig).toString('base64')+' -->';
   const db=getFirestore();
   // the early testers keep Pro free: the server copies them once from counts it deletes after 30 days (server/README.md, Pro)
   const t=await db.collection('meta').doc('testers').get();console.log(t.exists?(t.data().n?'Early testers: saved.':'Early testers: NONE found.'):'Early testers: not saved yet.');
+  // an answer from Google Play about a purchase is kept in pro/: none after someone bought means the server has no access yet
+  const w=await db.collection('pro').orderBy('at','desc').limit(1).get();
+  console.log(w.empty?'Purchases: Google Play has not answered about any yet.':`Purchases: Google Play answers (the last one ${w.docs[0].data().ok?'is active':'is not active'}).`);
   const snap=await db.collection('reports').where('filed','==',false).limit(300).get();
   if(snap.empty){console.log('No new reports.');return;}
   const groups=new Map();

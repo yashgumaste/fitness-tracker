@@ -53,7 +53,8 @@ Free for everyone until `paidFrom` (how to switch it on: `docs/PLAY_STORE.md`, *
 
 Ops besides `ask`, `status` and `report`: `claim` (a code: one phone each) and `free` (Yash's list: `list`, `add`, `rename`,
 `remove`, `restore`, `again`), which needs Yash's own code. Only its SHA-256 is in the repo (`OWNER_HASH` in `lib.js`; to change
-the code, put a new hash there). Ten wrong codes a day for each phone. `GET …/ai/pro/CODE` is the page behind an invite link.
+the code, put a new hash there). Ten wrong codes a day for each phone. The code `TEST-PAYS` shows the paid
+page on one phone for two hours, for a test purchase (`proPhones/{id}.tryUntil`). `GET …/ai/pro/CODE` is the page behind an invite link.
 
 ## Deploying
 Pushing a change under `server/` runs the **AI server** workflow: it tests (`npm test`), deploys with the

@@ -74,9 +74,9 @@ function cleanAsk(input,cfg=DEFAULTS){
 const isEarly=(cfg,day)=>!!cfg.freeForAll&&!(/^\d{4}-\d{2}-\d{2}$/.test(cfg.paidFrom||'')&&day>=cfg.paidFrom);
 // Who gets how much. Early access: everyone, the full allowance. After it: Pro is for people who pay (paid: what Google
 // Play said about their purchase) and people Yash gave it to (gift: the testers and the free list); others get a few meals.
-function planFor(cfg,{day='',paid=null,gift=null}={}){
+function planFor(cfg,{day='',paid=null,gift=null,trying=false}={}){
   const why=gift?gift.kind:paid?'paid':null;
-  if(isEarly(cfg,day))return{plan:'early',why,perDay:cfg.perDay};
+  if(isEarly(cfg,day)&&!trying)return{plan:'early',why,perDay:cfg.perDay};
   return why?{plan:'pro',why,perDay:cfg.perDay}:{plan:'free',why:null,perDay:cfg.freePerDay};
 }
 // What a request counts against, or null if this plan doesn't have it. use: what the app wants the AI for ('meal',
@@ -102,6 +102,9 @@ function isOwner(code,hash=OWNER_HASH){
   const c=require('crypto'),h=c.createHash('sha256').update(tidyCode(code)).digest();
   return c.timingSafeEqual(h,Buffer.from(hash,'hex'));
 }
+// Trying the paid page before Pro is paid (docs/PLAY_STORE.md, "Pro: paid"): this code shows it on one phone for two hours,
+// or until it's entered again. Not a secret: it gives nothing, it only takes free Pro away for a while.
+const TRY_CODE='TESTPAYS',TRY_MS=2*3600e3;
 const cleanName=n=>String(n||'').replace(/[\u0000-\u001f<>]/g,' ').replace(/\s+/g,' ').trim().slice(0,40);
 
 // What Google Play says about a purchase (purchases.subscriptionsv2.get) → is it Pro now, and until when.
@@ -140,4 +143,4 @@ function cleanReport(input){
   r.sig=[r.where||'',r.code||'',r.msg.replace(/\d+/g,'#').replace(/\s+/g,' ').slice(0,80)].join('|');
   return r;
 }
-module.exports={MODELS,DEFAULTS,dayIST,nextMidnightIST,cleanAsk,isEarly,planFor,costOf,okInstall,okBlock,cleanReport,newCode,tidyCode,showCode,okCode,isOwner,cleanName,readSub,invitePage,PRO_ID,PKG};
+module.exports={MODELS,DEFAULTS,dayIST,nextMidnightIST,cleanAsk,isEarly,planFor,costOf,okInstall,okBlock,cleanReport,newCode,tidyCode,showCode,okCode,isOwner,TRY_CODE,TRY_MS,cleanName,readSub,invitePage,PRO_ID,PKG};
