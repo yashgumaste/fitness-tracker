@@ -1,23 +1,28 @@
 {
-  "unreleased": [
-    {
-      "icon": "info",
-      "title": "Simpler About page",
-      "sub": "The GitHub buttons are gone",
-      "text": "Settings → About & updates no longer has the “GitHub”, “The app’s code” and “All releases on GitHub” buttons. Updates come from Google Play. The privacy policy, Share the app and earlier versions are still there.",
-      "store": "play",
-      "where": "settings:app"
-    },
-    {
-      "icon": "workspace_premium",
-      "title": "A clearer Pro page",
-      "sub": "The best features come first",
-      "text": "Settings → Pro now lists the most useful features first, both for Pro and for what’s always free. Pro is still free for everyone; the app will tell you well before that changes.",
-      "store": "play",
-      "where": "settings:pro"
-    }
-  ],
+  "unreleased": [],
   "releases": [
+    {
+      "version": "1.163",
+      "date": "2027-01-01",
+      "items": [
+        {
+          "icon": "info",
+          "title": "Simpler About page",
+          "sub": "The GitHub buttons are gone",
+          "text": "Settings → About & updates no longer has the “GitHub”, “The app’s code” and “All releases on GitHub” buttons. Updates come from Google Play. The privacy policy, Share the app and earlier versions are still there.",
+          "store": "play",
+          "where": "settings:app"
+        },
+        {
+          "icon": "workspace_premium",
+          "title": "A clearer Pro page",
+          "sub": "The best features come first",
+          "text": "Settings → Pro now lists the most useful features first, both for Pro and for what’s always free. Pro is still free for everyone; the app will tell you well before that changes.",
+          "store": "play",
+          "where": "settings:pro"
+        }
+      ]
+    },
     {
       "version": "1.161",
       "date": "2026-12-31",
