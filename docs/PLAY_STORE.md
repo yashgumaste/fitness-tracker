@@ -156,6 +156,7 @@ the same with `play.yml` and `inputs[upload]`). GitHub gets a *pre-release* (`2.
 anyone by itself; Play's testers get the next number. The tags (`2.0-beta.1`, `play-2.0-beta.2`), the public listing and
 `main` don't get in the way of 1.x's nights. A 1.x Play build has a lower build number than a beta, so
 `play-upload.cjs` leaves the beta on the testing tracks and doesn't send the 1.x one.
+Its What's new also lists the 1.x changes the branch took in since the last beta, so merge `main` into it first.
 A Play beta can't read label photos until **Photos** is in the Data safety form (`labelPhotos` in `src/app.html`).
 
 **To start a new big version, only when Yash says so:** change `"version"` in `package.json` (`2.0.0`) on `main`. The
