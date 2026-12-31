@@ -3591,6 +3591,8 @@ function App(){
   useEffect(()=>{if((settingsPage==='ai'||settingsPage==='pro')&&window.LMNative?.appAI?.on&&window.LMNative.provider()==='app')
     window.LMNative.appAI.status().catch(()=>{});},[settingsPage]);
   // Pro: who has it is the server's answer (native.js appAI). proFree: the app's AI, without Pro (a few meals a day)
+  // the box for a code opens low on the page: bring it up from behind the bar (not focused: a focused box holds the page still)
+  const codeBoxRef=useCallback(el=>{if(el)setTimeout(()=>el.scrollIntoView({block:'center',behavior:'smooth'}),150);},[]);
   const proFree=isPlay()&&window.LMNative?.provider?.()==='app'&&!!aiAllow&&aiAllow.plan==='free';
   const [proPlan,setProPlan]=useState(null);           // what Google Play sells: {price, trial} or {err}
   const [proDraft,setProDraft]=useState({});           // the Pro page: busy, a code being typed
@@ -9101,7 +9103,7 @@ Reply with ONLY this JSON:
     const lists=<>
       <div className="x-card" style={{display:'flex',flexDirection:'column',gap:12}}>
         <div className="x-eyebrow">What’s in Pro</div>
-        {AI_FEATURES.ai.filter(([e])=>medOK()||!['📄','🩺','🩸'].includes(e)).map(([e,t])=>row(e,t))}
+        {AI_FEATURES.ai.filter(([e])=>labelPhotos()||e!=='📷').filter(([e])=>medOK()||!['📄','🩺','🩸'].includes(e)).map(([e,t])=>row(e,t))}
         {row('🔁',a&&a.plan!=='early'?'40 AI requests a day, up to 3 of them reviews of your day':`${(a&&a.limit)||40} AI requests a day, back every midnight`)}
         {row('✨','Claude by Anthropic: Haiku reads meals, Sonnet coaches')}
       </div>
@@ -9135,14 +9137,8 @@ Reply with ONLY this JSON:
         :proPlan?<div data-pro-plan-err="" style={{display:'flex',flexDirection:'column',gap:10,fontSize:14.5,lineHeight:1.5}}><span>⚠ {proPlan.err}.</span><button className="x-btn tonal sm" style={{alignSelf:'flex-start'}} onClick={()=>{setProPlan(null);loadPlan();}}>Try again</button></div>
         :<div style={{display:'flex',gap:12,alignItems:'center',minHeight:54}}><LoadingIndicator size={36} label="Asking Google Play"/><span className="x-sub">Asking Google Play for the price…</span></div>}
         <div style={{display:'flex',justifyContent:'center',gap:4,flexWrap:'wrap'}}><button className="x-btn ghost sm" data-pro-restore="" disabled={!!busy} onClick={restorePro}>{busy==='restore'?'Checking…':'Restore Pro'}</button>
-          {proDraft.code==null&&<button className="x-btn ghost sm" data-pro-code="" onClick={()=>setProDraft({code:''})}>I have a code</button>}</div>
+        </div>
       </div>}
-      {proDraft.code!=null&&<div className="x-card" data-pro-code-box="" style={{display:'flex',flexDirection:'column',gap:10}}>
-        <b>Your code from Yash</b>
-        <div style={{display:'flex',gap:8}}><input className="x-field" style={{flex:1,minWidth:0,textTransform:'uppercase',letterSpacing:'.06em',fontWeight:800}} aria-label="Code" autoCapitalize="characters" autoCorrect="off" spellCheck={false} placeholder="ABCD-2345" value={proDraft.code}
-            onChange={e=>{const code=e.target.value;setProDraft(d=>({...d,code,err:null}));}} onKeyDown={e=>{if(e.key==='Enter')usePro(proDraft.code);}}/>
-          <button className="x-btn" disabled={busy==='code'||!proDraft.code.trim()} onClick={()=>usePro(proDraft.code)}>{busy==='code'?'Checking…':'Use it'}</button></div>
-        {proDraft.err&&<div data-pro-code-err="" style={{color:'var(--err)',fontWeight:700,fontSize:14}}>{proDraft.err}</div>}</div>}
       {has&&why==='paid'&&<div className="x-card" data-pro-paid="" style={{display:'flex',flexDirection:'column',gap:12}}>
         <div className="x-sub" style={{lineHeight:1.5}}>{!a.until?'Your monthly plan is active.':a.renews?`Your monthly plan renews on ${proDay(localDate(new Date(a.until)))}. If you cancel, Pro stays until that day.`:`You cancelled. Pro stays until ${proDay(localDate(new Date(a.until)))}.`}</div>
         <button className="x-btn tonal wide" onClick={()=>window.LMNative.billing.manage().catch(e=>showToast(e.message,'var(--warn)'))}>{a.renews===false?'Change it in Google Play':'Manage or cancel in Google Play'}</button></div>}
@@ -9156,13 +9152,22 @@ Reply with ONLY this JSON:
         <b style={{fontSize:17,color:'var(--fg)'}}>{proSoon?`Pro becomes paid on ${proDay(proSoon)}`:'Free while in early access'}</b>
         <div style={{fontSize:14.5,lineHeight:1.5}}>{proSoon?'Until then nothing changes. After it, the AI reads 3 meals a day free, and the rest is in Pro. You’re never charged unless you choose the plan here yourself.':PRO_FREE_NOTE}</div>
         {!proSoon&&<div style={{fontSize:14.5,lineHeight:1.5}}>When Pro has plans, they’ll be here, bought through Google Play.</div>}
-        {proDraft.code==null&&<button className="x-btn ghost sm" data-pro-code="" style={{alignSelf:'flex-start',color:'inherit',padding:0}} onClick={()=>setProDraft({code:''})}>I have a code</button>}
       </div>}
-      {proFree&&<div className="x-card x-sub" style={{lineHeight:1.5}}>You don’t need Pro to use the app. Tested the app before it was on Google Play? Pro is free for you: if it doesn’t show here, ask Yash for a link.</div>}
+      {proFree&&<div className="x-card x-sub" style={{lineHeight:1.5}}>You don’t need Pro to use the app: everything in “Always free” stays free.</div>}
       {!own&&<div className="x-card" style={{display:'flex',flexDirection:'column',gap:10}}>
         <b>Your own Claude key</b>
         <div className="x-sub" style={{lineHeight:1.5}}>Prefer your own Claude API key? Add it in Settings → AI, and the app uses it instead of its own AI.</div>
         <button className="x-btn tonal sm" style={{alignSelf:'flex-start'}} onClick={()=>{setSettingsPage('ai');window.scrollTo(0,0);}}>AI settings</button></div>}
+      {/* a code from Yash: the last thing on the page, not advertised (people should buy on Google Play); its box opens in this same card */}
+      {!proOwner&&<div className="x-card" data-pro-code-card="" ref={proDraft.code!=null?codeBoxRef:null} style={{display:'flex',flexDirection:'column',gap:14}}>
+        <button data-pro-code="" aria-expanded={proDraft.code!=null} onClick={()=>setProDraft(proDraft.code!=null?{}:{code:''})} style={{display:'flex',alignItems:'center',gap:12,textAlign:'left',width:'100%',padding:0,border:0,background:'none',color:'inherit',font:'inherit'}}>
+          <Shape kind="cookie9" size={44} fill="var(--s3)"><Sym n="key" size={24}/></Shape><span style={{flex:1,minWidth:0}}><b style={{display:'block',fontSize:17}}>I have a code</b><span className="x-sub">Enter it here</span></span>
+          <Ico d={ICON.right} size={22} style={{color:'var(--fg2)',transform:proDraft.code!=null?'rotate(90deg)':'none',transition:'transform .25s'}}/></button>
+        {proDraft.code!=null&&<div data-pro-code-box="" style={{display:'flex',flexDirection:'column',gap:10}}>
+        <div style={{display:'flex',gap:8}}><input className="x-field" style={{flex:1,minWidth:0,textTransform:'uppercase',letterSpacing:'.06em',fontWeight:800}} aria-label="Code" autoCapitalize="characters" autoCorrect="off" spellCheck={false} placeholder="ABCD-2345" value={proDraft.code}
+            onChange={e=>{const code=e.target.value;setProDraft(d=>({...d,code,err:null}));}} onKeyDown={e=>{if(e.key==='Enter')usePro(proDraft.code);}}/>
+          <button className="x-btn" disabled={busy==='code'||!proDraft.code.trim()} onClick={()=>usePro(proDraft.code)}>{busy==='code'?'Checking…':'Use it'}</button></div>
+        {proDraft.err&&<div data-pro-code-err="" style={{color:'var(--err)',fontWeight:700,fontSize:14}}>{proDraft.err}</div>}</div>}</div>}
     </div>);
   }
   // Settings → Pro → Free Pro: only on Yash's phone (his own code). The people with Pro without paying: the testers and
@@ -12384,7 +12389,7 @@ const SEARCH_INDEX=[
   ['coach-lang','Coach in Hinglish or Marathi','Settings → Coach style','s:coach','Language','language hinglish marathi hindi english bhasha coach language भाषा मराठी हिंदी हिंग्लिश'],
   ['coach-reminders','Reminder words: water, moving, walk, meal and sleep reminders','Settings → Coach style','s:coach','Reminder','reminder words notification text message tone language hinglish marathi water reminder walk reminder move reminder sitting phone meal reminder breakfast lunch dinner snack bedtime sleep reminder funny jokes plain emoji सूचना रिमाइंडर आठवण'],
   ['coach-note','Tell your coach','Settings → Coach style','s:coach','Tell your coach','tell coach note instructions custom remember fasting dont nag keep in mind preference coach should know'],
-  ['pro-code','Use a code for free Pro','Settings → Pro','s:pro','Your own Claude key','code invite link free pro redeem coupon promo voucher'],
+  ['pro-code','I have a code (Pro)','Settings → Pro','s:pro','I have a code','code key invite redeem coupon promo voucher'],
   ['pro-cancel','Restore, manage or cancel Pro','Settings → Pro','s:pro','','restore purchase cancel subscription manage unsubscribe refund billing band karo'],
   ['pro','Pro and the daily AI allowance','Settings → Pro','x:pro','','pro premium subscription pay price allowance requests left limit how many ai'],
   ['day-start','When your day starts','Settings → Reminders','s:reminders','Your day starts around','day start wake up morning time usual meal times breakfast time early late shift subah uthna'],
@@ -13182,11 +13187,10 @@ const MED_NOTE='Yash Fit isn’t a medical device and doesn’t diagnose, treat,
 const PRIVACY_URL=`https://github.com/yashgumaste/fitness-tracker/blob/${/fitness-tracker\/([0-9a-f]{40})\/$/.exec(window.LMNative?.rawBase||'')?.[1]||'main'}/PRIVACY.md`;
 // What needs the AI and what works without it: shown in the setup and in Settings → AI.
 // KEEP THIS UP TO DATE: every new feature goes in one of the two lists (see CLAUDE.md).
+// in order: what people are most excited to have first, the everyday small things last (Yash, 31 Dec 2026)
 const AI_FEATURES={
-  ai:[['🍽️','Meal calories & macros from what you type or say'],['🎤','Fixing misheard words when you say what you ate'],['🧠','Ask the coach: day review & tomorrow’s plan'],['🥗','What to eat next'],['📷','Scan a packet: reading a photo of the label when a packet isn’t found'],['📈','Weekly coaching'],
-    ['📄','Reading prescriptions & reports'],['🏃','Describing an activity: the right details and calories'],['🔍','Search: asking the AI when the app’s own search finds nothing'],['🩺','Health notes on meals'],['😶','Feelings in your own words: sorting what you type or say and filling in the details'],['☕','Unusual coffees in your own words: working out the caffeine and calories'],['🏁','Finding a race by its name, and races near you'],['🗣','Coach style: gentle, strict or hype, in Hinglish or Marathi too']],
-  free:[['👟','Steps counted by your phone, floors, charts & animated widgets (the Dashboard widget has it all in one)'],['🗣','Reminders in your coach’s style and language'],['🚶','Walks, hikes & race mode, on your watch too, with Pause, Skip and Finish on the notification'],['🏋️','Walk training that adapts to meals and skipped jogs, & workouts'],['💧','Water, sleep, weight & feelings'],['☕','Caffeine: cups of coffee and tea, your daily limit and last coffee time, your usuals first'],['😴','Nap reminders after a short night, at your usual nap time'],['🍪','Scan a packet: sugar, fat, salt and ingredients from the barcode, logged only if you say so'],['🎤','Voice typing: say what you ate or how you feel, it types into the box'],['😶','Your own feelings, kept in the list to tap next time'],
-    ['🩸','BP, sugar & health conditions'],['🔥','Calories burned, In & out, trends'],['📄','Report for your doctor'],['🫗','Tummy: how full you are, when you’ll be hungry, snack & dinner times'],['🏆','Celebrations, reminders, backup & app size'],['🎠','Carousel Home: cards shrink into pills as you scroll'],['⚡','Shortcuts on the app icon: Start walk, Log meal, Log water'],['🕐','Meal time and meal picked up from what you type or say (“at 1:30 pm”, “for breakfast”)']]};
+  ai:[['🍽️','Meal calories & macros from what you type or say'],['🧠','Ask the coach: day review & tomorrow’s plan'],['🥗','What to eat next'],['📈','Weekly coaching'],['📷','Scan a packet: reading a photo of the label when a packet isn’t found'],['🏃','Describing an activity: the right details and calories'],['🏁','Finding a race by its name, and races near you'],['☕','Unusual coffees in your own words: working out the caffeine and calories'],['🗣','Coach style: gentle, strict or hype, in Hinglish or Marathi too'],['📄','Reading prescriptions & reports'],['🩺','Health notes on meals'],['😶','Feelings in your own words: sorting what you type or say and filling in the details'],['🔍','Search: asking the AI when the app’s own search finds nothing'],['🎤','Fixing misheard words when you say what you ate']],
+  free:[['👟','Steps counted by your phone, floors, charts & animated widgets (the Dashboard widget has it all in one)'],['🚶','Walks, hikes & race mode, on your watch too, with Pause, Skip and Finish on the notification'],['🍪','Scan a packet: sugar, fat, salt and ingredients from the barcode, logged only if you say so'],['🏋️','Walk training that adapts to meals and skipped jogs, & workouts'],['🫗','Tummy: how full you are, when you’ll be hungry, snack & dinner times'],['🔥','Calories burned, In & out, trends'],['💧','Water, sleep, weight & feelings'],['☕','Caffeine: cups of coffee and tea, your daily limit and last coffee time, your usuals first'],['😴','Nap reminders after a short night, at your usual nap time'],['🩸','BP, sugar & health conditions'],['📄','Report for your doctor'],['🗣','Reminders in your coach’s style and language'],['🎤','Voice typing: say what you ate or how you feel, it types into the box'],['😶','Your own feelings, kept in the list to tap next time'],['🕐','Meal time and meal picked up from what you type or say (“at 1:30 pm”, “for breakfast”)'],['⚡','Shortcuts on the app icon: Start walk, Log meal, Log water'],['🎠','Carousel Home: cards shrink into pills as you scroll'],['🏆','Celebrations, reminders, backup & app size']]};
 function AiSplit(){
   const col=(title,tone,list)=><div style={{flex:'1 1 150px',minWidth:0,display:'flex',flexDirection:'column',gap:6,padding:'12px 14px',borderRadius:22,background:`var(--${tone}-c)`,color:`var(--on-${tone}-c)`}}>
     <b style={{fontSize:14.5,color:'var(--fg)',display:'flex',alignItems:'center',gap:6,flexWrap:'wrap'}}>{title}{tone==='violet'&&<ProChip label={(a=>a&&a.plan!=='early'?'Pro':'Pro · free now')(window.LMNative?.appAI?.allowance?.())}/>}</b>
