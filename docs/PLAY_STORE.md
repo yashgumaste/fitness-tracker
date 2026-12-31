@@ -21,20 +21,19 @@ The app side is done; what's left is in Play Console. Answers to paste are below
   has a daily allowance (40), there's a ceiling for everyone, and the Claude key sits in Secret Manager in a Claude
   workspace with its own spend limit. Nothing the person sends is stored, only counts (deleted after 30 days).
   See `server/README.md`.
-- **Pro, free during early access** (Play build only): the AI features are labelled Pro, with a Pro page (Settings →
-  Pro), a banner on Home and in Settings, Pro chips on the AI features, today's allowance, and a sheet when it's used
-  up. Nothing is sold yet: no Play Billing, no prices. The server already has the hooks for Pro (`freeForAll`,
-  `isPro`, `x-pro-token`) for when it's paid.
-- **Decided (13 Dec 2026): Pro becomes paid after the Play release** (with the release or some days after), and
-  **everyone who joined before that keeps Pro free forever** ("we owe them that much"). When the paywall is built:
-  - Pick the cut-off date when switching `freeForAll` off; every phone already using the app by then is a *founder*.
-  - On the phone: the app knows its first use (the oldest logged day / `setupDone`), so the paywall version marks
-    itself founder (`prefs.founder`, with the date) when that's before the cut-off. Prefs are in the Google Drive
-    backup, so a new phone or a reinstall restored from backup stays founder.
-  - On the server: keep a permanent `founders` list of install IDs seen before the cut-off (the daily `phones` counts
-    expire after 30 days, so copy them before switching), and let `isPro` say yes for those, and for a phone that
-    says it's founder and was seen before the cut-off.
-  - Say so in the app (Settings → Pro: "Pro is yours for good: thank you for testing early") and in What's new.
+- **Pro** (Play build only): the AI features. Built, and **switched off**: until a date is set it's free for everyone
+  (early access). Yash's decisions, 31 Dec 2026:
+  - One **monthly** plan, ₹99 for now (the final amount comes later), with 7 days free. The app shows whatever price and
+    trial Play Console has.
+  - **Without Pro**: the AI reads 3 meals a day. The coach, the weekly review and what to eat next are in Pro (40
+    requests a day, up to 3 of them day reviews). Everything that isn't AI stays free.
+  - **Free for good: only the Google Group's testers** who helped before the public launch (this replaces 13 Dec's
+    "everyone who joined before"). They're found by themselves: phones that used the Play version's AI before 30 Dec 2026,
+    when only the group could install it. A tester who has changed phones, or never used the AI then, needs a link.
+  - **Yash can give anyone Pro free, and take it back**: Settings → Pro → *I have a code*, Yash's own code, opens *Free Pro*
+    on that phone. (An app can't look into an ordinary Google Group, so the group itself isn't the list.)
+  - **The GitHub version loses its free Gemini key the day Pro becomes paid**, not before.
+  - How to switch it on: *Pro: paid*, below. How it works: `server/README.md`, *Pro*.
 - **Health data and the AI: asks first.** The coach, meal suggestions and prescription reading send health data
   (including steps from Health Connect) to the AI only after the person taps *Allow* (setup, or the first time).
   Switch in Settings → AI. Meal reading (just the typed text) works either way. Health Connect's policy forbids
@@ -326,7 +325,8 @@ with the version (Yash chose fully automatic, 27 Dec 2026).
   - Encrypted in transit: Yes. Users can delete their data: Yes (Delete all my data; uninstalling; the server's counts
     are deleted after 30 days).
   - No data sold, no ads.
-- **In-app purchases:** none yet (Pro is free during early access).
+- **In-app purchases:** none on sale yet. Once Pro is: yes (a subscription), and Data safety gains *Purchase history*
+  (collected, app functionality: the purchase token goes to the AI server to check it; not shared).
 
 ### Apply for production (after 14 days)
 - **About your closed test:** how you found testers (friends, family, colleagues), how they used it daily, what they
@@ -346,7 +346,27 @@ with the version (Yash chose fully automatic, 27 Dec 2026).
 ## After launch
 - Nightly builds keep going; a GitHub release per version with notes (linking to Play), and the App Bundle uploaded
   to Play's testing track automatically, to promote with one tap.
-- Pro, when it's paid: Play Billing in the app (a native plugin), the purchase token sent to the server
-  (`x-pro-token`), checked there with the Play Developer API (`isPro` in `server/functions/handler.js`), Play's
-  real-time notifications for renewals; then `freeForAll: false` in `config/ai`. Update this guide (in-app purchases,
-  Data safety: purchase history), PRIVACY.md, and tell people in the app well before.
+
+## Pro: paid
+Everything is in the app and on the server; nothing is sold until these are done. In this order:
+
+1. **Payments profile** (Yash): Play Console → Setup → Payments profile: PAN, bank account. Google then shows the
+   developer's **full address** on the Play page. Ask a CA about GST: Google leaves that to developers in India.
+2. **The subscription** (Yash): Monetize with Play → Products → Subscriptions → Create. Product ID **`pro`**, name *Yash Fit
+   Pro*. Add a base plan with ID **`monthly`**: auto-renewing, 1 month, India, ₹99. Add an offer: ID `trial`, new customers,
+   one phase: free trial, 7 days. Activate both. The IDs must be exactly these; the price can change any time.
+3. **Let the server ask Google about purchases** (Yash): Users and permissions → Invite new users → the server's
+   account, which the *AI server* workflow prints in its summary (`…-compute@developer.gserviceaccount.com`) → app
+   permissions for Yash Fit: *View financial data, orders and cancellation survey responses* and *Manage orders and
+   subscriptions*. It can take up to a day to work. Until then a purchase counts as Pro, so nobody who paid is turned away.
+4. **Try it**: Settings → License testing: Yash's Gmail (test payments, no money). With the version that has Pro
+   on the phone, set `paidFrom` to today in Firestore for a few minutes only while hardly anyone uses the app, or test before
+   the public update. Buy, see Pro, cancel.
+5. **Set the date**: Firestore → `config` → `ai` → `paidFrom` = `2027-02-01` (about a month ahead: the app promised to say
+   so well before). People see the notice on Home, and on that day (midnight IST) it switches by itself. The version with Pro
+   must have been public for a while by then: older versions can't buy, and only read 3 meals.
+6. **That day**: remove `GEMINI_FREE_KEY` from the GitHub build and delete that key in Google AI Studio (installed copies have
+   it); update `AI_FEATURES`' label, README, PRIVACY.md and the Play description ("free during early access"), the Data safety
+   form and the In-app purchases answer.
+
+To go back: delete `paidFrom`, and Pro is free for everyone again.

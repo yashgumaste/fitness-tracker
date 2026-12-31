@@ -19,15 +19,21 @@ function memStore(over={}){
   return{phones,days,
     config:async()=>({...L.DEFAULTS,...over}),
     used:async(id,day)=>(phones[day+id]||{}).n||0,
-    async take(id,day,{perDay,perMinute,globalPerDay,now}){
-      const p=phones[day+id]||{n:0,min:-1,m:0},minute=Math.floor(now/60e3),m=p.min===minute?p.m:0,g=days[day]||0;
-      if(p.n>=perDay)return{ok:false,reason:'day',used:p.n};
+    async take(id,day,{perDay,perMinute,globalPerDay,now,count=true,field=null,max=0}){
+      const p=phones[day+id]||{n:0,min:-1,m:0},minute=Math.floor(now/60e3),m=p.min===minute?p.m:0,g=days[day]||0,f=(field&&p[field])||0;
+      if(count&&p.n>=perDay)return{ok:false,reason:'day',used:p.n};
+      if(field&&f>=max)return{ok:false,reason:'use',used:p.n};
       if(m>=perMinute)return{ok:false,reason:'minute',used:p.n};
       if(g>=globalPerDay)return{ok:false,reason:'global',used:p.n};
-      phones[day+id]={n:p.n+1,min:minute,m:m+1};days[day]=g+1;return{ok:true,used:p.n+1};
+      const n=p.n+(count?1:0);phones[day+id]={...p,n,...(field?{[field]:f+1}:{}),min:minute,m:m+1};days[day]=g+1;return{ok:true,used:n};
     },
-    async giveBack(id,day){phones[day+id].n--;days[day]--;},
-    isPro:async()=>false,
+    async giveBack(id,day,{count=true,field=null}={}){if(count)phones[day+id].n--;if(field)phones[day+id][field]--;days[day]--;},
+    gifts:{},paid:{},tries:0,codes:{},
+    async gift(id){return this.gifts[id]||null;},
+    async isPro(token){return this.paid[token]||{ok:false,until:0,key:'pro-x'};},
+    async claim(id,code){const g=this.codes[code];if(!g||(g.phone&&g.phone!==id))return null;g.phone=id;this.gifts[id]={kind:'gift',tag:code.slice(0,4)};return g;},
+    async people(what,x){return what==='add'&&!x.name?null:{what,...x,people:[]};},
+    async mayTry(){return this.tries<10;},async badTry(){this.tries++;},
     reports:[],async addReport(id,day,r,now,o={}){const mine=this.reports.filter(x=>x.id===id&&x.day===day);
       if(o.hourly?mine.length:mine.length>=10)return false;this.reports.push({id,day,...r});return true;}};
 }
@@ -39,7 +45,8 @@ let clock=Date.UTC(2026,11,6,6,0,0);
 function setup(cfg,claude){
   const store=memStore(cfg),sent=[];
   const handler=makeHandler({verify:async t=>{if(t!=='good')throw new Error('bad token');},store,
-    callClaude:async r=>{sent.push(r);return claude?claude(r):ok();},now:()=>clock,log:quiet});
+    callClaude:async r=>{sent.push(r);return claude?claude(r):ok();},now:()=>clock,log:quiet,
+    owner:c=>c==='OWNERCODE'});
   return{store,sent,handler};
 }
 
@@ -117,7 +124,7 @@ test('paused, early access and (later) Pro',async()=>{
   {const {handler}=setup({enabled:false});const r=await call(handler,{headers:H,body:ask()});assert.equal(r.body.error.type,'paused');}
   {const {handler}=setup({freeForAll:false,freePerDay:0});const r=await call(handler,{headers:H,body:ask()});
     assert.equal(r.statusCode,402);assert.equal(r.body.error.type,'pro_needed');assert.equal(r.body.allowance.plan,'free');}
-  assert.deepEqual(L.planFor({...L.DEFAULTS,freeForAll:false},true),{plan:'pro',perDay:40});
+  assert.equal(L.planFor({...L.DEFAULTS,freeForAll:false},{gift:{kind:'tester'}}).plan,'pro');
 });
 
 test('the browser check before a request (CORS) and the IST day',async()=>{
@@ -173,4 +180,76 @@ test('oneUseTokens: each App Check token works once, so a copied token can\'t be
   asked.length=0;const off=mk({});
   for(let i=0;i<2;i++)assert.equal((await call(off.handler,{headers:{...H,'x-firebase-appcheck':'good-3'},body:ask()})).statusCode,200);
   assert.ok(asked.every(x=>x===false),'no consume while it is off');
+});
+
+// ── Pro, once it's paid ──
+const use=(tier,u)=>({...ask(tier),...(u?{use:u}:{})});
+test('without Pro: 3 meals a day, the words of spoken ones checked for free, and nothing else',async()=>{
+  const {handler,sent}=setup({freeForAll:false,perMinute:99});
+  const go=b=>call(handler,{headers:H,body:b});
+  for(const u of ['meal','meal',null]){assert.equal((await go(use('fast','voice'))).statusCode,200);const r=await go(use('fast',u));assert.equal(r.statusCode,200);assert.equal(r.body.allowance.plan,'free');}
+  const full=await go(use('fast','meal'));
+  assert.equal(full.statusCode,429);assert.equal(full.body.error.type,'daily_limit');assert.match(full.body.error.message,/3 free meals/);assert.equal(full.body.allowance.used,3);
+  const n=sent.length;
+  for(const b of [use('smart','coach'),use('smart'),use('smart','meal'),use('fast','coach')]){const r=await go(b);assert.equal(r.statusCode,402);assert.equal(r.body.error.type,'pro_needed');}
+  assert.equal(sent.length,n);
+  for(let i=0;i<3;i++)assert.equal((await go(use('fast','voice'))).statusCode,200);
+  assert.equal((await go(use('fast','voice'))).statusCode,429);
+});
+test('someone who pays: 40 a day over all their phones, 3 coach reviews, not held back by the ceiling for everyone',async()=>{
+  const {handler,store}=setup({freeForAll:false,perMinute:99,globalPerDay:0});
+  store.paid.tok={ok:true,until:9e12,renews:true,key:'pro-k1'};
+  const go=(b,id='phone-1234')=>call(handler,{headers:{...H,'x-install-id':id,'x-pro-token':'tok'},body:b});
+  for(let i=0;i<3;i++)assert.equal((await go(use('smart','coach'))).statusCode,200);
+  const r=await go(use('smart','coach'));assert.equal(r.statusCode,429);assert.match(r.body.error.message,/3 reviews/);
+  assert.equal((await go(use('smart'))).statusCode,200);
+  const b=await go(use('fast','meal'),'phone-2222');
+  assert.equal(b.body.allowance.used,5);assert.equal(b.body.allowance.why,'paid');assert.equal(b.body.allowance.limit,40);assert.equal(b.body.allowance.until,9e12);
+  // a purchase Google Play doesn't know, or that has ended, isn't Pro
+  const no=await call(handler,{headers:{...H,'x-install-id':'phone-3333','x-pro-token':'made-up'},body:use('smart','coach')});
+  assert.equal(no.statusCode,402);
+  assert.equal((await call(handler,{headers:{...H,'x-install-id':'phone-3333','x-pro-token':'made-up'},body:{op:'status'}})).body.allowance.checked,false);
+});
+test('a failed review gives back its place among the 3 as well',async()=>{
+  const {handler,store}=setup({freeForAll:false,perMinute:99},()=>({ok:false,status:529,text:async()=>'{}'}));
+  store.gifts['phone-1234']={kind:'gift',tag:'ABCD'};
+  for(let i=0;i<5;i++)assert.equal((await call(handler,{headers:H,body:use('smart','coach')})).statusCode,529);
+});
+test('the day in paidFrom: everyone hears of it before, then it switches by itself',async()=>{
+  const at=clock;clock=Date.UTC(2027,0,31,18,0,0);   // 31 Jan, 11:30 PM IST
+  const {handler,store}=setup({paidFrom:'2027-02-01',perMinute:99});store.gifts['phone-test']={kind:'tester',tag:'K7Q2'};
+  const st=(id='phone-1234')=>call(handler,{headers:{...H,'x-install-id':id},body:{op:'status'}}).then(r=>r.body.allowance);
+  let a=await st();assert.equal(a.plan,'early');assert.equal(a.paidFrom,'2027-02-01');
+  a=await st('phone-test');assert.equal(a.why,'tester');assert.equal(a.tag,'K7Q2');
+  clock+=3600e3;
+  a=await st();assert.equal(a.plan,'free');assert.equal(a.limit,3);assert.equal(a.paidFrom,undefined);
+  a=await st('phone-test');assert.equal(a.plan,'pro');assert.equal(a.why,'tester');
+  clock=at;
+});
+test('free Pro: a code works for one person; wrong codes and people who aren’t Yash get nowhere',async()=>{
+  const {handler,store}=setup({freeForAll:false});store.codes.ABCD2345={};
+  const go=(b,id='phone-1234')=>call(handler,{headers:{...H,'x-install-id':id},body:b});
+  assert.equal((await go({op:'claim',code:'nope'})).statusCode,404);
+  const r=await go({op:'claim',code:'abcd-2345'});assert.equal(r.statusCode,200);assert.equal(r.body.allowance.why,'gift');assert.equal(r.body.allowance.plan,'pro');
+  assert.equal((await go({op:'claim',code:'ABCD2345'},'phone-9999')).statusCode,404);
+  assert.equal((await go({op:'free',do:'list',owner:'guess'})).statusCode,403);
+  assert.deepEqual((await go({op:'claim',code:'owner-code'})).body,{owner:true});
+  const l=await go({op:'free',do:'add',name:' <b>Neha ',owner:'OWNERCODE'});assert.equal(l.body.name,'b Neha');
+  assert.equal((await go({op:'free',do:'add',owner:'OWNERCODE'})).statusCode,400);
+  store.tries=10;assert.equal((await go({op:'claim',code:'ABCD2345'})).statusCode,429);
+});
+test('the real owner check, codes, and what Google Play says about a purchase',()=>{
+  assert.equal(L.isOwner('anything'),false);assert.equal(L.isOwner(''),false);
+  const c=L.newCode();assert.ok(L.okCode(c));assert.equal(L.tidyCode(L.showCode(c).toLowerCase()),c);
+  const now=Date.UTC(2027,1,10),sub=(st,exp,id='pro')=>({subscriptionState:'SUBSCRIPTION_STATE_'+st,acknowledgementState:'ACKNOWLEDGEMENT_STATE_PENDING',lineItems:[{productId:id,expiryTime:exp,autoRenewingPlan:{autoRenewEnabled:true}}]});
+  const F='2027-03-01T00:00:00Z',P='2027-02-01T00:00:00Z';
+  for(const [d,ok] of [[sub('ACTIVE',F),true],[sub('IN_GRACE_PERIOD',F),true],[sub('CANCELED',F),true],[sub('CANCELED',P),false],[sub('EXPIRED',P),false],[sub('ON_HOLD',F),false],[sub('PAUSED',F),false],[sub('PENDING',F),false],[sub('ACTIVE',F,'other'),false],[{},false]])
+    assert.equal(L.readSub(d,now).ok,ok,JSON.stringify(d));
+  assert.equal(L.readSub(sub('ACTIVE',F),now).ack,false);
+});
+test('an invite link opens a page with the code; nothing else does',async()=>{
+  const {handler}=setup();
+  const get=path=>new Promise(done=>{const res={statusCode:200,set(){},status(s){this.statusCode=s;return this;},type(){return this;},json(b){done([this.statusCode,b]);},send(b){done([this.statusCode,b]);}};handler({method:'GET',path,get:()=>null},res);});
+  const [st,html]=await get('/pro/ABCD2345');assert.equal(st,200);assert.match(html,/ABCD-2345/);assert.match(html,/intent:\/\/pro\/ABCD2345#Intent;scheme=yashfit/);
+  for(const p of ['/','/pro/','/pro/%3Cscript%3E','/pro/ABC'])assert.equal((await get(p))[0],404,p);
 });

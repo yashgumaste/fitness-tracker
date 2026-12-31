@@ -5,8 +5,8 @@
 // - Each phone has a daily allowance, all phones together have a daily ceiling, and the Claude workspace has its own
 //   spend limit. Nothing the person sends to the AI is stored here: only counts, and the problem reports from the
 //   app's Report button (no food, health data or keys).
-// - Pro isn't sold yet: everyone is on early access with the full allowance (config/ai freeForAll). The provisions for
-//   Pro are marked "Pro (later)".
+// - Pro: free for everyone until the day in config/ai paidFrom. After it, for people who pay (checked with Google Play)
+//   and people Yash gave it to; everyone else gets a few meals a day.
 // See server/README.md.
 const {onRequest}=require('firebase-functions/https');
 const {setGlobalOptions}=require('firebase-functions');

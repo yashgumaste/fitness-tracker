@@ -699,7 +699,7 @@ button:active:not(:disabled){
 .dock-new{position:absolute;top:8px;right:9px;width:10px;height:10px;border-radius:50%;background:var(--dock-ic);box-shadow:0 0 0 2px var(--pri);}
 .dock-tab.on .dock-new{background:var(--pri);box-shadow:0 0 0 2px var(--s0);}
 
-/* ── Pro (Google Play version): free during early access ── */
+/* ── Pro (Google Play version) ── */
 .pro-chip{display:inline-flex;align-items:center;gap:3px;height:22px;padding:0 9px 0 5px;border-radius:11px;background:var(--amber-c);
   color:var(--on-amber-c);font-size:11.5px;font-weight:850;letter-spacing:.03em;vertical-align:middle;flex:none;white-space:nowrap;line-height:1;}
 .pro-banner{display:flex;align-items:center;gap:14px;width:100%;padding:16px 16px 16px 14px;border:none;border-radius:32px;text-align:left;
@@ -3422,8 +3422,22 @@ function App(){
     const t=setInterval(f,60e3);return()=>{window.removeEventListener('lm-allowance',f);clearInterval(t);};},[]);
   useEffect(()=>{if((settingsPage==='ai'||settingsPage==='pro')&&window.LMNative?.appAI?.on&&window.LMNative.provider()==='app')
     window.LMNative.appAI.status().catch(()=>{});},[settingsPage]);
+  // Pro: who has it is the server's answer (native.js appAI). proFree: the app's AI, without Pro (a few meals a day)
+  const proFree=isPlay()&&window.LMNative?.provider?.()==='app'&&!!aiAllow&&aiAllow.plan==='free';
+  const [proPlan,setProPlan]=useState(null);           // what Google Play sells: {price, trial} or {err}
+  const [proDraft,setProDraft]=useState({});           // the Pro page: busy, a code being typed
+  const [freeList,setFreeList]=useState(null);         // Yash's page: the people with free Pro
+  const [proOwner,setProOwner]=useState(false);        // this is Yash's phone (his own code was entered)
+  useEffect(()=>{if(isPlay())window.LMNative?.appAI?.isOwner?.().then(setProOwner).catch(()=>{});},[]);
+  // the day Pro becomes paid (the server says it while it's still free), for people it will concern
+  const proSoon=isPlay()&&window.LMNative?.provider?.()==='app'&&aiAllow&&aiAllow.plan==='early'&&!aiAllow.why&&aiAllow.paidFrom||null;
+  const loadPlan=()=>window.LMNative.billing.plan().then(setProPlan).catch(e=>setProPlan(p=>p&&!p.err?p:{err:(e&&e.message)||'Couldn’t reach Google Play'}));
   const sheetBack=useRef(null);            // where the page was scrolled when a sheet opened
   const sheetOpen=!!sheet;
+  const planWanted=proFree&&(settingsPage==='pro'||(sheet&&sheet.type==='ailimit'));
+  useEffect(()=>{if(planWanted)loadPlan();   // each time: the price is Google Play's, and can change
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[planWanted]);
   useEffect(()=>{
     if(sheetOpen){window.scrollTo(0,0);return;}
     const b=sheetBack.current;sheetBack.current=null;
@@ -3989,7 +4003,7 @@ function App(){
     if(macroRun.current.has(entry.id))return;macroRun.current.add(entry.id);
     setCalcingEntries(p=>new Set([...p,entry.id]));
     try{
-      const raw=await callAI(buildMacroPrompt(entry.mealType,entry.food),700,'fast',true);
+      const raw=await callAI(buildMacroPrompt(entry.mealType,entry.food),700,'fast',true,{use:'meal'});
       const parsed=JSON.parse(raw);const items=parsed.items||[];
       const context=String(parsed.context||'').trim().slice(0,140);
       // only meals they named: a meal not mentioned isn't skipped, it may just be later ("2 bananas" at 9 AM isn't "skipped lunch")
@@ -4009,13 +4023,17 @@ function App(){
       const sum=k=>items.reduce((s,it)=>s+(parseFloat(it[k])||0),0)||null;
       const upd={items,emoji:parsed.emoji||'🍽️',carbHeavy:!!parsed.carbHeavy,gasRisk:!!parsed.gasRisk,proteinScore:parsed.proteinScore||'low',
         sugary:!!parsed.sugary,fried:!!parsed.fried,salty:!!parsed.salty,health_note:parsed.health_note||'',
-        note:parsed.note||'',context,protein:sum('protein'),calories:sum('calories'),carbs:sum('carbs'),fat:sum('fat'),pending:false,macroErr:false};
+        note:parsed.note||'',context,protein:sum('protein'),calories:sum('calories'),carbs:sum('carbs'),fat:sum('fat'),pending:false,macroErr:false,aiWait:null};
       setDietEntries(p=>p.map(en=>en.id===entry.id?{...en,...upd}:en));
       if(upd.carbHeavy)showToast('⚠ Carb-heavy meal','var(--warn)');
       else if(upd.proteinScore==='high')showToast(`💪 +${rnd(upd.protein||0)}g protein`,'var(--pro)');
     }catch(err){
       // the reason stays on the meal (its sheet shows it, with Report)
       const why=String((err&&err.message)||'something went wrong').slice(0,220);
+      // today's AI is used up (a sheet has said so): this meal is worked out by itself tomorrow, or as soon as there's Pro
+      if(err&&(err.code==='daily_limit'||err.code==='pro_needed')){
+        setDietEntries(p=>p.map(en=>en.id===entry.id?{...en,pending:false,macroErr:why,aiWait:localDate(new Date()),emoji:en.emoji==='⏳'?'🍽️':en.emoji}:en));
+        macroRun.current.delete(entry.id);setCalcingEntries(p=>{const x=new Set(p);x.delete(entry.id);return x;});return;}
       setDietEntries(p=>p.map(en=>en.id===entry.id?{...en,pending:false,macroErr:why,emoji:en.emoji==='⏳'?'🍽️':en.emoji}:en));
       showToast(`Macros for “${entry.food.slice(0,24)}” failed: ${why}`,'var(--danger)',{report:{where:'macros',code:err&&err.code}});
     }
@@ -4036,6 +4054,13 @@ function App(){
     setDietEntries(p=>[...p,e]);macroBg(e);return e;
   }
   // meals still waiting for their macros when the app was closed
+  // meals that were waiting for the AI's next day (or for Pro), one after the other: the oldest first, and it stops if today's run out too
+  useEffect(()=>{if(!storageReady)return;let stop=false;
+    const due=dietEntries.filter(e=>e.aiWait&&e.macroErr&&(e.aiWait<TODAY||!proFree&&aiAllow&&aiAllow.used<aiAllow.limit)).slice(0,proFree?2:10);
+    (async()=>{for(const e of due){const a=window.LMNative?.appAI?.allowance?.();if(stop||(a&&a.limit>0&&a.used>=a.limit))return;await macroBg(e);}})();
+    return()=>{stop=true;};
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[storageReady,TODAY,proFree]);
   useEffect(()=>{if(!storageReady)return;dietEntries.filter(e=>e.pending).forEach(e=>macroBg(e));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   },[storageReady]);
@@ -4054,7 +4079,7 @@ function App(){
     setEditLoading(true);
     let updates={food:editText.trim(),mealType:editMT,items:[],skip:false,emoji:'🍽️'};
     try{
-      const raw=await callAI(buildMacroPrompt(editMT,editText.trim()),600,'fast',true);
+      const raw=await callAI(buildMacroPrompt(editMT,editText.trim()),600,'fast',true,{use:'meal'});
       const parsed=JSON.parse(raw);const items=parsed.items||[];
       const {skipped:_sk,...pp}=parsed;updates={...updates,...pp,items,
         protein:Math.round(items.reduce((s,i)=>s+(i.protein||0),0))||null,
@@ -4084,7 +4109,7 @@ function App(){
     if(e.macroErr||e.pending)return macroBg(e);
     setCalcingEntries(p=>new Set([...p,id]));
     try{
-      const raw=await callAI(buildMacroPrompt(e.mealType,e.food),600,'fast',true);
+      const raw=await callAI(buildMacroPrompt(e.mealType,e.food),600,'fast',true,{use:'meal'});
       const parsed=JSON.parse(raw);const items=parsed.items||[];
       if(!items.length)throw new Error('No items');
       setDietEntries(p=>p.map(en=>en.id===id?{...en,...parsed,items,needsSplit:false,
@@ -4105,7 +4130,7 @@ function App(){
     if(!unsplit.length){setSplittingDays(p=>({...p,[dayKey]:false}));return;}
     const mealList=unsplit.map((e,i)=>`${i+1}. [id:${e.id}] "${e.food}"`).join('\n');
     try{
-      const raw=await callAI(`Split each meal into food components with macros.\n${mealList}\nReply ONLY with JSON array:\n[{"id":<meal_id>,"items":[{"name":"<food>","calories":<n>,"protein":<n>,"carbs":<n>,"fat":<n>}]}]`,1200,'fast',true);
+      const raw=await callAI(`Split each meal into food components with macros.\n${mealList}\nReply ONLY with JSON array:\n[{"id":<meal_id>,"items":[{"name":"<food>","calories":<n>,"protein":<n>,"carbs":<n>,"fat":<n>}]}]`,1200,'fast',true,{quiet:true});
       const results=JSON.parse(raw);
       setDietEntries(p=>p.map(en=>{
         const match=results.find(r=>r.id===en.id||r.id===String(en.id));
@@ -4362,6 +4387,7 @@ function App(){
 `;
   }
   async function fetchDayInsight(date){
+    if(proFree){window.__lmAiLimit({type:'pro_needed',use:'coach'});return;}
     if(!aiOK(()=>fetchDayInsight(date)))return;
     if(!buildTimeline(date).length&&!(dietGrouped[date]||[]).length)return;
     setShowDayInsight(p=>({...p,[date]:true}));
@@ -4485,7 +4511,7 @@ Give a JSON response ONLY (no markdown):
 }
 ${wantPlan?'"keep" has 0-2 items: only habits that really were good that day. If a meal or walk needs no change, use null for it.':''}`;
 
-      const raw=await callAI(prompt,wantPlan?2300:1800,'smart',true,{voice:coachVoiceRule(prefs.coachStyle)});
+      const raw=await callAI(prompt,wantPlan?2300:1800,'smart',true,{use:'coach',voice:coachVoiceRule(prefs.coachStyle)});
       const parsed=JSON.parse(raw.replace(/```json|```/g,'').trim());
       if(!parsed||!parsed.summary)throw new Error('the reply came back without a review; try ↻ again');
       const rev={...parsed,_at:Date.now()};
@@ -4510,6 +4536,7 @@ ${wantPlan?'"keep" has 0-2 items: only habits that really were good that day. If
 
   /* ═══ AI FULL ANALYSIS ═══ */
   async function fetchAiAnalysis(){
+    if(proFree){window.__lmAiLimit({type:'pro_needed',use:'week'});return;}
     if(!aiOK(()=>fetchAiAnalysis()))return;
     setAiAnalysisLoading(true);
     setAiAnalysis(null);
@@ -6520,7 +6547,7 @@ Reply with ONLY this JSON:
     let c=r.c,by='phone';
     if(!r.sure){by='guess';c=guess();
       if(navigator.onLine!==false){const tok=Date.now();setDraft(p=>({...p,busy:tok}));
-        try{c=cafFromAI(JSON.parse(await callAI(cafPrompt(r.text),400,'fast',true)),r.c)||(r.known?r.c:null);by='ai';}
+        try{c=cafFromAI(JSON.parse(await callAI(cafPrompt(r.text),400,'fast',true,{quiet:true})),r.c)||(r.known?r.c:null);by='ai';}
         catch(e){console.warn('coffee: read on the phone instead',e&&e.message);}}}
     setVoiceDone(null);
     setDraft(p=>c?{...p,busy:null,none:false,c:cafNew(c),hm:r.hm||p.hm||null,text:'',said:text,by,det:true,more:false}:{...p,busy:null,none:true});
@@ -6538,7 +6565,7 @@ Reply with ONLY this JSON:
   const rodCur=prefs.rod&&prefs.rod.date===TODAY?prefs.rod:null;
   async function fetchRod(){
     // it sends health data (conditions, the doctor's advice, how you feel): never without the say-so (aiOK)
-    const n=rodNumbers(),sig=rodSig;if(!n.ahead.length||rodGo.current||!aiShareRef.current)return;
+    const n=rodNumbers(),sig=rodSig;if(!n.ahead.length||rodGo.current||!aiShareRef.current||proFree)return;
     rodGo.current=true;setRodBusy(true);setRodErr(null);
     try{
       const ents=sortByMealTime(dietGrouped[TODAY]||[]),fmtE=e=>{const x=entryMacros(e);if(e.skip)return`${e.mealType}: ${foodWords(e)}`;return`${e.mealType} ${fmt12(m2hm((d=>d.getHours()*60+d.getMinutes())(new Date(mealTime(e).ts))))}: ${foodWords(e)} (${Math.round(x.cal)} kcal, ${Math.round(x.pro)} g protein)`;};
@@ -6557,7 +6584,7 @@ ${ents.length?ents.map(fmtE).join('\n'):'nothing yet'}
 Rules: Indian home food they can actually get; specific amounts (e.g. "2 chapati, 1 katori dal, 1 katori paneer bhurji"); protein first; lighter and earlier for dinner; if they're far under target, say to eat enough rather than skip; if already over, keep the rest small and filling. Split the remaining calories sensibly over the meals ahead. Each "eat" is a clean final list, decided before you write it: never change your mind mid-line ("... no,", "actually", "or"), no "...". Keep counts and nouns in step ("2 boiled egg whites", "1 boiled egg").
 Reply with ONLY this JSON:
 {"headline":"one short line (max 70 chars) on the rest of the day","meals":[{"meal":"Dinner","by":"8:30 PM","eat":"what and how much (max 90 chars)","kcal":450,"protein":30}],"tip":"one short practical tip (max 80 chars) or null"}`;
-      const raw=await callAI(prompt,700,'fast',true);const j=JSON.parse(raw);
+      const raw=await callAI(prompt,700,'fast',true,{quiet:true});const j=JSON.parse(raw);
       const meals=rodMeals((Array.isArray(j.meals)?j.meals:[]).filter(x=>x&&x.eat),n.ahead).slice(0,4).map(x=>({meal:String(x.meal||'Meal'),by:String(x.by||''),eat:String(x.eat),kcal:Math.round(+x.kcal||0),protein:Math.round(+x.protein||0)}));
       if(!meals.length)throw new Error('The coach’s answer didn’t fit your meals — tap ↻ to try again');
       setPrefs(p=>({...p,rod:{date:TODAY,sig,at:Date.now(),headline:coachClean(j.headline).slice(0,90),meals,tip:j.tip?coachClean(j.tip).slice(0,100):null}}));
@@ -6632,7 +6659,7 @@ Reply with ONLY this JSON:
           :<Shape kind="cookie9" size={44} fill="var(--pri-c)" color="var(--on-pri-c)" font={20}>🍽️</Shape>}
         <span style={{flex:1,minWidth:0}}><span className="x-eyebrow" style={{display:'block'}}>Rest of today</span>
           <b style={{fontSize:22,lineHeight:1.15,color:n.over?'var(--amber)':'var(--fg)'}}>{big}</b></span>
-        {n.ahead.length>0&&<button className="x-ibtn tonal" aria-label="Refresh suggestions" disabled={rodBusy} onClick={()=>{rodFail.current='';if(aiOK(()=>fetchRod()))fetchRod();}}
+        {n.ahead.length>0&&!proFree&&<button className="x-ibtn tonal" aria-label="Refresh suggestions" disabled={rodBusy} onClick={()=>{rodFail.current='';if(aiOK(()=>fetchRod()))fetchRod();}}
           style={{width:44,height:44,borderRadius:16,opacity:rodBusy?.5:1}}>{rodBusy?'⏳':'↻'}</button>}
       </div>
       <div className="x-sub" style={{marginTop:-6}}>{sub}</div>
@@ -6650,6 +6677,8 @@ Reply with ONLY this JSON:
         <div className="x-sub" style={{fontSize:11.5}}>{fresh?`From the coach · ${fmt12(m2hm((d=>d.getHours()*60+d.getMinutes())(new Date(show.at))))}`:rodBusy?'Updating for what you just logged…':'From before your last log · tap ↻ to update'}</div>
       </>:rodErr&&!rodBusy?<div className="x-sub" data-rod-err="" style={{color:'var(--err)',display:'flex',gap:10,alignItems:'center'}}><span style={{flex:1,minWidth:0}}>⚠ Couldn’t get the coach’s suggestions: {rodErr}</span>
         <button className="x-chip" style={{flex:'none'}} onClick={()=>sendReport({msg:'Rest of today: '+rodErr,where:'diet'})}>Report</button></div>
+      :proFree?<div className="x-sub" data-rod-pro="" style={{display:'flex',gap:10,alignItems:'center'}}><span style={{flex:1,minWidth:0}}>Next: {n.ahead.map(a=>`${a.meal.toLowerCase()} ~${fmt12(m2hm(a.at))}`).join(', ')}. With Pro, the coach says what to eat.</span>
+        <button className="x-chip" style={{flex:'none'}} onClick={()=>goSettings('pro')}>See Pro</button></div>
       :<div className="x-sub">{rodBusy?'⏳ Asking the coach what to eat for '+n.ahead.map(a=>a.meal.toLowerCase()).join(' and ')+'…':`Next: ${n.ahead.map(a=>`${a.meal.toLowerCase()} ~${fmt12(m2hm(a.at))}`).join(', ')}. Tap ↻ for the coach’s suggestions.`}</div>}
     </div>);
   }
@@ -6839,7 +6868,7 @@ Reply with ONLY this JSON:
     const id={},full=join(said);setVoiceDone({where,before:b,checking:id});
     let fix=null;
     const shown=new Promise(ok=>setTimeout(ok,350));   // the line shows for a moment, and voiceNow has caught up, even if the answer is instant
-    try{const raw=await Promise.race([callAI(voiceFixPrompt(said,{before:b,others,usuals:voiceUsuals(dietEntries)}),300,'fast',true),new Promise((_,no)=>setTimeout(()=>no(new Error('too slow')),8000))]);
+    try{const raw=await Promise.race([callAI(voiceFixPrompt(said,{before:b,others,usuals:voiceUsuals(dietEntries)}),300,'fast',true,{use:'voice',quiet:true}),new Promise((_,no)=>setTimeout(()=>no(new Error('too slow')),8000))]);
       fix=applyVoiceFixes(said,JSON.parse(raw).changes);}
     catch(e){console.warn('voice: words kept as heard',e&&e.message);}
     await shown;
@@ -6932,7 +6961,7 @@ Reply with ONLY this JSON:
     else if(prefs.aiShare==null&&!aiShareRef.current&&window.LMNative&&(aiState.hasKey||aiState.gemKey||window.LMNative.hasFreeKey?.()||window.LMNative.provider?.()==='app')&&navigator.onLine!==false){
       feelAsk.current={date,text};aiOK();return;}
     else if(aiShareRef.current&&navigator.onLine!==false){const tok=now;setDraft(p=>({...p,feelBusy:tok}));
-      try{const j=JSON.parse(await callAI(buildFeelPrompt(text,ownFeels.map(x=>x.label),date===TODAY),900,'fast',true));
+      try{const j=JSON.parse(await callAI(buildFeelPrompt(text,ownFeels.map(x=>x.label),date===TODAY),900,'fast',true,{quiet:true}));
         const l=Array.isArray(j)?j:j&&j.feelings;if(Array.isArray(l))list=l.slice(0,6);}
       catch(e){console.warn('feelings: read on the phone instead',e&&e.message);}}
     if(!list)list=phone.list;
@@ -7108,6 +7137,8 @@ Reply with ONLY this JSON:
       sleep:()=>openSleep(TODAY),feel:()=>openFeel(TODAY),floors:()=>openFloors(TODAY),steps:()=>openSteps(TODAY),coach:()=>openCoach(TODAY)};
     setTimeout(()=>acts[v]&&acts[v](),320);}
   function openCoach(day,refresh){
+    // without Pro and with no review to show: say so, rather than open an empty page
+    if(proFree&&!(dayInsight[day]&&!dayInsight[day].error)){fetchDayInsight(day);return;}
     setCoachPage({date:day});window.scrollTo(0,0);
     const ins=dayInsight[day];if(refresh||!ins||ins.error)fetchDayInsight(day);
   }
@@ -7223,7 +7254,7 @@ Reply with ONLY this JSON:
               <span className="x-tag" style={{background:'var(--violet-c)',color:'var(--on-violet-c)'}}>{rnd(m.pro)} g protein</span>
               <span className="x-tag" style={{background:'var(--amber-c)',color:'var(--on-amber-c)'}}>{rnd(m.carbs)} g carbs</span><span className="x-tag" style={{background:'var(--pink-c)',color:'var(--on-pink-c)'}}>{rnd(m.fat)} g fat</span>
             </>:calcingEntries.has(e.id)?<span className="x-tag" style={{background:'var(--pri-c)',color:'var(--on-pri-c)',display:'inline-flex',alignItems:'center',gap:6}}><BtnSpinner size={14}/>Working out macros…</span>
-              :<span className="x-tag" style={{background:e.macroErr?'var(--err-c)':'var(--amber-c)',color:e.macroErr?'var(--on-err-c)':'var(--on-amber-c)'}}>{e.macroErr?'Macros failed · tap to retry':'Macros pending'}</span>}
+              :<span className="x-tag" style={{background:e.macroErr&&!e.aiWait?'var(--err-c)':'var(--amber-c)',color:e.macroErr&&!e.aiWait?'var(--on-err-c)':'var(--on-amber-c)'}}>{e.aiWait?'Calories worked out tomorrow':e.macroErr?'Macros failed · tap to retry':'Macros pending'}</span>}
             {e.carbHeavy&&<span className="x-tag" style={{background:'var(--amber-c)',color:'var(--on-amber-c)'}}>Carb-heavy</span>}
             {e.gasRisk&&<span className="x-tag" style={{background:'var(--err-c)',color:'var(--on-err-c)'}}>💨 Gas risk</span>}
             {HG.flags.sugary&&e.sugary&&<span className="x-tag" data-flag="sugary" style={{background:'var(--amber-c)',color:'var(--on-amber-c)'}}>🍬 Sugary</span>}
@@ -8039,7 +8070,14 @@ Reply with ONLY this JSON:
               <button className="x-btn" data-backup-on="" disabled={driveBusy} onClick={()=>startDriveBackup()}>{driveBusy?'Setting up…':'Turn on backup'}</button>
               <button className="x-btn ghost" style={{color:'inherit'}} onClick={()=>setPrefs(p=>({...p,backupAsk:{n:((p.backupAsk||{}).n||0)+1,at:Date.now()}}))}>Not now</button></div>
           </div>}
-          {isT&&isPlay()&&!prefs.proIntro&&<div className="pro-banner" data-pro-home="" role="button" tabIndex={0} onClick={()=>goSettings('pro')}
+          {isT&&proSoon&&prefs.proNotice!==proSoon&&<div className="pro-banner" data-pro-notice="" style={{marginBottom:12,flexWrap:'wrap'}}>
+            <Shape kind="sunny" size={50} fill="var(--amber)" color="var(--on-bright)"><Sym n="workspace_premium" size={28} fill/></Shape>
+            <span style={{flex:1,minWidth:0}}><span className="t">Pro becomes paid on {proDay(proSoon)}</span>
+              <span className="s">Until then nothing changes. After it, the AI reads 3 meals a day free; the coach and more meals are in Pro. You won’t be charged unless you choose a plan.</span></span>
+            <span style={{display:'flex',gap:8,width:'100%'}}><button className="x-btn sm" onClick={()=>goSettings('pro')}>See Pro</button>
+              <button className="x-btn ghost sm" style={{color:'inherit'}} onClick={()=>setPrefs(p=>({...p,proNotice:proSoon}))}>OK</button></span>
+          </div>}
+          {isT&&isPlay()&&!prefs.proIntro&&!proSoon&&(!aiAllow||(aiAllow.plan==='early'&&!aiAllow.why))&&<div className="pro-banner" data-pro-home="" role="button" tabIndex={0} onClick={()=>goSettings('pro')}
             onKeyDown={e=>{if(e.key==='Enter')goSettings('pro');}} style={{marginBottom:12,paddingRight:8}}>
             <Shape kind="sunny" size={50} fill="var(--amber)" color="var(--on-bright)"><Sym n="workspace_premium" size={28} fill/></Shape>
             <span style={{flex:1,minWidth:0}}><span className="t">Pro is free for now</span>
@@ -8676,11 +8714,11 @@ Reply with ONLY this JSON:
         <div style={{display:'flex',gap:12,alignItems:'center'}}>
           <Shape kind="cookie9" size={46} fill="var(--pri-c)" font={22}>✨</Shape>
           <span style={{flex:1,minWidth:0}}><b style={{display:'block',fontSize:16}}>The app’s AI</b><span className="x-sub" style={{fontSize:13}}>Claude by Anthropic · nothing to set up</span></span>
-          <ProChip label="Free now"/></div>
-        <div className="x-sub" style={{lineHeight:1.5}}>Claude Haiku reads your meals; Claude Sonnet writes the coach’s reviews{medOK()?' and reads prescriptions':''}. It’s part of Pro, which is free during early access.</div>
+          <ProChip label={proFree?'3 meals a day':aiAllow&&aiAllow.plan==='pro'?'Pro':'Free now'}/></div>
+        <div className="x-sub" style={{lineHeight:1.5}}>Claude Haiku reads your meals; Claude Sonnet writes the coach’s reviews{medOK()?' and reads prescriptions':''}. {proFree?'Without Pro, it reads your first 3 meals each day.':aiAllow&&aiAllow.plan==='pro'?'You have Pro.':'It’s part of Pro, which is free during early access.'}</div>
         <AllowanceMeter a={aiAllow}/>
         <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
-          <button className="x-btn tonal" disabled={ai.testing} onClick={testAI}>{ai.testing?'Testing…':'Test AI'}</button>
+          {!proFree&&<button className="x-btn tonal" disabled={ai.testing} onClick={testAI}>{ai.testing?'Testing…':'Test AI'}</button>}
           <button className="x-btn outline" onClick={()=>{setSettingsPage('pro');window.scrollTo(0,0);}}>About Pro</button></div>
         {ai.hasKey&&<div data-claude-kept="" style={{fontSize:13.5,fontWeight:700,padding:'8px 12px',borderRadius:14,background:'var(--s2)'}}>🔑 Your Claude key is still saved on this phone — switch to it any time.</div>}
         <div className="x-sub" style={{fontSize:12.5,lineHeight:1.45}}>What you send goes to Anthropic through the app’s server, only to answer you. The server keeps a count of requests, not what you sent.</div>
@@ -8806,41 +8844,130 @@ Reply with ONLY this JSON:
       {!isDef&&<button className="x-btn ghost" onClick={()=>{setCS({...COACH_DEF});setCoachNote(null);showToast('Back to the default coach');}}>Back to the default</button>}
     </div>);
   }
-  // Settings → Pro (Google Play version): what Pro is, today's allowance, and that it's free during early access.
-  // Later, the plans (bought through Google Play) go in the "Free while in early access" card's place.
+  // Settings → Pro (Google Play version). What it shows is the server's answer (aiAllow): free for everyone (early
+  // access, with the day it ends once that's set), Pro (paid, a tester, or a gift from Yash), or without Pro: the plan,
+  // bought through Google Play. The price and the trial always come from Google Play.
+  async function buyPro(){
+    if(proDraft.busy)return;setProDraft({busy:'buy'});
+    try{const r=await window.LMNative.billing.buy();
+      if(r.pending)showToast('Your payment is on its way. Pro starts once Google Play has it','var(--ok)');
+      else showToast('You have Pro. Thank you!','var(--ok)');}
+    catch(e){if(!/^Cancelled/.test((e&&e.message)||''))showToast((e&&e.message)||'Google Play couldn’t finish that. Try again','var(--warn)');}
+    setProDraft({});
+  }
+  async function restorePro(){
+    if(proDraft.busy)return;setProDraft({busy:'restore'});
+    try{const has=await window.LMNative.billing.restore();showToast(has?'You have Pro ✓':'No Pro on this Google account. Is it the one you paid with?',has?'var(--ok)':'var(--warn)');}
+    catch(e){showToast((e&&e.message)||'Couldn’t reach Google Play','var(--warn)');}
+    setProDraft({});
+  }
+  // a code from Yash (typed, or from an invite link)
+  async function usePro(code){
+    if(!String(code||'').trim())return;setProDraft(d=>({...d,code,busy:'code',err:null}));
+    try{const r=await window.LMNative.appAI.claim(code);
+      if(r.owner){setProOwner(true);setProDraft({});setFreeList(null);goSettings('free');return;}
+      setProDraft({});showToast('Pro is free for you ✓','var(--ok)');}
+    catch(e){setProDraft({code,err:(e&&e.message)||'Couldn’t check the code. Try again'});}
+  }
+  useEffect(()=>{window.__lmProCode=c=>{goSettings('pro');usePro(c);};const w=window.LMNative?.appAI?.takeCode?.();if(w)window.__lmProCode(w);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[]);
   function renderProPage(){
-    const own=window.LMNative?.provider?.()==='claude';
+    const own=window.LMNative?.provider?.()==='claude',a=aiAllow,why=a&&a.why,has=a&&a.plan==='pro',busy=proDraft.busy;
     const row=(e,t)=><div key={t} className="pro-row"><span style={{width:26,textAlign:'center',flex:'none',fontSize:19}}>{e}</span><span style={{flex:1,minWidth:0}}>{t}</span></div>;
-    return(<div className="x-wrap" data-pro-page="" style={{paddingTop:0}}>
-      <div className="pro-hero">
-        <Shape kind="sunny" size={92} fill="var(--amber)" color="var(--on-bright)"><Sym n="workspace_premium" size={54} fill/></Shape>
-        <h2>Yash Fit Pro</h2>
-        <span className="pro-chip" style={{height:30,fontSize:13.5,padding:'0 13px 0 9px',gap:5}}><Sym n="celebration" size={18}/>Free during early access</span>
-        <div style={{fontSize:15,lineHeight:1.5,color:'var(--fg2)',maxWidth:340}}>The AI features with nothing to set up: Claude reads your meals{medOK()?' and prescriptions':''}, and coaches you every day.</div>
+    const lists=<>
+      <div className="x-card" style={{display:'flex',flexDirection:'column',gap:12}}>
+        <div className="x-eyebrow">What’s in Pro</div>
+        {AI_FEATURES.ai.filter(([e])=>medOK()||!['📄','🩺','🩸'].includes(e)).map(([e,t])=>row(e,t))}
+        {row('🔁',a&&a.plan!=='early'?'40 AI requests a day, up to 3 of them reviews of your day':`${(a&&a.limit)||40} AI requests a day, back every midnight`)}
+        {row('✨','Claude by Anthropic: Haiku reads meals, Sonnet coaches')}
       </div>
+      <div className="x-card" data-free-list="" style={{display:'flex',flexDirection:'column',gap:12}}>
+        <div className="x-eyebrow">Always free, Pro or not</div>
+        {a&&(a.plan!=='early'||proSoon)&&row('🍽️','3 meals a day read by the AI')}
+        {AI_FEATURES.free.filter(([e])=>medOK()||!['📄','🩺','🩸'].includes(e)).map(([e,t])=>row(e,t))}
+      </div></>;
+    const chip=why==='tester'?['redeem','Yours for good']:why==='gift'?['redeem','Free for you']:has?['check_circle','You have Pro']:!proFree?['celebration','Free during early access']:null;
+    const says=why==='tester'?'You tested Yash Fit before it was on Google Play. Pro is free for you, always. Thank you.':why==='gift'?'Yash gave you Pro. There’s nothing to pay.'
+      :has?'Thank you for supporting an app made by one person.':proFree?'The AI reads everything you eat and coaches you every day.'
+      :`The AI features with nothing to set up: Claude reads your meals${medOK()?' and prescriptions':''}, and coaches you every day.`;
+    const price=proPlan&&!proPlan.err?proPlan.price:null,trial=price&&proPlan.trialDays;
+    return(<div className="x-wrap" data-pro-page={a?a.plan:''} style={{paddingTop:0}}>
+      <div className="pro-hero" style={proFree?{padding:'20px 18px 18px'}:null}>
+        <Shape kind="sunny" size={proFree?76:92} fill="var(--amber)" color="var(--on-bright)"><Sym n="workspace_premium" size={proFree?46:54} fill/></Shape>
+        <h2>Yash Fit Pro</h2>
+        {chip&&<span className="pro-chip" style={{height:30,fontSize:13.5,padding:'0 13px 0 9px',gap:5}}><Sym n={chip[0]} size={18}/>{chip[1]}</span>}
+        <div style={{fontSize:15,lineHeight:1.5,color:'var(--fg2)',maxWidth:340}}>{says}</div>
+      </div>
+      {proOwner&&<button className="x-card" data-open-free="" onClick={()=>goSettings('free')} style={{display:'flex',alignItems:'center',gap:12,textAlign:'left'}}>
+        <Shape kind="cookie9" size={44} fill="var(--violet-c)"><Sym n="redeem" size={24}/></Shape><span style={{flex:1,minWidth:0}}><b style={{display:'block'}}>Free Pro</b><span className="x-sub">Give someone Pro, or take it back. Only you see this</span></span><Ico d={ICON.right} size={22} style={{color:'var(--fg2)'}}/></button>}
+      {proFree&&<div className="x-card" data-pro-plan="" style={{display:'flex',flexDirection:'column',gap:10}}>
+        {price?<>
+          <div style={{display:'flex',alignItems:'center',gap:12,padding:'14px 16px',borderRadius:26,background:'var(--pri-c)'}}>
+            <span style={{flex:1,minWidth:0}}><b style={{display:'block',fontSize:16.5}}>Monthly</b><span className="x-sub" style={{fontSize:13}}>Paid every month</span></span>
+            <span style={{textAlign:'right',flex:'none'}}><b className="x-num" style={{display:'block',fontSize:24}}>{price}</b><span className="x-sub" style={{fontSize:12.5}}>a month</span></span></div>
+          <button className="x-btn wide" data-pro-buy="" disabled={!!busy} style={{minHeight:54,marginTop:4}} onClick={buyPro}>{busy==='buy'?<><BtnSpinner size={20}/>Opening Google Play…</>:trial?`Try free for ${trial} days`:'Get Pro'}</button>
+          <div style={{fontSize:13.5,lineHeight:1.5,color:'var(--fg2)',textAlign:'center'}}>{trial?<>Free for {trial} days, then <b style={{color:'var(--fg)'}}>{price} a month</b>. It renews every month until you cancel. Cancel in Google Play before the {trial} days end and you pay nothing.</>
+            :<><b style={{color:'var(--fg)'}}>{price} a month</b>. It renews every month until you cancel in Google Play. Pro then stays until the month you paid for ends.</>}</div></>
+        :proPlan?<div data-pro-plan-err="" style={{display:'flex',flexDirection:'column',gap:10,fontSize:14.5,lineHeight:1.5}}><span>⚠ {proPlan.err}.</span><button className="x-btn tonal sm" style={{alignSelf:'flex-start'}} onClick={()=>{setProPlan(null);loadPlan();}}>Try again</button></div>
+        :<div style={{display:'flex',gap:12,alignItems:'center',minHeight:54}}><LoadingIndicator size={36} label="Asking Google Play"/><span className="x-sub">Asking Google Play for the price…</span></div>}
+        <div style={{display:'flex',justifyContent:'center',gap:4,flexWrap:'wrap'}}><button className="x-btn ghost sm" data-pro-restore="" disabled={!!busy} onClick={restorePro}>{busy==='restore'?'Checking…':'Restore Pro'}</button>
+          {proDraft.code==null&&<button className="x-btn ghost sm" data-pro-code="" onClick={()=>setProDraft({code:''})}>I have a code</button>}</div>
+      </div>}
+      {proDraft.code!=null&&<div className="x-card" data-pro-code-box="" style={{display:'flex',flexDirection:'column',gap:10}}>
+        <b>Your code from Yash</b>
+        <div style={{display:'flex',gap:8}}><input className="x-field" style={{flex:1,minWidth:0,textTransform:'uppercase',letterSpacing:'.06em',fontWeight:800}} aria-label="Code" autoCapitalize="characters" autoCorrect="off" spellCheck={false} placeholder="ABCD-2345" value={proDraft.code}
+            onChange={e=>{const code=e.target.value;setProDraft(d=>({...d,code,err:null}));}} onKeyDown={e=>{if(e.key==='Enter')usePro(proDraft.code);}}/>
+          <button className="x-btn" disabled={busy==='code'||!proDraft.code.trim()} onClick={()=>usePro(proDraft.code)}>{busy==='code'?'Checking…':'Use it'}</button></div>
+        {proDraft.err&&<div data-pro-code-err="" style={{color:'var(--err)',fontWeight:700,fontSize:14}}>{proDraft.err}</div>}</div>}
+      {has&&why==='paid'&&<div className="x-card" data-pro-paid="" style={{display:'flex',flexDirection:'column',gap:12}}>
+        <div className="x-sub" style={{lineHeight:1.5}}>{!a.until?'Your monthly plan is active.':a.renews?`Your monthly plan renews on ${proDay(localDate(new Date(a.until)))}. If you cancel, Pro stays until that day.`:`You cancelled. Pro stays until ${proDay(localDate(new Date(a.until)))}.`}</div>
+        <button className="x-btn tonal wide" onClick={()=>window.LMNative.billing.manage().catch(e=>showToast(e.message,'var(--warn)'))}>{a.renews===false?'Change it in Google Play':'Manage or cancel in Google Play'}</button></div>}
       {own?<div className="x-card" data-pro-own="" style={{display:'flex',flexDirection:'column',gap:10}}>
           <div style={{fontSize:14.5,lineHeight:1.5}}>🔑 You’re using your own Claude key, so the app’s AI and its daily allowance aren’t used.</div>
           <button className="x-btn tonal sm" style={{alignSelf:'flex-start'}} onClick={()=>{window.LMNative.setProvider('app');setAiState(a=>({...a,tick:(a.tick||0)+1}));window.LMNative.appAI.status().catch(()=>{});}}>Use the app’s AI</button></div>
         :<AllowanceMeter a={aiAllow}/>}
-      <div className="x-card" style={{display:'flex',flexDirection:'column',gap:12}}>
-        <div className="x-eyebrow">What’s in Pro</div>
-        {AI_FEATURES.ai.filter(([e])=>medOK()||!['📄','🩺','🩸'].includes(e)).map(([e,t])=>row(e,t))}
-        {row('🔁',`${(aiAllow&&aiAllow.limit)||40} AI requests a day, back every midnight`)}
-        {row('✨','Claude by Anthropic: Haiku reads meals, Sonnet coaches')}
-      </div>
-      <div className="x-card" style={{display:'flex',flexDirection:'column',gap:12}}>
-        <div className="x-eyebrow">Always free, Pro or not</div>
-        {AI_FEATURES.free.filter(([e])=>medOK()||!['📄','🩺','🩸'].includes(e)).map(([e,t])=>row(e,t))}
-      </div>
-      <div className="x-card" data-pro-free="" style={{display:'flex',flexDirection:'column',gap:10,background:'var(--amber-c)',color:'var(--on-amber-c)'}}>
-        <b style={{fontSize:17,color:'var(--fg)'}}>Free while in early access</b>
-        <div style={{fontSize:14.5,lineHeight:1.5}}>{PRO_FREE_NOTE}</div>
-        <div style={{fontSize:14.5,lineHeight:1.5}}>When Pro has plans, they’ll be here, bought through Google Play.</div>
-      </div>
+      {why==='tester'&&a.tag&&<div className="x-card x-sub" data-tester-tag="" style={{lineHeight:1.5}}>Your tester number is <b style={{color:'var(--fg)'}}>{a.tag}</b>. Tell Yash if you change phones, and you’ll get a link for the new one.</div>}
+      {lists}
+      {!has&&!proFree&&!why&&<div className="x-card" data-pro-free="" style={{display:'flex',flexDirection:'column',gap:10,background:'var(--amber-c)',color:'var(--on-amber-c)'}}>
+        <b style={{fontSize:17,color:'var(--fg)'}}>{proSoon?`Pro becomes paid on ${proDay(proSoon)}`:'Free while in early access'}</b>
+        <div style={{fontSize:14.5,lineHeight:1.5}}>{proSoon?'Until then nothing changes. After it, the AI reads 3 meals a day free, and the rest is in Pro. You’re never charged unless you choose the plan here yourself.':PRO_FREE_NOTE}</div>
+        {!proSoon&&<div style={{fontSize:14.5,lineHeight:1.5}}>When Pro has plans, they’ll be here, bought through Google Play.</div>}
+        {proDraft.code==null&&<button className="x-btn ghost sm" data-pro-code="" style={{alignSelf:'flex-start',color:'inherit',padding:0}} onClick={()=>setProDraft({code:''})}>I have a code</button>}
+      </div>}
+      {proFree&&<div className="x-card x-sub" style={{lineHeight:1.5}}>You don’t need Pro to use the app. Tested the app before it was on Google Play? Pro is free for you: if it doesn’t show here, ask Yash for a link.</div>}
       {!own&&<div className="x-card" style={{display:'flex',flexDirection:'column',gap:10}}>
         <b>Your own Claude key</b>
         <div className="x-sub" style={{lineHeight:1.5}}>Prefer your own Claude API key? Add it in Settings → AI, and the app uses it instead of its own AI.</div>
         <button className="x-btn tonal sm" style={{alignSelf:'flex-start'}} onClick={()=>{setSettingsPage('ai');window.scrollTo(0,0);}}>AI settings</button></div>}
+    </div>);
+  }
+  // Settings → Pro → Free Pro: only on Yash's phone (his own code). The people with Pro without paying: the testers and
+  // whoever Yash gave a link to. The server keeps the list and checks the code every time.
+  async function freeDo(what,x={}){
+    try{const r=await window.LMNative.appAI.people(what,x);setFreeList(r.people||[]);return r;}
+    catch(e){if(e&&e.code==='bad_code'){setProOwner(false);setSettingsPage('pro');}showToast((e&&e.message)||'Couldn’t reach the server. Try again','var(--warn)');return null;}
+  }
+  useEffect(()=>{if(settingsPage==='free'&&proOwner)freeDo('list');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[settingsPage,proOwner]);
+  function renderFreePro(){
+    const l=freeList||[],on=l.filter(g=>!g.removed),off=l.filter(g=>g.removed);
+    const when=g=>g.last===TODAY?'last opened today':g.last?`last opened ${proDay(g.last)}`:'';
+    const row=g=>{const [c,i]=g.removed?['pink','block']:g.kind==='tester'?['mint','redeem']:g.used?['violet','person']:['amber','schedule'];return(
+      <button key={g.code} className="x-item" data-free-person={g.code} style={{minHeight:68}} onClick={()=>openSheet('freepro',{g},{name:g.name})}>
+        <Shape kind="cookie9" size={44} fill={`var(--${c}-c)`}><Sym n={i} size={24}/></Shape>
+        <span style={{flex:1,minWidth:0}}><span className="t" style={{display:'block',fontSize:16}}>{g.name}</span>
+          <span className="s" style={{display:'block'}}>{g.removed?'Removed':[g.kind==='tester'?'Tested before launch':g.used?'Uses it':'Link not used yet',when(g)].filter(Boolean).join(' · ')}</span></span>
+        <Ico d={ICON.right} size={22} style={{color:'var(--fg2)'}}/></button>);};
+    return(<div className="x-wrap" data-free-people="" style={{paddingTop:0}}>
+      <div className="pro-hero" style={{padding:18}}><div style={{fontSize:14.5,lineHeight:1.45,color:'var(--fg2)'}}>Only you see this page. Everyone here has Pro without paying.</div>
+        <button className="x-btn wide" data-free-add="" onClick={()=>openSheet('freepro',{},{name:''})}><Sym n="add" size={22}/> Give someone Pro</button></div>
+      {!freeList?<div style={{display:'grid',placeItems:'center',padding:24}}><LoadingIndicator size={44} label="Loading"/></div>:<>
+        <div className="x-eyebrow" style={{margin:'14px 4px 8px'}}>{on.length} {on.length===1?'person':'people'}</div>
+        <div className="x-list">{on.map(row)}</div>
+        {off.length>0&&<><div className="x-eyebrow" style={{margin:'18px 4px 8px'}}>Removed</div><div className="x-list">{off.map(row)}</div></>}
+        <div className="x-sub" style={{padding:'10px 8px',lineHeight:1.5}}>Tap a person to rename them, send the link again or remove them.</div></>}
     </div>);
   }
   /* ── Report for your doctor: every day of a period, what was eaten and burned, activity, sleep and how you felt.
@@ -9213,14 +9340,14 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
       ['goals','🎯','Goals',`${fmtN(G.calMin)}–${fmtN(G.calMax)} kcal · ${G.protein} g protein · ${G.steps/1000}k steps`,'amber'],
       MED&&['doctor','🩺','Health & doctor',health.conds.length||rxList.length?[health.conds.map(condName).join(', '),rxList.length&&`${rxList.length} document${rxList.length>1?'s':''}`].filter(Boolean).join(' · '):'Conditions, prescriptions, BP, sugar','pink'],
       ['train','🏋️','Walk training',trainCfg.on?`On · ${RACE&&daysBetween(TODAY,RACE.date)>=0?'for '+(RACE.name||'your race'):'aiming a little above your usual'}`:'Off · cues to pace up, jog and ease off','mint'],
-      ['ai','✨','AI',prov==='claude'?'Claude (your key)':prov==='app'?`The app’s AI · ${aiAllow?`${Math.max(0,aiAllow.limit-aiAllow.used)} requests left today`:'Pro, free now'}`:'Free (Gemini)','pri'],
+      ['ai','✨','AI',prov==='claude'?'Claude (your key)':prov==='app'?`The app’s AI · ${aiAllow?`${Math.max(0,aiAllow.limit-aiAllow.used)} ${proFree?'free meals':'requests'} left today`:'Pro, free now'}`:'Free (Gemini)','pri'],
       ['coach','🗣','Coach style',(cs=>`${coachStyleName(cs.style)} · ${coachLangName(cs.lang)}${cs.note?' · your note':''}`)(coachStyleOf(prefs)),'sky'],
       ['reminders','🔔','Reminders',[logCfg.on&&'Logging',logCfg.on&&(logCfg.coach||logCfg.walk)&&'Coach',moveCfg.on&&'Movement',waterCfg.on&&'Water'].filter(Boolean).join(' · ')||'All off','violet'],
       ['health','❤️','Health Connect',window.LMNative?.isNative?(hcOn?'Connected':'Not connected'):'Android app only','pink'],
       ['look','🎨','Look & feel',`${{system:'Follows phone',light:'Light',dark:'Dark'}[themeMode]} · ${(ACCENTS.find(([h])=>h.toLowerCase()===accent.toLowerCase())||[0,'Custom'])[1]} · cloth scroll ${{...CLOTH_DEF,...(prefs.cloth||{})}.on?'on':'off'}${prefs.homeCarousel?' · carousel Home':''}`,'mint'],
       ['data','💾','Data & backup',driveSt&&driveSt.email?(driveSt.last?`Drive · backed up ${new Date(driveSt.last).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}`:'Drive · no backup yet'):`${dietEntries.length} meals · back up to Google Drive`,'amber'],
       ['app','ℹ️','About & updates',`Version ${window.LMNative?.version||''}`,'violet'],
-      ...(isPlay()?[['pro',<Sym n="workspace_premium" size={24} fill/>,'Pro','Free during early access','amber']]:[])];
+      ...(isPlay()?[['pro',<Sym n="workspace_premium" size={24} fill/>,'Pro',proLine(aiAllow),'amber'],...(proOwner?[['free',<Sym n="redeem" size={24} fill/>,'Free Pro','','violet']]:[])]:[])];
     const proLeft=aiAllow?Math.max(0,aiAllow.limit-aiAllow.used):null;
     const shareApp=async()=>{const r=await window.LMNative?.shareApp?.();if(r==='copied')showToast('Link copied — paste it anywhere','var(--ok)');else if(r==='failed')showToast('Couldn’t open sharing','var(--warn)');};
     if(!settingsPage)return(
@@ -9230,11 +9357,11 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
           {isPlay()&&<button className="pro-banner" data-pro-banner="" onClick={()=>{setSettingsPage('pro');window.scrollTo(0,0);}} style={{marginBottom:12}}>
             <Shape kind="sunny" size={54} fill="var(--amber)" color="var(--on-bright)"><Sym n="workspace_premium" size={30} fill/></Shape>
             <span style={{flex:1,minWidth:0}}><span className="t">Yash Fit Pro</span>
-              <span className="s">{prov==='claude'?'Free during early access · you’re using your own key':`Free during early access${proLeft!=null?` · ${proLeft} of ${aiAllow.limit} AI requests left today`:' · the AI, with nothing to set up'}`}</span></span>
+              <span className="s">{prov==='claude'?'You’re using your own Claude key':`${proLine(aiAllow)}${proLeft!=null?` · ${proLeft} of ${aiAllow.limit} ${proFree?'meals':'AI requests'} left today`:' · the AI, with nothing to set up'}`}</span></span>
             <Ico d={ICON.right} size={24} style={{color:'var(--fg2)'}}/>
           </button>}
           <div className="x-list">
-            {PAGES.filter(p=>p&&p[0]!=='pro').map(([id,em,t,sub,c],i)=>(
+            {PAGES.filter(p=>p&&p[0]!=='pro'&&p[0]!=='free').map(([id,em,t,sub,c],i)=>(
               <button key={id} className="x-item" onClick={()=>{setSettingsPage(id);window.scrollTo(0,0);}} style={{minHeight:72}}>
                 <Shape kind={['cookie9','cookie12','flower','sunny','cookie6'][i%5]} size={46} fill={`var(--${c}-c)`} color={`var(--on-${c}-c)`} font={22}>{em}</Shape>
                 <span style={{flex:1,minWidth:0}}><span className="t" style={{display:'block',fontSize:16}}>{t}</span><span className="s" style={{display:'block',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>{sub}</span></span>
@@ -9346,6 +9473,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
     if(settingsPage==='ai')content=<div className="x-wrap" style={{paddingTop:0}}>{renderAISettings()}</div>;
     if(settingsPage==='coach')content=renderCoachStyleSettings();
     if(settingsPage==='pro')content=renderProPage();
+    if(settingsPage==='free'&&proOwner)content=renderFreePro();
     // every reminder on one page: logging, the coach's, movement and water
     if(settingsPage==='reminders')content=<div className="x-wrap" style={{paddingTop:0}}>
       {(()=>{const ds=dayStart(TODAY),why={today:'you woke up then today',lastweek:'like last '+new Date(TODAY+'T12:00:00').toLocaleDateString('en-IN',{weekday:'long'}),usual:'your usual, from your sleep log',set:'the time you set'}[ds.src];
@@ -9809,7 +9937,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
                 <span style={{display:'flex',width:'100%',gap:8}}><span className="t" style={{flex:1,fontSize:14}}>{p>0&&p===topP?'★ ':''}{r.name}{r.gasRisk?' 💨':''}</span><b className="x-num" style={{fontSize:15,color:'var(--pri)'}}>{rnd(r.calories)}</b></span>
                 <span className="x-chips" style={{gap:4}}><span className="x-tag" style={{background:'var(--violet-c)',color:'var(--on-violet-c)'}}>{rnd(r.protein)} g protein</span><span className="x-tag" style={{background:'var(--amber-c)',color:'var(--on-amber-c)'}}>{rnd(r.carbs)} g carbs</span><span className="x-tag" style={{background:'var(--pink-c)',color:'var(--on-pink-c)'}}>{rnd(r.fat)} g fat</span></span>
               </div>);})}</div></>}
-          {!rows.length&&!m.cal&&typeof e.macroErr==='string'&&!calcingEntries.has(e.id)&&<div data-macro-err="" style={{marginTop:14,padding:'10px 14px',borderRadius:18,background:'var(--err-c)',color:'var(--on-err-c)',fontSize:14,lineHeight:1.45,display:'flex',gap:10,alignItems:'center'}}>
+          {!rows.length&&!m.cal&&typeof e.macroErr==='string'&&!e.aiWait&&!calcingEntries.has(e.id)&&<div data-macro-err="" style={{marginTop:14,padding:'10px 14px',borderRadius:18,background:'var(--err-c)',color:'var(--on-err-c)',fontSize:14,lineHeight:1.45,display:'flex',gap:10,alignItems:'center'}}>
             <span style={{flex:1,minWidth:0}}>⚠ {e.macroErr}</span>
             <button className="x-chip" style={{flex:'none',background:'var(--s1)'}} onClick={()=>sendReport({msg:e.macroErr,where:'macros'})}>Report</button></div>}
           {e.skip&&<div data-skip-note="" style={{marginTop:14,padding:'12px 14px',borderRadius:18,background:'var(--s2)',fontSize:14.5,lineHeight:1.45}}>⏭ <b>{e.mealType} skipped</b>{e.context?<> · {e.context}</>:null}<div className="x-sub" style={{marginTop:4}}>The coach knows; nothing is counted. Ate after all? Tap Edit and write what.</div></div>}
@@ -10475,17 +10603,60 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
       </div>;
     }
     else if(s.type==='ailimit'){
-      // the app's AI said no more today (or, once Pro is sold, that this needs Pro)
-      const a=s.allowance||aiAllow||{},pro=s.kind==='pro_needed';
-      title=pro?'This needs Pro':'That’s today’s AI used';sub=pro?'Pro is bought through Google Play':`${a.limit||40} AI requests a day, free during early access`;
-      lead=<Shape kind="sunny" size={52} fill="var(--amber)" color="var(--on-bright)"><Sym n={pro?'workspace_premium':'hourglass_top'} size={28} fill/></Shape>;
-      body=<div data-ai-limit="" style={{display:'flex',flexDirection:'column',gap:12,fontSize:15,lineHeight:1.5}}>
-        {pro?<div>{s.message||'This part of the app is in Pro.'}</div>
-          :<div>Your AI requests come back at midnight. Everything that doesn’t need the AI keeps working: logging, steps, walks, water, sleep and the rest.</div>}
-        {!pro&&<AllowanceMeter a={a}/>}
-        <div className="x-sub" style={{fontSize:13.5}}>{pro?PRO_FREE_NOTE:'Pro is free during early access, so there’s nothing to buy. Have your own Claude key? Settings → AI lets you use it instead.'}</div>
+      // the app's AI said no: today's requests are used up, or it's in Pro
+      const a=s.allowance||aiAllow||{},pro=s.kind==='pro_needed',meals=!pro&&a.plan==='free',coach=s.use==='coach',cap=!pro&&!meals&&a.used<(a.limit||40);   // cap: only this kind of request is used up, not the whole day's
+      const price=proPlan&&!proPlan.err?proPlan.price:null;
+      title=pro?(coach?'The coach is part of Pro':s.use==='week'?'The weekly review is part of Pro':'This is part of Pro'):meals?`Today’s ${a.limit||3} free meals are read`:cap?(coach?'That’s today’s reviews used':'That’s enough of these today'):'That’s today’s AI used';
+      sub=pro?(coach?'A review of your day and a plan for tomorrow':'The AI features of the app'):meals?`${a.limit||3} more tomorrow`:cap?'They come back at midnight':`${a.limit||40} AI requests a day${a.plan==='pro'?'':', free during early access'}`;
+      lead=<Shape kind="sunny" size={52} fill="var(--amber)" color="var(--on-bright)"><Sym n={pro||meals?'workspace_premium':'hourglass_top'} size={28} fill/></Shape>;
+      const li=(e,t)=><div key={t} className="pro-row"><span style={{width:26,textAlign:'center',flex:'none',fontSize:19}}>{e}</span><span>{t}</span></div>;
+      body=<div data-ai-limit={pro?'pro':meals?'meals':'day'} style={{display:'flex',flexDirection:'column',gap:12,fontSize:15,lineHeight:1.5}}>
+        {pro&&coach?<><div>With Pro, the coach goes through everything you logged and tells you:</div>
+            {[['✅','what went well'],['🎯','the one thing to do next'],['🍽️','what to eat at each meal tomorrow'],['🚶','how long and how fast to walk']].map(([e,t])=>li(e,t))}</>
+          :pro?<div>With Pro, the AI reads everything you eat, coaches you every day and looks back at your week.</div>
+          :meals?<div>What you logged is saved. Its calories and macros are worked out by themselves tomorrow, or now with Pro.</div>
+          :<div>{cap?(coach?'The coach does 3 reviews a day.':'Big requests like this one have their own limit a day. Your meals are still read.'):'Your AI requests come back at midnight.'} Everything that doesn’t need the AI keeps working: logging, steps, walks, water, sleep and the rest.</div>}
+        {!pro&&!meals&&!cap&&<AllowanceMeter a={a}/>}
+        {(pro||meals)&&price&&<div data-pro-terms="" style={{padding:'12px 14px',borderRadius:20,background:'var(--s2)',fontSize:14}}>{proPlan.trialDays?<><b>Free for {proPlan.trialDays} days</b>, then {price} a month until you cancel.</>:<><b>{price} a month</b> until you cancel.</>}</div>}
+        {!pro&&!meals&&a.plan!=='pro'&&<div className="x-sub" style={{fontSize:13.5}}>Pro is free during early access, so there’s nothing to buy. Have your own Claude key? Settings → AI lets you use it instead.</div>}
       </div>;
-      foot=<><button className="x-btn outline" onClick={()=>{close();setTimeout(()=>goSettings('ai'),300);}}>AI settings</button><button className="x-btn" onClick={close}>OK</button></>;
+      foot=pro||meals?<><button className="x-btn outline" onClick={close}>Not now</button><button className="x-btn" data-see-pro="" onClick={()=>{close();setTimeout(()=>goSettings('pro'),300);}}>See Pro</button></>
+        :<><button className="x-btn outline" onClick={()=>{close();setTimeout(()=>goSettings('ai'),300);}}>AI settings</button><button className="x-btn" onClick={close}>OK</button></>;
+    }
+    else if(s.type==='freepro'){
+      // Yash: give someone Pro, or one person: rename, the link again, remove, give back
+      const g=s.g,code=g&&g.code.slice(0,4)+'-'+g.code.slice(4),nm=(d.name||'').trim();
+      const after=(r,code2)=>{if(r){const n=(r.people||[]).find(x=>x.code===code2);openSheet('freepro',{g:n,ready:s.ready},{name:n?n.name:''});}else set({busy:false});};
+      const run=async(what,x)=>{if(d.busy)return;set({busy:true});after(await freeDo(what,x),g.code);};
+      const share=async again=>{if(again){set({busy:true});const r=await freeDo('again',{code:g.code});set({busy:false});if(!r)return;}
+        const how=await window.LMNative.appAI.shareInvite(g.name,g.code);if(how==='copied')showToast('Link copied. Paste it anywhere','var(--ok)');else if(how==='failed')showToast('Couldn’t open sharing. The code is '+code,'var(--warn)');};
+      lead=<Shape kind="cookie9" size={52} fill="var(--violet-c)"><Sym n={!g?'add':s.ready?'link':'person'} size={28}/></Shape>;
+      if(!g){
+        title='Give someone Pro';sub='They pay nothing';
+        const add=async()=>{if(!nm||d.busy)return;set({busy:true});const r=await freeDo('add',{name:nm});
+          if(r)openSheet('freepro',{g:(r.people||[]).find(x=>x.code===r.added),ready:true},{name:nm});else set({busy:false});};
+        body=<><input className="x-field" autoFocus data-free-name="" value={d.name||''} maxLength={40} placeholder="Their name, e.g. Neha" onChange={e=>set({name:e.target.value})} onKeyDown={e=>{if(e.key==='Enter')add();}}/>
+          <div className="x-sub" style={{marginTop:10,lineHeight:1.5}}>The name is only for you, to know who’s who on the list.</div></>;
+        foot=<><button className="x-btn outline" onClick={close}>Cancel</button><button className="x-btn" data-free-make="" disabled={!nm||d.busy} onClick={add}>{d.busy?'Making…':'Make the link'}</button></>;
+      }else if(s.ready){
+        title=`${g.name}’s link is ready`;sub='It works for one person';
+        body=<div style={{display:'flex',flexDirection:'column',gap:12,fontSize:15,lineHeight:1.5}}>
+          <div style={{padding:16,borderRadius:22,background:'var(--s2)',textAlign:'center'}}><div className="x-sub">Code</div><b className="x-num" data-free-code="" style={{fontSize:28,letterSpacing:'.06em'}}>{code}</b></div>
+          <div>{g.name} installs Yash Fit from Google Play, then taps the link. If the link doesn’t open the app, the code works in Settings → Pro → I have a code.</div></div>;
+        foot=<><button className="x-btn outline" onClick={close}>Done</button><button className="x-btn" data-free-send="" onClick={()=>share(false)}><Sym n="share" size={20}/> Send link</button></>;
+      }else{
+        title=g.name;sub=g.removed?'Removed: no free Pro':g.kind==='tester'?'Tested before launch':g.used?'Has free Pro':'Link not used yet';
+        const nameChanged=nm&&nm!==g.name;
+        body=<div style={{display:'flex',flexDirection:'column',gap:12,fontSize:15,lineHeight:1.5}}>
+          <div style={{display:'flex',gap:8}}><input className="x-field" style={{flex:1,minWidth:0}} data-free-name="" aria-label="Name" maxLength={40} value={d.name||''} onChange={e=>set({name:e.target.value})}/>
+            {nameChanged&&<button className="x-btn" data-free-rename="" disabled={d.busy} onClick={()=>run('rename',{code:g.code,name:nm})}>Save</button>}</div>
+          {!g.removed&&<button className="x-btn tonal wide" data-free-again="" disabled={d.busy} onClick={()=>share(g.used)}>{g.used?'Send a link for a new phone':'Send the link again'}</button>}
+          {!g.removed&&g.used&&<div className="x-sub" style={{marginTop:-4}}>Free Pro moves to the phone that opens it.</div>}
+          {d.ask&&<div data-free-ask="" style={{padding:'14px 16px',borderRadius:22,background:'var(--err-c)',color:'var(--on-err-c)'}}><b>Remove {g.name}’s free Pro?</b><br/>It stops the next time {g.name} uses the AI. They keep the app and everything they logged. You can give it back any time.</div>}</div>;
+        foot=g.removed?<><button className="x-btn outline" onClick={close}>Close</button><button className="x-btn" data-free-restore="" disabled={d.busy} onClick={()=>run('restore',{code:g.code})}>Give it back</button></>
+          :d.ask?<><button className="x-btn outline" onClick={()=>set({ask:false})}>Keep</button><button className="x-btn danger" data-free-remove-yes="" disabled={d.busy} onClick={()=>run('remove',{code:g.code})}>Remove</button></>
+          :<><button className="x-btn outline" onClick={close}>Close</button><button className="x-btn outline" data-free-remove="" style={{color:'var(--err)'}} onClick={()=>set({ask:true})}>Remove</button></>;
+      }
     }
     else if(s.type==='vital'){
       const date=s.date,isT=date===TODAY,k=d.k,T=health.targets,diab=health.conds.includes('diabetes');
@@ -11654,7 +11825,8 @@ Only facts you actually found; use null when unsure; never guess times, cutoffs 
   vtCur.current={tab,sheet,settingsPage,dietView,fitView,stepsPage,recOpen,actPage,energyPage,coachPage,homeDay};
   React.useLayoutEffect(()=>{peekShown.current=setupOpen||wnPage?null:scrKey({tab,settingsPage,dietView,fitView,homeDay,recOpen,actPage,stepsPage,coachPage,energyPage});});
   // the page is rendered first: it can add its own prompts as pills (pagePill), shown pinned at the top
-  window.__lmAiLimit=info=>{if(!sheet&&!setupOpen)openSheet('ailimit',{kind:info&&info.type,allowance:info&&info.allowance,message:info&&info.message});};
+  // (a sheet that's just closing, such as Log food after Save: once more in a moment)
+  window.__lmAiLimit=(info,again)=>{if(sheet&&!again){setTimeout(()=>window.__lmAiLimit&&window.__lmAiLimit(info,true),700);return;}if(!sheet&&!setupOpen)openSheet('ailimit',{kind:info&&info.type,allowance:info&&info.allowance,use:info&&info.use});};
   const pagePills=[];
   pagePill=p=>{pagePills.push(p);return null;};
   let pageDockSpec=null;pageDock=d=>{pageDockSpec={...pageDockSpec,...d};return null;};
@@ -11874,6 +12046,8 @@ const SEARCH_INDEX=[
   ['coach-lang','Coach in Hinglish or Marathi','Settings → Coach style','s:coach','Language','language hinglish marathi hindi english bhasha coach language भाषा मराठी हिंदी हिंग्लिश'],
   ['coach-reminders','Reminder words: water, moving, walk, meal and sleep reminders','Settings → Coach style','s:coach','Reminder','reminder words notification text message tone language hinglish marathi water reminder walk reminder move reminder sitting phone meal reminder breakfast lunch dinner snack bedtime sleep reminder funny jokes plain emoji सूचना रिमाइंडर आठवण'],
   ['coach-note','Tell your coach','Settings → Coach style','s:coach','Tell your coach','tell coach note instructions custom remember fasting dont nag keep in mind preference coach should know'],
+  ['pro-code','Use a code for free Pro','Settings → Pro','s:pro','Your own Claude key','code invite link free pro redeem coupon promo voucher'],
+  ['pro-cancel','Restore, manage or cancel Pro','Settings → Pro','s:pro','','restore purchase cancel subscription manage unsubscribe refund billing band karo'],
   ['pro','Pro and the daily AI allowance','Settings → Pro','x:pro','','pro premium subscription pay price allowance requests left limit how many ai'],
   ['day-start','When your day starts','Settings → Reminders','s:reminders','Your day starts around','day start wake up morning time usual meal times breakfast time early late shift subah uthna'],
   ['watch','Reminders and walks on your watch','Settings → Reminders','s:reminders','On your watch','watch band smartwatch wear os galaxy pixel noise boat fire-boltt amazfit mi band fitbit wrist notifications walk ghadi'],
@@ -11932,7 +12106,7 @@ const editNear=(a,b)=>{if(Math.abs(a.length-b.length)>1)return false;let i=0,j=0
 // the places search can find; on Google Play, not the medical ones (see medOK)
 const SEARCH_MED=['conditions','doc-foods','rx','bp','sugar'];
 // the report for your doctor is in Data & backup on Google Play
-const searchIndex=()=>medOK()?SEARCH_INDEX:SEARCH_INDEX.filter(e=>!SEARCH_MED.includes(e[0])).map(e=>e[0]==='report'?[e[0],e[1],'Settings → Data & backup',...e.slice(3)]:e);
+const searchIndex=()=>medOK()?SEARCH_INDEX.filter(e=>!['pro-code','pro-cancel'].includes(e[0])):SEARCH_INDEX.filter(e=>!SEARCH_MED.includes(e[0])).map(e=>e[0]==='report'?[e[0],e[1],'Settings → Data & backup',...e.slice(3)]:e);
 function searchApp(q){
   const qs=searchTok(q).filter(w=>!SEARCH_STOP.has(w));if(!qs.length)return[];
   return searchIndex().map(e=>{const tw=searchTok(e[1]),ww=tw.concat(searchTok(e[5]),searchTok(e[2]));let sc=0,hit=0;
@@ -12675,16 +12849,15 @@ const AI_FEATURES={
     ['🩸','BP, sugar & health conditions'],['🔥','Calories burned, In & out, trends'],['📄','Report for your doctor'],['🫗','Tummy: how full you are, when you’ll be hungry, snack & dinner times'],['🏆','Celebrations, reminders, backup & app size'],['🎠','Carousel Home: cards shrink into pills as you scroll'],['⚡','Shortcuts on the app icon: Start walk, Log meal, Log water'],['🕐','Meal time and meal picked up from what you type or say (“at 1:30 pm”, “for breakfast”)']]};
 function AiSplit(){
   const col=(title,tone,list)=><div style={{flex:'1 1 150px',minWidth:0,display:'flex',flexDirection:'column',gap:6,padding:'12px 14px',borderRadius:22,background:`var(--${tone}-c)`,color:`var(--on-${tone}-c)`}}>
-    <b style={{fontSize:14.5,color:'var(--fg)',display:'flex',alignItems:'center',gap:6,flexWrap:'wrap'}}>{title}{tone==='violet'&&<ProChip label="Pro · free now"/>}</b>
+    <b style={{fontSize:14.5,color:'var(--fg)',display:'flex',alignItems:'center',gap:6,flexWrap:'wrap'}}>{title}{tone==='violet'&&<ProChip label={(a=>a&&a.plan!=='early'?'Pro':'Pro · free now')(window.LMNative?.appAI?.allowance?.())}/>}</b>
     {list.map(([e,t])=><div key={t} style={{display:'flex',gap:8,fontSize:13,lineHeight:1.35,fontWeight:650}}><span style={{width:18,textAlign:'center',flex:'none'}}>{e}</span><span>{t}</span></div>)}</div>;
   // Google Play: no medical features (see medOK)
   const keep=([e,t])=>medOK()||!(['🩺','🩸'].includes(e)||/prescription/i.test(t));
   return(<div data-ai-split="" style={{display:'flex',gap:8,flexWrap:'wrap'}}>{col('✨ Needs AI','violet',AI_FEATURES.ai.filter(keep))}{col('✓ Works without AI','mint',AI_FEATURES.free.filter(keep))}</div>);
 }
-// ── Pro (the Google Play version only). The AI features come from the app's own AI server and are Pro, which is
-// free during early access: nothing is sold yet and no payment details are asked for. The server keeps each phone's
-// daily allowance (server/README.md); later, Pro will be bought through Google Play and checked by the server.
-// The GitHub version has no Pro: its AI is free Gemini or your own key. ──
+// ── Pro (the Google Play version only). The AI features come from the app's own AI server and are Pro. The server says
+// who has it (server/README.md, "Pro"): everyone until the day it becomes paid (config/ai paidFrom), then people who pay
+// through Google Play and people Yash gave it to; everyone else has 3 meals a day read. The GitHub version has no Pro. ──
 const isPlay=()=>window.LMNative?.store==='play';
 /* Medical features (health conditions, BP and sugar, prescriptions and reports, the report for your doctor, illness
    symptoms) are in the GitHub version only. The report for your doctor is on Play too, in Data & backup: it holds only
@@ -12697,6 +12870,9 @@ const PLAY_FEEL=['gas','bloat','heavy','acidity','injury','energy_low','sleep','
 const feelOK=id=>medOK()||PLAY_FEEL.includes(id);
 // a logged feeling, the person's own ones too
 const feelShown=e=>medOK()||PLAY_FEEL.includes(e.id)||(String(e.id).startsWith('own:')&&!PLAY_ILL.test(`${e.label||''} ${e.note||''} ${e.words||''}`));
+// "1 Feb", with the year when it isn't this one
+const proDay=d=>new Date(d+'T12:00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short',...(d.slice(0,4)!==String(new Date().getFullYear())?{year:'numeric'}:{})});
+const proLine=a=>!a||(a.plan==='early'&&!a.why)?(a&&a.paidFrom?`Free until ${proDay(a.paidFrom)}`:'Free during early access'):a.why==='tester'?'Yours for good':a.why==='gift'?'Free for you':a.plan==='pro'?'You have Pro':'The coach, and every meal read by the AI';
 const PRO_FREE_NOTE='Everything in Pro is free while the app is in early access. There’s nothing to buy, and no payment details are asked for. If Pro ever becomes paid, the app will tell you well before, and nothing is charged unless you choose a plan yourself.';
 function ProChip({label='Pro',style}){
   if(!isPlay())return null;
@@ -12704,12 +12880,12 @@ function ProChip({label='Pro',style}){
 }
 // Today's AI requests on the app's AI: what the server last said (it comes with every answer), and when they come back
 function AllowanceMeter({a}){
-  const lim=(a&&a.limit)||40,used=a?Math.min(a.used||0,lim):0,left=Math.max(0,lim-used);
+  const meals=a&&a.plan==='free',lim=(a&&a.limit)||40,used=a?Math.min(a.used||0,lim):0,left=Math.max(0,lim-used);
   return(<div data-allowance="" style={{display:'flex',flexDirection:'column',gap:10,padding:'12px 14px 14px',borderRadius:22,background:'var(--s2)'}}>
     <div style={{display:'flex',alignItems:'baseline',gap:8}}>
       <b style={{flex:1}}>Today</b>
       <span className="x-num" style={{fontSize:22,color:left?'var(--pri)':'var(--amber)'}}>{left}</span>
-      <span className="x-sub">of {lim} AI requests left</span></div>
+      <span className="x-sub">of {lim} {meals?'free meals':'AI requests'} left</span></div>
     <WavyBar value={used} max={lim} color={left?'var(--pri)':'var(--amber)'} track="var(--s4)" h={12}/>
     <div className="x-sub" style={{fontSize:12.5}}>{!a?'Counts once you’ve used the AI today':left?'They come back at midnight':'Used up for today: they come back at midnight'}</div>
   </div>);
