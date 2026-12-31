@@ -1063,7 +1063,7 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
         if(b.do==='add'){L.unshift({code:'WXYZ2345',name:b.name,kind:'gift',at:2,used:false,last:null,removed:false});const r=list();r.body.added='WXYZ2345';return r;}
         if(b.do==='rename')g.name=b.name;if(b.do==='remove')g.removed=true;if(b.do==='restore')g.removed=false;return list();};});
     await plan({plan:'free',limit:3});await proPage();await W(300);
-    await p.click('[data-pro-code]');await W(200);await p.fill('[data-pro-code-box] input','zzzz');await click('[data-pro-code-box] button','Use it');await W(500);
+    await p.click('[data-pro-code]');await W(1000);if(await p.evaluate(()=>document.querySelector('[data-pro-code-box] button').getBoundingClientRect().bottom>document.querySelector('.dock-tab').getBoundingClientRect().top))throw new Error('the code box is behind the bar');await p.fill('[data-pro-code-box] input','zzzz');await click('[data-pro-code-box] button','Use it');await W(500);
     if(!(await p.$('[data-pro-code-err]')))throw new Error('a wrong code should say so');
     await p.fill('[data-pro-code-box] input','abcd-2345');await click('[data-pro-code-box] button','Use it');await W(700);await expect('Yash gave you Pro');
     if(await p.$('[data-open-free]'))throw new Error('only Yash sees the free list');

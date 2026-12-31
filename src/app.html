@@ -3423,6 +3423,8 @@ function App(){
   useEffect(()=>{if((settingsPage==='ai'||settingsPage==='pro')&&window.LMNative?.appAI?.on&&window.LMNative.provider()==='app')
     window.LMNative.appAI.status().catch(()=>{});},[settingsPage]);
   // Pro: who has it is the server's answer (native.js appAI). proFree: the app's AI, without Pro (a few meals a day)
+  // the box for a code opens low on the page: bring it up from behind the bar (not focused: a focused box holds the page still)
+  const codeBoxRef=useCallback(el=>{if(el)setTimeout(()=>el.scrollIntoView({block:'center',behavior:'smooth'}),150);},[]);
   const proFree=isPlay()&&window.LMNative?.provider?.()==='app'&&!!aiAllow&&aiAllow.plan==='free';
   const [proPlan,setProPlan]=useState(null);           // what Google Play sells: {price, trial} or {err}
   const [proDraft,setProDraft]=useState({});           // the Pro page: busy, a code being typed
@@ -8914,7 +8916,7 @@ Reply with ONLY this JSON:
         <div style={{display:'flex',justifyContent:'center',gap:4,flexWrap:'wrap'}}><button className="x-btn ghost sm" data-pro-restore="" disabled={!!busy} onClick={restorePro}>{busy==='restore'?'Checking…':'Restore Pro'}</button>
           {proDraft.code==null&&<button className="x-btn ghost sm" data-pro-code="" onClick={()=>setProDraft({code:''})}>I have a code</button>}</div>
       </div>}
-      {proDraft.code!=null&&<div className="x-card" data-pro-code-box="" style={{display:'flex',flexDirection:'column',gap:10}}>
+      {proDraft.code!=null&&<div className="x-card" data-pro-code-box="" ref={codeBoxRef} style={{display:'flex',flexDirection:'column',gap:10}}>
         <b>Your code from Yash</b>
         <div style={{display:'flex',gap:8}}><input className="x-field" style={{flex:1,minWidth:0,textTransform:'uppercase',letterSpacing:'.06em',fontWeight:800}} aria-label="Code" autoCapitalize="characters" autoCorrect="off" spellCheck={false} placeholder="ABCD-2345" value={proDraft.code}
             onChange={e=>{const code=e.target.value;setProDraft(d=>({...d,code,err:null}));}} onKeyDown={e=>{if(e.key==='Enter')usePro(proDraft.code);}}/>
