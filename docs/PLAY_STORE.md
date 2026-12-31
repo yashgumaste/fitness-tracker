@@ -363,9 +363,9 @@ Everything is in the app and on the server; nothing is sold until these are done
    its summary (`…-compute@developer.gserviceaccount.com`), with the account permissions *View financial data, orders, and
    cancellation survey responses* and *Manage orders and subscriptions*. It can take up to a day to work. Until then a
    purchase counts as Pro, so nobody who paid is turned away.
-4. **Try it**: Settings → Monetization settings → License testing: Yash's Gmail (test payments, no money). With the version that has Pro
-   on the phone, set `paidFrom` to today in Firestore for a few minutes only while hardly anyone uses the app, or test before
-   the public update. Buy, see Pro, cancel.
+4. **Try it**: Settings → Monetization settings → Licence testing: a list with Yash's Gmail (test payments, no money; a month
+   lasts 5 minutes there). On a phone with a version that has Pro, enter the code **`TEST-PAYS`** in Settings → Pro → *I have a
+   code*: that phone alone sees the paid page for two hours (enter it again to go back). Buy, see *You have Pro*, cancel.
 5. **Set the date**: Firestore → `config` → `ai` → `paidFrom` = `2027-02-01` (about a month ahead: the app promised to say
    so well before). People see the notice on Home, and on that day (midnight IST) it switches by itself. The version with Pro
    must have been public for a while by then: older versions can't buy, and only read 3 meals.
