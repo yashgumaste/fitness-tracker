@@ -18,7 +18,10 @@ const marker=sig=>'<!-- sig: '+Buffer.from(sig).toString('base64')+' -->';
 (async()=>{
   if(!sa.project_id)throw new Error('the FIREBASE_DEPLOY_KEY secret is missing');
   initializeApp({credential:cert(sa),projectId:sa.project_id});
-  const db=getFirestore(),snap=await db.collection('reports').where('filed','==',false).limit(300).get();
+  const db=getFirestore();
+  // the early testers keep Pro free: the server copies them once from counts it deletes after 30 days (server/README.md, Pro)
+  const t=await db.collection('meta').doc('testers').get();console.log(t.exists?(t.data().n?'Early testers: saved.':'Early testers: NONE found.'):'Early testers: not saved yet.');
+  const snap=await db.collection('reports').where('filed','==',false).limit(300).get();
   if(snap.empty){console.log('No new reports.');return;}
   const groups=new Map();
   snap.forEach(d=>{const r=d.data(),k=r.sig||r.msg||'?';if(!groups.has(k))groups.set(k,[]);groups.get(k).push({ref:d.ref,...r});});
