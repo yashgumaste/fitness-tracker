@@ -10,6 +10,10 @@ name: Build for Google Play
 on:
   workflow_dispatch:
     inputs:
+      public:
+        description: Send it to everyone on Google Play (production) instead of the testers. Only when Yash asks
+        type: boolean
+        default: false
       upload:
         description: Send it to Google Play (internal testing and the closed test)
         type: boolean
@@ -134,10 +138,24 @@ jobs:
           PLAY_SERVICE_ACCOUNT: ${{ secrets.PLAY_SERVICE_ACCOUNT || secrets.FIREBASE_DEPLOY_KEY }}
         run: node scripts/play-listing.cjs --early
 
+      # to everyone (production), when Yash asks: the testing tracks stay as they are, so a beta of the next big version
+      # stays with its testers. Google reviews it, then it goes public by itself
+      - name: Send to Google Play (everyone)
+        if: github.event_name == 'workflow_dispatch' && inputs.public
+        env:
+          PLAY_SERVICE_ACCOUNT: ${{ secrets.PLAY_SERVICE_ACCOUNT || secrets.FIREBASE_DEPLOY_KEY }}
+        run: |
+          if [ "$GITHUB_REF_NAME" != main ]; then echo "::error::A public release comes from main (this is $GITHUB_REF_NAME)"; exit 1; fi
+          # asked for by hand, so not being sent (3: a review is under way, or a later version is public) is a failure here
+          node scripts/play-upload.cjs "FitnessTracker-$APP_VERSION.aab" production play-notes.txt
+          git tag "play-v$APP_VERSION" && git push -q origin "play-v$APP_VERSION" || echo "::warning::Couldn't save the play-v$APP_VERSION tag"
+          echo "### Sent $APP_VERSION to Google Play · everyone, after Google's review" >> $GITHUB_STEP_SUMMARY
+          cat play-notes.txt >> $GITHUB_STEP_SUMMARY
+
       # to internal testing (testers get it from Play within minutes; no review) and to the closed test, Alpha (the
       # Google Group's testers; each version goes through Google's review first, usually within hours)
       - name: Send to Google Play (internal testing and the closed test)
-        if: github.event_name != 'workflow_dispatch' || inputs.upload
+        if: github.event_name != 'workflow_dispatch' || (inputs.upload && !inputs.public)
         env:
           PLAY_SERVICE_ACCOUNT: ${{ secrets.PLAY_SERVICE_ACCOUNT || secrets.FIREBASE_DEPLOY_KEY }}
         run: |
