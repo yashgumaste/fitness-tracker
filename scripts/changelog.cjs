@@ -48,7 +48,7 @@ ${notes}
   // fold into this one, so the app's history doesn't list them twice. Also writes play-notes.txt, the short
   // "What's new" for the Play Store (500 characters at most).
   if(!version)throw new Error('usage: changelog.cjs play <version> [last Play version]');
-  const lastPlay=process.argv[4]||'',ok=i=>i&&i.text&&i.store!=='github';
+  const lastPlay=process.argv[4]||'',ok=i=>i&&i.text&&i.title&&i.store!=='github';   // no title: a commit's subject, not written for people
   const since=(c.releases||[]).filter(r=>lastPlay?compare(r.version,lastPlay)>=0:r===(c.releases||[])[0]);
   const seen=new Set(),items=[];
   for(const i of [...(c.unreleased||[]),...since.flatMap(r=>(r.items||[]))]){
