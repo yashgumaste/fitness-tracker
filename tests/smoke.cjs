@@ -992,6 +992,16 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     // (Play: the app's own AI; only the step that picks "your own key" goes straight to Anthropic)
     if(PLAY){if(c.some(u=>/generativelanguage/.test(u))||!c.some(u=>/ai\.test/.test(u)))throw new Error('the Play version should use its own AI: '+c.join(','));return;}
     if(!c.some(u=>/generativelanguage/.test(u)))throw new Error('AI did not go to Gemini: '+c.join(','));});
+  await step('From the day Pro is paid: the GitHub version has no built-in AI, and the Play version stops saying Pro is free',async()=>{
+    const t0=await p.evaluate(()=>Date.now()),al=await p.evaluate(()=>localStorage.getItem('lm-ai-allowance'));
+    const look=async at=>{await p.clock.setFixedTime(new Date(at));return p.evaluate(()=>{localStorage.removeItem('lm-ai-allowance');return{on:window.LMNative.proStarted(),key:window.LMNative.hasFreeKey(),line:proLine(null)};});};
+    try{
+      const a=await look('2027-01-07T23:59:00+05:30'),b=await look('2027-01-08T00:00:00+05:30');
+      if(a.on||!b.on)throw new Error('the day should start at midnight in India: '+JSON.stringify([a,b]));
+      if(!PLAY&&(!a.key||b.key)||PLAY&&(a.key||b.key))throw new Error('the built-in key: '+JSON.stringify([a,b]));
+      if(!/early access/.test(a.line)||/free|early/i.test(b.line))throw new Error('wording: '+a.line+' / '+b.line);
+      if(!PLAY&&!(await p.evaluate(()=>window.LMNative.ask('hi',50,'fast').then(()=>false,e=>/add your own Gemini key/.test(e.message)))))throw new Error('without a key the AI should ask for one');
+    }finally{await p.clock.setFixedTime(t0);await p.evaluate(v=>{if(v)localStorage.setItem('lm-ai-allowance',v);},al);}});
   await step('The app’s AI (Play): App Check token, install id, a tier not a model; Pro, free for now',async()=>{
     if(!PLAY){   // the GitHub version has no Pro
       await tab(4);await p.click('[aria-label="Back to settings"]',{timeout:3000}).catch(()=>{});await W(300);

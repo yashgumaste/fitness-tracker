@@ -84,7 +84,7 @@ The Fitness page shows a workout plan that adapts to what you ate, along with yo
 ### Setup, settings and Health Connect
 - **First-time setup:** a short multi-page setup suggests calorie, protein, step and water targets. Every page can be skipped.
 - **Settings:** grouped by category.
-- **AI:** works out of the box with a free Gemini key. You can switch to Claude with your own key instead.
+- **AI:** add your own Gemini key (free from Google AI Studio) or your own Claude key in Settings → AI. The built-in free Gemini key stops on 8 January 2027. The Google Play version has its own AI, with no key to add: 3 meals a day free, and the rest in Pro.
 - **Health Connect:** reads steps from the phone and shares meals (with macros), water, walks, workouts, weight and sleep with Google Health.
 
 | Setup | Settings | AI | Health Connect |
@@ -134,12 +134,12 @@ A build can also be started by hand from the Actions tab (**Run workflow**).
 
 ## Privacy
 - Your logs stay on your phone, plus Android's own Google backup. There is no account. This version has no server; the Google Play version has a small one that only passes AI requests on. See the [privacy policy](PRIVACY.md).
-- **AI:** the meal text you type or say and, only if you allow it, a summary of your day are sent to the AI you pick, either Google Gemini (the free default) or Anthropic Claude (with your own key). Google may use what's sent on the free tier to improve its products.
+- **AI:** the meal text you type or say and, only if you allow it, a summary of your day are sent to the AI you pick, either Google Gemini (the default) or Anthropic Claude (with your own key). Google may use what's sent on the free tier to improve its products.
 - **Health Connect** is only used if you turn it on, and only for the record types you allow.
 - Your own API key is stored only on your phone.
 
 ## Building it yourself
-The workflow needs three repository secrets: `GEMINI_FREE_KEY` (optional, the built-in free AI), and `KEYSTORE_BASE64` and `KEYSTORE_PASSWORD` (your signing key, base64-encoded, with alias `fitness`). A fork signed with a different key can't update this app's installs; that's what keeps updates safe.
+The workflow needs three repository secrets: `GEMINI_FREE_KEY` (optional, a built-in Gemini key, used only until Pro is paid), and `KEYSTORE_BASE64` and `KEYSTORE_PASSWORD` (your signing key, base64-encoded, with alias `fitness`). A fork signed with a different key can't update this app's installs; that's what keeps updates safe.
 
 ---
 

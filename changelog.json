@@ -1,6 +1,20 @@
 {
   "unreleased": [
     {
+      "icon": "key",
+      "title": "Free AI ends on 8 January",
+      "sub": "Add your own key to keep the AI",
+      "text": "The free AI built into this version stops on 8 January 2027. To keep meal reading and the coach, add your own Gemini key (it’s free from Google AI Studio) or a Claude key in Settings → AI. On Google Play, the app has its own AI with no key to add: 3 meals a day free, and the rest in Pro.",
+      "store": "github",
+      "where": "settings:ai"
+    },
+    {
+      "icon": "speed",
+      "title": "Smaller, lighter app",
+      "sub": "Less code to load",
+      "text": "The Android part of the app is now about half the size, so there’s less for your phone to download and load. Nothing looks or works differently."
+    },
+    {
       "icon": "payments",
       "title": "Clearer payment message",
       "sub": "When a card is declined",
