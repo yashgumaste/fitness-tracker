@@ -78,6 +78,30 @@
           "gzKb": 19.8
         }
       }
+    },
+    {
+      "date": "2027-01-01",
+      "build": "claude/project-thread-236pmk (main 304186a + this review's fixes)",
+      "coldLoadMs": 987,
+      "tabMs": {
+        "home": 82,
+        "diet": 72,
+        "fitness": 65,
+        "progress": 71,
+        "settings": 54
+      },
+      "homeScrollLongTaskMs": 0,
+      "carouselScrollLongTaskMs": 0,
+      "bundle": {
+        "index.html": {
+          "kb": 1188.8,
+          "gzKb": 364.6
+        },
+        "native.js": {
+          "kb": 61.7,
+          "gzKb": 22.2
+        }
+      }
     }
   ]
 }
