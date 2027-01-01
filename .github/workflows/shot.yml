@@ -29,8 +29,6 @@ jobs:
           sed -i 's#minifyEnabled true#minifyEnabled true\n            signingConfig signingConfigs.debug#' android/app/build.gradle
           cd android; A=app/build/outputs/apk/release/app-release.apk
           ./gradlew assembleRelease --no-daemon -q && cp $A ../r8.apk
-          sed -i 's#minifyEnabled true#minifyEnabled false#' app/build.gradle
-          ./gradlew assembleRelease --no-daemon -q && cp $A ../plain.apk; ls -la ../*.apk
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -42,6 +40,6 @@ jobs:
       - if: always()
         run: |
           mkdir -p .shot/out; cp shots/*.png shots/*.txt .shot/out/
-          for v in plain r8; do grep -E "AndroidRuntime|FATAL|ClassNotFound|NoSuchMethod|NoSuchField|NoClassDef|WM-Worker|WorkerFactory|System.err|Capacitor.*E|SHOT" shots/$v.log | head -300 > .shot/out/$v-log.txt; done
+          for v in r8; do grep -E "AndroidRuntime|FATAL|ClassNotFound|NoSuchMethod|NoSuchField|NoClassDef|WM-Worker|WorkerFactory|System.err|Capacitor.*E|SHOT" shots/$v.log | head -300 > .shot/out/$v-log.txt; grep -iE "WalkService|WalkTracker|fitnesstracker.*(E |W )" shots/$v.log | tail -60 > .shot/out/walk-log.txt; done
           git config user.name "Yash Gumaste"; git config user.email "51663164+yashgumaste@users.noreply.github.com"
           git add -f .shot/out; git commit -qm "wip: R8 check" -m "Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>"; git push -q origin HEAD:claude/project-thread-p16g9m
