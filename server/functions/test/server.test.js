@@ -252,7 +252,7 @@ test('an invite link opens a page with the code; nothing else does',async()=>{
   const {handler}=setup();
   const get=path=>new Promise(done=>{const res={statusCode:200,set(){},status(s){this.statusCode=s;return this;},type(){return this;},json(b){done([this.statusCode,b]);},send(b){done([this.statusCode,b]);}};handler({method:'GET',path,get:()=>null},res);});
   const [st,html]=await get('/pro/ABCD2345');assert.equal(st,200);assert.match(html,/ABCD-2345/);assert.match(html,/intent:\/\/pro\/ABCD2345#Intent;scheme=yashfit/);
-  for(const p of ['/','/pro/','/pro/%3Cscript%3E','/pro/ABC'])assert.equal((await get(p))[0],404,p);
+  for(const p of ['/','/pro/','/pro/%3Cscript%3E','/pro/ABC','/pro/TEST-PAYS'])assert.equal((await get(p))[0],404,p);
 });
 
 test('TEST-PAYS: one phone sees the paid page while Pro is still free, can buy there, and goes back',async()=>{

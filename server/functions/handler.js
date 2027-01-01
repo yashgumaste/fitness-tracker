@@ -39,7 +39,7 @@ function makeHandler({verify,store,callClaude,now=()=>Date.now(),log=logger,owne
     // an invite link opened in a browser (…/ai/pro/CODE): a page with the code and a button that opens the app
     if(req.method==='GET'){
       const c=L.tidyCode((String(req.path||'').match(/\/pro\/([\w-]{1,20})\/?$/)||[])[1]);
-      if(L.okCode(c)){res.set('Cache-Control','no-store');res.status(200).type('html').send(L.invitePage(c));return;}
+      if(L.okCode(c)&&c!==L.TRY_CODE){res.set('Cache-Control','no-store');res.status(200).type('html').send(L.invitePage(c));return;}
       return send(404,err('invalid_request_error','Nothing here'));
     }
     if(req.method!=='POST')return send(405,err('invalid_request_error','Use POST'));

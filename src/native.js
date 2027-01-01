@@ -171,6 +171,7 @@
   let linkCode=null;
   // (a link that opened the app is told twice, and again after a reload: each code is used once per start)
   const gotLink=u=>{const m=/^yashfit:\/\/pro\/([A-Za-z0-9-]{8,12})\/?$/.exec(u||'');if(!m)return;
+    if(m[1].replace(/-/g,'').toUpperCase()==='TESTPAYS')return;   // takes free Pro away for 2 hours (server/README.md): only typed in, never from someone's link
     try{if(sessionStorage.getItem('lm-pro-link')===m[1])return;sessionStorage.setItem('lm-pro-link',m[1]);}catch(_){}
     if(window.__lmProCode)window.__lmProCode(m[1]);else linkCode=m[1];};
   const takeCode=()=>{const c=linkCode;linkCode=null;return c;};
