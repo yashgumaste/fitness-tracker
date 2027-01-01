@@ -25,6 +25,7 @@ STEPS AND WALKS
 • Record walks, hikes and runs with GPS: route on a map, distance, pace, climb and steps, with Pause, Skip and Finish on the notification
 • Race mode with pace cues, and walk training plans
 • Floors climbed, with a daily goal
+• Fireworks when you reach your step goal
 • Home-screen widgets for steps, calories burned, calories eaten, In & out and Tummy, and a Dashboard with all of them in one. They move gently, or keep them still
 
 WORKOUTS
@@ -34,7 +35,7 @@ WORKOUTS
 WATER, SLEEP, WEIGHT AND HOW YOU FEEL
 • Water reminders you can answer straight from the notification
 • Sleep and naps, with a nap reminder after a short night
-• Weight and body measurements
+• Weight: slide to it or type it, plus body measurements
 • Energy, mood and how meals sat with you: tap, type or say it
 
 THE AI COACH (PRO)
