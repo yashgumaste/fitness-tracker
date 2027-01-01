@@ -1,0 +1,47 @@
+name: R8 check (temporary)
+on: { push: { branches: ['claude/project-thread-p16g9m'] } }
+permissions: { contents: write }
+jobs:
+  shot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env: { APP_VERSION: '1.999', RUN: '999', STORE: play }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21 }
+      - run: |
+          echo "ANDROID_HOME=${ANDROID_HOME:-/usr/local/lib/android/sdk}" >> $GITHUB_ENV
+          yes | "${ANDROID_HOME:-/usr/local/lib/android/sdk}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+      - run: |
+          npm install --no-audit --no-fund
+          node -e "const f='capacitor.config.json',j=require('./'+f);j.android.webContentsDebuggingEnabled=true;require('fs').writeFileSync(f,JSON.stringify(j))"
+          node scripts/build-web.cjs && npx cap add android
+      - run: npx capacitor-assets generate --android --iconBackgroundColor "#000000" --iconBackgroundColorDark "#000000" --splashBackgroundColor "#000000" --splashBackgroundColorDark "#000000"
+      - env: { FIREBASE_ANDROID_CONFIG: '${{ secrets.FIREBASE_ANDROID_CONFIG }}' }
+        run: |
+          node scripts/patch-android.cjs && npx cap sync android
+          cp .shot/ShotActivity.kt android/app/src/main/java/com/yashgumaste/fitnesstracker/
+          sed -i 's#</application>#<activity android:name=".ShotActivity" android:exported="true" android:configChanges="uiMode|density|orientation|screenSize" android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen"/></application>#' android/app/src/main/AndroidManifest.xml
+          sed -i 's#minifyEnabled true#minifyEnabled true\n            signingConfig signingConfigs.debug#' android/app/build.gradle
+          cd android; A=app/build/outputs/apk/release/app-release.apk
+          ./gradlew assembleRelease --no-daemon -q && cp $A ../r8.apk
+          sed -i 's#minifyEnabled true#minifyEnabled false#' app/build.gradle
+          ./gradlew assembleRelease --no-daemon -q && cp $A ../plain.apk; ls -la ../*.apk
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash .shot/run.sh
+      - if: always()
+        run: |
+          mkdir -p .shot/out; cp shots/*.png shots/*.txt .shot/out/
+          for v in plain r8; do grep -E "AndroidRuntime|FATAL|ClassNotFound|NoSuchMethod|NoSuchField|NoClassDef|WM-Worker|WorkerFactory|System.err|Capacitor.*E|SHOT" shots/$v.log | head -300 > .shot/out/$v-log.txt; done
+          git config user.name "Yash Gumaste"; git config user.email "51663164+yashgumaste@users.noreply.github.com"
+          git add -f .shot/out; git commit -qm "wip: R8 check" -m "Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>"; git push -q origin HEAD:claude/project-thread-p16g9m
