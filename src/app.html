@@ -4004,6 +4004,7 @@ function App(){
   async function macroBg(entry){
     if(macroRun.current.has(entry.id))return;macroRun.current.add(entry.id);
     setCalcingEntries(p=>new Set([...p,entry.id]));
+    const mine=en=>en.id===entry.id&&en.food===entry.food;   // edited while the AI was reading: the old words' answer is dropped
     try{
       const raw=await callAI(buildMacroPrompt(entry.mealType,entry.food),700,'fast',true,{use:'meal'});
       const parsed=JSON.parse(raw);const items=parsed.items||[];
@@ -4014,19 +4015,19 @@ function App(){
       // nothing eaten, only why ("skipped lunch, too busy"): the meal is kept as skipped, with the reason
       if(!items.length&&(skipped.length||context)){
         const mt=skipped.includes(entry.mealType)||!skipped.length?entry.mealType:skipped[0];
-        setDietEntries(p=>[...p.map(en=>en.id===entry.id?{...en,mealType:mt,skip:true,context,items:[],emoji:'⏭',calories:0,protein:0,carbs:0,fat:0,pending:false,macroErr:false}:en),
+        setDietEntries(p=>!p.some(mine)?p:[...p.map(en=>mine(en)?{...en,mealType:mt,skip:true,context,items:[],emoji:'⏭',calories:0,protein:0,carbs:0,fat:0,pending:false,macroErr:false,aiWait:null}:en),
           ...skipped.filter(x=>x!==mt).map((x,i)=>skipEntry(entry,x,context,i))]);
         showToast(`Noted: ${skipped.length?skipped.join(' & ').toLowerCase()+' skipped':'no food in it'}`);return;
       }
       if(!items.length)throw new Error('no foods found');
       // food, and another meal said to be skipped ("had poha, skipped lunch"): that one is noted too
       const others=skipped.filter(x=>x!==entry.mealType);
-      if(others.length)setDietEntries(p=>[...p,...others.map((x,i)=>skipEntry(entry,x,context,i))]);
+      if(others.length)setDietEntries(p=>!p.some(mine)?p:[...p,...others.map((x,i)=>skipEntry(entry,x,context,i))]);
       const sum=k=>items.reduce((s,it)=>s+(parseFloat(it[k])||0),0)||null;
       const upd={items,emoji:parsed.emoji||'🍽️',carbHeavy:!!parsed.carbHeavy,gasRisk:!!parsed.gasRisk,proteinScore:parsed.proteinScore||'low',
         sugary:!!parsed.sugary,fried:!!parsed.fried,salty:!!parsed.salty,health_note:parsed.health_note||'',
         note:parsed.note||'',context,protein:sum('protein'),calories:sum('calories'),carbs:sum('carbs'),fat:sum('fat'),pending:false,macroErr:false,aiWait:null};
-      setDietEntries(p=>p.map(en=>en.id===entry.id?{...en,...upd}:en));
+      setDietEntries(p=>p.map(en=>mine(en)?{...en,...upd}:en));
       if(upd.carbHeavy)showToast('⚠ Carb-heavy meal','var(--warn)');
       else if(upd.proteinScore==='high')showToast(`💪 +${rnd(upd.protein||0)}g protein`,'var(--pro)');
     }catch(err){
@@ -4034,13 +4035,13 @@ function App(){
       const why=String((err&&err.message)||'something went wrong').slice(0,220);
       // today's AI is used up (a sheet has said so): this meal is worked out by itself tomorrow, or as soon as there's Pro
       if(err&&(err.code==='daily_limit'||err.code==='pro_needed')){
-        setDietEntries(p=>p.map(en=>en.id===entry.id?{...en,pending:false,macroErr:why,aiWait:localDate(new Date()),emoji:en.emoji==='⏳'?'🍽️':en.emoji}:en));
-        macroRun.current.delete(entry.id);setCalcingEntries(p=>{const x=new Set(p);x.delete(entry.id);return x;});return;}
-      setDietEntries(p=>p.map(en=>en.id===entry.id?{...en,pending:false,macroErr:why,emoji:en.emoji==='⏳'?'🍽️':en.emoji}:en));
+        setDietEntries(p=>p.map(en=>mine(en)?{...en,pending:false,macroErr:why,aiWait:localDate(new Date()),emoji:en.emoji==='⏳'?'🍽️':en.emoji}:en));return;}
+      setDietEntries(p=>p.map(en=>mine(en)?{...en,pending:false,macroErr:why,emoji:en.emoji==='⏳'?'🍽️':en.emoji}:en));
       showToast(`Macros for “${entry.food.slice(0,24)}” failed: ${why}`,'var(--danger)',{report:{where:'macros',code:err&&err.code}});
+    }finally{
+      macroRun.current.delete(entry.id);
+      setCalcingEntries(p=>{const x=new Set(p);x.delete(entry.id);return x;});
     }
-    macroRun.current.delete(entry.id);
-    setCalcingEntries(p=>{const x=new Set(p);x.delete(entry.id);return x;});
   }
   function skipEntry(from,meal,context,i=0){
     return {id:Date.now()+1+i,from:from.id,food:`Skipped ${meal.toLowerCase()}`,mealType:meal,day:from.day||getDayKey(from.timestamp),
@@ -4079,7 +4080,8 @@ function App(){
   async function handleDietEdit(id){
     if(!editText.trim()||editLoading)return;
     setEditLoading(true);
-    let updates={food:editText.trim(),mealType:editMT,items:[],skip:false,emoji:'🍽️'};
+    const old=dietEntries.find(e=>e.id===id)||{},food=editText.trim();
+    let updates={food,mealType:editMT,items:[],skip:false,emoji:'🍽️',pending:false,macroErr:false,aiWait:null},failed=null;
     try{
       const raw=await callAI(buildMacroPrompt(editMT,editText.trim()),600,'fast',true,{use:'meal'});
       const parsed=JSON.parse(raw);const items=parsed.items||[];
@@ -4088,9 +4090,17 @@ function App(){
         calories:Math.round(items.reduce((s,i)=>s+(i.calories||0),0))||null,
         carbs:Math.round(items.reduce((s,i)=>s+(i.carbs||0),0))||null,
         fat:Math.round(items.reduce((s,i)=>s+(i.fat||0),0))||null};
-    }catch(_){}
+    }catch(err){
+      // no answer: the same food keeps its numbers. Other food must not keep the old ones: it's worked out again with a tap,
+      // or by itself tomorrow when today's AI is used up (as in macroBg)
+      if(food===old.food&&!old.skip&&!old.pending&&!old.macroErr)updates={mealType:editMT};
+      else{failed=String((err&&err.message)||'something went wrong').slice(0,220);
+        updates={...updates,macroErr:failed,aiWait:err&&(err.code==='daily_limit'||err.code==='pro_needed')?localDate(new Date()):null,
+          calories:null,protein:null,carbs:null,fat:null,carbHeavy:false,gasRisk:false,sugary:false,fried:false,salty:false,health_note:'',note:'',context:''};}
+    }
     setDietEntries(p=>p.map(e=>e.id===id?{...e,...updates}:e));
-    setEditingId(null);setEditLoading(false);showToast('Updated ✓');
+    setEditingId(null);setEditLoading(false);
+    if(failed&&!updates.aiWait)showToast(`Macros for “${food.slice(0,24)}” failed: ${failed}`,'var(--danger)');else showToast('Updated ✓');
   }
 
   async function handleAddToDay(dayKey,text,meal,at){

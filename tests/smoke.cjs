@@ -750,6 +750,26 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     await p.keyboard.press('Escape').catch(()=>{});await p.evaluate(()=>document.querySelector('.x-sheet [aria-label="Close"]')?.click());await W(3200);
     if(await p.$('.net-bar'))throw new Error('the bar should go a few seconds after coming back');
     await tab(0);});
+  await step('Edit a meal with no internet, or while the AI is still reading it: never the old numbers under new words',async()=>{
+    const row=t=>p.evaluate(t=>([...document.querySelectorAll('.x-entry')].find(e=>e.innerText.includes(t))||{innerText:''}).innerText.replace(/\s+/g,' '),t);
+    const edit=async(from,to)=>{await click('.x-entry',from);await W(500);await click('.x-sheet-foot .x-btn','Edit');await W(300);await p.fill('.x-sheet textarea',to);await click('.x-sheet .x-btn','Save');await W(900);await close();await W(300);};
+    const del=async t=>{await click('.x-entry',t);await W(500);await click('.x-sheet-foot .x-btn','Delete');await W(200);await click('.x-sheet-foot .x-btn','Confirm delete');await W(1200);};
+    await tab(1);await p.evaluate(()=>window.__lmLogOpen('Snack'));await W(600);await p.fill('.x-sheet textarea','1 guava');await click('.x-sheet .x-btn','Save');await W(1200);await tab(1);
+    if(!/140 kcal/.test(await row('1 guava')))throw new Error('the meal should have its calories: '+await row('1 guava'));
+    await p.evaluate(()=>{window.__lmNetStub=false;});
+    await edit('1 guava','1 guava');if(!/140 kcal/.test(await row('1 guava')))throw new Error('the same food should keep its calories: '+await row('1 guava'));
+    await edit('1 guava','2 jackfruit');const off=await row('2 jackfruit');if(/140 kcal/.test(off)||!/Macros failed/.test(off))throw new Error('other food must not keep the old calories: '+off);
+    await p.evaluate(()=>{window.__lmNetStub=true;window.dispatchEvent(new Event('online'));});await W(400);
+    await click('.x-entry','2 jackfruit');await W(500);await click('.x-sheet .x-btn','Calculate macros');await W(1000);await close();
+    if(!/140 kcal/.test(await row('2 jackfruit')))throw new Error('a tap should work it out: '+await row('2 jackfruit'));
+    await del('2 jackfruit');   // (the test's clock stands still, so a second meal would get the same id)
+    // logged, and changed before the first answer came: the first answer belongs to the old words
+    await p.evaluate(()=>{window.__slowAI=true;window.__lmLogOpen('Snack');});await W(600);await p.fill('.x-sheet textarea','1 custard apple');await click('.x-sheet .x-btn','Save');await W(900);await tab(1);
+    await click('.x-entry','1 custard apple');await W(500);await click('.x-sheet-foot .x-btn','Edit');await W(300);await p.fill('.x-sheet textarea','skipped my snack, 1 chikoo');await click('.x-sheet .x-btn','Save');await W(300);
+    await p.evaluate(()=>{window.__slowAI=false;});await W(1500);await close();const ed=await row('1 chikoo');if(!/140 kcal/.test(ed)||await has('custard apple'))throw new Error('the changed words should stay, with their calories: '+ed);
+    await del('1 chikoo');
+    for(let i=errors.length-1;i>=0;i--)if(/No internet connection/.test(errors[i]))errors.splice(i,1);
+    await tab(0);});
   await step('Search: by meaning from the round button on Settings, goes there; the AI when nothing fits',async()=>{
     await tab(4);await p.click('[aria-label="Back to settings"]').catch(()=>{});await W(300);
     await p.click('.dock-add[aria-label="Search"]');await W(500);

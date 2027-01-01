@@ -220,6 +220,12 @@ async function oddCases(b,seed){
     await me.add(/Food/);await me.p.locator('.x-sheet textarea').fill('1 dosa');await me.tap(me.btn('Save','.x-sheet-head'),1500);await me.pic('meal');
     await me.see(/no (internet )?connection/i);if(await me.p.locator('.x-sheet').count()){if(await me.p.locator('.x-sheet textarea').inputValue()!=='1 dosa')throw new Error('the typed meal is lost');}
     else{await me.tab('Food');await me.see('1 dosa');await me.open();await me.tab('Food');await me.see('1 dosa');}});
+  await part(me,'No internet: a meal changed to other food does not keep the old calories',async()=>{const p=me.p;
+    await me.open();await me.tab('Food');const card=t=>p.locator('.x-entry').filter({hasText:t}).first();
+    if(!/140\s*kcal/.test(await card('3 boiled eggs').innerText()))throw new Error('the eggs have no calories to begin with');
+    await me.tap(p.getByText('3 boiled eggs').first(),700);await me.tap(me.btn('Edit','.x-sheet'),600);await p.locator('.x-sheet textarea').first().fill('1 plate biryani');await me.tap(me.btn(/^Save/,'.x-sheet'),1500);
+    if(await p.locator('.x-sheet').count()){await me.tap(p.locator('.x-sheet').getByLabel('Close'));await me.gone();}
+    await me.see('1 plate biryani');await me.pic('edited meal');if(/140\s*kcal/.test(await card('1 plate biryani').innerText()))throw new Error('the biryani shows the calories of the eggs');});
   await part(me,'No internet: water, weight and every tab still work',async()=>{await me.open();await me.tab('Home');await me.tap(me.btn('Add 250 ml'));await me.see(/1 ?L|1,?000/);
     for(const t of ['Food','Fitness','Progress','Settings','Home']){await me.tab(t);await me.look();}});
   await me.c.close();
