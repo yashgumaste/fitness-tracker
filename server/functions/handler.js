@@ -78,8 +78,11 @@ function makeHandler({verify,store,callClaude,now=()=>Date.now(),log=logger,owne
     const g=await store.gift(id,day,t0),trying=!!g&&g.kind==='try',gift=trying?null:g,paid=!gift&&token?await store.isPro(token,t0):null;
     const plan=L.planFor(cfg,{day,paid:paid&&paid.ok?paid:null,gift,trying});
     const pro=plan.plan==='pro';
+    // a purchase Google couldn't be asked about has Pro meanwhile, but it may be made up: it counts like any phone,
+    // under the ceiling for everyone, or a script could send a new one each time and spend without an end
+    const sure=pro&&!(plan.why==='paid'&&paid.unsure);
     // someone who pays has one allowance on all their phones
-    const who=pro&&plan.why==='paid'?paid.key:id;
+    const who=sure&&plan.why==='paid'?paid.key:id;
     const allowance=used=>({plan:plan.plan,why:plan.why,used,limit:plan.perDay,resetsAt,...(cfg.paidFrom&&plan.plan==='early'?{paidFrom:cfg.paidFrom}:{}),
       ...(gift&&gift.kind==='tester'?{tag:gift.tag}:{}),...(paid&&paid.ok?{until:paid.until,renews:paid.renews}:{}),...(gift||!token?{}:{checked:!!(paid&&paid.ok)})});
     if(body.op==='status'||body.op==='claim')return send(200,{enabled:cfg.enabled!==false,allowance:allowance(await store.used(who,day))});
@@ -96,7 +99,7 @@ function makeHandler({verify,store,callClaude,now=()=>Date.now(),log=logger,owne
     const use=['meal','voice','coach'].includes(body.use)?body.use:null,cost=L.costOf(cfg,plan,c.tier,use);
     if(!cost)return send(402,err('pro_needed',MSG.proNeeded,{allowance:allowance(await store.used(who,day))}));
     // 3. the allowance: counted now, given back if the AI doesn't answer
-    const tk=await store.take(who,day,{perDay:plan.perDay,perMinute:cfg.perMinute,globalPerDay:pro?Infinity:cfg.globalPerDay,now:t0,...cost});
+    const tk=await store.take(who,day,{perDay:plan.perDay,perMinute:cfg.perMinute,globalPerDay:sure?Infinity:cfg.globalPerDay,now:t0,...cost});
     if(!tk.ok){
       const a={allowance:allowance(tk.used)};
       if(tk.reason==='minute')return send(429,err('slow_down',MSG.slow,a));
@@ -189,7 +192,7 @@ function firestoreStore(db=getFirestore(),{playApi=playSub}={}){
         try{await this.addReport('play-api',new Date(now).toISOString().slice(0,10),{msg:'Purchases can’t be checked with Google Play: '+why,where:'server',code:'play_api',
           store:'play',sig:'server|play_api|'+((/answered (\d+)/.exec(why)||[])[1]||'other')},now,{hourly:true});}catch(_){}
         if(had&&!had.ok)return{...had,key};
-        return had?{...had,ok:had.until+3*864e5>now,key}:{ok:true,until:0,renews:true,at:now,key};
+        return had?{...had,ok:had.until+3*864e5>now,key}:{ok:true,until:0,renews:true,at:now,key,unsure:true};
       }
       const d={ok:r.ok,until:r.until,renews:r.renews,at:now,expireAt:new Date(Math.max(now,r.until)+60*864e5)};
       await ref.set(d);return{...d,key};

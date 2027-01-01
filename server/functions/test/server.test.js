@@ -1,7 +1,7 @@
 // node --test: the server's checks, allowance and answers, with Google and Claude faked
 const test=require('node:test'),assert=require('node:assert');
 const L=require('../lib');
-const {makeHandler}=require('../handler');
+const {makeHandler,firestoreStore}=require('../handler');
 
 // a fake request/response, like Express's
 function call(handler,{method='POST',headers={},body={},origin='https://localhost'}={}){
@@ -263,4 +263,14 @@ test('TEST-PAYS: one phone sees the paid page while Pro is still free, can buy t
   store.paid['tok-ok']={ok:true,until:9e15,renews:true,key:'k'};
   const b=(await go({op:'status'},'phone-test',{'x-pro-token':'tok-ok'})).body.allowance;assert.equal(b.plan,'pro');assert.equal(b.why,'paid');
   const c=(await go({op:'claim',code:'TESTPAYS'})).body.allowance;assert.equal(c.plan,'early');assert.equal(c.why,'tester');
+});
+test('a made-up purchase while Google can’t be asked: Pro, but each phone keeps to its own allowance, under the ceiling for everyone',async()=>{
+  const db={collection:()=>({doc:()=>({get:async()=>({exists:false}),set:async()=>{throw new Error('an answer Google didn’t give must not be kept');}})}),runTransaction:async()=>false};
+  const real=firestoreStore(db,{playApi:async()=>{throw new Error('Google Play answered 401');}});
+  const {handler,store}=setup({freeForAll:false,perMinute:99,perDay:4,globalPerDay:6});store.isPro=(t,now)=>real.isPro(t,now);
+  let n=0;const go=id=>call(handler,{headers:{...H,'x-install-id':id,'x-pro-token':'made-up-'+(n++)},body:use('fast','meal')});   // a new one each time
+  for(let i=0;i<4;i++){const r=await go('phone-1111');assert.equal(r.statusCode,200);assert.equal(r.body.allowance.plan,'pro');}
+  assert.equal((await go('phone-1111')).body.error.type,'daily_limit');
+  for(let i=0;i<2;i++)assert.equal((await go('phone-2222')).statusCode,200);
+  assert.equal((await go('phone-3333')).body.error.type,'busy_today');
 });
