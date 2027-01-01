@@ -1,0 +1,24 @@
+01-01 18:17:53.910  3697  5033 I SHOT    : state 2 drawn in 220 ms for 4 widgets
+01-01 18:17:53.911  3697  3697 I SHOT    : GOAL 1
+01-01 18:17:56.702  5072  5072 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+01-01 18:17:56.709  5072  5072 I AndroidRuntime: Using default boot image
+01-01 18:17:56.709  5072  5072 I AndroidRuntime: Leaving lock profiling enabled
+01-01 18:17:56.825  5072  5072 D AndroidRuntime: Calling main entry com.android.commands.appwidget.AppWidget
+01-01 18:17:56.827  5072  5072 D AndroidRuntime: Shutting down VM
+01-01 18:18:18.439  5324  5324 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+01-01 18:18:18.447  5324  5324 I AndroidRuntime: Using default boot image
+01-01 18:18:18.447  5324  5324 I AndroidRuntime: Leaving lock profiling enabled
+01-01 18:18:18.544  5324  5324 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+01-01 18:18:19.583  5324  5324 D AndroidRuntime: Shutting down VM
+01-01 18:19:17.428  5365  5384 D MddListenableWorkerFactory: createWorker for class: com.google.android.apps.messaging.shared.datamodel.workqueue.WorkQueueWorkerShim
+01-01 18:19:17.431  5365  5399 D MddListenableWorkerFactory: createWorker for class: com.google.android.apps.messaging.shared.datamodel.workqueue.WorkQueueWorkerShim
+01-01 18:19:17.440  5365  5397 I WM-WorkerWrapper: Worker result SUCCESS for Work [ id=7d2ee168-e19d-469d-abbe-12d83554ed0e, tags={ com.google.android.apps.messaging.shared.datamodel.workqueue.WorkQueueWorkerShim,data_upgrade- } ]
+01-01 18:19:17.501  5365  5384 I WM-WorkerWrapper: Worker result SUCCESS for Work [ id=dc99ddbb-5eba-4bf6-8d56-d2802a06d56f, tags={ com.google.android.apps.messaging.shared.datamodel.workqueue.WorkQueueWorkerShim,forward_sync_engine- } ]
+01-01 18:19:32.409  5365  5416 D MddListenableWorkerFactory: createWorker for class: com.google.android.apps.messaging.shared.datamodel.workqueue.WorkQueueWorkerShim
+01-01 18:19:32.417  5365  5397 I WM-WorkerWrapper: Worker result SUCCESS for Work [ id=81b260f1-be2f-47e2-bce8-bfdc31ab1b8a, tags={ com.google.android.apps.messaging.shared.datamodel.workqueue.WorkQueueWorkerShim,data_upgrade- } ]
+01-01 18:19:32.544  5365  5416 D MddListenableWorkerFactory: createWorker for class: com.google.android.libraries.mdi.download.workmanager.workers.PeriodicWorker
+01-01 18:19:32.547  5365  5416 D MddListenableWorkerFactory: createWorker for class: com.google.android.libraries.mdi.download.workmanager.workers.PeriodicWorker
+01-01 18:19:32.552  5365  5414 D MddListenableWorkerFactory: createWorker for class: com.google.android.libraries.mdi.download.workmanager.workers.PeriodicWorker
+01-01 18:19:32.684  5365  5416 I WM-WorkerWrapper: Worker result SUCCESS for Work [ id=605078c1-ee88-4a23-9e4c-565d5b4e1d1a, tags={ com.google.android.libraries.mdi.download.workmanager.workers.PeriodicWorker,MDD.MAINTENANCE.PERIODIC.GCM.TASK } ]
+01-01 18:19:59.622  5365  5411 I WM-WorkerWrapper: Worker result SUCCESS for Work [ id=e3a44354-9ab4-4e09-a335-713f4bba1ebc, tags={ com.google.android.libraries.mdi.download.workmanager.workers.PeriodicWorker,MDD.CELLULAR.CHARGING.PERIODIC.TASK } ]
+01-01 18:19:59.797  5365  5419 I WM-WorkerWrapper: Worker result SUCCESS for Work [ id=e69de3e5-1f1b-484d-a15d-27c42f18fd63, tags={ com.google.android.libraries.mdi.download.workmanager.workers.PeriodicWorker,MDD.WIFI.CHARGING.PERIODIC.TASK } ]
