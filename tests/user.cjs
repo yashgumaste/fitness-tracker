@@ -159,7 +159,7 @@ async function day(b){
     await me.see('3 boiled eggs');if(await p.locator('.x-sheet').count()){await me.tap(p.locator('.x-sheet').getByLabel('Close'));await me.gone();}
     await p.getByText('one bowl poha').first().scrollIntoViewIfNeeded();await me.tap(p.getByText('one bowl poha').first(),700);await me.pic('edit');
     await me.tap(me.btn(/Delete/,'.x-sheet'),900);if(await p.locator('.x-sheet').count())await me.tap(me.btn(/delete|tap again|sure/i,'.x-sheet'),900);
-    await p.getByText('one bowl poha').first().waitFor({state:'detached',timeout:4000}).catch(()=>{throw new Error('the deleted meal is still there');});   // its copy turns to dust first});
+    await p.getByText('one bowl poha').first().waitFor({state:'detached',timeout:4000}).catch(()=>{throw new Error('the deleted meal is still there');});   /* its copy turns to dust first */});
   await part(me,'Turn on water reminders: the phone gets them',async()=>{
     await me.tab('Settings');await me.tap(p.getByRole('button',{name:/Reminders/}),700);
     await me.tap("//*[normalize-space(text())='Sips through the day']/following::button[normalize-space()='On'][1]",900);await me.pic('reminders');
