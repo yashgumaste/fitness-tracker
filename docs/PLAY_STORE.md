@@ -367,11 +367,11 @@ Everything is in the app and on the server; nothing is sold until these are done
 4. **Try it**: Settings → Monetization settings → Licence testing: a list with Yash's Gmail (test payments, no money; a month
    lasts 5 minutes there). On a phone with a version that has Pro, enter the code **`TEST-PAYS`** in Settings → Pro → *I have a
    code*: that phone alone sees the paid page for two hours (enter it again to go back). Buy, see *You have Pro*, cancel.
-5. **Set the date**: Firestore → `config` → `ai` → `paidFrom` = `2027-02-01` (about a month ahead: the app promised to say
-   so well before). People see the notice on Home, and on that day (midnight IST) it switches by itself. The version with Pro
-   must have been public for a while by then: older versions can't buy, and only read 3 meals.
+5. **Set the date**: `paidFrom` in `server/functions/lib.js` (merging deploys it; `paidFrom` in Firestore's `config/ai` wins if
+   it's there). **8 January 2027**, Yash's choice: 1.164, the first public version with Pro, went public on 1 January. People
+   see the notice on Home, and on that day (midnight IST) it switches by itself. Older versions can't buy, and only read 3 meals.
 6. **That day**: remove `GEMINI_FREE_KEY` from the GitHub build and delete that key in Google AI Studio (installed copies have
    it); update `AI_FEATURES`' label, README, PRIVACY.md and the Play description ("free during early access"), the Data safety
    form and the In-app purchases answer.
 
-To go back: delete `paidFrom`, and Pro is free for everyone again.
+To go back: make `paidFrom` `null`, and Pro is free for everyone again.

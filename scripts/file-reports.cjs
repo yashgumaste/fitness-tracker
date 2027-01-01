@@ -21,6 +21,9 @@ const marker=sig=>'<!-- sig: '+Buffer.from(sig).toString('base64')+' -->';
   const db=getFirestore();
   // the early testers keep Pro free: the server copies them once from counts it deletes after 30 days (server/README.md, Pro)
   const t=await db.collection('meta').doc('testers').get();console.log(t.exists?(t.data().n?'Early testers: saved.':'Early testers: NONE found.'):'Early testers: not saved yet.');
+  // the day Pro becomes paid, as the server sees it: its own default, unless config/ai says otherwise
+  const c=await db.collection('config').doc('ai').get(),cfg={...require('../server/functions/lib.js').DEFAULTS,...(c.exists?c.data():{})};
+  console.log(`Pro: ${cfg.freeForAll?(cfg.paidFrom?'paid from '+cfg.paidFrom:'free for everyone'):'paid'}.`);
   // an answer from Google Play about a purchase is kept in pro/: none after someone bought means the server has no access yet
   const w=await db.collection('pro').orderBy('at','desc').limit(1).get();
   console.log(w.empty?'Purchases: Google Play has not answered about any yet.':`Purchases: Google Play answers (the last one ${w.docs[0].data().ok?'is active':'is not active'}).`);
