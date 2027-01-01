@@ -221,7 +221,16 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
       await p.click('[aria-label="Back to settings"]');await W();}
     await click('.x-item','Goals');await expect('Daily goals');await expect('Goal weight');
     if(await p.$('#g-calMin'))throw new Error('Goals should show values, not fields, until Edit');
-    await click('.x-btn','Edit goals');await expect('Editing goals');await p.fill('#g-calMin','1234');await p.fill('#g-target','72');
+    await click('.x-btn','Edit goals');await expect('Editing goals');
+    // each goal is a ruler: an arrow key is one step, a drag from the pill moves it, a tap beside it does nothing, and a tap on the pill (or the name) types it
+    const at=k=>p.evaluate(k=>{const z=document.querySelector(`[data-goal="${k}"] .zs`);return z?+z.getAttribute('aria-valuenow'):null;},k);
+    const w0=await at('water');await p.focus('[data-goal="water"] .zs');await p.keyboard.press('ArrowRight');await W(200);if(!(await at('water')>w0&&await at('water')<=w0+100))throw new Error('an arrow key should be one step: '+w0+' → '+await at('water'));
+    await p.keyboard.press('ArrowLeft');await W(500);
+    const zb=await (await p.$('[data-goal="water"] .zs')).boundingBox(),zx=zb.x+1+(await at('water')-1000)/4000*(zb.width-2),zy=zb.y+48;
+    await p.mouse.move(zx,zy);await p.mouse.down();await p.mouse.move(zx+60,zy,{steps:6});await p.mouse.up();await W(500);const w1=await at('water');if(!(w1>w0+300))throw new Error('dragging the pill should change the goal: '+w0+' → '+w1);
+    await p.mouse.click(zb.x+8,zy);await W(300);if(await at('water')!==w1)throw new Error('a tap beside the pill changed the goal');
+    await p.mouse.click(zx+60,zy);await W(200);await p.fill('#g-water',String(w0));await p.press('#g-water','Enter');await W(200);if(await at('water')!==w0)throw new Error('a typed goal should show on its ruler');
+    await p.click('[data-goal-type="calMin"]');await p.fill('#g-calMin','1234');await p.fill('#g-target','72');
     await click('.x-btn','Save');await W(400);await expect('1,234');if(await p.$('#g-calMin'))throw new Error('Still editing after Save');
     await p.click('[aria-label="Back to settings"]');});
   await step('Steps page',async()=>{await tab(0);await p.click('[aria-label="Steps and walks"]');await W(500);
@@ -310,7 +319,11 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     if(!/Walk/.test(await pill.innerText())||!/km/.test(await pill.innerText()))throw new Error('recording pill text: '+await pill.innerText());
     await pill.click();await W(600);if(await p.$('[aria-label="Open the recording"]'))throw new Error('pill should hide on the recording screen');await expect('Started');
     await click('button','Pause');await expect('Resume');await click('button','Resume');
-    await click('button','Finish');await expect('Finish this walk');await click('.x-btn','Save walk');await W(900);
+    await click('button','Finish');await expect('Finish this walk');await click('.x-btn','Save walk');await W(1000);
+    // a banner says it's saved, the page moves down for it, and its button opens the walk
+    const ban=await p.$('[data-drop]');if(!ban||!/Walk saved[\s\S]*km in 25 mins/.test(await ban.innerText()))throw new Error('no "Walk saved" banner: '+(ban&&await ban.innerText()));
+    const gap=await p.evaluate(()=>document.querySelector('.x-head h1').getBoundingClientRect().top-document.querySelector('[data-drop]').getBoundingClientRect().bottom);if(gap<0)throw new Error('the banner covers the title');
+    await click('[data-drop] button','See route');await W(900);if(await p.$('[data-drop]'))throw new Error('the banner should go when its button is tapped');
     await expect('Pace for each km');await expect('Moving time');
     if(!(await p.evaluate(()=>/25\s*mins\s*0\s*secs/.test(document.body.innerText))))throw new Error('moving time should read 25 mins 0 secs');
     // the map moves with a finger and glides back 2 s later
@@ -341,7 +354,7 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
       this._pts=Array.from({length:300},(_,i)=>{const up=i<150?i:300-i;return[this._t0+i*12000,c[0]+i*0.00006,c[1]+0.0003*Math.sin(i/20),700+up*3+Math.random()*8,6,660+up*3];});return this.status(0);};
       const st=W.status;W.status=async function(from){const r=await st.call(this,from);r.kind=this._kind;r.gainM=120;r.alt=900;r.distanceM=4000;return r;};});
     await tab(0);await p.click('[aria-label="Steps and walks"]');await W(400);await click('[data-startbox] [role=tab]','Hike');await W(200);await click('.x-btn','Start a hike');await W(4800);
-    await expect('Climb');await expect('m above sea');if(await p.$('nav.dock-pill'))throw new Error('island should be hidden');await click('button','Finish');await expect('Finish this hike');await click('.x-btn','Save hike');await W(900);
+    await expect('Climb');await expect('m above sea');if(await p.$('nav.dock-pill'))throw new Error('island should be hidden');await click('button','Finish');await expect('Finish this hike');await click('.x-btn','Save hike');await W(1000);await expect('Hike saved');await click('[data-drop] button','See route');await W(900);
     await expect('Climbed');await expect('Highest point');await expect('Each km: pace and climb');await expect('Speed');
     await p.click('[aria-label="Back"]');await W();});
   await step('Burned counts steps',async()=>{await tab(2);if(!(await has('from steps'))&&!(await has('gym + steps')))throw new Error('Burned does not include steps');});
@@ -658,10 +671,15 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     await p.evaluate(()=>window.__lmLogOpen('update'));await W(600);
     if(!(await p.$('[aria-label="Back to settings"]')))throw new Error('should open a settings page');await expect('Version');
     await p.click('[aria-label="Back to settings"]');await W(300);await tab(0);});
+  await step('The saved banner: pushed up, or gone by itself',async()=>{await tab(0);const top=()=>p.evaluate(()=>Math.round(document.querySelector('.x-head h1').getBoundingClientRect().top)),t0=await top();
+    await p.evaluate(()=>window.__lmDrop({ms:1500}));await W(700);if(!(await p.$('[data-drop]'))||await top()<=t0)throw new Error('the page should move down for the banner');
+    await W(1700);if(await p.$('[data-drop]')||await top()!==t0)throw new Error('the banner should close by itself and the page go back up');
+    await p.evaluate(()=>window.__lmDrop({ms:60000}));await W(700);await p.mouse.move(120,60);await p.mouse.down();await p.mouse.move(120,45,{steps:4});await p.mouse.up();await W(500);
+    await p.mouse.move(120,70);await p.mouse.down();await p.mouse.move(120,10,{steps:5});await p.mouse.up();await W(700);if(await p.$('[data-drop]')||await top()!==t0)throw new Error('pushing the banner up should close it');});
   await step('Step goal reached: trophy and cheer once a day, told to the widgets',async()=>{
     await tab(0);await p.evaluate(()=>{window.__lmNoCheer=false;window.__lmCheerNow();});await W(700);
     if(!(await p.$('[data-cheer]')))throw new Error('no celebration for 10,120 of 10,000 steps');
-    await expect('Step goal reached');await expect('Your 10,000 goal is done');
+    await expect('Step goal reached');await expect('Your 10,000 goal is done');if(!(await p.$('[data-fireworks]')))throw new Error('no fireworks');
     const told=await p.evaluate(()=>window.__lmWidgetSnap().today.cheer.told);if(!told.goal)throw new Error('widgets not told the goal was cheered');
     await click('.lm-cheer .x-btn','Yay');await W(500);if(await p.$('[data-cheer]'))throw new Error('Yay should close it');
     await p.evaluate(()=>window.__lmCheerNow());await W(500);if(await p.$('[data-cheer]'))throw new Error('cheered twice in a day');
@@ -919,7 +937,7 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     await p.evaluate(()=>{window.__slowAI=true;});
     await click('.x-sheet button','Food');await p.fill('.x-sheet textarea','2 boiled eggs');await click('.x-sheet-head button','Save');await W(500);
     if(await p.$('.x-sheet textarea'))throw new Error('the sheet should close at once, not wait for the AI');
-    await tab(1);await expect('2 boiled eggs');await expect('Working out macros');
+    await tab(1);await expect('2 boiled eggs');await expect('Working out macros');if(!(await p.$('.x-entry [data-glow]')))throw new Error('no glow on the meal being worked out');
     await p.evaluate(()=>{window.__slowAI=false;});await W(1500);await expect('140 kcal');
     // Marathi food words: kobi is cabbage, not cauliflower
     const mb=await p.evaluate(()=>(window.__aiBodies||[]).filter(b=>/2 boiled eggs/.test(b)&&/food nutritionist/.test(b)));

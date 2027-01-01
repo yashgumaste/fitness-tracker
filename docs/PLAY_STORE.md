@@ -241,6 +241,12 @@ with the version (Yash chose fully automatic, 27 Dec 2026).
 - **Category:** Health & Fitness. **Contact:** the support email. **Privacy policy URL:**
   https://github.com/yashgumaste/fitness-tracker/blob/main/PRIVACY.md
 
+### Smaller code (R8), asked for from 15 February 2027
+Play Console warned on 1 Jan 2027 that 1.164's "optimisation is below our threshold". Since then `scripts/patch-android.cjs`
+turns on R8 in both builds: about 90% shrunk, optimized and renamed (Google asks for 25% each), and the app is half the size
+(5 MB instead of 10). Both builds were compared on an emulator. A library that looks up its own classes by name needs its keep
+rules in `proguard-rules.pro`; if something works in the web tests but not in a release build, look there first.
+
 ### App content
 - **Privacy policy:** the URL above.
 - **Ads:** No ads.

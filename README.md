@@ -20,7 +20,7 @@ A Google Play version is in testing. It's the same app with its own built-in AI,
 ## Features
 
 ### Log anything in a couple of taps
-Tap **+** to add food, water, coffee, a walk, sleep, a nap, weight, how you feel, floors, or today's workout. To log food, describe the meal the way you'd say it. The AI splits it into items and works out the calories, protein, carbs and fat. A time or a meal in what you type counts too ("at 1:30 pm", "for breakfast").
+Tap **+** to add food, water, coffee, a walk, sleep, a nap, weight, how you feel, floors, or today's workout. To log food, describe the meal the way you'd say it. The AI splits it into items and works out the calories, protein, carbs and fat. A time or a meal in what you type counts too ("at 1:30 pm", "for breakfast"). Your weight and daily goals are rulers you slide, or type.
 
 **Say it instead:** tap the mic and your words appear as you speak, in English, Hindi or Marathi. The AI fixes words the phone misheard ("who's licence of bread" for "2 slices of bread") and shows what it changed. Only the text goes to the AI, never your voice. The mic also works for coffee and for how you feel. Long-press the app icon for **Start walk**, **Log meal** and **Log water**.
 
@@ -61,7 +61,7 @@ There are also widgets for steps, calories burned, calories eaten, In & out, wha
 
 ### Steps, walks and races
 - **Steps:** your phone counts them all day, even with the app closed. Steps from a watch or another app come in through Health Connect and are never counted twice. See them by the hour, day, week, month or year.
-- **Walks, hikes and runs:** recorded with GPS, with the route on a map, distance, pace, climb and steps a minute. The notification shows what's next, with Pause, Skip and Finish, and works on your watch.
+- **Walks, hikes and runs:** recorded with GPS, with the route on a map, distance, pace, climb and steps a minute. The notification shows what's next, with Pause, Skip and Finish, and works on your watch. Reach your step goal and there are fireworks.
 - **Walk training:** each walk becomes a plan with spoken cues for when to speed up, jog and ease off. It adapts to what you ate and to jogs you skipped.
 - **Race mode:** run, walk and drink cues for your race, a rehearsal before the day, and races near you.
 - **Floors:** add them with a tap (+1 or +3) or let the phone count them, with a daily goal.

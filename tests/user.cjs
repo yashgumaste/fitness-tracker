@@ -146,11 +146,11 @@ async function day(b){
     await me.add(/Start a walk/);await me.see('Walk starts in');await p.getByText('Pause').first().waitFor({timeout:9000});await me.see(/2\.1/);await me.pic('walk');
     await me.tap(me.btn(/Pause/));await me.see('Resume');await me.tap(me.btn(/Resume/));await me.see('Pause');
     await me.open();if(!(await p.getByText('Pause').count()))await me.tap(p.getByLabel('Open the recording'),700);
-    await me.tap(me.btn(/Finish/),600);await me.tap(me.btn('Save walk'),1200);await me.see('Moving time');await me.pic('walk-saved');await me.tap(p.getByLabel('Back',{exact:true}),700);
+    await me.tap(me.btn(/Finish/),600);await me.tap(me.btn('Save walk'),1000);await me.see('Walk saved');await me.pic('walk-saved');await me.tap(me.btn('See route'),900);await me.see('Moving time');await me.pic('walk-page');await me.tap(p.getByLabel('Back',{exact:true}),700);
     await me.tab('Fitness');await me.see(/2\.1\d? ?km/);});
   await part(me,'Sleep',async()=>{await me.add(/Sleep/);await me.tap(me.btn('Good','.x-sheet'));await me.tap(me.btn(/Save sleep/));await me.gone();
     await me.tab('Home');if(await p.getByText('tap to log').count()&&await p.getByRole('button',{name:'Sleep — tap to log'}).count())throw new Error('Home still asks for the sleep');});
-  await part(me,'Weight: on Home and Progress',async()=>{await me.add(/Weight/);await p.locator('.x-sheet input').first().fill('61.4');await me.tap('[data-sheet-save]');await me.gone();
+  await part(me,'Weight: on Home and Progress',async()=>{await me.add(/Weight/);await p.locator('.x-sheet input').first().fill('61.4');if(await p.locator('[data-weight-ruler]').count())await me.look();await me.tap('[data-sheet-save]');await me.gone();
     await me.tab('Home');await me.see('61.4');await me.tab('Progress');await me.see('61.4');});
   await part(me,'A feeling',async()=>{await me.add(/Feeling/);await me.tap(p.locator('.x-sheet .x-chip').filter({hasText:'Gas'}));await me.pic('feeling');
     await me.tap(p.locator('.x-sheet').getByLabel('Close'));await me.gone();await me.see('Gas');});
@@ -159,7 +159,7 @@ async function day(b){
     await me.see('3 boiled eggs');if(await p.locator('.x-sheet').count()){await me.tap(p.locator('.x-sheet').getByLabel('Close'));await me.gone();}
     await p.getByText('one bowl poha').first().scrollIntoViewIfNeeded();await me.tap(p.getByText('one bowl poha').first(),700);await me.pic('edit');
     await me.tap(me.btn(/Delete/,'.x-sheet'),900);if(await p.locator('.x-sheet').count())await me.tap(me.btn(/delete|tap again|sure/i,'.x-sheet'),900);
-    if(await p.getByText('one bowl poha').count())throw new Error('the deleted meal is still there');});
+    await p.getByText('one bowl poha').first().waitFor({state:'detached',timeout:4000}).catch(()=>{throw new Error('the deleted meal is still there');});   /* its copy turns to dust first */});
   await part(me,'Turn on water reminders: the phone gets them',async()=>{
     await me.tab('Settings');await me.tap(p.getByRole('button',{name:/Reminders/}),700);
     await me.tap("//*[normalize-space(text())='Sips through the day']/following::button[normalize-space()='On'][1]",900);await me.pic('reminders');

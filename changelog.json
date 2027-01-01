@@ -9,10 +9,44 @@
       "where": "settings:ai"
     },
     {
-      "icon": "speed",
-      "title": "Smaller, lighter app",
-      "sub": "Less code to load",
-      "text": "The Android part of the app is now about half the size, so there’s less for your phone to download and load. Nothing looks or works differently."
+      "icon": "monitor_weight",
+      "title": "Slide to your weight",
+      "sub": "And to your daily goals",
+      "text": "Logging your weight now has a ruler around your last one: hold the number, slide, and the marks under your finger spread apart so each 0.1 kg is easy to hit. Tap the big number to type it instead. Every daily goal in Settings → Goals has the same ruler. Scrolling past one never changes it.",
+      "img": "docs/whatsnew/weight-slider.png",
+      "where": "settings:goals"
+    },
+    {
+      "icon": "restaurant",
+      "title": "Meals light up",
+      "sub": "While the AI reads them",
+      "text": "A meal you just logged glows softly while the AI works out its calories. When they’re ready, the light sweeps across the card and leaves the numbers behind it.",
+      "img": "docs/whatsnew/meal-glow.png",
+      "where": "diet"
+    },
+    {
+      "icon": "directions_walk",
+      "title": "Walk saved, at the top",
+      "sub": "Distance, time and your route",
+      "text": "After you save a walk or a hike, a banner drops in with the distance and the time. Tap See route to open its page with the map. It goes away by itself after a few seconds, or push it up to close it sooner. A race still opens its own page right away.",
+      "img": "docs/whatsnew/walk-banner.png",
+      "where": "fitness"
+    },
+    {
+      "icon": "celebration",
+      "title": "Fireworks for your goal",
+      "sub": "When you reach your steps",
+      "text": "Reaching your step goal, or a new record, now sets off fireworks around the trophy, in the app’s colours. See it in Settings → Reminders → Celebrations → Try it.",
+      "img": "docs/whatsnew/fireworks.png",
+      "where": "settings:reminders"
+    },
+    {
+      "icon": "grain",
+      "title": "Deleted meals turn to dust",
+      "sub": "And the list closes up",
+      "text": "Delete a meal, a coffee or another entry and it blows off the page, then the list closes the gap. If your phone’s animations are turned off, it simply goes.",
+      "img": "docs/whatsnew/dust.png",
+      "where": "diet"
     },
     {
       "icon": "payments",
@@ -55,6 +89,18 @@
       "title": "Opens smoothly",
       "sub": "No black flashes on the way in",
       "text": "In light mode, opening the app flashed a black screen and a black band at the bottom before Home came up, and the logo changed size on some phones. Now the logo stays still from the first moment until Home is there, with your numbers already on it."
+    },
+    {
+      "icon": "hourglass_top",
+      "title": "Spinner that never stops",
+      "sub": "While something loads",
+      "text": "Once in a while the turning shape on a loading card stood still although the app was still working. It now always turns."
+    },
+    {
+      "icon": "speed",
+      "title": "Smaller, lighter app",
+      "sub": "Less code to load",
+      "text": "The Android part of the app is now about half the size, so there’s less for your phone to download and load. Nothing looks or works differently."
     }
   ],
   "releases": [
