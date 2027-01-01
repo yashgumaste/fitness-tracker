@@ -361,8 +361,9 @@ Everything is in the app and on the server; nothing is sold until these are done
 3. **Let the server ask Google about purchases** (Yash): enable *Google Play Android Developer API* in the Google Cloud
    project; then Users and permissions → Invite new users → the server's account, which the *AI server* workflow prints in
    its summary (`…-compute@developer.gserviceaccount.com`), with the account permissions *View financial data, orders, and
-   cancellation survey responses* and *Manage orders and subscriptions*. It can take up to a day to work. Until then a
-   purchase counts as Pro, so nobody who paid is turned away.
+   cancellation survey responses*, *Manage orders and subscriptions* and *View app information and download bulk reports
+   (read only)*. It took about a day to work. Until then a purchase counts as Pro, so nobody who paid is turned away, and
+   the server reports it (`app-report` issue). Done and checked with a test purchase on 1 Jan 2027.
 4. **Try it**: Settings → Monetization settings → Licence testing: a list with Yash's Gmail (test payments, no money; a month
    lasts 5 minutes there). On a phone with a version that has Pro, enter the code **`TEST-PAYS`** in Settings → Pro → *I have a
    code*: that phone alone sees the paid page for two hours (enter it again to go back). Buy, see *You have Pro*, cancel.
