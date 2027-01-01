@@ -1,5 +1,13 @@
 {
-  "unreleased": [],
+  "unreleased": [
+    {
+      "icon": "system_update_alt",
+      "title": "Updates keep coming",
+      "sub": "Even if the GitHub page is renamed",
+      "text": "The app’s page on GitHub may soon be called Yash-Fit. The update check now looks there too, so new versions still reach you.",
+      "store": "github"
+    }
+  ],
   "releases": [
     {
       "version": "1.165",
