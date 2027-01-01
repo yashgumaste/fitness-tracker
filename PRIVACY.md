@@ -35,7 +35,7 @@ Data read from Health Connect is used only to show your activity in the app and,
 ## AI features
 The AI reads meals and coaches you. It runs on the AI you choose in Settings → AI:
 - **The app's own AI** (Google Play version): **Anthropic Claude**, through the app's server (Google Cloud Functions for Firebase, in Mumbai, India). Each request carries a check from **Google Play Integrity** (through Firebase App Check) that it comes from the genuine app on a genuine phone, and the random ID the app made when it was installed (not linked to your name, email or Google account). The server checks both, counts the request against that ID's daily allowance, passes the request to Anthropic and returns the answer. It doesn't store what you send or the answers: it keeps only the number of requests per ID per day, deleted after 30 days.
-- **Your own key:** **Anthropic Claude** with your own key, or (GitHub version) **Google Gemini** with your own key or a key built into some test versions. What's sent goes directly from your phone to that service.
+- **Your own key:** **Anthropic Claude** with your own key, or (GitHub version) **Google Gemini** with your own key (versions used before 8 January 2027 also had a built-in one). What's sent goes directly from your phone to that service.
 
 Everything is sent over encrypted connections.
 - **Reading a meal:** the text you type for that meal is sent. If you allowed health data for the coach (below), a short list of your health conditions and your doctor's food advice is sent with it.

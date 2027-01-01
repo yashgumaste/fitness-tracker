@@ -167,6 +167,17 @@ android { androidResources { additionalParameters '--stable-ids', file('widget-i
   fs.writeFileSync(appGradle,ag);
 }
 
+// R8 makes the app's code smaller and faster, and renames it (Google Play asks for it from 15 Feb 2027: shrinking,
+// optimization and obfuscation of at least 25% each). Capacitor, WorkManager, Firebase and Play's libraries bring the rules
+// for what they look up by name. The pictures and sounds stay as they are (no shrinkResources): some are found by name.
+// The names for crash reports are in the App Bundle, so Play Console shows them readable.
+if(!/minifyEnabled true/.test(ag)){
+  ag=ag.replace(/minifyEnabled false/,'minifyEnabled true').replace(/getDefaultProguardFile\('proguard-android\.txt'\)/,"getDefaultProguardFile('proguard-android-optimize.txt')");
+  if(!/minifyEnabled true/.test(ag)||!ag.includes('proguard-android-optimize.txt'))throw new Error('Could not turn on R8 in app/build.gradle');
+  fs.writeFileSync(appGradle,ag);
+  fs.appendFileSync(path.join(app,'proguard-rules.pro'),'\n# line numbers in crash reports\n-keepattributes SourceFile,LineNumberTable\n-renamesourcefileattribute SourceFile\n');
+}
+
 // Register the AppIcon plugin in MainActivity
 const javaDir=path.join(app,'src/main/java/com/yashgumaste/fitnesstracker');
 // AppIcon plugin: its list of icon names comes from app-icons.cjs, so the two always match

@@ -8348,7 +8348,7 @@ Reply with ONLY this JSON:
             <span style={{display:'flex',gap:8,width:'100%'}}><button className="x-btn sm" onClick={()=>goSettings('pro')}>See Pro</button>
               <button className="x-btn ghost sm" style={{color:'inherit'}} onClick={()=>setPrefs(p=>({...p,proNotice:proSoon}))}>OK</button></span>
           </div>}
-          {isT&&isPlay()&&!prefs.proIntro&&!proSoon&&(!aiAllow||(aiAllow.plan==='early'&&!aiAllow.why))&&<div className="pro-banner" data-pro-home="" role="button" tabIndex={0} onClick={()=>goSettings('pro')}
+          {isT&&isPlay()&&!prefs.proIntro&&!proSoon&&proEarly(aiAllow)&&<div className="pro-banner" data-pro-home="" role="button" tabIndex={0} onClick={()=>goSettings('pro')}
             onKeyDown={e=>{if(e.key==='Enter')goSettings('pro');}} style={{marginBottom:12,paddingRight:8}}>
             <Shape kind="sunny" size={50} fill="var(--amber)" color="var(--on-bright)"><Sym n="workspace_premium" size={28} fill/></Shape>
             <span style={{flex:1,minWidth:0}}><span className="t">Pro is free for now</span>
@@ -8976,7 +8976,7 @@ Reply with ONLY this JSON:
       <span className="x-num" style={{fontSize:20,color:'var(--pri)'}}>${u.cost<0.01&&u.cost>0?'<0.01':u.cost.toFixed(2)}</span>
       <span className="x-sub">{u.n} requests</span></div>);
     const providerSeg=isPlay()?<Seg items={[['app','✨ The app’s AI'],['claude','🔑 My Claude key']]} value={prov} onChange={setProv}/>
-      :<Seg items={[['gemini','⚡ Free (Gemini)'],['claude','✨ Claude']]} value={prov} onChange={setProv}/>;
+      :<Seg items={[['gemini',window.LMNative.hasFreeKey()||!window.LMNative.proStarted()?'⚡ Free (Gemini)':'⚡ Gemini'],['claude','✨ Claude']]} value={prov} onChange={setProv}/>;
     const shareCard=(<div className="x-card" data-ai-share="" style={{display:'flex',flexDirection:'column',gap:10,marginTop:12}}>
         <b>Health data for the coach</b>
         <div className="x-sub" style={{lineHeight:1.5}}>{medOK()?'The coach, meal suggestions and prescription reading send a summary of your health data (steps, sleep, readings, conditions) to the AI.':'The coach and meal suggestions send a summary of your health data (steps, sleep, weight, how you feel) to the AI.'} Meal reading alone works without it.</div>
@@ -8989,8 +8989,8 @@ Reply with ONLY this JSON:
         <div style={{display:'flex',gap:12,alignItems:'center'}}>
           <Shape kind="cookie9" size={46} fill="var(--pri-c)" font={22}>✨</Shape>
           <span style={{flex:1,minWidth:0}}><b style={{display:'block',fontSize:16}}>The app’s AI</b><span className="x-sub" style={{fontSize:13}}>Claude by Anthropic · nothing to set up</span></span>
-          <ProChip label={proFree?'3 meals a day':aiAllow&&aiAllow.plan==='pro'?'Pro':'Free now'}/></div>
-        <div className="x-sub" style={{lineHeight:1.5}}>Claude Haiku reads your meals; Claude Sonnet writes the coach’s reviews{medOK()?' and reads prescriptions':''}. {proFree?'Without Pro, it reads your first 3 meals each day.':aiAllow&&aiAllow.plan==='pro'?'You have Pro.':'It’s part of Pro, which is free during early access.'}</div>
+          <ProChip label={proFree?'3 meals a day':aiAllow&&aiAllow.plan==='pro'||!proEarly(aiAllow)?'Pro':'Free now'}/></div>
+        <div className="x-sub" style={{lineHeight:1.5}}>Claude Haiku reads your meals; Claude Sonnet writes the coach’s reviews{medOK()?' and reads prescriptions':''}. {proFree?'Without Pro, it reads your first 3 meals each day.':aiAllow&&aiAllow.plan==='pro'?'You have Pro.':proEarly(aiAllow)?'It’s part of Pro, which is free during early access.':'It’s part of Pro; without it, the AI reads your first 3 meals each day.'}</div>
         <AllowanceMeter a={aiAllow}/>
         <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
           {!proFree&&<button className="x-btn tonal" disabled={ai.testing} onClick={testAI}>{ai.testing?'Testing…':'Test AI'}</button>}
@@ -9003,10 +9003,10 @@ Reply with ONLY this JSON:
     if(prov==='gemini')return(<>
       <div className="x-card" style={{display:'flex',flexDirection:'column',gap:12}}>
         {providerSeg}
-        <div className="x-sub">{window.LMNative.hasFreeKey()?'Uses the built-in free Gemini key: nothing to set up. Its free allowance is shared and resets daily. ':'Add your own Gemini key below: it’s free from Google AI Studio and gives you your own daily allowance. '}
+        <div className="x-sub">{window.LMNative.hasFreeKey()?'Uses the built-in free Gemini key: nothing to set up. Its free allowance is shared and resets daily. ':ai.gemKey?'Uses your own Gemini key, with your own daily allowance. ':'Add your own Gemini key below: it’s free from Google AI Studio and gives you your own daily allowance. '}
           On Google’s free tier, Google may use what’s sent to improve its products.</div>
         {ai.hasKey&&<div data-claude-kept="" style={{fontSize:13.5,fontWeight:700,padding:'8px 12px',borderRadius:14,background:'var(--s2)'}}>✨ Your Claude key is still saved on this phone — switch back to Claude any time.</div>}
-        <label className="x-lab">Your own Gemini key (optional)
+        <label className="x-lab">Your own Gemini key{window.LMNative.hasFreeKey()?' (optional)':''}
           <input className="x-field" type="password" autoComplete="off" spellCheck={false} placeholder={ai.gemKey?'•••••••• saved':'AIza…'} value={ai.gemDraft||''}
             onChange={e=>setAiState(a=>({...a,gemDraft:e.target.value.trim()}))} style={{fontFamily:'ui-monospace,monospace',fontSize:14}}/></label>
         <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
@@ -9162,7 +9162,7 @@ Reply with ONLY this JSON:
         {a&&(a.plan!=='early'||proSoon)&&row('🍽️','3 meals a day read by the AI')}
         {AI_FEATURES.free.filter(([e])=>medOK()||!['📄','🩺','🩸'].includes(e)).map(([e,t])=>row(e,t))}
       </div></>;
-    const chip=why==='tester'?['redeem','Yours for good']:why==='gift'?['redeem','Free for you']:has?['check_circle','You have Pro']:!proFree?['celebration','Free during early access']:null;
+    const chip=why==='tester'?['redeem','Yours for good']:why==='gift'?['redeem','Free for you']:has?['check_circle','You have Pro']:!proFree&&proEarly(a)?['celebration','Free during early access']:null;
     const says=why==='tester'?'You tested Yash Fit before it was on Google Play. Pro is free for you, always. Thank you.':why==='gift'?'Yash gave you Pro. There’s nothing to pay.'
       :has?'Thank you for supporting an app made by one person.':proFree?'The AI reads everything you eat and coaches you every day.'
       :`The AI features with nothing to set up: Claude reads your meals${medOK()?' and prescriptions':''}, and coaches you every day.`;
@@ -9198,7 +9198,7 @@ Reply with ONLY this JSON:
         :<AllowanceMeter a={aiAllow}/>}
       {why==='tester'&&a.tag&&<div className="x-card x-sub" data-tester-tag="" style={{lineHeight:1.5}}>Your tester number is <b style={{color:'var(--fg)'}}>{a.tag}</b>. Tell Yash if you change phones, and you’ll get a link for the new one.</div>}
       {lists}
-      {!has&&!proFree&&!why&&<div className="x-card" data-pro-free="" style={{display:'flex',flexDirection:'column',gap:10,background:'var(--amber-c)',color:'var(--on-amber-c)'}}>
+      {!has&&!proFree&&!why&&proEarly(a)&&<div className="x-card" data-pro-free="" style={{display:'flex',flexDirection:'column',gap:10,background:'var(--amber-c)',color:'var(--on-amber-c)'}}>
         <b style={{fontSize:17,color:'var(--fg)'}}>{proSoon?`Pro becomes paid on ${proDay(proSoon)}`:'Free while in early access'}</b>
         <div style={{fontSize:14.5,lineHeight:1.5}}>{proSoon?'Until then nothing changes. After it, the AI reads 3 meals a day free, and the rest is in Pro. You’re never charged unless you choose the plan here yourself.':PRO_FREE_NOTE}</div>
         {!proSoon&&<div style={{fontSize:14.5,lineHeight:1.5}}>When Pro has plans, they’ll be here, bought through Google Play.</div>}
@@ -9618,7 +9618,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
       ['goals','🎯','Goals',`${fmtN(G.calMin)}–${fmtN(G.calMax)} kcal · ${G.protein} g protein · ${G.steps/1000}k steps`,'amber'],
       MED&&['doctor','🩺','Health & doctor',health.conds.length||rxList.length?[health.conds.map(condName).join(', '),rxList.length&&`${rxList.length} document${rxList.length>1?'s':''}`].filter(Boolean).join(' · '):'Conditions, prescriptions, BP, sugar','pink'],
       ['train','🏋️','Walk training',trainCfg.on?`On · ${RACE&&daysBetween(TODAY,RACE.date)>=0?'for '+(RACE.name||'your race'):'aiming a little above your usual'}`:'Off · cues to pace up, jog and ease off','mint'],
-      ['ai','✨','AI',prov==='claude'?'Claude (your key)':prov==='app'?`The app’s AI · ${aiAllow?`${Math.max(0,aiAllow.limit-aiAllow.used)} ${proFree?'free meals':'requests'} left today`:'Pro, free now'}`:'Free (Gemini)','pri'],
+      ['ai','✨','AI',prov==='claude'?'Claude (your key)':prov==='app'?`The app’s AI · ${aiAllow?`${Math.max(0,aiAllow.limit-aiAllow.used)} ${proFree?'free meals':'requests'} left today`:proEarly(aiAllow)?'Pro, free now':'Claude by Anthropic'}`:aiState.gemKey?'Gemini (your key)':window.LMNative?.hasFreeKey?.()?'Free (Gemini)':'Gemini: add your free key','pri'],
       ['coach','🗣','Coach style',(cs=>`${coachStyleName(cs.style)} · ${coachLangName(cs.lang)}${cs.note?' · your note':''}`)(coachStyleOf(prefs)),'sky'],
       ['reminders','🔔','Reminders',[logCfg.on&&'Logging',logCfg.on&&(logCfg.coach||logCfg.walk)&&'Coach',moveCfg.on&&'Movement',waterCfg.on&&'Water'].filter(Boolean).join(' · ')||'All off','violet'],
       ['health','❤️','Health Connect',window.LMNative?.isNative?(hcOn?'Connected':'Not connected'):'Android app only','pink'],
@@ -13551,7 +13551,7 @@ const AI_FEATURES={
   free:[['👟','Steps counted by your phone, floors, charts & animated widgets (the Dashboard widget has it all in one)'],['🚶','Walks, hikes & race mode, on your watch too, with Pause, Skip and Finish on the notification'],['🍪','Scan a packet: sugar, fat, salt and ingredients from the barcode, logged only if you say so'],['🏋️','Walk training that adapts to meals and skipped jogs, & workouts'],['🫗','Tummy: how full you are, when you’ll be hungry, snack & dinner times'],['🔥','Calories burned, In & out, trends'],['💧','Water, sleep, weight & feelings'],['☕','Caffeine: cups of coffee and tea, your daily limit and last coffee time, your usuals first'],['😴','Nap reminders after a short night, at your usual nap time'],['🩸','BP, sugar & health conditions'],['📄','Report for your doctor'],['🗣','Reminders in your coach’s style and language'],['🎤','Voice typing: say what you ate or how you feel, it types into the box'],['😶','Your own feelings, kept in the list to tap next time'],['🕐','Meal time and meal picked up from what you type or say (“at 1:30 pm”, “for breakfast”)'],['⚡','Shortcuts on the app icon: Start walk, Log meal, Log water'],['🎠','Carousel Home: cards shrink into pills as you scroll'],['🏆','Celebrations, reminders, backup & app size']]};
 function AiSplit(){
   const col=(title,tone,list)=><div style={{flex:'1 1 150px',minWidth:0,display:'flex',flexDirection:'column',gap:6,padding:'12px 14px',borderRadius:22,background:`var(--${tone}-c)`,color:`var(--on-${tone}-c)`}}>
-    <b style={{fontSize:14.5,color:'var(--fg)',display:'flex',alignItems:'center',gap:6,flexWrap:'wrap'}}>{title}{tone==='violet'&&<ProChip label={(a=>a&&a.plan!=='early'?'Pro':'Pro · free now')(window.LMNative?.appAI?.allowance?.())}/>}</b>
+    <b style={{fontSize:14.5,color:'var(--fg)',display:'flex',alignItems:'center',gap:6,flexWrap:'wrap'}}>{title}{tone==='violet'&&<ProChip label={(a=>proEarly(a)?'Pro · free now':'Pro')(window.LMNative?.appAI?.allowance?.())}/>}</b>
     {list.map(([e,t])=><div key={t} style={{display:'flex',gap:8,fontSize:13,lineHeight:1.35,fontWeight:650}}><span style={{width:18,textAlign:'center',flex:'none'}}>{e}</span><span>{t}</span></div>)}</div>;
   // Google Play: no medical features (see medOK)
   const keep=([e,t])=>(labelPhotos()||!/photo of the label/.test(t))&&(medOK()||!(['🩺','🩸'].includes(e)||/prescription/i.test(t)));
@@ -13577,7 +13577,9 @@ const feelOK=id=>medOK()||PLAY_FEEL.includes(id);
 const feelShown=e=>medOK()||PLAY_FEEL.includes(e.id)||(String(e.id).startsWith('own:')&&!PLAY_ILL.test(`${e.label||''} ${e.note||''} ${e.words||''}`));
 // "1 Feb", with the year when it isn't this one
 const proDay=d=>new Date(d+'T12:00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short',...(d.slice(0,4)!==String(new Date().getFullYear())?{year:'numeric'}:{})});
-const proLine=a=>!a||(a.plan==='early'&&!a.why)?(a&&a.paidFrom?`Free until ${proDay(a.paidFrom)}`:'Free during early access'):a.why==='tester'?'Yours for good':a.why==='gift'?'Free for you':a.plan==='pro'?'You have Pro':'The coach, and every meal read by the AI';
+const proLine=a=>proEarly(a)?(a&&a.paidFrom?`Free until ${proDay(a.paidFrom)}`:'Free during early access'):!a?'The coach, and every meal read by the AI':a.why==='tester'?'Yours for good':a.why==='gift'?'Free for you':a.plan==='pro'?'You have Pro':'The coach, and every meal read by the AI';
+// Pro is free for everyone: the server said so or, before its first answer, its day hasn't come yet
+const proEarly=a=>a?a.plan==='early'&&!a.why:!window.LMNative?.proStarted?.();
 const PRO_FREE_NOTE='Everything in Pro is free while the app is in early access. There’s nothing to buy, and no payment details are asked for. If Pro ever becomes paid, the app will tell you well before, and nothing is charged unless you choose a plan yourself.';
 function ProChip({label='Pro',style}){
   if(!isPlay())return null;

@@ -69,7 +69,11 @@
   // you choose it). GitHub version: 'gemini' (free, default) or 'claude'.
   const IS_PLAY='__STORE__'==='play';
   const FREE_GEMINI_KEY='__GEMINI_FREE_KEY__';
-  const hasFreeKey=()=>!IS_PLAY&&FREE_GEMINI_KEY&&!FREE_GEMINI_KEY.startsWith('__');
+  // the day Pro becomes paid (from server/functions/lib.js, put in by build-web.cjs). From then on, midnight in India, this
+  // version has no built-in free AI either: your own Gemini key (free from Google) or Claude key
+  const PRO_FROM='__PRO_FROM__';
+  const proStarted=()=>/^\d{4}-/.test(PRO_FROM)&&Date.now()>=Date.parse(PRO_FROM+'T00:00:00+05:30');
+  const hasFreeKey=()=>!IS_PLAY&&!!FREE_GEMINI_KEY&&!FREE_GEMINI_KEY.startsWith('__')&&!proStarted();
   function provider(){let p=null;try{p=localStorage.getItem('lm-ai-provider');}catch(_){}
     return p==='claude'?'claude':IS_PLAY?'app':'gemini';}
 
@@ -809,7 +813,7 @@
   };
 
   window.LMNative={hc,speech,scan,phoneSteps,backGesture,widgets,printer,provider,setProvider:p=>{try{localStorage.setItem('lm-ai-provider',p);}catch(_){}},hasFreeKey,
-    appAI:{on:IS_PLAY,status:appStatus,allowance,claim,isOwner,people,shareInvite,takeCode,check:proCheck},billing,
+    proStarted,appAI:{on:IS_PLAY,status:appStatus,allowance,claim,isOwner,people,shareInvite,takeCode,check:proCheck},billing,
     setGeminiKey:async k=>{gemKeyCache=k||null;await kv.set('gemini_key',k||null);},hasGeminiKey:async()=>!!(await kv.get('gemini_key')),
 isNative,kv,ask:askChecked,online,usage,MODELS,setKey:async k=>{keyCache=k||null;await kv.set('anthropic_key',k||null);},hasKey:async()=>!!(await apiKey()),
     report,reportInfo,walk,drive,planLogs,testLog,clearLog,planWater,reminderExtras,testNotification,takeLoggedWater,planMove,testMove,shareBackup,openUrl,bars,setIcon,iconFor,logo:LOGO,checkUpdate,openStore,downloadUpdate,updateStatus,installUpdate,installSource,rawBase:/beta/.test('__APP_VERSION__')?RAW.replace('/main/','/__COMMIT__/'):RAW,   // a beta's pictures aren't on main yet

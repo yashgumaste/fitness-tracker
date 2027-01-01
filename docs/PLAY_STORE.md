@@ -32,7 +32,8 @@ The app side is done; what's left is in Play Console. Answers to paste are below
     when only the group could install it. A tester who has changed phones, or never used the AI then, needs a link.
   - **Yash can give anyone Pro free, and take it back**: Settings → Pro → *I have a code* (the last thing on the page, never advertised), Yash's own code, opens *Free Pro*
     on that phone. (An app can't look into an ordinary Google Group, so the group itself isn't the list.)
-  - **The GitHub version loses its free Gemini key the day Pro becomes paid**, not before.
+  - **The GitHub version loses its free Gemini key the day Pro becomes paid**, not before. It does that by itself: both
+    versions get `paidFrom` from `server/functions/lib.js` when they're built (`PRO_FROM` in `src/native.js`).
   - How to switch it on: *Pro: paid*, below. How it works: `server/README.md`, *Pro*.
 - **Health data and the AI: asks first.** The coach, meal suggestions and prescription reading send health data
   (including steps from Health Connect) to the AI only after the person taps *Allow* (setup, or the first time).
@@ -73,7 +74,7 @@ The long poles are ID verification and the 14-day test. Starting the account ear
 - [x] Phone screenshots and the feature graphic: `docs/play/` (8 screenshots, 1080×1920, from the Play build with
       sample data: Today, Tummy, Tummy's day picture, saying a meal, caffeine, the coach, Steps, Pro; and `feature-graphic.png`, 1024×500).
 - [ ] Testers who use the GitHub version now: when Play is ready they install from Play over it (same key, data kept).
-- [x] Decided: **all AI features in the Play version**, from the app's own AI server; Pro free during early access.
+- [x] Decided: **all AI features in the Play version**, from the app's own AI server; Pro free until 8 January 2027.
 
 ## App signing: use our own key (decide before the first upload; it can't be undone)
 Play re-signs every app. By default it makes a new key, and then the Play app and the GitHub app are **different apps
@@ -241,8 +242,8 @@ with the version (Yash chose fully automatic, 27 Dec 2026).
 - **Full description:** `docs/play/full-description.txt` (paste as it is). It must include, word for word: *"Yash Fit is not a medical device and does not diagnose,
   treat, cure, or prevent any medical condition. Ask your doctor or another healthcare professional for medical
   advice."* Also say: step counts come from Health Connect; walk tracking needs GPS; the AI features (meal reading,
-  the coach, prescription reading) use Claude by Anthropic, are part of Pro, and are free during early access, with a
-  daily allowance; AI answers can be wrong.
+  the coach, prescription reading) use Claude by Anthropic, are part of Pro, a monthly plan with a daily
+  allowance, and 3 meals a day are read without it; AI answers can be wrong.
 - **Graphics:** `docs/play/screenshot-1.png` … `screenshot-8.png` (phone screenshots, 1080×1920, 9:16 as Play asks; one day
   from first light to night: calories, sleep, a walk, coffee, Tummy, saying a meal, the coach, widgets; made by
   `scripts/listing-shots.cjs` and `scripts/listing-art.cjs`), `docs/play/feature-graphic.png`
@@ -250,12 +251,18 @@ with the version (Yash chose fully automatic, 27 Dec 2026).
 - **Category:** Health & Fitness. **Contact:** the support email. **Privacy policy URL:**
   https://github.com/yashgumaste/fitness-tracker/blob/main/PRIVACY.md
 
+### Smaller code (R8), asked for from 15 February 2027
+Play Console warned on 1 Jan 2027 that 1.164's "optimisation is below our threshold". Since then `scripts/patch-android.cjs`
+turns on R8 in both builds: about 90% shrunk, optimized and renamed (Google asks for 25% each), and the app is half the size
+(5 MB instead of 10). Both builds were compared on an emulator. A library that looks up its own classes by name needs its keep
+rules in `proguard-rules.pro`; if something works in the web tests but not in a release build, look there first.
+
 ### App content
 - **Privacy policy:** the URL above.
 - **Ads:** No ads.
 - **App access:** All features are available without special access: no account, no key, nothing to buy (the AI
   comes from the app's own server, free during early access).
-- **Content rating:** fill the questionnaire honestly (no violence, no gambling, no user-to-user chat, no sharing
+- **Content rating:** fill the questionnaire honestly (digital purchases: Yes; online content: Yes, AI answers; no violence, no gambling, no user-to-user chat, no sharing
   location with others).
 - **Target audience:** 18 and over.
 - **News app:** No. **Government app:** No. **Financial features:** None.
@@ -384,8 +391,10 @@ Everything is in the app and on the server; nothing is sold until these are done
 5. **Set the date**: `paidFrom` in `server/functions/lib.js` (merging deploys it; `paidFrom` in Firestore's `config/ai` wins if
    it's there). **8 January 2027**, Yash's choice: 1.164, the first public version with Pro, went public on 1 January. People
    see the notice on Home, and on that day (midnight IST) it switches by itself. Older versions can't buy, and only read 3 meals.
-6. **That day**: remove `GEMINI_FREE_KEY` from the GitHub build and delete that key in Google AI Studio (installed copies have
-   it); update `AI_FEATURES`' label, README, PRIVACY.md and the Play description ("free during early access"), the Data safety
-   form and the In-app purchases answer.
+6. **That day**: the apps switch by themselves (the server's plan, the wording, and the GitHub version's built-in key). Left:
+   delete the old Gemini key in Google AI Studio (Yash; installed copies have it), then remove `GEMINI_FREE_KEY` from
+   `android.yml` and the repository secrets. Already done: the Play description, Data safety (Purchase history) and the
+   content rating (digital purchases: Yes; online content: Yes, for the AI's answers), sent for review on 1 Jan 2027.
 
-To go back: make `paidFrom` `null`, and Pro is free for everyone again.
+To go back: make `paidFrom` `null`, and Pro is free for everyone again at once on Google Play; the GitHub version follows with
+its next build. Same for moving the date.
