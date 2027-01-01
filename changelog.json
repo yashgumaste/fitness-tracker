@@ -14,6 +14,13 @@
       "sub": "When the AI can’t be reached",
       "text": "Changing a meal to other food while there’s no internet kept the old meal’s calories under the new words. Now the meal shows no calories until the AI has read the new words, and a tap tries again. If you edit a meal while it’s still being read, the answer for the old words no longer lands on the new ones.",
       "where": "diet"
+    },
+    {
+      "icon": "straighten",
+      "title": "Body fat only from your tape",
+      "sub": "Measure neck and waist to see it",
+      "text": "Setup never asks for your neck and waist, so the app used example sizes and showed a body fat and a target weight worked out from them. Now it shows body fat only after you measure your neck and waist (Settings → Body), and the coach no longer hears about a waist you never gave. If you did measure them, nothing changes.",
+      "where": "settings:body"
     }
   ],
   "releases": [

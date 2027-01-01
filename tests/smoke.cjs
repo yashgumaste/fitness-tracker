@@ -1131,6 +1131,22 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     await tab(0);await W(400);if(!(await p.evaluate(()=>[...document.querySelectorAll('.x-stat')].some(e=>/Weight/.test(e.textContent)&&/BMI \d/.test(e.textContent))))){
       // the weight tile shows BMI only on a day with a weigh-in
       if(await p.evaluate(()=>[...document.querySelectorAll('.x-stat')].some(e=>/Weight\d/.test(e.textContent))))throw new Error('weight tile has no BMI');}});
+  await step('Body fat: only from a neck and waist the person measured, never from example numbers',async()=>{
+    const page=async n=>{await tab(4);await p.click('[aria-label="Back to settings"]',{timeout:3000}).catch(()=>{});await W();await click('.x-list .x-item',n);await W(400);};
+    const body=()=>p.evaluate(()=>document.body.innerText.replace(/\s+/g,' ')),man=async g=>{await page('Profile');await click('.x-seg button',g);await W(300);};
+    const sheet=async(neck,waist)=>{await tab(3);await W(300);await click('.x-sec button','Edit');await W(500);const was=await p.evaluate(()=>[...document.querySelectorAll('.x-sheet .x-lab')].filter(l=>/^(Neck|Waist)/.test(l.textContent)).map(l=>l.querySelector('input').value).join());
+      await p.locator('.x-sheet .x-lab',{hasText:'Neck'}).locator('input').fill(neck);await p.locator('.x-sheet .x-lab',{hasText:'Waist'}).locator('input').fill(waist);await click('.x-sheet .x-btn','Save');await W(700);return was;};
+    await man('A man');await page('Body');
+    if(!/Body fat — .*Waist — Neck —/i.test(await body()))throw new Error('nothing measured, so no body fat, waist or neck: '+(await body()).slice(0,200));
+    await tab(3);await W(300);if(await has('% body fat')||await has('a better guide'))throw new Error('Progress shows a body fat nobody measured');
+    const was=await sheet('38','86');if(was!==',')throw new Error('neck and waist should start empty: '+was);
+    await expect('% body fat');await expect('Waist 33.9″');await page('Body');await expect('86.0 cm');
+    if(await sheet('','')!=='38,86')throw new Error('the measured numbers should be in the sheet');if(await has('% body fat'))throw new Error('taken out again, the body fat should go');
+    await man('A woman');
+    // the example numbers the old setup saved: out, unless typed in since, or the first user's own
+    const t=await p.evaluate(()=>{const o={neckCm:35.6,waistCm:94,heightCm:175};return [tapeOf(o),tapeOf({...o,tape:true}),tapeOf({...o,heightCm:170.2},true),tapeOf({...o,heightCm:170.2}),tapeOf({...o,waistCm:90}),tapeOf({heightCm:175})].map(x=>x?x.waist:0).join();});
+    if(t!=='0,94,94,0,90,0')throw new Error('which measurements count: '+t);
+    await tab(0);});
   await step('Batched step counts don’t spike stride or cadence',async()=>{
     // 15 min at 1.3 m/s and 110 steps a minute, a fix every 2 s; the phone holds the count back from 7 to 9 min
     const r=await p.evaluate(()=>{const pts=[];for(let t=0;t<=900;t+=2){const real=Math.round(t/60*110);

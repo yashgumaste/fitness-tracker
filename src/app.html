@@ -1058,7 +1058,14 @@ const GOALS={calories:{min:1700,max:1850},protein:{target:100}};
 const DIET_KEY='lm-diet-v1';
 const FIT_KEY='lm-fit-v1';
 const BODY_KEY='lm-body-v1';
-const DEFAULT_BODY={age:30,weightKg:80,heightCm:170.2,neckCm:35.6,waistCm:94.0};
+const DEFAULT_BODY={age:30,weightKg:80,heightCm:170.2};
+// Neck and waist as the person measured them: {neck, waist} in cm, or null. Until 1 Jan 2027 the setup, which doesn't ask
+// for them, saved two example numbers (35.6 and 94) for everyone, and a body fat % was worked out from those: they don't
+// count, unless they were typed in since (tape) or come from the app's first user, whose own numbers they were (early).
+function tapeOf(b,early){
+  const neck=+(b&&b.neckCm)||0,waist=+(b&&b.waistCm)||0;if(!neck||!waist)return null;
+  return neck===35.6&&waist===94&&!b.tape&&!(early&&b.heightCm===170.2)?null:{neck,waist};
+}
 const WEIGHT_KEY='lm-weight-v1';
 const PLAN_START='2026-03-11';
 // Returning to gym after 1+ month break — comeback date marks start of deload progression
@@ -3738,7 +3745,8 @@ function App(){
   const [prevBF,setPrevBF]=useState(null);
   useEffect(()=>{if(storageReady&&bodySaved)scheduleSave(BODY_KEY,bodyMeasure);},[bodyMeasure,storageReady,bodySaved]);
   if(!profile.age&&bodySaved&&bodyMeasure.age)profile.age=bodyMeasure.age;
-  const currentBF=bodySaved?calcNavyBF(bodyMeasure,profile.gender):null;
+  const tape=bodySaved?tapeOf(bodyMeasure,Object.keys(weightLog).some(d=>d<'2026-12-08')):null;
+  const currentBF=tape?calcNavyBF(bodyMeasure,profile.gender):null;
   const leanMassKg=currentBF?bodyMeasure.weightKg*(1-currentBF/100):null;
   const currentFatKg=currentBF?bodyMeasure.weightKg*currentBF/100:null;
   const currentLeanKg=currentBF?leanMassKg:null;
@@ -4625,7 +4633,7 @@ ${healthCtx()?'\n'+healthCtx()+'\n':''}
 USER PROFILE:
 - Goal: ${{lose:'Fat loss',maintain:'Maintain weight, get fitter',gain:'Build muscle'}[profile.goal]||'Fat loss'}${currentBF?` from ${currentBF}% → ${BF_GOAL[0]}-${BF_GOAL[1]}% body fat`:''}${bmiNow?`, BMI ${bmiNow}`:''}
 - Target weight: ${profile.targetKg?profile.targetKg+' kg':targetWeightAt18?targetWeightAt18+'–'+targetWeightAt24+' kg':'not set'} | Start: ${startW||'?'} kg | Current: ${curW||'?'} kg
-- Primary focus: reduce waist circumference (currently ${bodyMeasure.waistCm}cm) — visceral/abdominal fat
+- Primary focus: reduce waist circumference (${tape?`currently ${tape.waist}cm`:'not measured, so give no number for it'}) — visceral/abdominal fat
 - Daily targets: ${GOALS.calories.min}–${GOALS.calories.max} kcal, ≥${GOALS.protein.target}g protein, ${fmtN(WALK_GOAL.day)} steps. ${FIT_GENTLE?'Prioritize walking and gentle strength':'Prioritize compound lifts + cardio for fat loss'}
 - Program week: ${weekNum} (${totalDays} days since start)${raceCtx(TODAY,calAddDays(TODAY,1))?'\n'+raceCtx(TODAY,calAddDays(TODAY,1)):''}
 - Total sessions completed: ${fitSessions}
@@ -8650,8 +8658,8 @@ Reply with ONLY this JSON:
             {currentFatKg&&<span className="x-tag" style={{background:'var(--pink-c)',color:'var(--on-pink-c)'}}>Fat {currentFatKg.toFixed(1)} kg</span>}
             {currentLeanKg&&<span className="x-tag" style={{background:'var(--mint-c)',color:'var(--on-mint-c)'}}>Lean {currentLeanKg.toFixed(1)} kg</span>}
             <span className="x-tag">Target {profile.targetKg?profile.targetKg:`${targetWeightAt18||'?'}–${targetWeightAt24||'?'}`} kg</span>
-            <span className="x-tag">Waist {(bodyMeasure.waistCm/2.54).toFixed(1)}″</span>
-            <span className="x-tag">Neck {(bodyMeasure.neckCm/2.54).toFixed(1)}″</span>
+            <span className="x-tag">Waist {(tape.waist/2.54).toFixed(1)}″</span>
+            <span className="x-tag">Neck {(tape.neck/2.54).toFixed(1)}″</span>
           </div>
         </button>}
 
@@ -9403,7 +9411,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
           <button className="x-card sa" onClick={openBody} style={{display:'flex',flexDirection:'column',gap:12}}>
             <div className="x-grid3">
               {[['Body fat',currentBF?currentBF+'%':'—','var(--pink)'],['Lean',leanMassKg?leanMassKg.toFixed(1)+' kg':'—','var(--mint)'],['Weight',(latestWeight?.w||bm.weightKg)+' kg','var(--violet)'],['BMI',bmiNow!=null?String(bmiNow):'—',bmiNow!=null?bmiBand(bmiNow)[2]:null],
-                ['Height',bodySaved?Math.round(bm.heightCm)+' cm':'—'],['Waist',bodySaved?(+bm.waistCm).toFixed(1)+' cm':'—'],['Neck',bodySaved?(+bm.neckCm).toFixed(1)+' cm':'—']].map(([l,v,c])=>(
+                ['Height',bodySaved?Math.round(bm.heightCm)+' cm':'—'],['Waist',tape?tape.waist.toFixed(1)+' cm':'—'],['Neck',tape?tape.neck.toFixed(1)+' cm':'—']].map(([l,v,c])=>(
                 <div key={l}><div style={{fontSize:12,fontWeight:700,color:'var(--fg3)'}}>{l}</div><div className="x-num" style={{fontSize:18,color:c||'var(--fg)',marginTop:4}}>{v}</div></div>))}
             </div>
             <span className="x-btn tonal sm" style={{alignSelf:'flex-start'}}>Edit measurements</span>
@@ -9732,7 +9740,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
   function openBody(from){
     const bm=bodyMeasure;const ti=bm.heightCm/2.54;
     openSheet('body',{from:typeof from==='string'?from:null},{age:String(bm.age),w:String(latestWeight?.w||bm.weightKg),wU:'kg',h:String(bm.heightCm),hU:'cm',ft:String(Math.floor(ti/12)),inch:String(Math.round(ti%12)),
-      neck:String(bm.neckCm),nU:'cm',waist:String(bm.waistCm),waU:'cm',hip:bm.hipCm?String(bm.hipCm):''});
+      neck:tape?String(tape.neck):'',nU:'cm',waist:tape?String(tape.waist):'',waU:'cm',hip:bm.hipCm?String(bm.hipCm):''});
   }
 
   /* ═══ SHEETS ═══ */
@@ -10953,7 +10961,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
       const cm=d.hU==='cm'?num(d.h):((parseInt(d.ft)||0)*12+(parseFloat(d.inch)||0))*2.54;
       const neck=d.nU==='in'?num(d.neck)*2.54:num(d.neck);
       const waist=d.waU==='in'?num(d.waist)*2.54:num(d.waist);
-      const ok=[kg,cm,neck,waist].every(x=>x>0)&&parseInt(d.age)>0;
+      const ok=[kg,cm].every(x=>x>0)&&parseInt(d.age)>0;   // neck and waist only for the body fat
       const hip=d.waU==='in'?num(d.hip)*2.54:num(d.hip);
       const bfPrev=ok?calcNavyBF({heightCm:cm,neckCm:neck,waistCm:waist,hipCm:hip},profile.gender):null;
       const conv=(field,uField,a,b,f)=>{const v=num(d[field]);set({[uField]:d[uField]===a?b:a,[field]:isNaN(v)?d[field]:String(+(d[uField]===a?v*f:v/f).toFixed(1))});};
@@ -10989,7 +10997,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
       </>;
       foot=<button className="x-btn outline" onClick={close}>Cancel</button>;
       headAct=topBtn('Save',()=>{
-        setPrevBF(currentBF);setProfile({age:parseInt(d.age)});setBodyMeasure({age:parseInt(d.age),weightKg:+kg.toFixed(2),heightCm:+cm.toFixed(1),neckCm:+neck.toFixed(1),waistCm:+waist.toFixed(1),...(hip>0?{hipCm:+hip.toFixed(1)}:{})});setBodySaved(true);
+        setPrevBF(currentBF);setProfile({age:parseInt(d.age)});setBodyMeasure({age:parseInt(d.age),weightKg:+kg.toFixed(2),heightCm:+cm.toFixed(1),...(neck>0&&waist>0?{neckCm:+neck.toFixed(1),waistCm:+waist.toFixed(1),tape:true}:{}),...(hip>0?{hipCm:+hip.toFixed(1)}:{})});setBodySaved(true);
         showToast('Measurements saved','var(--ok)');close();},!ok);
     }
     else if(s.type==='report'){
