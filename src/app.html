@@ -851,19 +851,31 @@ input.m3-input{border-radius:999px;}
 @media (prefers-reduced-motion:reduce){.lm-rise{animation:none}::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}}
 /* press feedback: corners morph (and a shade), the M3 Expressive way */
 button.x-card{transition:border-radius .3s var(--spring)!important}
-/* celebration: confetti bursts out and falls, the trophy pops in on a slowly turning sunny shape */
+/* celebration: fireworks (see Fireworks), then the trophy pops in among them on a slowly turning sunny shape */
 .lm-cheer{position:fixed;inset:0;z-index:9000;display:grid;place-items:center;background:rgba(0,0,0,.74);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);animation:lm-cheer-fade .25s ease both}
 @keyframes lm-cheer-fade{from{opacity:0}to{opacity:1}}
-.lm-cheer-burst{position:absolute;left:50%;top:38%;width:0;height:0;pointer-events:none;z-index:2}
-.lm-cheer-burst i{position:absolute;left:0;top:0;opacity:0;animation:lm-conf 2.1s cubic-bezier(.2,.65,.35,1) both}
-@keyframes lm-conf{0%{transform:translate(0,0) rotate(0) scale(.4);opacity:0}6%{opacity:1}42%{transform:translate(var(--dx),var(--dy)) rotate(calc(var(--rot)*.45)) scale(1);opacity:1}100%{transform:translate(calc(var(--dx)*1.18),calc(var(--dy) + var(--fall))) rotate(var(--rot)) scale(.85);opacity:0}}
-.lm-cheer-card{position:relative;width:calc(100% - 40px);max-width:360px;background:var(--s1);border-radius:40px;padding:26px 22px 22px;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,.45);animation:lm-cheer-in .65s cubic-bezier(.34,1.56,.64,1) both}
+.lm-cheer-card{position:relative;width:calc(100% - 40px);max-width:360px;background:var(--s1);border-radius:40px;padding:26px 22px 22px;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,.45);animation:lm-cheer-in .65s cubic-bezier(.34,1.56,.64,1) .8s both}
 @keyframes lm-cheer-in{0%{transform:scale(.55) translateY(50px);opacity:0}100%{transform:none;opacity:1}}
 .lm-cheer-spin{animation:lm-cheer-turn 16s linear infinite}
 @keyframes lm-cheer-turn{to{transform:rotate(360deg)}}
-.lm-cheer-pop{animation:lm-cheer-pop .95s cubic-bezier(.34,1.9,.5,1) .12s both}
+.lm-cheer-pop{animation:lm-cheer-pop .95s cubic-bezier(.34,1.9,.5,1) .92s both}
 @keyframes lm-cheer-pop{0%{transform:scale(.15) rotate(-30deg)}100%{transform:none}}
-@media (prefers-reduced-motion:reduce){.lm-cheer-burst{display:none}.lm-cheer-spin,.lm-cheer-pop,.lm-cheer-card{animation:none!important}}
+@media (prefers-reduced-motion:reduce){.lm-cheer-spin,.lm-cheer-pop,.lm-cheer-card{animation:none!important}}
+/* Zoom slider (ZoomSlider): the canvas is a little bigger than the ruler, so the bubble can hang over its edges */
+.zs{position:relative;height:72px;width:100%;touch-action:pan-y;outline:none;-webkit-tap-highlight-color:transparent;cursor:grab}
+.zs canvas{position:absolute;left:-24px;top:-26px;z-index:2;pointer-events:none}
+.zs:focus-visible{box-shadow:0 0 0 2px var(--pri);border-radius:14px}
+/* Pixel glow behind a meal the AI is working out; then its numbers develop along the same diagonal (MealGlow) */
+.x-entry{position:relative;isolation:isolate}
+.lm-glow{position:absolute;left:0;top:0;width:100%;height:100%;z-index:-1;border-radius:inherit;pointer-events:none}
+.lm-develop{overflow:hidden}
+.lm-develop .lm-dev{-webkit-mask-image:linear-gradient(115deg,#000 40%,transparent 60%);mask-image:linear-gradient(115deg,#000 40%,transparent 60%);-webkit-mask-size:300% 100%;mask-size:300% 100%;animation:lm-dev .95s linear both}
+@keyframes lm-dev{from{-webkit-mask-position:100% 0;mask-position:100% 0}to{-webkit-mask-position:0 0;mask-position:0 0}}
+/* Drop banner (DropBanner): behind the status bar, over the pills at the top */
+.lm-drop-banner{position:fixed;left:0;right:0;top:0;z-index:130;background:var(--mint-c);color:var(--on-mint-c);border-radius:0 0 34px 34px;padding:calc(env(safe-area-inset-top,0px) + 18px) 18px 12px;box-shadow:0 10px 30px rgba(0,0,0,.3);touch-action:none;will-change:transform}
+.lm-drop-banner button{flex:none;border:0;background:var(--mint);color:var(--on-bright);font:inherit;font-weight:850;font-size:14px;min-height:44px;padding:0 16px;border-radius:20px;white-space:nowrap}
+.lm-drop-banner>i{display:block;width:36px;height:4px;border-radius:2px;background:currentColor;opacity:.4;margin:14px auto 0}
+.lm-dust{position:absolute;left:0;z-index:110;pointer-events:none}
 /* Tummy: the food inside the stomach gauge sways gently */
 .tummy-wave{animation:tummy-wave 4.5s linear infinite}
 @keyframes tummy-wave{to{transform:translateX(-66.667px)}}
@@ -1056,7 +1068,7 @@ body.lm-net .dock{bottom:calc(14px + 28px + env(safe-area-inset-bottom,0px));}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
 <script>const _cw=console.warn.bind(console);console.warn=(...a)=>{if(a[0]&&typeof a[0]==='string'&&a[0].includes('Babel'))return;_cw(...a);};</script>
 <script type="text/babel">
-const {useState,useEffect,useRef,useCallback,useMemo}=React;
+const {useState,useEffect,useLayoutEffect,useRef,useCallback,useMemo}=React;
 
 /* ═══════════════════════════════════════════════════════════
    CONSTANTS & HELPERS
@@ -3258,7 +3270,7 @@ function LoadingIndicator({size=72,color='var(--pri)',bg='var(--pri-c)',label='L
     const path=(a,b,k)=>{let p='';for(let i=0;i<N;i++){const th=i/N*Math.PI*2,r=radius(a,th)*(1-k)+radius(b,th)*k;
       p+=(i?'L':'M')+(r*Math.cos(th)).toFixed(2)+' '+(r*Math.sin(th)).toFixed(2);}return p+'Z';};
     let raf,t0=performance.now(),rot=0,last=t0;
-    const tick=now=>{const t=(now-t0)/1000,per=reduce?2:0.7,i=Math.floor(t/per),f=t/per-i;
+    const tick=now=>{const t=Math.max(0,now-t0)/1000,per=reduce?2:0.7,i=Math.floor(t/per),f=t/per-i;
       // spring-like settle: fast in, slight overshoot, rest
       const k=Math.min(1,f*1.7),e=k<1?1-Math.pow(1-k,3)*(1-2.4*k*(1-k)):1;
       const a=S[i%S.length],b=S[(i+1)%S.length];
@@ -3519,6 +3531,7 @@ function App(){
   const [showNewDay,setShowNewDay]=useState(false);
   const [newDayLoading,setNewDayLoading]=useState(false);
   const [calcingEntries,setCalcingEntries]=useState(new Set());
+  const [drop,setDrop]=useState(null);   // news from the top of the page (DropBanner)
   const [splittingDays,setSplittingDays]=useState({});
   const splittingRef=useRef(new Set());
 
@@ -5147,8 +5160,11 @@ Reply ONLY with valid JSON (no markdown):
     // the screens closing here would put back where Home was scrolled, under the new walk's page: it opens at the
     // top, on its map (a long Home used to open it scrolled down, past the map)
     vtBack.current.forEach(b=>{b.y=0;});
-    setRec(null);setRecOpen(false);setStepsPage(null);openAct(localDate(new Date(start)),'gps-'+id);
-    showToast(what+' saved 🎉','var(--ok)');
+    setRec(null);setRecOpen(false);setStepsPage(null);
+    const day=localDate(new Date(start)),see=()=>openAct(day,'gps-'+id);
+    if(race){see();showToast(what+' saved 🎉','var(--ok)');return;}   // a race: straight to its page
+    window.scrollTo(0,0);const km=(st.distanceM||0)/1000,sec=Math.round((st.movingMs||0)/1000);
+    setTimeout(()=>setDrop({at:Date.now(),icon:what==='Hike'?'hiking':'directions_walk',title:what+' saved',sub:[km>=.05&&`${km.toFixed(km<10?2:1)} km`,sec>=60&&minsWords(sec/60)].filter(Boolean).join(' in '),btn:pts.length>1?'See route':'See '+what.toLowerCase(),act:see}),350);
   }
   // keep in step with the recorder: fast while its screen is open, slowly otherwise (for the Home banner)
   useEffect(()=>{
@@ -5820,6 +5836,11 @@ Reply with ONLY this JSON:
   function tryCloseSheet(){if(sheetUnsaved()&&!draft.leaveAsk){setDraft(p=>({...p,leaveAsk:true}));try{navigator.vibrate&&navigator.vibrate(15);}catch(_){}return;}closeSheet();}
   function closeSheet(){if(!sheet){setDraft({});setArm(false);return;}vtCur.current={...vtCur.current,sheet:null};
     vtRun('unsheet',()=>{setSheet_(null);setDraft({});setArm(false);});}
+  // Delete from a sheet: it closes, and the entry's row on the page under it turns to dust (see dustRow). No row in
+  // sight, or animations off: it's just deleted.
+  function dustDelete(match,del){closeSheet();if(fxStill())return del();
+    setTimeout(()=>{let row=null;try{row=[...document.querySelectorAll('[data-tabroot] [data-lp]')].find(e=>{const r=e.getBoundingClientRect();return r.height>0&&r.bottom>60&&r.top<window.innerHeight-60&&match(JSON.parse(e.dataset.lp));});}catch(_){}
+      if(!row)return del();let did=false;const once=()=>{if(!did){did=true;ReactDOM.flushSync(del);}};try{dustRow(row,once);}catch(_){once();}},140);}
   // Android back button: close the open sheet, else go back to Home, else leave the app
   // the app's size on screen (see __lmUi at the top): Auto, or a size picked in Look & feel
   useEffect(()=>{const U=window.__lmUi;if(!U||!storageReady)return;const s=U.scaleFor(prefs.uiSize??'auto',U.phoneW());
@@ -6732,6 +6753,7 @@ Reply with ONLY this JSON:
   },[storageReady,todaySteps,stepRecs,TODAY,cheerCfg.on,rec,cheerTick]);
   window.__lmCheer=(kind)=>setCheerShow({steps:kind==='rec'?14230:10120,goal:WALK_GOAL.day,goalNew:kind!=='rec',rec:kind!=='goal'?[30,13480]:null,streak:3,at:Date.now()});
   window.__lmCheerNow=()=>setCheerTick(x=>x+1);
+  window.__lmDrop=d=>setDrop({at:Date.now(),icon:'directions_walk',title:'Walk saved',sub:'2.9 km in 39 mins',btn:'See route',act:()=>{},...d});   // for the tests and pictures
   function widgetSnap(){
     const days={};
     for(let i=0;i<14;i++){const d=calAddDays(TODAY,-i),b=burnDay(d);days[d]={s:moveDay(d).steps,e:Math.round(macrosOf(d).cal),o:b.total,r:Math.round(bmrOf(d))};}
@@ -7270,11 +7292,12 @@ Reply with ONLY this JSON:
     const m=entryMacros(e);
     return(
       <button key={e.id} className="x-entry" onClick={()=>openMeal(e.id)} data-lp={JSON.stringify({kind:'meal',eid:e.id,day:e.day||getDayKey(e.timestamp),title:e.food,emoji:e.emoji||'🍽️'})}>
+        <MealGlow on={calcingEntries.has(e.id)}/>
         <span style={{fontSize:26,lineHeight:1,marginTop:1}}>{e.emoji||'🍽️'}</span>
         <span style={{flex:1,minWidth:0}}>
           <span style={{display:'block',fontWeight:720,fontSize:15,lineHeight:1.3,overflowWrap:'anywhere'}}>{e.food}</span>
           {e.context&&!e.skip&&<span className="x-sub" style={{display:'block',fontSize:12.5,marginTop:3}}>💬 {e.context}</span>}
-          <span style={{display:'flex',gap:5,flexWrap:'wrap',marginTop:7}}>
+          <span className="lm-dev" style={{display:'flex',gap:5,flexWrap:'wrap',marginTop:7}}>
             {e.skip?<span className="x-tag" data-skip="" style={{background:'var(--s3)',color:'var(--fg2)'}}>Skipped{e.context?' · '+e.context:''}</span>
             :e.caf?<><span className="x-tag" style={{background:'var(--amber-c)',color:'var(--on-amber-c)'}}>≈{e.caf.mg} mg caffeine</span>
               <span className="x-tag" style={{background:'var(--pri-c)',color:'var(--on-pri-c)'}}>{e.caf.noFood?'kcal not counted':`${fmtN(m.cal)} kcal`}</span></>
@@ -9489,15 +9512,9 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
           <span style={{width:40,fontSize:12,fontWeight:750,color:'var(--fg3)'}}>kg</span>
         </div>
         {sugCard}
-        <div className="x-eyebrow" style={{margin:'6px 2px 0'}}>Daily goals</div>
+        <div style={{margin:'6px 2px 0'}}><div className="x-eyebrow">Daily goals</div><div className="x-sub" style={{fontSize:12.5,marginTop:2}}>Drag a number to change it, or tap it to type.</div></div>
         <div className="x-list">
-          {goalRows.map(([em,l,k,u])=>(
-            <div key={k} className="x-item">
-              <span style={{fontSize:20,width:28,textAlign:'center'}}>{em}</span>
-              <label htmlFor={'g-'+k} style={{flex:1,fontWeight:700,fontSize:15}}>{l}</label>
-              <input id={'g-'+k} type="text" inputMode="decimal" className="x-field" value={gd[k]} onChange={e=>setG(k,e.target.value)} style={{width:100,textAlign:'right',padding:'9px 12px'}}/>
-              <span style={{width:40,fontSize:12,fontWeight:750,color:'var(--fg3)'}}>{u}</span>
-            </div>))}
+          {goalRows.map(([em,l,k,u])=><GoalRow key={k} em={em} l={l} k={k} u={u} value={gd[k]} onChange={v=>setG(k,v)}/>)}
         </div>
         <div style={{display:'flex',gap:8}}><button className="x-btn outline" style={{flex:1}} onClick={cancelGoalEdit}>Cancel</button><button className="x-btn" style={{flex:1.4}} onClick={saveGoals}>Save goals</button></div>
       </div>;
@@ -9714,7 +9731,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
             <div><div className="x-eyebrow" style={{marginBottom:8}}>Powered by</div>
               <div style={{display:'flex',flexDirection:'column',gap:6,fontSize:14,lineHeight:1.45}}>
                 {[['✨','AI coach & food analysis',isPlay()?'Claude by Anthropic':'Claude by Anthropic, or Gemini by Google'],['❤️','Steps, sleep & workouts','Health Connect by Android'],
-                  ['📍','Walk routes & pace','Your phone’s GPS and step counter'],['🧱','Built with','React, Capacitor and Kotlin · Material 3 Expressive design']].map(([e,a,b])=>
+                  ['📍','Walk routes & pace','Your phone’s GPS and step counter'],['🧱','Built with','React, Capacitor and Kotlin · Material 3 Expressive design'],['🎉','Some animations',<details data-rg-licence=""><summary>Adapted from RepGem by ismnoiet (MIT licence)</summary><span style={{display:'block',fontSize:11.5,marginTop:6}}>{RG_LICENCE}</span></details>]].map(([e,a,b])=>
                   <div key={a} style={{display:'flex',gap:10}}><span style={{width:22,textAlign:'center'}}>{e}</span><span><b>{a}</b><span className="x-sub" style={{display:'block',fontSize:13}}>{b}</span></span></div>)}
               </div></div>
           </div>
@@ -9980,7 +9997,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
             <b>🩺 For your health: </b>{[HG.flags.sugary&&e.sugary&&'sugary',HG.flags.fried&&e.fried&&'oily',HG.flags.salty&&e.salty&&'salty'].filter(Boolean).join(', ').replace(/^./,c=>c.toUpperCase())}{(HG.flags.sugary&&e.sugary)||(HG.flags.fried&&e.fried)||(HG.flags.salty&&e.salty)?'. ':''}{e.health_note||''}</div>}
           {e.note&&<div className="x-card" style={{marginTop:12,background:'var(--s2)'}}><div className="t-reading" style={{color:'var(--fg2)'}}>{e.note}</div></div>}
         </>;
-        foot=<>{delBtn('Delete',()=>{setDietEntries(p=>p.filter(x=>x.id!==e.id));showToast('Meal deleted','var(--text-secondary)');close();})}
+        foot=<>{delBtn('Delete',()=>{showToast('Meal deleted','var(--text-secondary)');dustDelete(x=>x.kind==='meal'&&x.eid===e.id,()=>setDietEntries(p=>p.filter(x=>x.id!==e.id)));})}
           <button className="x-btn" onClick={()=>{setEditText(e.food);setEditMT(e.mealType);set({edit:true});}}>Edit</button></>;
       }
     }
@@ -10045,7 +10062,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
           {rowB('📂','Open',open)}
         </>:rowB('📂','Open',open)}
       </div>;
-      foot=del?delBtn('Delete',()=>{del();showToast('Deleted','var(--text-secondary)');closeSheet();}):null;
+      foot=del?delBtn('Delete',()=>{showToast('Deleted','var(--text-secondary)');dustDelete(x=>x.kind===it.kind&&['day','eid','id','idx','slot','k'].every(k=>x[k]===it[k]),del);}):null;
     }
     else if(s.type==='walk'){
       const date=s.date;const ex=walkLog[date]?.[d.slot];
@@ -10212,7 +10229,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
           <div className="x-sub" style={{marginTop:8}}>{vb.hint||(d.none?'Couldn’t find a drink in that. Try a few plain words, like “strong filter coffee”.':'Say the drink, how many, how strong and when. It fills in by itself.')}</div>
           {typed&&!vb.on&&<button className="x-btn wide" data-caf-read="" disabled={!!d.busy} style={{marginTop:10}} onMouseDown={keep} onClick={()=>readCaf(date,d.text)}>{d.busy?<><BtnSpinner size={18}/>Reading…</>:'Fill it in'}</button>}</>}
       </>;
-      if(s.id)foot=delBtn('Delete',()=>{setDietEntries(p=>p.filter(y=>y.id!==s.id));showToast('Deleted','var(--text-secondary)');close();});
+      if(s.id)foot=delBtn('Delete',()=>{showToast('Deleted','var(--text-secondary)');dustDelete(x=>x.kind==='meal'&&x.eid===s.id,()=>setDietEntries(p=>p.filter(y=>y.id!==s.id)));});
       }
     }
     else if(s.type==='cafday'){
@@ -10519,11 +10536,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
       lead=<Shape kind="cookie4" size={52} fill="var(--violet-c)" font={24}>⚖️</Shape>;
       const v=parseFloat(d.v);
       const save=()=>{if(!(v>20))return;setWeightLog(p=>({...p,[date]:v}));showToast(`${v} kg logged`,'var(--ok)');close();};
-      body=<><div style={{display:'flex',alignItems:'center',gap:10,justifyContent:'center'}}>
-          <input type="text" inputMode="decimal" autoFocus className="x-field" placeholder={prevK?`last time ${weightLog[prevK]}`:'e.g. 78.5'} value={d.v}
-            onChange={e=>set({v:e.target.value.replace(',','.').replace(/[^0-9.]/g,'')})} onKeyDown={e=>{if(e.key==='Enter')save();}}
-            style={{fontSize:34,fontWeight:850,textAlign:'center',width:180}}/><b style={{fontSize:20}}>kg</b></div>
-        {prevK&&<div className="x-sub" style={{textAlign:'center',marginTop:10}}>Last: {weightLog[prevK]} kg on {dateNice(prevK)}{v>20?` · ${v-weightLog[prevK]>0?'+':''}${(v-weightLog[prevK]).toFixed(1)} kg`:''}</div>}</>;
+      body=<WeightDial v={d.v} last={prevK?+weightLog[prevK]:null} lastLine={prevK?`Last: ${weightLog[prevK]} kg on ${dateNice(prevK)}`:''} onChange={x=>set({v:x})} onEnter={save}/>;
       headAct=topBtn('Save',save,!(v>20));foot=has?delBtn('Delete',()=>{setWeightLog(p=>{const n={...p};delete n[date];return n;});close();}):null;
     }
     else if(s.type==='tummy'){
@@ -11888,6 +11901,7 @@ Only facts you actually found; use null when unsure; never guess times, cutoffs 
   return(
     <div style={{minHeight:'100dvh',background:'var(--bg)',color:'var(--text-primary)',display:'flex',flexDirection:'column',position:'relative'}}>
       {cheerShow&&<Celebrate c={cheerShow} onClose={()=>setCheerShow(null)}/>}
+      {drop&&!cheerShow&&!sheet&&!setupOpen&&!wnPage&&!overlayEl&&<DropBanner key={drop.at} d={drop} onClose={()=>setDrop(null)}/>}
       {net!=='on'&&<div className={`net-bar ${net}`} role="status" data-net={net}>{net==='off'?'No connection':'Back online'}</div>}
       {toast&&<div className="x-snack" role="status" style={sheet?{top:'calc(12px + env(safe-area-inset-top,0px))',bottom:'auto'}:null}><i style={{background:toast.color}}/><span style={{minWidth:0}}>{toast.msg}</span>{toast.report&&<button data-report="" onClick={()=>{const t=toast;setToast(null);sendReport({msg:t.msg,...t.report});}}>Report</button>}</div>}
       {setupOpen&&!sheet&&renderSetup()}
@@ -12088,7 +12102,7 @@ const SEARCH_INDEX=[
   ['rem-coach','Coach’s reminders','Settings → Reminders','s:reminders','Coach','coach reminders plan tips notifications coach messages'],
   ['rem-move','Move reminders (long sitting)','Settings → Reminders','s:reminders','Movement','move reminder sitting too long stand up walk break sedentary baithe'],
   ['rem-water','Water reminders','Settings → Reminders','s:reminders','Water','water reminder drink notification paani yaad'],
-  ['rem-celebrate','Celebrations','Settings → Reminders','s:reminders','Celebrations','celebration trophy confetti step goal reached record party'],
+  ['rem-celebrate','Celebrations','Settings → Reminders','s:reminders','Celebrations','celebration trophy fireworks confetti step goal reached record party'],
   ['sound','Sounds','Settings → Reminders','s:reminders','Sound','sound tone beep silent mute ringtone awaaz'],
   ['water-unit','Water in glasses or ml','Settings → Reminders','s:reminders','Log water in','water unit glass ml litre bottle size'],
   ['hc','Health Connect','Settings → Health Connect','s:health','','health connect google fit samsung health sync connect permissions google health share'],
@@ -12221,15 +12235,332 @@ function shapePath(kind){
     d+=(i?'L':'M')+(50+r*Math.cos(t)).toFixed(2)+' '+(50+r*Math.sin(t)).toFixed(2);}
   return _shapes[kind]=d+'Z';
 }
-// The trophy moment: confetti, a trophy popping in, the steps, the goal or the record beaten. Tap anywhere to close.
+// ── Animations adapted from RepGem (github.com/ismnoiet/repgem-catalog), rewritten here for the web page ──
+// The zoom slider, pixel glow, drop banner, fireworks and dust. © 2026 ismnoiet, MIT licence (the text is in About,
+// RG_LICENCE, which the licence asks to keep with the app). Each is drawn from the time since it started, runs only
+// while it shows, and stays still (or away) when the phone's animations are off.
+const RG_LICENCE=`MIT License. Copyright (c) 2026 ismnoiet. Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions: The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.`;
+const fxStill=()=>!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
+const fxCl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),fxMix=(a,b,t)=>a+(b-a)*t,fxRamp=(t,a,b)=>fxCl((t-a)/(b-a)),fxSmooth=x=>x*x*(3-2*x);
+// a fixed "random" number 0…1 for a seed and an index, so nothing has to be kept between frames
+const fxRnd=(s,k)=>{let z=(s*374761393+k*668265263)|0;z=Math.imul(z^(z>>>13),1274126177);z^=z>>>16;return((z>>>0)%1e6)/1e6;};
+// theme colours as [r,g,b], read from the page (a canvas can't use var())
+const fxColors=(el,names)=>{const i=document.createElement('i'),c=document.createElement('canvas');i.style.display='none';c.width=c.height=1;const g=c.getContext('2d',{willReadFrequently:true});(el||document.body).appendChild(i);
+  const out=names.map(n=>{i.style.color=`var(${n})`;g.clearRect(0,0,1,1);g.fillStyle=getComputedStyle(i).color;g.fillRect(0,0,1,1);return[...g.getImageData(0,0,1,1).data].slice(0,3);});i.remove();return out;};
+const fxA=(c,a)=>`rgba(${c[0]},${c[1]},${c[2]},${a})`;
+const fxLight=c=>(c[0]*.299+c[1]*.587+c[2]*.114)>140;   // a light surface?
+const fxFont=(w,s)=>`${w} ${s}px ${getComputedStyle(document.documentElement).getPropertyValue('--font-ui')||'sans-serif'}`;
+const fxCanvas=(c,w,h,max=2)=>{const r=Math.min(max,window.devicePixelRatio||1);c.width=Math.round(w*r);c.height=Math.round(h*r);c.style.width=w+'px';c.style.height=h+'px';const g=c.getContext('2d');g.setTransform(r,0,0,r,0,0);return g;};
+// one soft dot per colour, drawn small and often: much cheaper than an arc for each spark
+const fxDot=c=>{const s=document.createElement('canvas');s.width=s.height=16;const g=s.getContext('2d');g.fillStyle=fxA(c,1);g.beginPath();g.arc(8,8,7.4,0,7);g.fill();return s;};
+
+/* Zoom slider: a small pill with the number on a ruler. Press it and it opens into a bubble with the ticks under your
+   finger spread apart, so each step is easy to hit; let go and it settles on the nearest tick. Anywhere else on the
+   ruler a sideways drag takes hold (up and down still scrolls the page, and a plain tap there changes nothing); a tap on
+   the pill is onTap (type it instead). onLive hears every tick while dragging, onChange the number at the end. */
+const ZS={Y:48,H:72,PW:60,PH:28,PR:10,BW:136,BH:66,BR:24,LIFT:18,LABEL:13,OVER:16,LENS:58,PAD:24,UP:26};
+const zsSnap=(v,min,step)=>+(min+Math.round((v-min)/step)*step).toFixed(4);
+function ZoomSlider({value,min,max,step,major=5,unit='',fmt=String,label,onChange,onLive,onTap}){
+  const host=useRef(null),cv=useRef(null),S=useRef({p:0,v:0,z:0,zv:0,to:0,open:0,raf:0,drag:null,val:value}).current;
+  const P=useRef({});P.current={value,min,max,step,major,unit,fmt,onChange,onLive,onTap};
+  const at=v=>fxCl((v-P.current.min)/(P.current.max-P.current.min));
+  const paint=()=>{const c=cv.current,el=host.current;if(!c||!el)return;const w=el.offsetWidth;if(!w)return;const {min,max,step,major,unit,fmt}=P.current;
+    if(!S.g||S.w!==w){S.g=fxCanvas(c,w+ZS.PAD*2,ZS.H+ZS.UP,3);S.w=w;S.col=null;}
+    const [pri,on,fg,fg2,s4,s1]=S.col||(S.col=fxColors(el,['--pri','--on-pri','--fg','--fg2','--s4','--s1'])),light=fxLight(s1),bub=light?s1:s4,g=S.g;
+    g.save();g.clearRect(0,0,w+ZS.PAD*2,ZS.H+ZS.UP);g.translate(ZS.PAD,ZS.UP);
+    const n=Math.max(2,Math.round((max-min)/step)+1),z=S.z,zc=Math.max(0,z),fx=1+fxCl(S.p)*(w-2),tw=fxMix(ZS.PW,ZS.BW,z),th=fxMix(ZS.PH,ZS.BH,z),over=ZS.OVER*zc;
+    const tx=Math.min(Math.max(fx,tw/2-over),w-tw/2+over),ty=ZS.Y-ZS.LIFT*zc,rad=fxMix(ZS.PR,ZS.BR,z),open=Math.min(1,zc*1.4);S.tx=tx;
+    const box=()=>{g.beginPath();g.roundRect?g.roundRect(tx-tw/2,ty-th/2,tw,th,rad):g.rect(tx-tw/2,ty-th/2,tw,th);};
+    if(zc>.01){g.save();g.shadowColor=`rgba(0,0,0,${(light?.28:.5)*Math.min(1,zc)})`;g.shadowBlur=40*zc;g.shadowOffsetY=12*zc;g.fillStyle=fxA(bub,1);box();g.fill();g.restore();}
+    g.fillStyle=fxA(pri,1);box();g.fill();
+    if(open>0){g.fillStyle=fxA(bub,open);box();g.fill();g.strokeStyle=fxA(pri,.5*open);g.lineWidth=1.2;box();g.stroke();}
+    const lr=Math.max(1,ZS.LENS*zc),m=1+.75*zc;
+    for(let i=0;i<n;i++){const f=i/(n-1),x0=1+f*(w-2),u=x0-fx,s=Math.abs(u)/lr,x=s<1?fx+(u<0?-1:1)*lr*(m*s-2*(m-1)*s*s+(m-1)*s*s*s):x0,k=s<1?Math.min(1,zc)*(1-s**4):0,big=i%major===0;
+      const vis=Math.abs(x-tx)<tw/2?Math.min(1,zc*2.5):1;if(vis<=0)continue;
+      const h=(big?14:8)*(1+.5*k),t=(big?2:1.5)*(1+.35*k);g.fillStyle=f<=S.p+1e-4?fxA(pri,vis):fxA(fg,fxMix(.24,.45,k)*vis);g.fillRect(x-t/2,ZS.Y-h/2,t,h);}
+    g.textBaseline='middle';const txt=fmt(S.val),small=Math.max(0,1-zc*3),large=fxCl((zc-.45)*2);
+    if(small>0){g.textAlign='center';g.fillStyle=fxA(on,small);g.font=fxFont(800,txt.length>6?11:12.5);g.fillText(txt,tx,ty+.5);}
+    if(large>0){const y=ty-ZS.LABEL*zc,f1=fxFont(850,23),f2=fxFont(700,12);g.textAlign='left';g.font=f2;const w2=unit?g.measureText(unit).width+5:0;g.font=f1;const w1=g.measureText(txt).width,x=tx-(w1+w2)/2;
+      g.fillStyle=fxA(fg,large);g.fillText(txt,x,y);if(unit){g.font=f2;g.fillStyle=fxA(fg2,large);g.fillText(unit,x+w1+5,y+3);}}
+    g.restore();};
+  // two springs: the pill opening (a little overshoot) and the pill following your finger
+  const run=()=>{if(S.raf)return;let last=performance.now();
+    const f=now=>{S.raf=0;if(!cv.current)return;let dt=Math.min(.05,(now-last)/1000);last=now;
+      if(fxStill()){S.z=S.open;S.p=S.to;S.zv=S.v=0;}
+      else for(;dt>0;dt-=.004){const h=Math.min(dt,.004),w=2*Math.PI/(S.open?.34:.32),d=S.open?.72:.82;S.zv+=(w*w*(S.open-S.z)-2*d*w*S.zv)*h;S.z+=S.zv*h;
+        const q=2*Math.PI/(S.drag?.14:.3);S.v+=(q*q*(S.to-S.p)-2*.9*q*S.v)*h;S.p+=S.v*h;}
+      const still=Math.abs(S.z-S.open)<.002&&Math.abs(S.zv)<.02&&Math.abs(S.p-S.to)<.0004&&Math.abs(S.v)<.004;
+      if(still){S.z=S.open;S.p=S.to;S.zv=S.v=0;}paint();if(!still)S.raf=requestAnimationFrame(f);};
+    S.raf=requestAnimationFrame(f);};
+  useLayoutEffect(()=>{S.val=value;S.p=S.to=at(value);paint();
+    const ro=window.ResizeObserver?new ResizeObserver(()=>paint()):null;ro&&ro.observe(host.current);if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>paint());
+    const mq=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)'),th=()=>setTimeout(()=>{S.col=null;paint();},60);mq&&mq.addEventListener&&mq.addEventListener('change',th);
+    return()=>{cancelAnimationFrame(S.raf);S.raf=0;ro&&ro.disconnect();mq&&mq.removeEventListener&&mq.removeEventListener('change',th);};},[]);
+  useEffect(()=>{if(S.drag)return;S.val=value;S.to=at(value);run();},[value,min,max,step]);
+  const X=e=>{const r=host.current.getBoundingClientRect();return(e.clientX-r.left)*(host.current.offsetWidth/(r.width||1));};
+  const set=v=>{const {min,max,step,onLive}=P.current;v=Math.min(max,Math.max(min,zsSnap(v,min,step)));if(v===S.val)return;S.val=v;S.drag&&(S.drag.moved=true);try{navigator.vibrate&&navigator.vibrate(4);}catch(_){}onLive&&onLive(v);};
+  const grab=d=>{d.on=true;S.open=1;S.col=null;try{host.current.setPointerCapture(d.id);}catch(_){}run();};
+  const down=e=>{if(S.drag||(e.button!=null&&e.button>0))return;const x=X(e),near=Math.abs(x-(S.tx==null?-999:S.tx))<ZS.PW/2+8;
+    S.drag={id:e.pointerId,x0:x,y0:e.clientY,near,from:S.val,off:near?(1+at(S.val)*(S.w-2))-x:0,t:Date.now()};if(near)grab(S.drag);};
+  const move=e=>{const d=S.drag;if(!d||d.id!==e.pointerId)return;const x=X(e);
+    if(!d.on){if(Math.abs(x-d.x0)<8||Math.abs(x-d.x0)<Math.abs(e.clientY-d.y0))return;grab(d);}
+    if(d.near&&!d.go&&Math.abs(x-d.x0)<3)return;d.go=true;
+    const p=fxCl((x+d.off-1)/Math.max(1,S.w-2)),{min,max}=P.current;S.to=p;set(min+p*(max-min));run();};
+  const up=(e,cancelled)=>{const d=S.drag;if(!d||d.id!==e.pointerId)return;S.drag=null;S.open=0;const {onChange,onLive,onTap}=P.current;
+    if(cancelled&&d.on&&S.val!==d.from){S.val=d.from;onLive&&onLive(d.from);}
+    S.to=at(S.val);run();if(cancelled||!d.on)return;
+    if(!d.go&&d.near&&Date.now()-d.t<350&&onTap)onTap();else onChange&&onChange(S.val);};
+  const key=e=>{const k={ArrowRight:1,ArrowUp:1,ArrowLeft:-1,ArrowDown:-1,PageUp:major,PageDown:-major}[e.key];if(!k)return;e.preventDefault();const q=(S.val-min)/step;set(min+((k>0?Math.floor(q+1e-6):Math.ceil(q-1e-6))+k)*step);S.to=at(S.val);run();onChange&&onChange(S.val);};
+  return(<div ref={host} className="zs" data-zs="" role="slider" tabIndex={0} aria-label={label} aria-valuemin={min} aria-valuemax={max} aria-valuenow={+value} aria-valuetext={`${fmt(value)}${unit?' '+unit:''}`}
+    onPointerDown={down} onPointerMove={move} onPointerUp={e=>up(e)} onPointerCancel={e=>up(e,true)} onLostPointerCapture={e=>up(e)} onKeyDown={key}><canvas ref={cv} aria-hidden="true"/></div>);
+}
+// Settings → Goals: what each ruler runs over (a goal outside it, typed in, makes its ruler longer)
+const GOAL_RULER={calMin:[1000,3500,50,10],calMax:[1000,3500,50,10],protein:[30,200,5,4],steps:[2000,20000,250,4],floors:[1,40,1,5],walkSteps:[500,10000,100,5],walkKm:[.5,10,.1,5],walkMin:[5,120,5,3],water:[1000,5000,100,5]};
+function GoalRow({em,l,k,u,value,onChange}){
+  const [typing,setTyping]=useState(false),num=parseFloat(value),[lo,hi,step,major]=GOAL_RULER[k]||[0,100,1,5],ok=num>0;
+  const min=ok&&num<lo?Math.max(0,Math.floor(num/step)*step):lo,max=ok&&num>hi?Math.ceil(num/step)*step:hi;
+  const type=()=>{setTyping(true);setTimeout(()=>{const i=document.getElementById('g-'+k);if(i){i.focus();i.select();}},0);};
+  const field=typing||!ok;
+  return(<div className="x-item" data-goal={k} style={{flexWrap:'wrap',paddingBottom:field?12:6}}>
+    <span style={{fontSize:20,width:28,textAlign:'center'}}>{em}</span>
+    {field?<><label htmlFor={'g-'+k} style={{flex:1,fontWeight:700,fontSize:15}}>{l}</label>
+      <input id={'g-'+k} type="text" inputMode="decimal" className="x-field" value={value} onChange={e=>{setTyping(true);onChange(e.target.value);}} onBlur={()=>setTyping(false)} onKeyDown={e=>{if(e.key==='Enter')e.target.blur();}} style={{width:100,textAlign:'right',padding:'9px 12px'}}/>
+      <span style={{width:40,fontSize:12,fontWeight:750,color:'var(--fg3)'}}>{u}</span></>
+    :<><button data-goal-type={k} onClick={type} aria-label={`Type ${l}`} style={{flex:1,border:0,background:'none',padding:0,color:'inherit',font:'inherit',fontWeight:700,fontSize:15,textAlign:'left',minHeight:28}}>{l}</button>
+      <div style={{flex:'0 0 100%',marginTop:-22}}><ZoomSlider value={num} min={min} max={max} step={step} major={major} unit={u} fmt={v=>k==='walkKm'?String(+(+v).toFixed(2)):NF_IN.format(v)} label={l} onChange={v=>onChange(String(v))} onTap={type}/></div></>}
+  </div>);
+}
+// The weight on the Weight sheet: the number (tap it to type) and a ruler around the last one, in steps of 0.1 kg
+function WeightDial({v,last,lastLine,onChange,onEnter}){
+  const [live,setLive]=useState(null),n=parseFloat(v),base=useRef(last||null),shown=live!=null?live.toFixed(1):v;
+  if(base.current==null&&n>20)base.current=n;
+  const mid=base.current,cur=live!=null?live:n>20?n:mid,out=mid!=null&&cur!=null&&Math.abs(cur-mid)>4;if(out&&live==null)base.current=cur;
+  const c=Math.round((out&&live==null?cur:mid||0)*10)/10,x=live!=null?live:n,d=last&&x>20?x-last:null;
+  return(<><div style={{display:'flex',alignItems:'baseline',gap:8,justifyContent:'center'}}>
+      <input type="text" inputMode="decimal" autoFocus={mid==null} aria-label="Weight in kg" className="x-field" placeholder={last?String(last):'e.g. 78.5'} value={shown}
+        onChange={e=>onChange(e.target.value.replace(',','.').replace(/[^0-9.]/g,''))} onKeyDown={e=>{if(e.key==='Enter')onEnter();}}
+        style={{fontSize:mid==null?34:46,fontWeight:850,textAlign:'center',width:mid==null?180:150,padding:'8px 4px'}}/><b style={{fontSize:20}}>kg</b></div>
+    {last?<div className="x-sub" style={{textAlign:'center',marginTop:10}}>{lastLine}{d!=null&&Math.abs(d)>.04?` · ${d>0?'+':'−'}${Math.abs(d).toFixed(1)} kg`:''}</div>:null}
+    {mid!=null&&<div data-weight-ruler="" style={{margin:'14px 8px 0'}}><ZoomSlider value={cur} min={Math.max(20,+(c-4).toFixed(1))} max={+(c+4).toFixed(1)} step={.1} major={5} unit="kg" fmt={q=>(+q).toFixed(1)} label="Weight"
+        onLive={setLive} onChange={q=>{setLive(null);onChange((+q).toFixed(1));}}/>
+      <div className="x-sub" style={{textAlign:'center',fontSize:12.5,marginTop:2}}>Drag to your weight, or tap the number to type it</div></div>}</>);
+}
+
+/* Pixel glow: light sweeping over a fine dot grid, behind a meal while the AI works it out; when the numbers come it is
+   used up along the same diagonal they appear on. WebGL, drawn at most 30 times a second and only while it shows.
+   GLOW_K: three sweeps, 16 keyframes of 12 numbers each (angle, curve ×7, width ahead and behind, taper, strength). */
+const GLOW_K=[66,-1286,-1479,-1682,-1897,-2086,-2226,-2329,-1487,-1474,1174,-1726,-13,-1186,-1368,-1540,-1692,-1789,-1799,-1704,-1190,-1349,996,-1063,-74,-1083,-1258,-1404,-1486,-1475,-1341,-1113,-910,-1226,808,-393,-103,-968,-1192,-1323,-1289,-1132,-911,-651,-739,-1108,589,230,-120,-861,-1210,-1258,-1092,-837,-622,-346,-604,-1011,364,492,-100,-408,-1221,-1205,-883,-601,-304,-2,-353,-862,198,506,-20,-79,-927,-1024,-633,-300,112,386,-240,-722,219,496,-25,-65,-706,-682,-332,102,554,781,-173,-615,275,544,-33,320,-474,-422,31,499,912,1192,-135,-510,270,523,-66,845,-139,-78,420,827,1257,1628,-96,-439,247,383,-83,1002,176,278,745,1196,1703,2061,-215,-460,293,-161,-333,840,507,696,1052,1437,1942,2434,-386,-442,376,-919,-646,785,856,1126,1425,1802,2270,2773,-553,-419,579,-1717,-837,858,1175,1485,1814,2228,2663,3118,-715,-263,959,-2282,-817,999,1430,1822,2186,2573,3020,3472,-866,110,1470,-2685,-764,1163,1666,2138,2560,2956,3379,3825,-1006,496,1988,-3058,2098,-150,-645,-1265,-1683,-2037,-2368,-2679,-865,-1003,197,1192,2095,-521,-896,-1550,-1702,-1802,-1842,-1864,-755,-1057,560,557,1846,-872,-1264,-1458,-1447,-1556,-1387,-1101,-678,-1094,899,164,1707,-1092,-1247,-1224,-1100,-1035,-737,-422,-736,-1086,934,473,1720,-1036,-1168,-1167,-812,-618,-343,40,-668,-937,715,592,1674,-795,-1123,-921,-545,-423,-86,372,-553,-794,448,572,1508,-423,-725,-513,-335,-205,120,358,-530,-725,185,515,880,273,96,-27,-107,-139,-225,-72,-496,-789,-92,513,383,1276,725,557,166,-218,-482,-459,-115,-648,-94,564,251,2034,1368,978,603,2,-342,-435,216,-411,-103,497,282,2558,1903,1417,947,455,64,-91,440,-348,-171,-189,502,3036,2356,1732,1208,839,569,360,722,-273,-407,-820,1145,3487,2783,2061,1514,1179,941,631,1016,-251,-933,-1297,1898,3896,3170,2434,1830,1412,941,637,1306,-163,-1626,-1145,2100,4295,3526,2772,2125,1546,838,505,1588,-1,-2437,-642,2119,4696,3883,3101,2328,1526,767,264,1866,291,-3269,-17,-997,-4398,-3850,-3327,-2844,-2413,-2010,-1590,258,1046,263,-2362,-693,-3936,-3367,-2804,-2270,-1833,-1562,-1382,88,867,15,-1563,-364,-3468,-2898,-2285,-1734,-1257,-1082,-1186,-92,688,-240,-757,-205,-2970,-2432,-1762,-1235,-722,-440,-942,-149,502,-337,135,-86,-2419,-1898,-1327,-867,-252,30,-536,-163,295,-336,417,-40,-1878,-1269,-831,-404,156,435,-145,-290,170,-303,410,-26,-1308,-802,-384,109,553,762,134,-501,103,-329,470,-30,-671,-404,-5,443,887,975,261,-659,-96,-320,483,-80,-280,1,318,659,1117,1171,484,-696,-350,-150,481,-154,-99,284,579,871,1160,1242,814,-584,-633,-98,407,-284,250,628,817,1029,1236,1261,1128,-485,-844,-10,-126,-496,563,974,1084,1205,1338,1452,1488,-332,-846,126,-792,-856,647,1127,1464,1612,1641,1762,1910,-165,-963,227,-1271,-1146,702,950,1480,1836,2011,2188,2405,6,-1074,256,-1173,-1081,762,715,1343,1888,2289,2635,2978,176,-1220,431,-616,-1078,530,544,1085,1835,2511,3079,3590,342,-1391,623,242];
+const GLOW_FS=`precision highp float;
+uniform vec2 uSize;
+uniform float uDensity;
+uniform float uHandoff;
+uniform float uLight;
+uniform vec3 uTint;
+uniform vec4 head0; uniform float amp0; uniform vec4 ca0; uniform vec3 cb0;
+uniform vec4 head1; uniform float amp1; uniform vec4 ca1; uniform vec3 cb1;
+uniform vec4 head2; uniform float amp2; uniform vec4 ca2; uniform vec3 cb2;
+const float kGamma = 2.1907;
+const float kChroma = 0.0500;
+const float kLens = 0.1438;
+const float kLensRange = 0.2631;
+const vec3 kPeak = vec3(0.6600, 0.6550, 0.6600);
+const float kTone = 1.22;
+float pgTanh(float x) {
+float e = exp(2.0 * clamp(x, -20.0, 20.0));
+return (e - 1.0) / (e + 1.0);
+}
+float pgCatmull(float p0, float p1, float p2, float p3, float t) {
+return 0.5 * (2.0 * p1 + (p2 - p0) * t
++ (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t * t
++ (3.0 * p1 - p0 - 3.0 * p2 + p3) * t * t * t);
+}
+const vec2 kLatticeU = vec2( 0.23900, 0.07550);
+const vec2 kLatticeV = vec2( 0.15920, -0.16840);
+const vec2 kCycleX = vec2( 3.22160, 1.44440);
+const vec2 kCycleY = vec2( 3.04570, -4.57230);
+float pgDot(float u, float v, vec2 c, float r, float amp, float base) {
+float du = fract(u - c.x + 0.5) - 0.5;
+float dv = fract(v - c.y + 0.5) - 0.5;
+vec2 d = vec2(dot(kCycleX, vec2(du, dv)), dot(kCycleY, vec2(du, dv)));
+float x = length(d) / r;
+return base + amp * exp(-x * x * x);
+}
+vec3 pgDots(vec2 P) {
+float u = dot(P, kLatticeU);
+float v = dot(P, kLatticeV);
+vec3 d = vec3(pgDot(u, v, vec2(0.187, 0.832), 1.100, 0.62, 0.86),
+pgDot(u, v, vec2(0.500, 0.500), 1.150, 0.70, 0.86),
+pgDot(u, v, vec2(0.170, 0.147), 1.100, 0.55, 0.88));
+return d / vec3(0.9712, 0.9971, 0.9787);
+}
+float pgCurve(float u, vec4 ca, vec3 cb) {
+float x = (clamp(u, -1.35, 1.35) + 1.35) / 0.45;
+float c0 = ca.x; float c1 = ca.y; float c2 = ca.z; float c3 = ca.w;
+float c4 = cb.x; float c5 = cb.y; float c6 = cb.z;
+if (x < 1.0) { return pgCatmull(c0, c0, c1, c2, clamp(x, 0.0, 1.0)); }
+if (x < 2.0) { return pgCatmull(c0, c1, c2, c3, x - 1.0); }
+if (x < 3.0) { return pgCatmull(c1, c2, c3, c4, x - 2.0); }
+if (x < 4.0) { return pgCatmull(c2, c3, c4, c5, x - 3.0); }
+if (x < 5.0) { return pgCatmull(c3, c4, c5, c6, x - 4.0); }
+return pgCatmull(c4, c5, c6, c6, clamp(x - 5.0, 0.0, 1.0));
+}
+vec3 pgSweep(vec2 q, vec4 head, float amp, vec4 ca, vec3 cb) {
+if (amp <= 0.001) { return vec3(1.0); }
+vec2 n = vec2(cos(head.x), sin(head.x));
+float u = dot(q, vec2(-n.y, n.x));
+float dist = dot(q, n) - pgCurve(u, ca, cb);
+vec3 d = vec3(dist) + kChroma * pgTanh(n.y * 8.0) * vec3(1.0, 0.0, -1.0);
+vec3 ahead = step(vec3(0.0), d);
+vec3 width = mix(vec3(exp(head.z)), vec3(exp(head.y)), ahead)
+* clamp(1.0 + head.w * u, 0.35, 2.0);
+return vec3(1.0) - amp * exp(-pow(abs(d) / width + 1e-4, vec3(kGamma)));
+}
+void main(){
+vec2 position=vec2(gl_FragCoord.x,uSize.y*uDensity-gl_FragCoord.y)/uDensity;
+vec2 p=(position-uSize*.5)/(uSize*.5);
+vec2 a=max(abs(p),vec2(1e-4));float f=pow(pow(a.x,5.)+pow(a.y,5.),.2);
+vec2 normal=normalize(sign(p)*pow(a,vec2(4.))+vec2(1e-6));vec2 q=p+kLens*normal*exp(min(f-1.,0.)/kLensRange);
+vec3 keep=pgSweep(q,head0,amp0,ca0,cb0)*pgSweep(q,head1,amp1,ca1,cb1)*pgSweep(q,head2,amp2,ca2,cb2);
+vec3 rgb=kPeak*mix(uTint,vec3(1.),uLight)*pow(vec3(1.)-keep,vec3(kTone));
+rgb=clamp(rgb*mix(vec3(1.),pgDots(position),vec3(1.3)),0.,1.);
+vec2 box=position/uSize;float hs=clamp((uHandoff*1.72-(box.x+box.y)*.5-.22)/.5,0.,1.);
+rgb*=1.-hs*hs*(3.-2.*hs);
+if(uLight>.5){float l=clamp((rgb.r+rgb.g+rgb.b)/1.9,0.,1.);vec3 hue=rgb/max(max(rgb.r,max(rgb.g,rgb.b)),.001);float o=l*.6;gl_FragColor=vec4(mix(uTint,hue*.9,.25)*o,o);}
+else gl_FragColor=vec4(rgb,max(rgb.r,max(rgb.g,rgb.b))*.75);
+}`;
+function glowSweeps(time){const out=new Float32Array(36),per=4.98,half=1.35;
+  for(let ix=0;ix<3;ix++){let o=(time-.55-ix*per/3)%per;if(o<-per/2)o+=per;if(o>=per/2)o-=per;
+    const x=(o+half)/(2*half)*15,i=fxCl(Math.floor(x),0,14),t=fxCl(x-i),K=(r,k)=>GLOW_K[(ix*16+r)*12+k]/1e3,at=ix*12;
+    for(let k=0;k<12;k++){const a=K(Math.max(i-1,0),k),b=K(i,k),c=K(i+1,k),d=K(Math.min(i+2,15),k);out[at+k]=.5*(2*b+(c-a)*t+(2*a-5*b+4*c-d)*t*t+(3*b-a-3*c+d)*t*t*t);}
+    const e=fxCl((half-Math.abs(o))/.25);out[at+11]=1/(1+Math.exp(-out[at+11]))*e*e*(3-2*e);}
+  return out;}
+function startGlow(c){
+  const el=c.parentElement,gl=c.getContext('webgl',{premultipliedAlpha:true,antialias:false});if(!gl)return null;
+  const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);return o;},pr=gl.createProgram();
+  gl.attachShader(pr,sh(gl.VERTEX_SHADER,'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}'));gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,GLOW_FS));gl.linkProgram(pr);
+  if(!gl.getProgramParameter(pr,gl.LINK_STATUS))return null;
+  gl.useProgram(pr);gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+  const al=gl.getAttribLocation(pr,'a');gl.enableVertexAttribArray(al);gl.vertexAttribPointer(al,2,gl.FLOAT,false,0,0);
+  const U={},u=n=>U[n]||(U[n]=gl.getUniformLocation(pr,n)),[pri,s2]=fxColors(el,['--pri','--s2']),light=fxLight(s2);
+  const r=Math.min(2,window.devicePixelRatio||1),w=el.offsetWidth,h=el.offsetHeight;c.width=Math.round(w*r);c.height=Math.round(h*r);gl.viewport(0,0,c.width,c.height);
+  gl.uniform2f(u('uSize'),w,h);gl.uniform1f(u('uDensity'),r);gl.uniform1f(u('uLight'),light?1:0);
+  gl.uniform3f(u('uTint'),...pri.map(x=>light?x/255:fxMix(1,x/255,.72)));
+  const t0=performance.now(),still=fxStill();let raf=0,last=0,hand=0,handAt=0,seen=true,done=null;
+  const io=window.IntersectionObserver?new IntersectionObserver(l=>{seen=l[l.length-1].isIntersecting;if(seen)kick();}):null;io&&io.observe(c);
+  const draw=now=>{raf=0;const gap=now-last;if(gap<30){kick();return;}last=now;
+    if(handAt)hand=still?1:fxCl((now-handAt)/950);
+    const s=glowSweeps(still?1.9:(now-t0)/1000+.9);
+    for(let i=0;i<3;i++){const o=i*12;gl.uniform4f(u('head'+i),s[o],s[o+8],s[o+9],s[o+10]);gl.uniform1f(u('amp'+i),s[o+11]);gl.uniform4f(u('ca'+i),s[o+1],s[o+2],s[o+3],s[o+4]);gl.uniform3f(u('cb'+i),s[o+5],s[o+6],s[o+7]);}
+    gl.uniform1f(u('uHandoff'),hand);gl.drawArrays(gl.TRIANGLES,0,3);
+    if(hand>=1){done&&done();return;}
+    if(!still)kick();};
+  const kick=()=>{if(!raf&&(seen||handAt))raf=requestAnimationFrame(draw);};kick();
+  return{end:f=>{done=f;handAt=performance.now();last=0;kick();setTimeout(()=>{if(done===f)f();},1400);},
+    stop:()=>{cancelAnimationFrame(raf);raf=-1;done=null;io&&io.disconnect();const x=gl.getExtension('WEBGL_lose_context');x&&x.loseContext();}};
+}
+// Put first inside a card that is a stacking context: glows while `on`, then hands over to what came (.lm-dev in it)
+function MealGlow({on}){
+  const c=useRef(null),g=useRef(null),h=useRef(0),[show,setShow]=useState(on);
+  if(on&&!show)setShow(true);
+  useEffect(()=>{if(!show||!c.current)return;try{g.current=startGlow(c.current);}catch(_){g.current=null;}
+    return()=>{g.current&&g.current.stop();g.current=null;};},[show]);
+  useLayoutEffect(()=>{const el=c.current&&c.current.parentElement;if(!el)return;
+    if(on){h.current=el.offsetHeight;return;}
+    // the numbers are here: the card grows to fit them, and they develop behind the last of the light
+    const h1=el.offsetHeight;if(!fxStill()){el.classList.add('lm-develop');setTimeout(()=>el.classList.remove('lm-develop'),1000);
+      if(h.current&&h1!==h.current&&el.animate)el.animate([{height:h.current+'px'},{height:h1+'px'}],{duration:420,easing:'cubic-bezier(.2,.9,.25,1.08)'});}
+    if(g.current)g.current.end(()=>setShow(false));else setShow(false);
+  },[on,show]);
+  return show?<canvas ref={c} className="lm-glow" data-glow="" aria-hidden="true"/>:null;
+}
+
+/* Drop banner: news that slides in from the top, and the page moves down to make room. It closes by itself after a few
+   seconds (not while you hold it), or sooner when you push it up; it follows your finger. d: {icon,title,sub,btn,act} */
+function DropBanner({d,onClose}){
+  const ref=useRef(null),S=useRef({p:0,drag:null,tm:0,closing:false}).current,close=useRef(onClose);close.current=onClose;
+  const page=()=>document.querySelector('[data-tabroot]');
+  const put=(p,ms=0,ease='cubic-bezier(.2,.8,.2,1)')=>{const b=ref.current,t=page();S.p=p;if(!b)return;if(fxStill())ms=0;
+    b.style.transition=ms?`transform ${ms}ms ${ease},opacity ${ms}ms linear`:'none';b.style.transform=`translateY(${-(1-p)*100}%)`;b.style.opacity=fxSmooth(fxCl(p*2.2));
+    if(t){t.style.transition=ms?`margin-top ${ms}ms ${ease}`:'none';t.style.marginTop=S.push*p+'px';}};
+  const leave=ms=>{if(S.closing)return;S.closing=true;clearTimeout(S.tm);put(0,ms,'cubic-bezier(.3,.55,.3,1)');S.tm=setTimeout(()=>close.current(),fxStill()?0:ms);};
+  // the seconds count only while the app is in front (a walk can be ended from its notification)
+  const wait=()=>{clearTimeout(S.tm);if(document.hidden)document.addEventListener('visibilitychange',wait,{once:true});else S.tm=setTimeout(()=>leave(400),d.ms||6000);};
+  useLayoutEffect(()=>{const b=ref.current,t=page(),head=t&&t.querySelector('.x-head');
+    // how far the page has to go: its heading ends up a little below the banner
+    const top=head?head.getBoundingClientRect().top+(parseFloat(getComputedStyle(head).paddingTop)||0)+window.scrollY:0;S.push=Math.max(0,b.offsetHeight+22-top);
+    const t0=Date.now();put(0);void b.offsetHeight;put(1,420);wait();
+    // a sheet opened over it: it comes back after one that came right away, not once it has been seen
+    return()=>{clearTimeout(S.tm);document.removeEventListener('visibilitychange',wait);if(!S.closing&&Date.now()-t0>1500)close.current();if(t){t.style.marginTop='';t.style.transition='';}};},[]);
+  const down=e=>{if(S.closing||e.target.closest('button'))return;clearTimeout(S.tm);S.drag={id:e.pointerId,y:e.clientY,t:performance.now(),v:0,ly:e.clientY};try{ref.current.setPointerCapture(e.pointerId);}catch(_){}};
+  const move=e=>{const q=S.drag;if(!q||q.id!==e.pointerId)return;const now=performance.now();q.v=q.v*.6+.4*(e.clientY-q.ly)/Math.max(1,now-q.t);q.ly=e.clientY;q.t=now;put(fxCl(1+(e.clientY-q.y)/ref.current.offsetHeight));};
+  const up=e=>{const q=S.drag;if(!q||q.id!==e.pointerId)return;S.drag=null;const dy=e.clientY-q.y;if(dy<-40||q.v<-.5)leave(Math.max(150,Math.round(400*S.p)));else{put(1,250);wait();}};
+  return(<div ref={ref} className="lm-drop-banner" role="status" data-drop="" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+    <div style={{display:'flex',gap:14,alignItems:'center'}}>
+      <span style={{width:52,height:52,flex:'none',borderRadius:20,background:'var(--mint)',color:'var(--on-bright)',display:'grid',placeItems:'center'}}><Sym n={d.icon} size={30} fill/></span>
+      <span style={{flex:1,minWidth:0}}><b style={{display:'block',fontSize:19,fontWeight:850,fontStretch:'112%',lineHeight:1.2}}>{d.title}</b>{d.sub&&<span style={{display:'block',fontSize:14,fontWeight:650,opacity:.9,marginTop:2}}>{d.sub}</span>}</span>
+      {d.btn&&<button onClick={()=>{const a=d.act;clearTimeout(S.tm);close.current();a&&a();}}>{d.btn}</button>}</div>
+    <i aria-hidden="true"/></div>);
+}
+
+/* Fireworks over the trophy: rockets rise behind it, the sparks fall over it. `c.at` starts a new show. */
+function Fireworks({seed}){
+  const back=useRef(null),front=useRef(null);
+  useEffect(()=>{if(fxStill()||!back.current)return;
+    const w=window.innerWidth,h=window.innerHeight,B=fxCanvas(back.current,w,h,2),F=fxCanvas(front.current,w,h,2),[pri,mint,amber,pink,violet,sky]=fxColors(back.current,['--pri','--mint','--amber','--pink','--violet','--sky']);
+    // the dark behind the trophy is dark in both themes, so a light theme's deep colours are lifted
+    const up=c=>{const m=Math.max(...c,1),k=Math.max(1,225/m);return c.map(x=>Math.round(fxMix(Math.min(255,x*k),255,m<225?.25:0)));};
+    const pairs=[[up(pri),up(mint)],[up(amber),[255,240,170]],[up(pink),up(violet)],[up(sky),[235,240,255]],[up(mint),[230,255,170]]],dots=pairs.map(p=>p.map(fxDot));
+    const GAP=.16,END=3,RISE=.55,FLASH=.3,LIFE=2.8,N=100,s0=(seed|0)%9973,t0=performance.now();let raf=0;
+    B.globalCompositeOperation=F.globalCompositeOperation='lighter';
+    const f=now=>{const t=(now-t0)/1000;B.clearRect(0,0,w,h);F.clearRect(0,0,w,h);if(t>END+RISE+LIFE)return;
+      for(let i=Math.max(0,Math.floor((t-RISE-LIFE)/GAP)-1);i*GAP<=Math.min(t,END);i++){const id=s0+i,age=t-i*GAP-fxRnd(id,1)*.02;if(age<0||age>RISE+LIFE)continue;
+        // the first few anywhere, then above the trophy
+        const cx=w*fxMix(.06,.94,fxRnd(id,2)),cy=h*(i<4?fxMix(.1,.55,fxRnd(id,3)):fxMix(.05,.26,fxRnd(id,3))),q=Math.floor(fxRnd(id,4)*pairs.length),sc=.7+.6*fxRnd(id,5);
+        if(age<RISE){const p=age/RISE,e=1-Math.pow(1-p,2.2),x0=cx+(fxRnd(id,6)-.5)*50,y0=h+6,k=Math.max(0,e-.16);B.strokeStyle=`rgba(255,255,255,${.75*(1-p*.4)})`;B.lineWidth=1.1;B.beginPath();B.moveTo(fxMix(x0,cx,k),fxMix(y0,cy,k));B.lineTo(fxMix(x0,cx,e),fxMix(y0,cy,e));B.stroke();}
+        const fs=RISE*.8;if(age>=fs&&age<RISE+FLASH){const p=(age-fs)/(FLASH+RISE*.2),r=(5+3*Math.sin(p*Math.PI))*3*Math.max(.8,sc),a=1-p**3,G=B.createRadialGradient(cx,cy,0,cx,cy,r);G.addColorStop(0,`rgba(255,255,255,${.55*a})`);G.addColorStop(.5,fxA(pairs[q][0],.18*a));G.addColorStop(1,'rgba(0,0,0,0)');B.fillStyle=G;B.fillRect(cx-r,cy-r,r*2,r*2);}
+        const b=age-RISE;if(b<=0)continue;const fade=Math.pow(1-b/LIFE,1.4),ease=1-Math.exp(-4.2*b),drop=9*b*b;
+        for(let k=0;k<N;k++){const o=fade*(.55+.45*Math.sin(b*(9+10*fxRnd(id,300+k))+fxRnd(id,400+k)*6.28));if(o<.03)continue;
+          const an=fxRnd(id,100+k)*6.2832,re=84*sc*Math.sqrt(fxRnd(id,200+k))*ease,s=2.4+1.3*fxRnd(id,600+k);F.globalAlpha=o;F.drawImage(dots[q][fxRnd(id,500+k)<.5?0:1],cx+Math.cos(an)*re-s/2,cy+Math.sin(an)*re+drop-s/2,s,s);}}
+      raf=requestAnimationFrame(f);};
+    raf=requestAnimationFrame(f);return()=>cancelAnimationFrame(raf);},[seed]);
+  const css={position:'absolute',left:0,top:0,pointerEvents:'none'};
+  return <><canvas ref={back} data-fireworks="" aria-hidden="true" style={css}/><canvas ref={front} aria-hidden="true" style={{...css,zIndex:2}}/></>;
+}
+
+/* Dust: a deleted entry is eaten away from the left and blows off as dots, then the list closes the gap. The entry is
+   already gone (del() runs first); what you see leaving is a copy of its row. */
+const dustField=(x,y)=>x*.82+((Math.sin(x*17+y*6)*.5+Math.sin(x*7-y*13+1.7)*.35+Math.sin(y*21+x*3+.6)*.25)*.5+.5)*.22;
+function dustRow(row,del,wait=.22){
+  const r=row.getBoundingClientRect(),box=row.parentElement,next=row.nextSibling,ghost=row.cloneNode(true),H=row.offsetHeight,cs=getComputedStyle(row),css=['marginTop','marginBottom','paddingTop','paddingBottom'].map(k=>[k,parseFloat(cs[k])||0]);
+  const [pri,violet,amber,pink,fg,s2]=fxColors(box,['--pri','--violet','--amber','--pink','--fg','--s2']),light=fxLight(s2),cols=[pri,violet,amber,pink,fg,...(light?[]:[[255,255,255],[214,194,255]])].map(fxDot);
+  const clean=()=>{ghost.remove();c.remove();},c=document.createElement('canvas');
+  ghost.querySelectorAll('canvas').forEach(x=>x.remove());[ghost,...ghost.querySelectorAll('*')].forEach(x=>{x.removeAttribute('data-lp');x.removeAttribute('id');});
+  ghost.setAttribute('aria-hidden','true');ghost.dataset.dust='';ghost.tabIndex=-1;ghost.style.pointerEvents='none';ghost.style.boxSizing='border-box';ghost.style.transition='none';
+  del();
+  if(box.isConnected)box.insertBefore(ghost,next&&next.parentNode===box?next:null);
+  const W=document.documentElement.clientWidth,pad=90,ch=r.height+pad*2;c.className='lm-dust';c.style.top=r.top+window.scrollY-pad+'px';document.body.appendChild(c);const g=fxCanvas(c,W,ch,2);
+  const n=Math.round(fxCl(r.width*r.height/38,250,900)),D0=0,D1=.6,ps=Array.from({length:n},(_,i)=>{const x=fxRnd(7,i),y=fxMix(.04,.96,fxRnd(8,i)),R=(k,a,b)=>fxMix(a,b,fxRnd(k,i));
+    return{x,y,at:D0+fxCl((dustField(x,y)+R(9,-.05,.05)+.06)/1.2)*(D1-D0),dx:-R(10,12,48),dy:R(11,-22,10),hold:R(12,.22,.5),dur:R(13,.75,1.05),j:R(14,-1,1),k:R(15,.6,1.4),a:-.21+R(16,-1,1)*.7,s:R(17,1.8,3.2),c:cols[Math.floor(fxRnd(18,i)*cols.length)],tw:R(19,0,6.28)};});
+  const t0=performance.now();let gone=false;
+  const f=now=>{const t=(now-t0)/1000-wait;
+    if(t>0&&!gone){const th=(t-D0)/(D1-D0)*1.2-.06,pts=[];for(let j=0;j<=24;j++){const y=j/24;let x=0;while(x<1&&dustField(x,y)<th)x+=.015;pts.push(`${(x*100).toFixed(1)}% ${(y*100).toFixed(1)}%`);}
+      ghost.style.clipPath=`polygon(${pts.join(',')},101% 100%,101% 0%)`;
+      if(t>=D1){gone=true;ghost.style.visibility='hidden';ghost.style.overflow='hidden';ghost.style.minHeight=0;
+        const from={height:H+'px'},to={height:'0px'};css.forEach(([k,v])=>{from[k]=v+'px';to[k]='0px';});if(ghost.animate){const a=ghost.animate([from,to],{duration:340,easing:'cubic-bezier(.3,.9,.3,1)',fill:'forwards'});a.onfinish=()=>ghost.remove();}else ghost.remove();}}
+    g.clearRect(0,0,W,ch);let alive=t<D1+.1;
+    if(t>0)for(let i=0;i<n;i++){const p=ps[i],age=t-p.at;if(age<0)continue;const dr=1-Math.pow(1-Math.min(age/.55,1),3),u=fxCl((t-p.at-p.hold)/p.dur),e=fxSmooth(u),al=Math.min(1,age/.06)*(1-fxRamp(u,.45,1))*(.8+.2*Math.sin(t*16+p.tw));if(u<1)alive=true;if(al<=.02)continue;
+      const D=200*p.k*e,wob=p.j*18*Math.sin(Math.PI*e)+Math.sin(e*7+p.tw)*5*e,x=r.left+p.x*r.width+p.dx*dr+Math.cos(p.a)*D-Math.sin(p.a)*wob,y=pad+p.y*r.height+p.dy*dr+Math.sin(p.a)*D+Math.cos(p.a)*wob;
+      g.globalAlpha=al;g.drawImage(p.c,x-p.s/2,y-p.s/2,p.s,p.s);
+      if(i%60===0&&!light){const k=Math.max(0,Math.sin(t*11+p.tw)),q=3+7*k*k;g.fillStyle='#fff';g.globalAlpha=al*(.4+.6*k);g.beginPath();[[0,-1],[.16,-.16],[1,0],[.16,.16],[0,1],[-.16,.16],[-1,0],[-.16,-.16]].forEach(([a,b],j)=>j?g.lineTo(x+a*q,y+b*q):g.moveTo(x+a*q,y+b*q));g.fill();}}
+    if(alive&&t<4)requestAnimationFrame(f);else clean();};
+  requestAnimationFrame(f);
+}
+
+// The trophy moment: fireworks, a trophy popping in, the steps, the goal or the record beaten. Tap anywhere to close.
 function Celebrate({c,onClose}){
   const fmtN=n=>NF_IN.format(Math.round(n||0));   // one formatter for all (toLocaleString makes a new one each call)
-  const pieces=useMemo(()=>Array.from({length:44},(_,i)=>{const a=(i/44)*Math.PI*2+((i*7)%5)*.11,r=110+((i*53)%9)*17;
-    return{dx:Math.cos(a)*r,dy:Math.sin(a)*r*.75-70,fall:180+((i*31)%7)*34,rot:((i*97)%360)+300,
-      c:['var(--pri)','var(--amber)','var(--mint)','var(--pink)','var(--violet)','var(--sky)'][i%6],w:i%3===0?16:9,h:i%3===0?6:9,round:i%3===1,delay:(i%6)*.035};}),[]);
   return(<div className="lm-cheer" role="dialog" aria-label="Celebration" data-cheer="" onClick={onClose}>
-    <div className="lm-cheer-burst" key={c.at}>{pieces.map((p,i)=><i key={i} style={{'--dx':p.dx+'px','--dy':p.dy+'px','--fall':p.fall+'px','--rot':p.rot+'deg',
-      background:p.c,width:p.w,height:p.h,borderRadius:p.round?'50%':3,animationDelay:p.delay+'s'}}/>)}</div>
+    <Fireworks seed={c.at}/>
     <div className="lm-cheer-card">
       <div style={{position:'relative',width:156,height:156,margin:'-4px auto 10px'}}>
         <div className="lm-cheer-spin" style={{position:'absolute',inset:0}}><Shape kind="sunny" size={156} fill="var(--amber-c)"/></div>
