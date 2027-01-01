@@ -8,6 +8,14 @@
       "where": "diet",
       "show": true,
       "img": "docs/whatsnew/scan-packet.png"
+    },
+    {
+      "icon": "payments",
+      "title": "Clearer payment message",
+      "sub": "When a card is declined",
+      "text": "If your bank turns down the payment for Pro, the app now says that the payment didn’t go through and that you can choose another way to pay. It used to say that Google Play can’t take payments on your phone.",
+      "store": "play",
+      "where": "settings:pro"
     }
   ],
   "releases": [
