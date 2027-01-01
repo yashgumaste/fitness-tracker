@@ -42,6 +42,12 @@ html=html.replace('</head>',()=>`<style>${iconCss}</style><script>window.LM_CHAN
 fs.writeFileSync(path.join(www,'index.html'),html);
 fs.writeFileSync(path.join(www,'native.js'),fs.readFileSync(path.join(root,'src/native.js'),'utf8').replace(/__APP_VERSION__/g,version).replace('__ICON_COLORS__',JSON.stringify(require('./app-icons.cjs').ACCENTS)).replace('__LOGO__',JSON.stringify(require('./app-icons.cjs').LOGO)).replace('__GEMINI_FREE_KEY__',process.env.GEMINI_FREE_KEY||'__GEMINI_FREE_KEY__').replace(/__STORE__/g,process.env.STORE==='play'?'play':'github').replace('__CHEER_FN__',()=>require('./cheer-sound.cjs').cheerSound.toString()));
 
+// the day Pro becomes paid: the same one the AI server uses (null there: no day, everything stays as it was)
+const pf=fs.readFileSync(path.join(root,'server/functions/lib.js'),'utf8').match(/paidFrom:\s*(?:null|'(\d{4}-\d\d-\d\d)')/);
+if(!pf)throw new Error('No paidFrom in server/functions/lib.js');
+const proFrom=pf[1]||'';
+{const f=path.join(www,'native.js');fs.writeFileSync(f,fs.readFileSync(f,'utf8').replace('__PRO_FROM__',proFrom));}
+
 // 2. Vendor: React UMD builds
 const nm=p=>path.join(root,'node_modules',p);
 if(process.env.VENDOR_DIR){
