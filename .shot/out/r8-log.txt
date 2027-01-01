@@ -1,0 +1,18 @@
+01-01 17:57:28.837  5217  5217 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+01-01 17:57:28.860  5217  5217 I AndroidRuntime: Using default boot image
+01-01 17:57:28.860  5217  5217 I AndroidRuntime: Leaving lock profiling enabled
+01-01 17:57:29.549  5217  5217 D AndroidRuntime: Calling main entry com.android.commands.appwidget.AppWidget
+01-01 17:57:29.563  5217  5217 D AndroidRuntime: Shutting down VM
+01-01 17:57:29.597  5217  5256 I AndroidRuntime: NOTE: attach of thread 'binder:5217_2' failed
+01-01 17:58:07.582  5489  5489 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+01-01 17:58:07.586  5489  5489 I AndroidRuntime: Using default boot image
+01-01 17:58:07.586  5489  5489 I AndroidRuntime: Leaving lock profiling enabled
+01-01 17:58:07.687  5489  5489 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+01-01 17:58:08.710  5489  5489 D AndroidRuntime: Shutting down VM
+01-01 18:01:29.270  5206  5206 I SHOT    : PAGE 1
+01-01 18:01:29.337  5206  5206 D WM-WorkerWrapper: Starting work for com.yashgumaste.fitnesstracker.WidgetWorker
+01-01 18:01:29.604  5206  5237 I WM-WorkerWrapper: Worker result SUCCESS for Work [ id=261ce3a6-d4e0-4bd9-9e68-a303ca00948d, tags={ com.yashgumaste.fitnesstracker.WidgetWorker } ]
+01-01 18:01:31.910  5206  5981 I SHOT    : state 0 drawn in 138 ms for 4 widgets
+01-01 18:01:31.910  5206  5206 I SHOT    : STILL 1
+01-01 18:01:38.120  5206  5985 I SHOT    : state 1 drawn in 209 ms for 4 widgets
+01-01 18:01:38.120  5206  5206 I SHOT    : SNACK 1

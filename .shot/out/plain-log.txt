@@ -1,0 +1,52 @@
+01-01 17:53:05.189  1969  3425 W System.err: val in interceptor: null
+01-01 17:53:07.314  1488  1488 E VS.BluetoothShim: java.lang.NoSuchMethodException: android.bluetooth.BluetoothHeadset.startScoUsingVirtualVoiceCall [class android.bluetooth.BluetoothDevice]
+01-01 17:53:08.004  3669  3669 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+01-01 17:53:08.014  3669  3669 I AndroidRuntime: Using default boot image
+01-01 17:53:08.018  3669  3669 I AndroidRuntime: Leaving lock profiling enabled
+01-01 17:53:08.307  3669  3669 D AndroidRuntime: Calling main entry com.android.commands.appwidget.AppWidget
+01-01 17:53:08.313  3669  3669 D AndroidRuntime: Shutting down VM
+01-01 17:53:11.482  3286  3392 D MddListenableWorkerFactory: createWorker for class: com.google.android.libraries.communications.mobileconfiguration.sync.SyncWorker
+01-01 17:53:12.202  1969  3121 W System.err: val in interceptor: null
+01-01 17:53:12.295  3818  3818 D WM-WorkerWrapper: Starting work for com.yashgumaste.fitnesstracker.UpdateWorker
+01-01 17:53:12.548  3286  3423 I WM-WorkerWrapper: Worker result SUCCESS for Work [ id=55e586b8-75bc-4e26-a686-40f84e8adef9, tags={ com.google.android.libraries.communications.mobileconfiguration.sync.SyncWorker,SYNC } ]
+01-01 17:53:12.568  3286  3423 I WM-WorkerWrapper: Setting status to enqueued for 066f7dda-993b-4cef-9137-8058afd1f64d
+01-01 17:53:12.904  3286  3393 D MddListenableWorkerFactory: createWorker for class: com.google.android.apps.messaging.shared.datamodel.workqueue.WorkQueueWorkerShim
+01-01 17:53:12.924  3818  3850 I WM-WorkerWrapper: Worker result SUCCESS for Work [ id=0c490580-db3d-4f75-923d-99b752d9d9f5, tags={ com.yashgumaste.fitnesstracker.UpdateWorker } ]
+01-01 17:53:13.040  3286  3424 I WM-WorkerWrapper: Worker result SUCCESS for Work [ id=6e2141bf-9c53-4b61-a78b-304f3de04a53, tags={ com.google.android.apps.messaging.shared.datamodel.workqueue.WorkQueueWorkerShim,data_upgrade- } ]
+01-01 17:53:13.702  3286  3995 D MddListenableWorkerFactory: createWorker for class: com.google.android.apps.messaging.shared.datamodel.workqueue.WorkQueueWorkerShim
+01-01 17:53:13.875  3286  3393 I WM-WorkerWrapper: Worker result SUCCESS for Work [ id=24dd97bb-accc-44ea-a8d2-81a5f3ddfe76, tags={ com.google.android.apps.messaging.shared.datamodel.workqueue.WorkQueueWorkerShim,data_upgrade- } ]
+01-01 17:53:13.885  3286  3393 I WM-WorkerWrapper: Setting status to enqueued for 3b006957-c18d-44f3-ac17-52291155dbf8
+01-01 17:53:14.114  3286  3428 D MddListenableWorkerFactory: createWorker for class: com.google.android.apps.messaging.shared.datamodel.workqueue.WorkQueueWorkerShim
+01-01 17:53:14.163  3286  3428 I WM-WorkerWrapper: Worker result SUCCESS for Work [ id=3b006957-c18d-44f3-ac17-52291155dbf8, tags={ com.google.android.apps.messaging.shared.datamodel.workqueue.WorkQueueWorkerShim,data_upgrade- } ]
+01-01 17:53:19.633  3286  3995 D MddListenableWorkerFactory: createWorker for class: com.google.android.apps.messaging.shared.datamodel.workqueue.WorkQueueWorkerShim
+01-01 17:53:19.648  3286  3437 I WM-WorkerWrapper: Worker result SUCCESS for Work [ id=c8ce7f32-5f99-40f5-bb49-cd6cab0ce59b, tags={ com.google.android.apps.messaging.shared.datamodel.workqueue.WorkQueueWorkerShim,data_upgrade- } ]
+01-01 17:53:21.253  3286  3393 D MddListenableWorkerFactory: createWorker for class: com.google.android.apps.messaging.rcsprovisioning.RcsProvisioningListenableWorker
+01-01 17:53:21.395  3286  3392 D MddListenableWorkerFactory: createWorker for class: com.google.android.apps.messaging.shared.datamodel.workqueue.WorkQueueWorkerShim
+01-01 17:53:21.406  3286  3392 I WM-WorkerWrapper: Worker result SUCCESS for Work [ id=0622de9e-4f60-481c-84a3-40338e03e216, tags={ com.google.android.apps.messaging.shared.datamodel.workqueue.WorkQueueWorkerShim,data_upgrade- } ]
+01-01 17:53:23.793  3286  3416 I WM-WorkerWrapper: Worker result SUCCESS for Work [ id=f9c37716-0f16-4480-9679-ff324eb7bb76, tags={ com.google.android.apps.messaging.rcsprovisioning.RcsProvisioningListenableWorker,provisioning } ]
+01-01 17:53:32.613  3286  3416 D MddListenableWorkerFactory: createWorker for class: com.google.android.apps.messaging.shared.datamodel.workqueue.WorkQueueWorkerShim
+01-01 17:53:32.663  3286  3416 I WM-WorkerWrapper: Worker result SUCCESS for Work [ id=2ae8feff-a340-458c-8e44-d188f841ab76, tags={ com.google.android.apps.messaging.shared.datamodel.workqueue.WorkQueueWorkerShim,data_upgrade- } ]
+01-01 17:53:37.223  3286  3392 D MddListenableWorkerFactory: createWorker for class: com.google.android.apps.messaging.shared.datamodel.workqueue.WorkQueueWorkerShim
+01-01 17:53:37.237  3286  3423 I WM-WorkerWrapper: Worker result SUCCESS for Work [ id=bc2b5552-9be0-4419-98ec-89d4d30a310f, tags={ com.google.android.apps.messaging.shared.datamodel.workqueue.WorkQueueWorkerShim,data_upgrade- } ]
+01-01 17:53:38.195  1325  1676 I WM-WorkerWrapper: Worker result SUCCESS for Work [ id=1abba6c9-190d-4291-96d0-5767dcfeec1e, tags={ com.google.android.libraries.inputmethod.mdd.ForegroundDownloadTaskWorker } ]
+01-01 17:53:38.670  1969  2170 W System.err: Seeding context with ref: 237719135
+01-01 17:53:38.696  1969  3121 W System.err: val in interceptor: null
+01-01 17:53:38.931  1969  2170 W System.err: Seeding context with ref: 227759370
+01-01 17:53:42.781  1969  3121 W System.err: val in interceptor: null
+01-01 17:53:42.785  1969  2170 W System.err: Seeding context with ref: 142909425
+01-01 17:53:43.034  1969  3121 W System.err: val in interceptor: null
+01-01 17:53:46.245  3286  3437 D MddListenableWorkerFactory: createWorker for class: com.google.android.apps.messaging.shared.datamodel.workqueue.WorkQueueWorkerShim
+01-01 17:53:46.258  3286  3439 I WM-WorkerWrapper: Worker result SUCCESS for Work [ id=e82da498-61cf-41a4-86c0-ecbd98afcb52, tags={ com.google.android.apps.messaging.shared.datamodel.workqueue.WorkQueueWorkerShim,data_upgrade- } ]
+01-01 17:53:50.617  4403  4403 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+01-01 17:53:50.631  4403  4403 I AndroidRuntime: Using default boot image
+01-01 17:53:50.631  4403  4403 I AndroidRuntime: Leaving lock profiling enabled
+01-01 17:53:50.904  4403  4403 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+01-01 17:53:51.941  4403  4403 D AndroidRuntime: Shutting down VM
+01-01 17:53:52.489  1566  1946 W io.grpc.a.d: java.lang.NoSuchMethodException: com.google.i.a.l.getScopes []
+01-01 17:57:12.483  3818  3818 I SHOT    : PAGE 1
+01-01 17:57:12.540  3818  3818 D WM-WorkerWrapper: Starting work for com.yashgumaste.fitnesstracker.WidgetWorker
+01-01 17:57:12.861  3818  3850 I WM-WorkerWrapper: Worker result SUCCESS for Work [ id=f9e5222f-11d8-4787-81cf-a70b48591134, tags={ com.yashgumaste.fitnesstracker.WidgetWorker } ]
+01-01 17:57:15.182  3818  5100 I SHOT    : state 0 drawn in 198 ms for 4 widgets
+01-01 17:57:15.184  3818  3818 I SHOT    : STILL 1
+01-01 17:57:21.374  3818  5101 I SHOT    : state 1 drawn in 189 ms for 4 widgets
+01-01 17:57:21.376  3818  3818 I SHOT    : SNACK 1
