@@ -22,13 +22,14 @@ window.__lmUi=(function(){
     requestAnimationFrame(function(){requestAnimationFrame(function(){
       if(Math.abs(document.documentElement.clientWidth-w)>3){m.setAttribute('content',V0);window.__lmUiOff=true;}});});
     return s;}
-  try{var st=parseFloat(localStorage.getItem('lm-uiscale'));apply(st>0?st:scaleFor('auto',phoneW()));}catch(e){}
-  return {scaleFor:scaleFor,apply:apply,phoneW:phoneW};})();
+  try{var st=parseFloat(localStorage.getItem('lm-uiscale'));var first=apply(st>0?st:scaleFor('auto',phoneW()));}catch(e){}
+  return {scaleFor:scaleFor,apply:apply,phoneW:phoneW,first:first||1};})();
 </script>
 <meta name="theme-color" content="#000000"/>
 <title>Yash Fit</title>
-<!-- Instant dark background — painted before ANY script or style loads -->
-<style>html,body{background:#000;margin:0;padding:0;}/* ═══════════════════════════════════════════════════════════════
+<!-- Instant background, as Android's splash (black, or white in light mode) — painted before ANY script or style loads -->
+<style>html,body{background:#000;margin:0;padding:0;}
+@media (prefers-color-scheme:light){html:not([data-theme]),html:not([data-theme]) body{background:#fff;}}/* ═══════════════════════════════════════════════════════════════
    EXPRESSIVE KIT — every screen is built from these
    ═══════════════════════════════════════════════════════════════ */
 .x-wrap{padding:0 16px;display:flex;flex-direction:column;gap:12px;}
@@ -1018,10 +1019,10 @@ body.lm-net .dock{bottom:calc(14px + 28px + env(safe-area-inset-bottom,0px));}
   <style>
     #splash{background:#000;--logo:#00FFFF}
     @media (prefers-color-scheme:light){#splash{background:#fff;--logo:#00A6A6}}
-    #splash-logo{position:absolute;left:50%;top:50%;width:160px;height:160px;transform:translate(-50%,-50%);fill:var(--logo)}
+    #splash-logo{position:absolute;left:50%;top:50%;width:calc(160px / var(--k,1));height:calc(160px / var(--k,1));transform:translate(-50%,-50%);fill:var(--logo)}
     /* Only transform and opacity animate, so the GPU keeps the wave moving even while the app's code is still
        loading and the page itself can't draw (an animated SVG path froze there) */
-    #splash-wave{position:absolute;left:50%;top:calc(50% + 128px);width:128px;height:12px;margin-left:-64px;overflow:hidden;opacity:0;animation:splashIn .4s ease .7s forwards}
+    #splash-wave{position:absolute;left:50%;top:calc(50% + 128px / var(--k,1));width:128px;height:12px;margin-left:-64px;overflow:hidden;opacity:0;animation:splashIn .4s ease .7s forwards}
     #splash-wave::before{content:'';position:absolute;left:0;right:0;top:4px;height:4px;border-radius:2px;background:var(--logo);opacity:.22}
     #splash-wave .seg{position:absolute;left:0;top:0;width:56px;height:12px;overflow:hidden;border-radius:6px;will-change:transform;animation:splashRun 1.6s cubic-bezier(.45,.05,.35,1) infinite}
     #splash-wave svg{display:block;will-change:transform;animation:splashFlow .6s linear infinite}
@@ -1035,14 +1036,19 @@ body.lm-net .dock{bottom:calc(14px + 28px + env(safe-area-inset-bottom,0px));}
     @keyframes splashRun{from{transform:translateX(-56px)}to{transform:translateX(128px)}}
     @keyframes splashFlow{from{transform:translateX(-12px)}to{transform:translateX(0)}}
   </style>
-  <script>(function(){try{var b=JSON.parse(localStorage.getItem('lm-boot')||'null');if(!b)return;
-    var s=document.getElementById('splash').style,l=window.matchMedia&&matchMedia('(prefers-color-scheme: light)').matches;
+  <script>(function(){try{
+    // k: how much bigger than usual the page is shown (app size, lm-uiscale); Android's splash logo doesn't grow with it
+    var s=document.getElementById('splash').style,k=window.__lmUi.first;s.setProperty('--k',k);
+    var b=JSON.parse(localStorage.getItem('lm-boot')||'null');if(!b)return;
+    var l=window.matchMedia&&matchMedia('(prefers-color-scheme: light)').matches;
     if(b.d&&!l)s.setProperty('--logo',b.d);if(b.l&&l)s.setProperty('--logo',b.l);
-    // Android centres its splash logo on the whole screen (and the icon's art sits 1.6 dp below centre);
-    // this page starts below the status bar, so move the logo to that same spot
-    if(b.sh>0&&b.top>=0&&Math.abs(innerHeight+b.top-b.sh)<200){var y=b.sh/2+1.6-b.top;
-      document.getElementById('splash-logo').style.top=y+'px';document.getElementById('splash-wave').style.top=(y+128)+'px';}
-  }catch(e){}})();</script>
+    // Android centres its splash logo on the whole screen (and the icon's art sits 1.6 dp below centre); on older
+    // phones this page starts below the status bar, so move the logo to that same spot
+    if(b.sh>0&&b.top>=0&&Math.abs(innerHeight*k+b.top-b.sh)<200){var y=(b.sh/2+1.6-b.top)/k;
+      document.getElementById('splash-logo').style.top=y+'px';document.getElementById('splash-wave').style.top=(y+128/k)+'px';}
+  }catch(e){}})();
+  // this loading screen is there: the copy of Android's splash on top of the page can go (native/OpeningPlugin.kt)
+  try{Capacitor.Plugins.Opening.shown().catch(function(){});}catch(e){}</script>
 </div>
 <script src="vendor/react.production.min.js"></script>
 <script src="vendor/react-dom.production.min.js"></script>
@@ -3718,6 +3724,8 @@ function App(){
     }
     load();
   },[]);
+
+  useEffect(()=>{if(storageReady)window.__lmLoaded();},[storageReady]);   // the loading screen goes
 
   // Save whenever data changes (debounced)
   useEffect(()=>{if(storageReady)scheduleSave(DIET_KEY,dietEntries);},[dietEntries,storageReady]);
@@ -13469,12 +13477,14 @@ class Guard extends React.Component{
   new MutationObserver(ms=>{for(const m of ms){if(m.type==='characterData')fix(m.target);else m.addedNodes.forEach(fix);}})
     .observe(document.documentElement,{subtree:true,childList:true,characterData:true});
   fix(document.body);})();
-ReactDOM.createRoot(document.getElementById('root')).render(<Guard><App/></Guard>);
-// Dismiss splash once React has painted
-requestAnimationFrame(()=>requestAnimationFrame(()=>{
+// The loading screen goes once the saved data is on screen (App calls this when it has loaded), so nobody sees an empty
+// Home, or one in the wrong colours, first. After 10 seconds it goes in any case.
+window.__lmLoaded=()=>requestAnimationFrame(()=>requestAnimationFrame(()=>{
   const s=document.getElementById('splash');
-  if(s){s.style.opacity='0';setTimeout(()=>s.remove(),300);}
+  if(s&&s.style.opacity!=='0'){s.style.opacity='0';setTimeout(()=>{s.remove();try{Capacitor.Plugins.Opening.done().catch(()=>{});}catch(_){}},300);}
 }));
+setTimeout(window.__lmLoaded,10000);
+ReactDOM.createRoot(document.getElementById('root')).render(<Guard><App/></Guard>);
 </script>
 </body>
 </html>

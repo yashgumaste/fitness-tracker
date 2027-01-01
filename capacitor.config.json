@@ -8,6 +8,9 @@
     "backgroundColor": "#000000"
   },
   "plugins": {
+    "SystemBars": {
+      "initialViewportFitValueHint": "cover"
+    },
     "LocalNotifications": {
       "smallIcon": "ic_stat_app",
       "iconColor": "#4FC3F7"

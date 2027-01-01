@@ -687,8 +687,10 @@
     Promise.resolve(ThemeP.addListener('change',tell)).then(x=>{h=x;if(off&&h&&h.remove)h.remove();}).catch(()=>{});
     Promise.resolve(ThemeP.get()).then(tell).catch(()=>{});
     return()=>{off=true;if(h&&h.remove)h.remove();};};
-  /* ── System bars follow the app theme ── */
+  /* ── System bars follow the app theme, and so does what shows where the page hasn't drawn yet (native/OpeningPlugin.kt) ── */
+  const OpeningP=plug('Opening');
   async function bars(light){
+    if(OpeningP)Promise.resolve(OpeningP.background({color:light?'#F6FAFA':'#000000'})).catch(()=>{});
     if(!StatusBar)return;
     try{await StatusBar.setStyle({style:light?'LIGHT':'DARK'});}catch(_){}
     try{await StatusBar.setBackgroundColor({color:light?'#F6FAFA':'#000000'});}catch(_){}
