@@ -1,6 +1,7 @@
 package com.yashgumaste.fitnesstracker;
 
 import android.content.ComponentName;
+import android.content.Context;
 import android.view.HapticFeedbackConstants;
 import android.view.SoundEffectConstants;
 import android.view.View;
@@ -50,16 +51,20 @@ public class AppIconPlugin extends Plugin {
 
     @PluginMethod
     public void get(PluginCall call) {
-        PackageManager pm = getContext().getPackageManager();
-        String pkg = getContext().getPackageName();
-        String current = "cyan";
+        JSObject r = new JSObject();
+        r.put("name", current(getContext()));
+        call.resolve(r);
+    }
+
+    /** The icon colour in use, one of NAMES. */
+    static String current(Context c) {
+        PackageManager pm = c.getPackageManager();
+        String pkg = c.getPackageName();
         for (String n : NAMES) {
             int s = pm.getComponentEnabledSetting(new ComponentName(pkg, pkg + ".Icon_" + n));
-            if (s == PackageManager.COMPONENT_ENABLED_STATE_ENABLED) { current = n; break; }
+            if (s == PackageManager.COMPONENT_ENABLED_STATE_ENABLED) return n;
         }
-        JSObject r = new JSObject();
-        r.put("name", current);
-        call.resolve(r);
+        return "cyan";
     }
 
     /**

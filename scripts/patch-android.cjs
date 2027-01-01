@@ -90,13 +90,20 @@ fs.writeFileSync(mf,m);
 icons.write(path.join(app,'src/main/res'));
 // Android's own launch splash: same background as the icon (white in light mode, black in dark mode), so it flows
 // straight into the app's loading screen, which draws the same apple in the same place. Only touches the launch theme
-// if it's built on Theme.SplashScreen (Capacitor's template); otherwise leaves it alone.
+// if it's built on Theme.SplashScreen (Capacitor's template); otherwise leaves it alone. Android 8 to 11 draw the theme's
+// android:background instead (a black picture), so that gets the same colour; and the app's own window has it too, so
+// nothing of another colour shows before the page does (native/OpeningPlugin.kt).
 {const st=path.join(app,'src/main/res/values/styles.xml');
   if(fs.existsSync(st)){let x=fs.readFileSync(st,'utf8');
     const re=/(<style name="AppTheme\.NoActionBarLaunch" parent="Theme\.SplashScreen[^"]*">)([\s\S]*?)(<\/style>)/;
     if(re.test(x)&&!x.includes('windowSplashScreenBackground')){
       x=x.replace(re,(all,o,body,c)=>`${o}${body}    <item name="windowSplashScreenBackground">@color/ic_bg</item>\n    ${c}`);fs.writeFileSync(st,x);}
-    else if(!re.test(x))console.warn('patch-android: launch theme is not Theme.SplashScreen; splash background left as is');}}
+    else if(!re.test(x))console.warn('patch-android: launch theme is not Theme.SplashScreen; splash background left as is');
+    x=x.replace(/(<style name="AppTheme\.NoActionBarLaunch"[\s\S]*?<item name="android:background">)@drawable\/splash</,'$1@color/ic_bg<');
+    if(!x.includes('"android:windowBackground"')){
+      x=x.replace(/(<style name="AppTheme\.NoActionBar" [^>]*>)/,'$1\n        <item name="android:windowBackground">@color/ic_bg</item>');
+      if(!x.includes('"android:windowBackground"'))throw new Error('Could not set the window colour in styles.xml:\n'+x);}
+    fs.writeFileSync(st,x);}}
 
 // Kotlin + Health Connect library (needs Android 8.0+, minSdk 26)
 const vars=path.join(app,'..','variables.gradle');
@@ -177,6 +184,7 @@ fs.copyFileSync(path.join(__dirname,'..','native','WalkCard.kt'),path.join(javaD
 fs.copyFileSync(path.join(__dirname,'..','native','DriveBackupPlugin.kt'),path.join(javaDir,'DriveBackupPlugin.kt'));
 fs.copyFileSync(path.join(__dirname,'..','native','LogReminderPlugin.kt'),path.join(javaDir,'LogReminderPlugin.kt'));
 fs.copyFileSync(path.join(__dirname,'..','native','ThemePlugin.kt'),path.join(javaDir,'ThemePlugin.kt'));
+fs.copyFileSync(path.join(__dirname,'..','native','OpeningPlugin.kt'),path.join(javaDir,'OpeningPlugin.kt'));
 fs.copyFileSync(path.join(__dirname,'..','native','PrintPlugin.kt'),path.join(javaDir,'PrintPlugin.kt'));
 fs.copyFileSync(path.join(__dirname,'..','native','PhoneStepsPlugin.kt'),path.join(javaDir,'PhoneStepsPlugin.kt'));
 fs.copyFileSync(path.join(__dirname,'..','native','PredictiveBackPlugin.kt'),path.join(javaDir,'PredictiveBackPlugin.kt'));
@@ -226,6 +234,7 @@ ${PLAY?'':'        registerPlugin(AppUpdatePlugin.class);\n'}        registerPlu
         registerPlugin(LogReminderPlugin.class);
         registerPlugin(WidgetPlugin.class);
         registerPlugin(ThemePlugin.class);
+        registerPlugin(OpeningPlugin.class);
         registerPlugin(PrintPlugin.class);
         registerPlugin(PhoneStepsPlugin.class);
         registerPlugin(PredictiveBackPlugin.class);

@@ -30,6 +30,7 @@ STEPS AND WALKS
 • Record walks, hikes and runs with GPS: route on a map, distance, pace, climb and steps, with Pause, Skip and Finish on the notification
 • Race mode with pace cues, and walk training plans
 • Floors climbed, with a daily goal
+• Fireworks when you reach your step goal
 • Home-screen widgets for steps, calories burned, calories eaten, In & out and Tummy, and a Dashboard with all of them in one. They move gently, or keep them still
 
 WORKOUTS
@@ -39,14 +40,14 @@ WORKOUTS
 WATER, SLEEP, WEIGHT AND HOW YOU FEEL
 • Water reminders you can answer straight from the notification
 • Sleep and naps, with a nap reminder after a short night
-• Weight and body measurements
+• Weight: slide to it or type it, plus body measurements
 • Energy, mood and how meals sat with you: tap, type or say it
 
 THE AI COACH (PRO)
 • A daily review of your food, activity and sleep, with plain advice for tomorrow
 • Pick its style: gentle, strict, just numbers or hype, in English, Hinglish or Marathi
 • Reads meal descriptions in your own words, and suggests what to eat next
-• The AI features use Claude by Anthropic. They are part of Pro, free during early access, with a daily allowance. AI answers can be wrong, so check anything important.
+• The AI features use Claude by Anthropic. They are part of Pro, a monthly plan with a daily allowance. Without Pro, the AI still reads 3 meals a day. AI answers can be wrong, so check anything important.
 • Health data goes to the AI only if you allow it, and your name is never sent.
 
 HEALTH CONNECT

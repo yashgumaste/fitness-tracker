@@ -154,11 +154,11 @@ async function day(b){
     await me.add(/Start a walk/);await me.see('Walk starts in');await p.getByText('Pause').first().waitFor({timeout:9000});await me.see(/2\.1/);await me.pic('walk');
     await me.tap(me.btn(/Pause/));await me.see('Resume');await me.tap(me.btn(/Resume/));await me.see('Pause');
     await me.open();if(!(await p.getByText('Pause').count()))await me.tap(p.getByLabel('Open the recording'),700);
-    await me.tap(me.btn(/Finish/),600);await me.tap(me.btn('Save walk'),1200);await me.see('Moving time');await me.pic('walk-saved');await me.tap(p.getByLabel('Back',{exact:true}),700);
+    await me.tap(me.btn(/Finish/),600);await me.tap(me.btn('Save walk'),1000);await me.see('Walk saved');await me.pic('walk-saved');await me.tap(me.btn('See route'),900);await me.see('Moving time');await me.pic('walk-page');await me.tap(p.getByLabel('Back',{exact:true}),700);
     await me.tab('Fitness');await me.see(/2\.1\d? ?km/);});
   await part(me,'Sleep',async()=>{await me.add(/Sleep/);await me.tap(me.btn('Good','.x-sheet'));await me.tap(me.btn(/Save sleep/));await me.gone();
     await me.tab('Home');if(await p.getByText('tap to log').count()&&await p.getByRole('button',{name:'Sleep — tap to log'}).count())throw new Error('Home still asks for the sleep');});
-  await part(me,'Weight: on Home and Progress',async()=>{await me.add(/Weight/);await p.locator('.x-sheet input').first().fill('61.4');await me.tap('[data-sheet-save]');await me.gone();
+  await part(me,'Weight: on Home and Progress',async()=>{await me.add(/Weight/);await p.locator('.x-sheet input').first().fill('61.4');if(await p.locator('[data-weight-ruler]').count())await me.look();await me.tap('[data-sheet-save]');await me.gone();
     await me.tab('Home');await me.see('61.4');await me.tab('Progress');await me.see('61.4');});
   await part(me,'A feeling',async()=>{await me.add(/Feeling/);await me.tap(p.locator('.x-sheet .x-chip').filter({hasText:'Gas'}));await me.pic('feeling');
     await me.tap(p.locator('.x-sheet').getByLabel('Close'));await me.gone();await me.see('Gas');});
@@ -167,7 +167,7 @@ async function day(b){
     await me.see('3 boiled eggs');if(await p.locator('.x-sheet').count()){await me.tap(p.locator('.x-sheet').getByLabel('Close'));await me.gone();}
     await p.getByText('one bowl poha').first().scrollIntoViewIfNeeded();await me.tap(p.getByText('one bowl poha').first(),700);await me.pic('edit');
     await me.tap(me.btn(/Delete/,'.x-sheet'),900);if(await p.locator('.x-sheet').count())await me.tap(me.btn(/delete|tap again|sure/i,'.x-sheet'),900);
-    if(await p.getByText('one bowl poha').count())throw new Error('the deleted meal is still there');});
+    await p.getByText('one bowl poha').first().waitFor({state:'detached',timeout:4000}).catch(()=>{throw new Error('the deleted meal is still there');});   /* its copy turns to dust first */});
   await part(me,'Turn on water reminders: the phone gets them',async()=>{
     await me.tab('Settings');await me.tap(p.getByRole('button',{name:/Reminders/}),700);
     await me.tap("//*[normalize-space(text())='Sips through the day']/following::button[normalize-space()='On'][1]",900);await me.pic('reminders');
@@ -193,6 +193,16 @@ async function check(me,n){
     catch(e){const why=/intercepts pointer events/.test(e.message)?'covered':/outside of the viewport/.test(e.message)?'off the screen':null;
       if(why){const t=await L.nth(i).evaluate(x=>(x.getAttribute('aria-label')||x.innerText||x.className).replace(/\s+/g,' ').slice(0,40)).catch(()=>null);if(t)covered.push(`"${t}" is ${why}`);}}}
   if(covered.length)throw new Error("can't be tapped: "+covered.slice(0,6).join(', '));
+  // laid out badly: a title broken inside a word, a button cut off at the side, a card with no margin
+  const bad=await me.p.evaluate(()=>{const r=[],sheet=document.querySelector('.x-sheet'),top=sheet||document.body,seen=e=>e.offsetHeight>0&&getComputedStyle(e).visibility!=='hidden';
+    const slides=e=>{for(let x=e.parentElement;x&&x!==document.body;x=x.parentElement)if(x.scrollWidth>x.clientWidth+1&&/auto|scroll/.test(getComputedStyle(x).overflowX))return true;return false;};
+    for(const h of top.querySelectorAll(sheet?'.x-sheet-head h2':'.x-head h1')){if(!seen(h))continue;const w=document.createTreeWalker(h,NodeFilter.SHOW_TEXT);
+      for(let n;n=w.nextNode();)for(const m of n.data.matchAll(/[^\s\u2010-\u2014-]+/g)){const g=document.createRange();g.setStart(n,m.index);g.setEnd(n,m.index+m[0].length);
+        if(new Set([...g.getClientRects()].map(c=>Math.round(c.top))).size>1)r.push(`the title breaks inside "${m[0]}"`);}}
+    for(const e of top.querySelectorAll('button,.x-card')){if(!seen(e)||slides(e))continue;const c=e.getBoundingClientRect(),t=(e.innerText||'').replace(/\s+/g,' ').slice(0,40);
+      if(c.right>innerWidth+1)r.push(`"${t}" runs off the side`);else if(!sheet&&e.matches('.x-card')&&c.width>innerWidth-8)r.push(`the card "${t}" has no margin`);}
+    return r;});
+  if(bad.length)throw new Error(bad.slice(0,4).join('; '));
 }
 async function everywhere(b,o){
   const me=await pickUp(b,o),{p}=me;await me.open();
@@ -228,8 +238,21 @@ async function oddCases(b,seed){
     await me.add(/Food/);await me.p.locator('.x-sheet textarea').fill('1 dosa');await me.tap(me.btn('Save','.x-sheet-head'),1500);await me.pic('meal');
     await me.see(/no (internet )?connection/i);if(await me.p.locator('.x-sheet').count()){if(await me.p.locator('.x-sheet textarea').inputValue()!=='1 dosa')throw new Error('the typed meal is lost');}
     else{await me.tab('Food');await me.see('1 dosa');await me.open();await me.tab('Food');await me.see('1 dosa');}});
+  await part(me,'No internet: a meal changed to other food does not keep the old calories',async()=>{const p=me.p;
+    await me.open();await me.tab('Food');const card=t=>p.locator('.x-entry').filter({hasText:t}).first();
+    if(!/140\s*kcal/.test(await card('3 boiled eggs').innerText()))throw new Error('the eggs have no calories to begin with');
+    await me.tap(p.getByText('3 boiled eggs').first(),700);await me.tap(me.btn('Edit','.x-sheet'),600);await p.locator('.x-sheet textarea').first().fill('1 plate biryani');await me.tap(me.btn(/^Save/,'.x-sheet'),1500);
+    if(await p.locator('.x-sheet').count()){await me.tap(p.locator('.x-sheet').getByLabel('Close'));await me.gone();}
+    await me.see('1 plate biryani');await me.pic('edited meal');if(/140\s*kcal/.test(await card('1 plate biryani').innerText()))throw new Error('the biryani shows the calories of the eggs');});
   await part(me,'No internet: water, weight and every tab still work',async()=>{await me.open();await me.tab('Home');await me.tap(me.btn('Add 250 ml'));await me.see(/1 ?L|1,?000/);
     for(const t of ['Food','Fitness','Progress','Settings','Home']){await me.tab(t);await me.look();}});
+  await me.c.close();
+  me=await pickUp(b,{name:'body',seed});await me.open();
+  await part(me,'Body: no waist, neck or body fat until they are measured, then body fat shows',async()=>{const p=me.p,body=async()=>{await me.tab('Settings');await me.tap(p.locator('.x-item').filter({hasText:'Body'}).first(),900);};
+    await body();await me.see(/Waist —/);await me.see(/Neck —/);await me.see(/Body fat —/);await me.pic('not measured');
+    await me.tap(me.btn('Edit measurements'),900);const F=l=>p.locator('.x-sheet label').filter({hasText:l}).locator('input').first();
+    for(const [l,v] of [['Neck','32'],['Waist','76'],['Hips','97']])await F(l).fill(v);
+    await me.pic('measuring');await me.tap('[data-sheet-save]');await me.gone();await me.see(/Body fat \d\d(\.\d)?%/);await me.see(/Waist 76\.0 cm/);await me.pic('measured');});
   await me.c.close();
   me=await pickUp(b,{name:'permissions denied',perm:'denied',seed});await me.open();
   await part(me,'Location denied: a walk says what to allow',async()=>{await me.add(/Start a walk/);await me.W(4500);await me.pic('walk');await me.see(/allow.*location|location.*allow/i);await me.look();await me.tab('Fitness');});
