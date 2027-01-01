@@ -7,6 +7,11 @@ FOOD
 • "Rest of today" suggests what to eat next to land on your target
 • Week and month views of calories and protein
 
+SCAN A PACKET
+• Scan a barcode to see sugar, fat, salt, additives and a simple rating
+• Just looking logs nothing: tap Add to my food if you eat it
+• Not found? Photograph the label. Facts from Open Food Facts
+
 TUMMY: WHEN TO EAT NEXT
 • A stomach that fills up with what you eat and empties as it digests: see how full you are, when you'll be light and when you'll likely be hungry
 • Works out from what you logged and when, without the AI

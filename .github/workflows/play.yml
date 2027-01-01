@@ -22,6 +22,10 @@ on:
         description: Send the store listing even if the app isn't public on Play yet
         type: boolean
         default: false
+      beta:
+        description: A pre-release of the next big version (2.0-beta.2) for the testers, from its own branch
+        type: boolean
+        default: false
 
 permissions:
   contents: write   # the play-v… tag
@@ -45,11 +49,16 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: A release comes from main, a beta from another branch
+        if: (inputs.upload || inputs.listing) && (inputs.beta == (github.ref_name == 'main') || (inputs.beta && inputs.listing))
+        run: |
+          echo "::error::Send from main without beta, or from another branch with beta and without the listing (this is ${{ github.ref_name }})"; exit 1
+
       # one above the latest GitHub release (or the last Play version, if that's higher), so someone with the GitHub
       # version sees Update on Play (same key, data kept); its What's new is everything since the last Play version
       - name: Version number and What's new
         run: |
-          node scripts/version.cjs play > version.env
+          node scripts/version.cjs play ${{ inputs.beta && 'beta' || '' }} > version.env
           cat version.env | tee -a $GITHUB_ENV
           . ./version.env; rm version.env
           node scripts/changelog.cjs play "$APP_VERSION" "$LAST_PLAY"
@@ -163,6 +172,7 @@ jobs:
             echo "::notice::No service account for Google Play: upload FitnessTracker-$APP_VERSION.aab (Artifacts) in Play Console"; exit 0; fi
           # 3: not sent, so a review under way isn't started over (no play-v tag then, so the next version's notes have it all)
           node scripts/play-upload.cjs "FitnessTracker-$APP_VERSION.aab" internal,alpha play-notes.txt || { R=$?; [ $R = 3 ] && exit 0; exit $R; }
-          git tag "play-v$APP_VERSION" && git push -q origin "play-v$APP_VERSION" || echo "::warning::Couldn't save the play-v$APP_VERSION tag"
+          TAG="play-${{ !inputs.beta && 'v' || '' }}$APP_VERSION"
+          git tag "$TAG" && git push -q origin "$TAG" || echo "::warning::Couldn't save the $TAG tag"
           echo "### Sent $APP_VERSION to Google Play · internal testing and the closed test" >> $GITHUB_STEP_SUMMARY
           cat play-notes.txt >> $GITHUB_STEP_SUMMARY

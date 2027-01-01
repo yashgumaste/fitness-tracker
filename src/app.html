@@ -174,6 +174,9 @@ textarea.x-field{resize:none;line-height:1.45;}
 .x-grab{width:40px;height:5px;border-radius:3px;background:var(--s4);margin:4px auto 14px;}
 .x-sheet-head{display:flex;align-items:flex-start;gap:12px;margin:0 -18px 16px;padding:8px 18px;position:sticky;top:0;z-index:6;background:var(--s1);}
 .x-sheet-head h2{margin:0;font-family:var(--font-ui);font-stretch:122%;font-weight:850;font-size:26px;line-height:1.1;}
+.x-sheet-foot.float{position:sticky;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:6;flex-wrap:nowrap;justify-content:center;gap:10px;margin-top:16px;pointer-events:none;} /* over the list, which shows around the buttons */
+.x-sheet-foot.float>*{flex:0 0 auto;padding:0 20px;font-size:15.5px;pointer-events:auto;box-shadow:0 4px 18px rgba(0,0,0,.3);}
+.x-sheet-foot.float>.outline{background:var(--s4);}
 .x-sheet-foot{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:18px;}
 
 /* Snackbar */
@@ -1116,6 +1119,7 @@ const WALK_KEY='lm-walk-v1';
 const isWalkCardio=ex=>ex&&ex.unit==='min'&&/walk|treadmill/i.test(ex.name)&&!/sprint/i.test(ex.name);
 const WATER_KEY='lm-water-v1';  // {date:[{ts,ml}]}
 const VITALS_KEY='lm-vitals-v1'; // {date:[{id,t,k:'bp',sys,dia,pulse,note}|{id,t,k:'sugar',mg,when,note}]}
+const PACKETS_KEY='lm-packets-v1'; // {barcode: a scanned packet, see packetFromOff}
 const RX_KEY='lm-rx-v1';         // [{id,at,name,mime,thumb (small JPEG data URL),sum (what the AI read),use}]
 const WATER_GOAL={ml:3000};
 const DRINKS=[['☕','Cup',150],['🥛','Glass',250],['🍶','Bottle',500],['🧴','Big bottle',750],['💧','1 litre',1000]];
@@ -1924,6 +1928,170 @@ function mealFromCues(text,picked,o={}){
 // after midnight, a snack
 const MEAL_WINDOWS=[['Breakfast',5*60,11*60+30],['Lunch',11*60+30,16*60],['Snack',16*60,19*60+30],['Dinner',19*60+30,24*60]];
 const mealByClock=min=>{const w=MEAL_WINDOWS.find(([,a,b])=>min>=a&&min<b);return w?w[0]:'Snack';};
+/* ═══ SCAN A PACKET ═══
+   A packet, kept by barcode: {code, name, brand, src: 'off' (Open Food Facts) | 'label' (a photo the AI read) | 'typed',
+   at, liquid (per 100 ml, else per 100 g), n: {kcal, pro, carbs, fat, sugar, sat, salt} per 100 (null: not known),
+   pack (g or ml in the pack), serv (g or ml in a serving), pc: {n, word, g} ("4 biscuits" and one piece's grams),
+   ing: [ingredients in order], add: ['503', '150d' …], allerg: [], traces: [], nova, palm, off: started from Open Food Facts} */
+const pkNum=v=>{if(v==null||v==='')return null;const x=parseFloat(String(v).replace(',','.'));return Number.isFinite(x)&&x>=0?x:null;};
+const pk1=v=>v==null?null:Math.round(v*10)/10;
+const pkShow=v=>v==null?'?':String(v<10?pk1(v):Math.round(v));
+const pkTidy=t=>String(t||'').replace(/_/g,'').replace(/\s+/g,' ').trim();
+const PK_ALLERG={gluten:'Gluten',milk:'Milk',soybeans:'Soy',nuts:'Nuts',peanuts:'Peanuts','sesame-seeds':'Sesame',mustard:'Mustard',eggs:'Egg',fish:'Fish',crustaceans:'Shellfish',molluscs:'Molluscs',celery:'Celery',lupin:'Lupin','sulphur-dioxide-and-sulphites':'Sulphites'};
+// what the INS/E numbers on Indian packets are, in plain words
+const PK_ADD={'100':'turmeric yellow, a colour','102':'tartrazine, a yellow colour','104':'quinoline yellow, a colour','110':'sunset yellow, a colour','120':'carmine, a red colour made from insects','122':'azorubine, a red colour','124':'ponceau 4R, a red colour','127':'erythrosine, a pink colour','129':'allura red, a colour','132':'indigo, a blue colour','133':'brilliant blue, a colour','141':'a green colour from leaves',
+  '150a':'plain caramel colour','150c':'caramel colour','150d':'caramel colour, as in colas','160a':'carotene, an orange colour','160b':'annatto, an orange colour','160c':'paprika colour','162':'beetroot colour','170':'chalk, a white colour','171':'titanium dioxide, a white colour',
+  '200':'sorbic acid, stops mould','202':'potassium sorbate, stops mould','211':'sodium benzoate, a preservative','220':'sulphur dioxide, a preservative','223':'a sulphite preservative','224':'a sulphite preservative','234':'nisin, a preservative','250':'sodium nitrite, keeps meat pink','251':'sodium nitrate, a meat preservative','260':'acetic acid, as in vinegar','262':'sodium acetate, adds tang','270':'lactic acid, adds tang','280':'propionic acid, stops mould','281':'stops mould in bread','282':'stops mould in bread',
+  '290':'carbon dioxide, the fizz','296':'malic acid, sour taste','300':'vitamin C, keeps it fresh','301':'vitamin C salt, keeps it fresh','306':'vitamin E, keeps oil fresh','307':'vitamin E, keeps oil fresh','319':'TBHQ, keeps oil from going stale','320':'BHA, keeps oil from going stale','321':'BHT, keeps oil from going stale','322':'lecithin, helps oil and water mix','330':'citric acid, sour taste','331':'sodium citrate, controls sourness','334':'tartaric acid, sour taste','338':'phosphoric acid, the bite in colas','339':'a phosphate, controls sourness','340':'a phosphate, controls sourness','341':'a phosphate, raising or anti-caking','385':'EDTA, protects colour and taste',
+  '401':'sodium alginate, thickens','406':'agar, sets like jelly','407':'carrageenan, thickens','410':'locust bean gum, thickens','412':'guar gum, thickens','414':'gum arabic, thickens','415':'xanthan gum, thickens','420':'sorbitol, a sweetener','422':'glycerine, keeps it soft','440':'pectin, sets jam','442':'helps chocolate flow','450':'a phosphate, raising agent','451':'a phosphate, holds texture','452':'a phosphate, holds texture','460':'cellulose, adds bulk','466':'cellulose gum, thickens','471':'mono- and diglycerides, keep it soft','472e':'strengthens dough','476':'PGPR, helps chocolate flow','481':'softens bread','491':'helps oil and water mix','492':'helps oil and water mix',
+  '500':'baking soda, makes it rise','501':'potassium carbonate, controls sourness','503':'baking ammonia, makes it rise','504':'magnesium carbonate, anti-caking','508':'potassium chloride, a salt','509':'calcium chloride, firms','551':'silica, keeps powder from clumping','621':'MSG, a savoury flavour enhancer','627':'a savoury flavour enhancer','631':'a savoury flavour enhancer','635':'a savoury flavour enhancer','900':'an anti-foam','901':'beeswax, a shine','903':'carnauba wax, a shine','904':'shellac, a shine','920':'cysteine, softens dough',
+  '950':'acesulfame K, a sweetener','951':'aspartame, a sweetener (not for people with phenylketonuria)','952':'cyclamate, a sweetener','954':'saccharin, a sweetener','955':'sucralose, a sweetener','960':'stevia, a sweetener','965':'maltitol, a sweetener','967':'xylitol, a sweetener','968':'erythritol, a sweetener','1101':'an enzyme, softens dough','1102':'an enzyme','1422':'modified starch, thickens','1442':'modified starch, thickens','1450':'modified starch, thickens'};
+const PK_CLASS=/\b(emulsif(?:iers?|ying)|raising agents?|leavening|colou?rs?|preservatives?|class i{1,2}|acidity regulators?|acidulants?|stabili[sz]ers?|antioxidants?|flavou?r enhancers?|thicken(?:ers?|ing)|sweeteners?|humectants?|anti-?caking|firming|improvers?|flour treatment|glazing|sequestrants?|gelling|bulking|dough conditioners?|agents?|permitted|synthetic|natural|contains?|added|food|and|ins|e)\b/gi;
+const PK_ING=[
+  [/refined wheat flour|\bmaida\b|refined flour/i,'Maida: the bran and fibre are taken out','Refined'],
+  [/hydrogenated|vanaspati|partially hardened/i,'A hardened oil, which can hold trans fat','Hardened oil'],
+  [/palm(?!yra)|palmolein/i,'High in saturated fat','Palm oil'],
+  [/maltodextrin/i,'A starch your body takes in as fast as sugar','Like sugar'],
+  [/invert (?:sugar|syrup)|liquid glucose|glucose syrup|corn syrup|fructose|dextrose|golden syrup|sugar syrup|jaggery|\bgur\b|molasses|honey|malt extract|fruit juice concentrate|cane juice/i,'Another form of sugar','Hidden sugar'],
+  [/^(?:cane |refined |powdered |brown )?sugar\b/i,'Added sugar',null],
+  [/sucralose|aspartame|acesulfame|saccharin|stevia|steviol|erythritol|maltitol/i,'Sweet without sugar','Sweetener'],
+  [/monosodium glutamate|\bmsg\b/i,'A savoury flavour enhancer','MSG'],
+  [/whole ?(?:grain )?wheat|\batta\b|whole ?grain|\boats?\b|\bragi\b|\bjowar\b|\bbajra\b|brown rice|millet/i,'A grain with its fibre','Whole grain'],
+  [/nature identical|artificial flavou?r/i,'Flavour made in a factory',null],
+  [/milk solids|milk powder|\bwhey\b/i,'From milk',null],
+  [/starch/i,'Thickens',null]];
+// "Refined Wheat Flour (Maida), Sugar, Raising Agents [503(ii), 500(ii)]" → the parts, brackets kept together
+function pkSplit(text){
+  const out=[];let depth=0,cur='';
+  for(const ch of pkTidy(text).replace(/^\s*ingredients?\b\s*[:\-]?\s*/i,'').replace(/[.,;\s]*\bcontains\s+(?=(?:permitted|added)\b)/gi,', ')){
+    if('([{'.includes(ch))depth++;else if(')]}'.includes(ch))depth=Math.max(0,depth-1);
+    if((ch===','||ch===';')&&!depth){out.push(cur);cur='';}else cur+=ch;}
+  // a bracket that never closes would swallow the rest of the list: leave it out, and split what follows it
+  if(depth){const open=[];[...cur].forEach((ch,i)=>{if('([{'.includes(ch))open.push(i);else if(')]}'.includes(ch))open.pop();});
+    const at=open[0],l=[...cur];l[at]=' ';out.push(...pkSplit(l.join('')));}
+  else out.push(cur);
+  return out.map(x=>x.trim().replace(/[.\s]+$/,'')).filter(Boolean).slice(0,60);
+}
+// the INS/E numbers in one part: with INS or E in front, or bare in a part that says what they do ("Emulsifier (322)")
+function pkNums(part){
+  const named=/\b(?:ins|e)[\s-]*\d{3}/i.test(part),cls=new RegExp(PK_CLASS.source.replace('|and|ins|e)',')'),'i').test(part);
+  if(!named&&!cls)return[];
+  return[...part.matchAll(/(?:^|[^\d.])(\d{3,4})\s?([a-f])?(?![\d%.]|\s?(?:g|mg|ml|kcal)\b)/gi)].filter(m=>+m[1]>=100&&+m[1]<1600).map(m=>m[1]+(m[2]&&(PK_ADD[m[1]+m[2].toLowerCase()]||!PK_ADD[m[1]])?m[2].toLowerCase():''));
+}
+function packetIngredients(text,tags){
+  const parts=pkSplit(text),add=[],ing=[];let rough=false;
+  for(const p of parts){
+    // numbers on their own ("122", "110", "133 & 102)"): colours whose heading was lost when the label was typed in, so
+    // other things may be missing too, and the first one left needn't be the main one
+    if(/^[\s()[\]{}&.\-\da-f]*$/i.test(p)&&/\d/.test(p)){rough=true;(p.match(/\d{3,4}[a-f]?/gi)||[]).map(x=>x.toLowerCase()).forEach(x=>{if(PK_ADD[x]&&!add.includes(x))add.push(x);});continue;}
+    const nums=pkNums(p);nums.forEach(x=>{if(!add.includes(x))add.push(x);});
+    if(nums.length&&!p.replace(PK_CLASS,'').replace(/\b[ivx]+\b/gi,'').replace(/\d+[a-f]?/gi,'').replace(/[^a-z]/gi,''))continue;   // only additives
+    ing.push(p);}
+  for(const t of tags||[]){const m=/^en:e(\d{3,4})([a-f])?/.exec(t);if(!m)continue;const x=m[1]+(m[2]&&PK_ADD[m[1]+m[2]]?m[2]:'');if(!add.some(a=>a.replace(/\D/g,'')===m[1]))add.push(x);}
+  return{ing,add,rough};
+}
+const pkIngNote=t=>{const r=PK_ING.find(([re])=>re.test(t));return r?{note:r[1],tag:r[2],good:r[2]==='Whole grain'}:null;};
+// "4 biscuits (40 g)" → {n: 4, word: 'biscuits', g: 10}
+function pkPiece(t){
+  const W='(biscuits?|cookies?|pieces?|slices?|bars?|chips|crackers?|rusks?|squares?|sticks?|candies|toffees|tablets?|wafers?|eggs?|pcs?)\\b',G='(\\d+(?:[.,]\\d+)?)\\s*(?:g|gm|gms|grams?)\\b',N='(\\d+(?:\\.\\d+)?)\\s*';
+  t=String(t||'');
+  let m=new RegExp(N+W+'[^\\d]*'+G,'i').exec(t);
+  if(!m){const r=new RegExp(G+'[^\\d]*'+N+W,'i').exec(t);if(r)m=[0,r[2],r[3],r[1]];}   // "12 g (5 biscuits)", as Britannia prints it
+  if(!m)return null;const n=+m[1],g=pkNum(m[3]);if(!(n>0&&g>0&&g/n>=.5&&g/n<=250))return null;
+  let w=m[2].toLowerCase().replace(/^pcs?$/,'pieces');if(!/s$/.test(w))w+='s';return{n,word:w,g:g/n};
+}
+const pkOne=w=>w==='candies'?'candy':w.replace(/s$/,'');
+const PK_V=2;   // goes up when packets are read differently: ones kept on the phone are then looked up again
+function packetFromOff(p,code){
+  if(!p)return null;
+  // volunteers type these in: more than 100 g of something in 100 g is a slip (mg entered as g), so it isn't known
+  const N=p.nutriments||{},g=k=>{const v=pkNum(N[k+'_100g']);return v>100&&!/^energy/.test(k)?null:v;};
+  let kcal=g('energy-kcal');if(kcal==null){const kj=g('energy-kj')??g('energy');if(kj!=null)kcal=kj/4.184;}
+  let salt=g('salt')??(g('sodium')!=null?g('sodium')*2.5:null);if(salt>100)salt=null;
+  const q=pkTidy(p.quantity),liquid=/^(?:ml|l|cl)$/i.test(p.product_quantity_unit||'')||(!p.product_quantity_unit&&/\d\s*(?:ml|l|ltr|litres?|cl)\b/i.test(q));
+  // a web address or phone line read off the pack isn't the ingredients
+  const text=[p.ingredients_text_en,p.ingredients_text].map(pkTidy).find(t=>t&&!/https?:|www\.|\.com\b/i.test(t))||'',{ing,add,rough}=packetIngredients(text,p.additives_tags);
+  const tags=l=>[...new Set((l||[]).map(t=>PK_ALLERG[t.replace(/^en:/,'')]).filter(Boolean))];
+  const brand=pkTidy(String(p.brands||'').split(',')[0]),name=pkTidy(p.product_name_en)||pkTidy(p.product_name)||pkTidy(p.generic_name_en)||pkTidy(p.generic_name);
+  const n={kcal:kcal==null?null:Math.round(kcal),pro:g('proteins'),carbs:g('carbohydrates'),fat:g('fat'),sugar:g('sugars'),sat:g('saturated-fat'),salt};
+  if(!name&&!brand&&n.kcal==null&&!ing.length)return null;
+  if(n.sat==null&&n.fat===0)n.sat=0;   // no fat at all, so no saturated fat either (labels then leave that line out)
+  if(n.salt===0&&/\b(?:salt|sodium)\b/i.test(text))n.salt=null;   // "0 g" on a salted snack: left empty, not none
+  // calories missing, or a typing slip (3 kcal for biscuits): worked out from the protein, carbs and fat, and marked so
+  const est=n.pro!=null&&n.carbs!=null&&n.fat!=null?Math.round(4*n.pro+4*n.carbs+9*n.fat):0,calc=est>=40&&est<=950&&(n.kcal==null||n.kcal<est*.3)&&!/sweetener|chewing-gum/.test((p.categories_tags||[]).join(' '));
+  if(calc)n.kcal=est;
+  const pack=pkNum(p.product_quantity),serv=pkNum(p.serving_quantity);
+  return{code,v:PK_V,...(rough?{rough}:{}),name:name||brand||'Packet '+code,brand:name?brand:'',src:'off',off:true,at:Date.now(),liquid,n,pack:pack>0?pack:null,serv:serv>0&&serv<=1000&&serv!==100?serv:null,...(calc?{calc:true}:{}),pc:liquid?null:pkPiece(p.serving_size),
+    ing,add,allerg:tags(p.allergens_tags),traces:tags(p.traces_tags),nova:+p.nova_group||null,palm:(p.ingredients_analysis_tags||[]).includes('en:palm-oil'),cat:(p.categories_tags||[]).slice(-6).join(' ')};
+}
+// High / Medium / Low, by the UK Food Standards Agency's label levels for 100 g (for drinks, 100 ml)
+const PK_LEVEL={sugar:[[5,22.5],[2.5,11.25]],sat:[[1.5,5],[.75,2.5]],salt:[[.3,1.5],[.3,.75]]};
+const packetLevel=(p,k)=>{const v=p.n[k];if(v==null)return null;const [lo,hi]=PK_LEVEL[k][p.liquid?1:0];return v>hi?'High':v>lo?'Medium':'Low';};
+// the numbers can't be right: more than 100 g of things in 100 g, or calories far from what the macros give
+function packetOdd(p){
+  const {kcal,pro,carbs,fat,sugar,sat}=p.n;
+  if((pro||0)+(carbs||0)+(fat||0)>105||kcal>950)return true;
+  if(sugar!=null&&carbs!=null&&sugar>carbs+1||sat!=null&&fat!=null&&sat>fat+.5)return true;
+  if(kcal!=null&&pro!=null&&carbs!=null&&fat!=null){const est=4*pro+4*carbs+9*fat;return Math.abs(est-kcal)>Math.max(40,.3*Math.max(est,kcal))&&!/alcohol|sweetener|chewing-gum/.test(p.cat||'');}
+  return false;
+}
+// how often it suits you, with the reasons: {v: 0 often | 1 sometimes | 2 once in a while | null can't tell, why}
+const PK_OFTEN=['Often','Sometimes','Once in a while'];
+function packetRating(p){
+  const names={sugar:'sugar',sat:'saturated fat',salt:'salt'},L={},at=x=>Object.keys(names).filter(k=>L[k]===x).map(k=>names[k]);
+  for(const k in names)L[k]=packetLevel(p,k);
+  const and=l=>l.length<2?l.join(''):l.slice(0,-1).join(', ')+' and '+l[l.length-1];
+  const hi=at('High'),mid=at('Medium'),unknown=Object.keys(names).filter(k=>L[k]==null).map(k=>names[k]);
+  // sugar, salt, oil, ghee: used by the spoon, so 100 g says little
+  if(p.n.salt>30||p.n.sugar>90||p.n.fat>78)return{v:1,why:'A cooking ingredient: a little at a time.'};
+  const first=p.ing[0]||'',refined=/refined wheat flour|\bmaida\b|refined flour/i.test(first),sweet=!p.rough&&/^(?:cane |refined )?sugar\b|glucose syrup|invert/i.test(first);
+  const bits=[];if(hi.length)bits.push('high in '+and(hi));if(refined)bits.push('made mostly from maida');else if(sweet)bits.push('sugar is the main ingredient');
+  if(p.nova===4&&bits.length<2)bits.push('highly processed');
+  const v=hi.length>1||hi.length&&(refined||sweet)?2:hi.length||mid.length>1||refined||p.nova===4?1:0;
+  if(unknown.length&&v<2)return{v:null,why:`${unknown.length>2?'Sugar, saturated fat and salt aren’t':`The ${and(unknown)} ${unknown.length>1?'aren’t':'isn’t'}`} listed, so it can’t be rated fairly.${hi.length?` It’s high in ${and(hi)}.`:''}`};
+  if(!bits.length)bits.push(mid.length?`some ${and(mid)}, nothing high`:'low in sugar, saturated fat and salt');
+  const t=bits.join(', ');return{v,why:t[0].toUpperCase()+t.slice(1)+'.'};
+}
+const PK_EMOJI=[[/biscuit|cookie|cracker|rusk/i,'🍪'],[/chocolate|cocoa/i,'🍫'],[/noodle|pasta|vermicelli/i,'🍜'],[/\bbread|\bbun\b|\bpav\b/i,'🍞'],[/ice.?cream|kulfi/i,'🍨'],[/\bmilk\b|lassi|buttermilk|chaas/i,'🥛'],[/juice|drink|soda|cola|beverage|sherbet|squash|sharbat|cordial/i,'🥤'],[/cheese|paneer/i,'🧀'],[/nuts?\b|almond|cashew|peanut|chikki/i,'🥜'],[/candy|toffee|sweets\b/i,'🍬'],[/oats|muesli|flakes|cereal/i,'🥣']];
+const packetEmoji=p=>(PK_EMOJI.find(([re])=>re.test(p.name))||PK_EMOJI.find(([re])=>re.test(p.cat||''))||[0,'🍽️'])[1];
+// the ways to say how much: [id, name]
+const packetUnits=p=>[p.pc&&['pc',p.pc.word[0].toUpperCase()+p.pc.word.slice(1)],!p.pc&&p.serv&&['srv','Servings'],['g',p.liquid?'ml':'Grams'],p.pack&&['pack','Part of the pack']].filter(Boolean);
+// a squash or syrup is mixed with water: about 30 ml of it makes a glass
+const PK_CONC=/\b(?:squash|concentrate|syrup|cordial|sharbat|sherbet)\b/i;
+const packetStart=p=>p.pc?{u:'pc',q:p.pc.n}:p.serv?{u:'srv',q:1}:{u:'g',q:Math.min(p.pack||1e9,p.liquid&&!PK_CONC.test(p.name)?200:30)};
+const PK_PARTS=[[.25,'A quarter'],[.5,'Half'],[.75,'Three quarters'],[1,'All of it']];
+const packetGrams=(p,a)=>a.u==='pc'?a.q*p.pc.g:a.u==='srv'?a.q*p.serv:a.u==='pack'?a.q*p.pack:a.q;
+function packetAmount(p,a){
+  const w=`${pkShow(packetGrams(p,a))} ${p.liquid?'ml':'g'}`;
+  if(a.u==='pc')return`${pk1(a.q)} ${a.q===1?pkOne(p.pc.word):p.pc.word}, ${w}`;
+  if(a.u==='srv')return`${pk1(a.q)} ${a.q===1?'serving':'servings'}, ${w}`;
+  if(a.u==='pack')return`${(PK_PARTS.find(x=>x[0]===a.q)||[0,'Part'])[1].toLowerCase().replace('all of it','whole')} ${a.q===1?'':'of the '}pack, ${w}`;
+  return w;
+}
+const packetMacros=(p,a)=>{const k=packetGrams(p,a)/100,x=v=>v==null?0:v*k;return{calories:Math.round(x(p.n.kcal)),protein:pk1(x(p.n.pro)),carbs:pk1(x(p.n.carbs)),fat:pk1(x(p.n.fat))};};
+// the last digit of a barcode checks the others: catches a mistyped number
+function barcodeOk(c){if(!/^\d{8}$|^\d{12,14}$/.test(c))return false;const d=[...c].reverse().map(Number);return(10-d.slice(1).reduce((a,x,i)=>a+x*(i%2?1:3),0)%10)%10===d[0];}
+const LABEL_PROMPT=`Read this food packet's label from the photo or photos: the nutrition table and the ingredients list. Read only what is printed; never guess a number: use null for what you can't read or isn't there.
+Reply with ONLY this JSON:
+{"name":"<product name, or null>","brand":"<brand, or null>","liquid":<true if the table is per 100 ml>,"per":<the grams or ml the numbers below are for: 100 if the table has a per 100 g or per 100 ml column (use that column), else the serving size in g or ml, else null>,
+"kcal":<energy in kcal>,"protein_g":<number>,"carbs_g":<total carbohydrate>,"sugar_g":<total sugars>,"fat_g":<total fat>,"sat_g":<saturated fat>,"sodium_mg":<sodium in mg>,
+"pack":<net weight or volume in g or ml, or null>,"serving":"<serving size as printed, e.g. '4 biscuits (40 g)', or null>","ingredients":"<the ingredients list in English, in the order printed, with the INS numbers, or null>","allergens":["<from: ${Object.values(PK_ALLERG).join(', ')}>"]}`;
+const PK_FORM=[['kcal','Calories','kcal'],['pro','Protein','g'],['carbs','Carbs','g'],['sugar','Sugar','g'],['fat','Fat','g'],['sat','Saturated fat','g'],['na','Sodium','mg']];
+// what the AI read off the label → the form, for 100 g or ml
+function labelForm(x){
+  const per=pkNum(x&&x.per),k=per>0?100/per:null,v=(y,r=1)=>{const n=pkNum(y);return n==null||!k?'':String(Math.round(n*k*r)/r);};x=x||{};
+  return{name:pkTidy(x.name),brand:pkTidy(x.brand),liquid:!!x.liquid,kcal:v(x.kcal),pro:v(x.protein_g,10),carbs:v(x.carbs_g,10),sugar:v(x.sugar_g,10),fat:v(x.fat_g,10),sat:v(x.sat_g,10),na:v(x.sodium_mg),
+    pack:pkNum(x.pack)>0?String(pkNum(x.pack)):'',serving:pkTidy(x.serving),ing:pkTidy(x.ingredients),allerg:(x.allergens||[]).filter(a=>Object.values(PK_ALLERG).includes(a)),touched:true};
+}
+const packetForm=p=>({name:p?p.name:'',brand:p?p.brand:'',liquid:!!(p&&p.liquid),...Object.fromEntries(['kcal','pro','carbs','sugar','fat','sat'].map(k=>[k,p&&p.n[k]!=null?String(pk1(p.n[k])):''])),na:p&&p.n.salt!=null?String(Math.round(p.n.salt*400)):'',
+  pack:p&&p.pack?String(p.pack):'',ing:p?p.ing.concat(p.add.length?[`INS ${p.add.join(', INS ')}`]:[]).join(', '):'',serving:''});
+function packetFromForm(f,code,old,src){
+  const {ing,add}=packetIngredients(f.ing),na=pkNum(f.na),fat=pkNum(f.fat),sg=/([\d.]+)\s*(?:g|gm|ml)\b/i.exec(f.serving||''),pack=pkNum(f.pack);
+  return{code,name:pkTidy(f.name),brand:f.brand||'',src,off:!!(old&&old.off),at:Date.now(),liquid:!!f.liquid,
+    n:{kcal:pkNum(f.kcal),pro:pkNum(f.pro),carbs:pkNum(f.carbs),fat,sugar:pkNum(f.sugar),sat:pkNum(f.sat)??(fat===0?0:null),salt:na==null?null:na/400},
+    pack:pack>0?pack:null,serv:sg&&+sg[1]>0?+sg[1]:(old&&old.serv)||null,pc:f.liquid?null:pkPiece(f.serving)||(old&&old.pc)||null,ing,add,
+    allerg:f.allerg||(old&&old.allerg)||[],traces:(old&&old.traces)||[],nova:(old&&old.nova)||null,palm:ing.some(x=>/palm(?!yra)|palmolein/i.test(x)),cat:(old&&old.cat)||''};
+}
 function pastMealTs(dayKey,meal){return new Date(dayKey+'T'+(MEAL_HOUR[meal]||'12:00')+':00').toISOString();}
 function mealTime(e){ // {ts, approx}
   const d=new Date(e.timestamp);
@@ -3563,6 +3731,7 @@ function App(){
   const [waterLog,setWaterLog]=useState({}); // see WATER_KEY
   const [vitals,setVitals]=useState({});     // see VITALS_KEY
   const [rxList,setRxList]=useState([]);     // see RX_KEY
+  const [packets,setPackets]=useState({});   // see PACKETS_KEY
   const [tracks,setTracks]=useState({});      // walks recorded with Start/Finish (GPS)
   window.__lmTest={sleepOn:d=>sleepLog[d],setSleep:(d,v)=>setSleepLog(p=>{const n={...p};if(v)n[d]=v;else delete n[d];return n;}),
     addTrack:t=>setTracks(p=>({...p,[t.id]:t})),dropTrack:id=>setTracks(p=>{const n={...p};delete n[id];return n;}),moveDay:d=>moveDay(d),setRace:r=>setPrefs(p=>({...p,race:r})),minutes:r=>mergeMinutes(r),health:f=>setHealth(f),aiShare:v=>setAiShare(v)};   // for the tests
@@ -3672,6 +3841,7 @@ function App(){
         if(rtr)setTracks(JSON.parse(rtr));
         const rvi=localStorage.getItem(VITALS_KEY);if(rvi)setVitals(JSON.parse(rvi));
         const rrx=localStorage.getItem(RX_KEY);if(rrx)setRxList(JSON.parse(rrx));
+        const rpk=localStorage.getItem(PACKETS_KEY);if(rpk)setPackets(JSON.parse(rpk));
         const rp=localStorage.getItem(PREFS_KEY);
         if(rp)setPrefs(p=>({...p,...JSON.parse(rp)}));
       }catch(_){}
@@ -3714,7 +3884,7 @@ function App(){
           if(dwa)setWaterLog(JSON.parse(dwa));
           if(dst)setStepsLog(JSON.parse(dst));
           if(dtr)setTracks(JSON.parse(dtr));
-          {const [vi,rx]=await Promise.all([read(VITALS_KEY),read(RX_KEY)]);if(vi)setVitals(JSON.parse(vi));if(rx)setRxList(JSON.parse(rx));}
+          {const [vi,rx,pk]=await Promise.all([read(VITALS_KEY),read(RX_KEY),read(PACKETS_KEY)]);if(vi)setVitals(JSON.parse(vi));if(rx)setRxList(JSON.parse(rx));if(pk)setPackets(JSON.parse(pk));}
           if(dp)setPrefs(p=>({...p,...JSON.parse(dp)}));
           // If any cloud read failed, don't write to the cloud this session — a partial load must never overwrite saved data
           if(readFailed){dbRef.current=null;showToast('⚠ Could not read some saved data — new changes will not overwrite it','var(--warn)');}
@@ -3739,6 +3909,7 @@ function App(){
   useEffect(()=>{if(storageReady)scheduleSave(WATER_KEY,waterLog);},[waterLog,storageReady]);
   useEffect(()=>{if(storageReady)scheduleSave(VITALS_KEY,vitals);},[vitals,storageReady]);
   useEffect(()=>{if(storageReady)scheduleSave(RX_KEY,rxList);},[rxList,storageReady]);
+  useEffect(()=>{if(storageReady)scheduleSave(PACKETS_KEY,packets);},[packets,storageReady]);
   useEffect(()=>{if(storageReady)scheduleSave(PREFS_KEY,prefs);},[prefs,storageReady]);
   function patchWalk(date,slot,patch){
     setWalkLog(p=>{const day=p[date]||{};
@@ -4308,7 +4479,7 @@ function App(){
   // One export containing everything: meals, workouts, weight, feelings, body measurements
   function buildExport(){
     return JSON.stringify({version:3,exportedAt:new Date().toISOString(),
-      dietEntries,fitLogs,weightLog,symptomLog:symptomRaw,bodyMeasure,walkLog,sleepLog,waterLog,vitals,rx:rxList,prefs});
+      dietEntries,fitLogs,weightLog,symptomLog:symptomRaw,bodyMeasure,walkLog,sleepLog,waterLog,vitals,rx:rxList,packets,prefs});
   }
   // Copy text: modern clipboard API first, then the older execCommand fallback
   function legacyCopy(t){
@@ -4366,6 +4537,7 @@ function App(){
     if(sleeps&&typeof sleeps==='object')setSleepLog(p=>({...sleeps,...p}));
     if(waters&&typeof waters==='object')setWaterLog(p=>({...waters,...p}));
     if(data&&data.vitals&&typeof data.vitals==='object')setVitals(p=>{const n={...p};for(const [d,a] of Object.entries(data.vitals)){if(!Array.isArray(a))continue;const ids=new Set((n[d]||[]).map(x=>x.id));n[d]=[...(n[d]||[]),...a.filter(x=>x&&!ids.has(x.id))];}return n;});
+    if(data&&data.packets&&typeof data.packets==='object'&&!Array.isArray(data.packets))setPackets(p=>({...data.packets,...p}));
     if(data&&Array.isArray(data.rx))setRxList(p=>{const ids=new Set(p.map(x=>x.id));return[...p,...data.rx.filter(x=>x&&!ids.has(x.id))];});
     if(!diet&&!fit&&!weight&&!syms&&!body&&!walks&&!sleeps&&!waters){showToast('⚠ Unrecognised format','var(--danger)');return;}
 
@@ -5815,7 +5987,7 @@ Reply with ONLY this JSON:
   const defaultMeal=()=>{const d=new Date();return mealByClock(d.getHours()*60+d.getMinutes());};
   function openSheet(type,params={},d={}){if(!sheet)sheetBack.current={y:window.scrollY,k:tab+dietView+fitView};setSheet({type,...params});setDraft(d);setArm(false);}
   // the sheet and its contents go together inside the transition, so it never draws once with its contents cleared
-  const sheetUnsaved=()=>!!(sheet&&(sheet.type==='food'||sheet.type==='feel')&&String(draft.text||'').trim());
+  const sheetUnsaved=()=>!!(sheet&&((sheet.type==='food'||sheet.type==='feel')&&String(draft.text||'').trim()||sheet.type==='scan'&&draft.view==='form'&&draft.f&&draft.f.touched));
   // ✕, a tap outside and back: food that's typed but not saved asks first (the second time, it closes)
   function tryCloseSheet(){if(sheetUnsaved()&&!draft.leaveAsk){setDraft(p=>({...p,leaveAsk:true}));try{navigator.vibrate&&navigator.vibrate(15);}catch(_){}return;}closeSheet();}
   function closeSheet(){if(!sheet){setDraft({});setArm(false);return;}vtCur.current={...vtCur.current,sheet:null};
@@ -6416,6 +6588,7 @@ Reply with ONLY this JSON:
     if(k==='walk-open'||((k==='walk'||k==='hike')&&rec&&rec.state&&rec.state!=='idle')){if(sheet)closeSheet();setRecOpen(true);return;}
     if(k==='walk'||k==='hike'){startRecording(k);return;}
     // the app shortcuts (long-press the app icon): Log water opens the amounts, Log meal opens Log food and listens
+    if(k==='scan'){startScan();return;}
     if(k==='water'){if(window.__lmWaterPick)window.__lmWaterPick();return;}
     // Google's "log that I had poha for breakfast on Yash Fit": Log food with it written in, to check and Save
     if(k==='food-say'){const m=MEAL_TYPES.includes(e&&e.meal)?e.meal:defaultMeal(),t=String((e&&e.text)||'').trim();
@@ -6965,6 +7138,52 @@ Reply with ONLY this JSON:
   useEffect(()=>{if(voiceDone&&voiceDone.where==='caf'&&sheet&&sheet.type==='caf'&&String(draft.text||'').trim())readCafRef.current(sheet.date,draft.text);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   },[voiceDone]);
+  // ── Scan a packet: Google's scanner gives the number, Open Food Facts what's inside. Only looking: nothing is logged
+  // until "Add to my food" and Save. Packets seen stay on the phone (the last 200), so they open without internet ──
+  const packetsRef=useRef(packets);packetsRef.current=packets;
+  const keepPacket=p=>{const all={...packetsRef.current,[p.code]:p},ks=Object.keys(all);
+    // yours (read from a label or typed) stay; of the others the oldest go
+    if(ks.length>200)ks.filter(k=>all[k].src==='off').sort((a,b)=>all[a].at-all[b].at).slice(0,ks.length-200).forEach(k=>{delete all[k];});
+    packetsRef.current=all;setPackets(all);};
+  async function startScan(){
+    let code='',msg='';
+    try{code=await window.LMNative.scan.start();if(!code)return;}   // closed without scanning: back to where you were
+    catch(e){msg=e&&e.code==='downloading'?'Google’s scanner is still being downloaded to your phone. Try again in a minute, or type the number.':'The scanner didn’t open on this phone. Type the number under the barcode instead.';}
+    if(msg)openSheet('scan',{date:TODAY},{view:'code',num:'',msg});else findPacket(code);
+  }
+  async function findPacket(code){
+    const have=packetsRef.current[code],show=(p,extra)=>setDraft(x=>x.view==='load'&&x.code===code?{view:'look',code,p,...extra}:x);
+    if(have&&(have.src!=='off'||have.v===PK_V&&Date.now()-have.at<30*864e5)){openSheet('scan',{date:TODAY},{view:'look',code,p:have});return;}
+    openSheet('scan',{date:TODAY},{view:'load',code});
+    try{const p=packetFromOff(await window.LMNative.scan.lookup(code),code);
+      if(p){keepPacket(p);show(p);}else setDraft(x=>x.view==='load'&&x.code===code?{view:'missing',code}:x);
+    }catch(e){if(have)show(have);else setDraft(x=>x.view==='load'&&x.code===code?{view:'offline',code,busy:e&&e.code==='busy'}:x);}
+  }
+  async function readLabel(){
+    const {code,photos,p}=draft;setDraft(x=>({...x,reading:true,err:''}));
+    const mine=x=>x.view==='label'&&x.code===code&&x.reading;
+    try{const x=JSON.parse(await callAI(LABEL_PROMPT,1800,'smart',true,{files:photos.map(u=>({mime:u.slice(5,u.indexOf(';')),data:u.slice(u.indexOf(',')+1)}))}));
+      const f=labelForm(x);if(!f.kcal&&!f.ing)throw new Error('Couldn’t read a nutrition table there. Try again closer, in good light.');
+      if(p){if(!f.name)f.name=p.name;if(!f.brand)f.brand=p.brand;if(!f.pack&&p.pack)f.pack=String(p.pack);}
+      setDraft(d=>mine(d)?{view:'form',code,p,f,from:'label'}:d);
+    }catch(e){setDraft(d=>mine(d)?{...d,reading:false,err:e instanceof SyntaxError?'Couldn’t read that photo. Try again closer, in good light.':e.message||'Couldn’t read it'}:d);}
+  }
+  const addLabelPhoto=async file=>{if(!file)return;
+    try{const url=await fileData(file),small=(await shrinkImg(url,1800,.85))||null;if(!small)throw new Error();
+      setDraft(d=>d.view==='label'?{...d,photos:[...(d.photos||[]),small].slice(0,3),err:''}:d);}
+    catch(_){showToast('Couldn’t open that photo','var(--warn)');}};
+  // a logged packet: Edit changes how much, with the packet's own numbers (not the AI's guess)
+  function editPacket(e){const p=e.pk&&packets[e.pk.code];if(!p||p.n.kcal==null||!packetUnits(p).some(u=>u[0]===e.pk.u))return false;
+    openSheet('scan',{date:e.day||getDayKey(e.timestamp)},{view:'add',code:p.code,p,amt:{u:e.pk.u,q:e.pk.q},meal:e.mealType,editId:e.id});return true;}
+  function savePacketMeal({p,amt,meal,time,editId}){
+    const m=packetMacros(p,amt),food=`${p.name}, ${packetAmount(p,amt)}`;
+    const e={food,emoji:packetEmoji(p),items:[{name:p.name,...m}],...m,pk:{code:p.code,...amt},sugary:packetLevel(p,'sugar')==='High',salty:packetLevel(p,'salt')==='High'};
+    if(editId)setDietEntries(l=>l.map(x=>{if(x.id!==editId)return x;const day=x.day||getDayKey(x.timestamp);
+      return{...x,...e,mealType:meal,...(time?{timestamp:new Date(Math.min(Date.now(),new Date(day+'T'+time+':00').getTime())).toISOString(),timeSet:true,approxTime:false}:{})};}));
+    else{const at=time?Math.min(Date.now(),new Date(TODAY+'T'+time+':00').getTime()):Date.now(),iso=new Date(at).toISOString();
+      setDietEntries(l=>[...l,{...e,id:Date.now(),mealType:meal,timestamp:iso,day:getDayKey(iso),...(time?{timeSet:true}:{})}]);}
+    showToast(editId?'Updated ✓':`Added to ${meal.toLowerCase()} ✓`,'var(--ok)');closeSheet();
+  }
   const openMeal=id=>{const e=dietEntries.find(x=>x.id===id);if(e&&e.caf)openCaf(null,id);else openSheet('meal',{id},{edit:false});};
   const openWalk=(date,slot)=>{const sl=slot||(new Date().getHours()<15?'morning':'night');const w=walkLog[date]?.[sl]||{};
     openSheet('walk',{date},walkDraft(w,sl));};
@@ -8179,6 +8398,10 @@ Reply with ONLY this JSON:
     return(
       <div className="x-wrap">
         {renderEatBox()}
+        <button className="x-item" data-scan-btn="" onClick={()=>startScan()} style={{borderRadius:28,background:'var(--violet-c)',color:'var(--on-violet-c)',padding:'12px 16px'}}>
+          <Shape kind="cookie4" size={48} fill="rgba(0,0,0,.18)" color="var(--on-violet-c)" font={24}><Sym n="barcode_scanner"/></Shape>
+          <span style={{flex:1,minWidth:0}}><b style={{display:'block',fontSize:18,fontWeight:850,color:'var(--fg)'}}>Scan a packet</b><span style={{fontSize:13.5,fontWeight:650}}>See what’s inside. Nothing is logged until you say so.</span></span>
+          <Ico d={ICON.right} size={24}/></button>
         {renderFuel(m)}
         {renderRestOfDay()}
         {renderWaterCard(TODAY)}
@@ -8907,7 +9130,7 @@ Reply with ONLY this JSON:
     const lists=<>
       <div className="x-card" style={{display:'flex',flexDirection:'column',gap:12}}>
         <div className="x-eyebrow">What’s in Pro</div>
-        {AI_FEATURES.ai.filter(([e])=>medOK()||!['📄','🩺','🩸'].includes(e)).map(([e,t])=>row(e,t))}
+        {AI_FEATURES.ai.filter(([e])=>labelPhotos()||e!=='📷').filter(([e])=>medOK()||!['📄','🩺','🩸'].includes(e)).map(([e,t])=>row(e,t))}
         {row('🔁',a&&a.plan!=='early'?'40 AI requests a day, up to 3 of them reviews of your day':`${(a&&a.limit)||40} AI requests a day, back every midnight`)}
         {row('✨','Claude by Anthropic: Haiku reads meals, Sonnet coaches')}
       </div>
@@ -9752,6 +9975,117 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
       neck:tape?String(tape.neck):'',nU:'cm',waist:tape?String(tape.waist):'',waU:'cm',hip:bm.hipCm?String(bm.hipCm):''});
   }
 
+  // ── Scan a packet: what's in it (look), how much you ate (add), and the ways round a packet that isn't found ──
+  function renderScan(d,set,topBtn){
+    const p=d.p,go=x=>setDraft({code:d.code,p,...x}),eb=(t,r)=><div style={{display:'flex',alignItems:'baseline',margin:'18px 2px 8px'}}><span className="x-eyebrow" style={{flex:1}}>{t}</span>{r&&<span className="x-sub" style={{fontSize:12.5}}>{r}</span>}</div>;
+    const R=(i,n)=>n===1?24:i===0?'24px 24px 8px 8px':i===n-1?'8px 8px 24px 24px':8;
+    const scanIc=<Shape kind="cookie9" size={56} fill="var(--violet-c)" color="var(--on-violet-c)" font={28}><Sym n="barcode_scanner"/></Shape>;
+    const lead=p?<Shape kind="cookie9" size={56} fill="var(--amber-c)" color="var(--on-amber-c)" font={28}>{packetEmoji(p)}</Shape>:scanIc;
+    const four=m=><div style={{display:'grid',gridTemplateColumns:'repeat(4,minmax(0,1fr))',gap:6}}>{[['kcal',m[0],'var(--pri)',''],['Protein',m[1],'var(--violet)','g'],['Carbs',m[2],'var(--amber)','g'],['Fat',m[3],'var(--pink)','g']].map(([l,v,c,u])=>
+      <div key={l} className="x-stat" style={{background:'var(--s2)',padding:10}}><small>{l}</small><b style={{color:c,fontSize:20}}>{v==null?'?':(u?pkShow(v):fmtN(v))+u}</b></div>)}</div>;
+    const again=<button className="x-btn outline" data-scan-again="" onClick={()=>startScan()}>Scan another</button>;
+    const big=(em,t,s,on,tone,extra)=><button className="x-item" onClick={on} style={{borderRadius:28,padding:16,...(tone?{background:'var(--pri-c)',color:'var(--on-pri-c)'}:{})}} {...extra}>
+      <Shape kind="cookie12" size={48} fill={tone?'rgba(0,0,0,.18)':'var(--s4)'} color={tone?'var(--on-pri-c)':undefined} font={24}>{em}</Shape><span style={{flex:1,minWidth:0}}><b style={{display:'block',fontSize:17,color:'var(--fg)'}}>{t}</b><span style={{fontSize:13.5,fontWeight:650,color:tone?'inherit':'var(--fg2)'}}>{s}</span></span></button>;
+    const ways=<div style={{display:'flex',flexDirection:'column',gap:6}}>
+      {labelPhotos()&&big('📷','Photograph the label','The nutrition table and ingredients. The AI reads them, you check them.',()=>go({view:'label',photos:[]}),true,{'data-scan-label':''})}
+      {big('✏','Type the numbers','From the back of the pack. Works without the AI.',()=>go({view:'form',from:'typed',f:packetForm(p)}),!labelPhotos(),{'data-scan-type':''})}</div>;
+
+    if(d.view==='code'){
+      const ok=barcodeOk(d.num||'');
+      return{title:'Scan a packet',sub:'By its number',lead,headAct:topBtn('Find',()=>findPacket(d.num),!ok),body:<>
+        {d.msg&&<div className="x-card" style={{background:'var(--amber-c)',color:'var(--on-amber-c)',borderRadius:22,padding:'12px 16px',fontSize:14.5,fontWeight:650,lineHeight:1.4,marginBottom:12}}>{d.msg}</div>}
+        <input className="x-field" data-scan-num="" aria-label="Barcode number" type="text" inputMode="numeric" maxLength={14} placeholder="e.g. 8901234567890" value={d.num||''} onChange={e=>set({num:e.target.value.replace(/\D/g,'')})}
+          onKeyDown={e=>{if(e.key==='Enter'&&ok)findPacket(d.num);}} style={{fontSize:20,letterSpacing:1}}/>
+        <div className="x-sub" style={{marginTop:10}}>{(d.num||'').length>=12&&!ok?'That number doesn’t look right. Check the digits.':'The digits printed under the barcode, all of them.'}</div></>,foot:again};
+    }
+    if(d.view==='load')return{title:'Looking it up',sub:d.code,lead,body:<div data-scan-load="" style={{display:'grid',placeItems:'center',padding:'36px 0 48px'}}><LoadingIndicator size={56}/></div>};
+    if(d.view==='offline')return{title:d.busy?'Try again in a moment':'No internet',sub:d.code,lead,body:<>
+      <div className="t-reading" style={{fontSize:16,marginBottom:14}}>{d.busy?'The open product database isn’t answering just now.':'The first scan of a packet needs internet. After that your phone remembers it.'}</div>
+      <button className="x-btn wide" data-scan-retry="" onClick={()=>findPacket(d.code)}>Try again</button><div style={{height:10}}/>{ways}</>,foot:again};
+    if(d.view==='missing')return{title:'Not found yet',sub:d.code,lead,body:<div data-scan-missing="">
+      <div className="t-reading" style={{fontSize:16,marginBottom:14}}>The open database doesn’t have this packet. {labelPhotos()?'Two quick ways':'A quick way'} to see what’s inside:</div>{ways}
+      <div className="x-sub" style={{marginTop:14}}>Your phone remembers it, so the next scan of this packet opens straight away.</div></div>,foot:again};
+    if(d.view==='label'){
+      const ph=d.photos||[],pick=(label,main)=><label className={'x-btn'+(main?'':' tonal')} style={{position:'relative',flex:1}}>{label}<input type="file" accept="image/*" {...(/Take|Another/.test(label)?{capture:'environment'}:{})} aria-label={label} disabled={d.reading} data-label-photo="" style={{position:'absolute',inset:0,opacity:0,width:'100%'}} onChange={e=>{addLabelPhoto(e.target.files&&e.target.files[0]);e.target.value='';}}/></label>;
+      return{title:'Photograph the label',sub:p?p.name:d.code,lead,body:<>
+        <div className="t-reading" style={{fontSize:16,marginBottom:12}}>Take the nutrition table and the ingredients list, close enough to read. If they’re on two sides, take two photos.</div>
+        {ph.length>0&&<div style={{display:'flex',gap:8,marginBottom:12}}>{ph.map((u,i)=><button key={i} aria-label={`Remove photo ${i+1}`} disabled={d.reading} onClick={()=>set({photos:ph.filter((_,k)=>k!==i)})} style={{position:'relative',flex:'0 1 31%',border:0,padding:0,borderRadius:18,overflow:'hidden',background:'var(--s3)',aspectRatio:'3/4'}}>
+          <img src={u} alt="" style={{width:'100%',height:'100%',objectFit:'cover',display:'block'}}/><span style={{position:'absolute',right:6,top:6,width:28,height:28,borderRadius:14,background:'var(--s1)',color:'var(--fg)',display:'grid',placeItems:'center',fontSize:14}}>✕</span></button>)}</div>}
+        {ph.length<3&&!d.reading&&<div style={{display:'flex',gap:8}}>{pick(ph.length?'Another photo':'Take a photo',!ph.length)}{pick('From gallery')}</div>}
+        {ph.length>0&&<button className="x-btn wide" data-label-read="" style={{marginTop:10}} disabled={d.reading} onClick={readLabel}>{d.reading?<><BtnSpinner size={18}/>Reading the label…</>:'Read the label'}</button>}
+        {d.err&&<div data-label-err="" style={{marginTop:12,padding:'10px 14px',borderRadius:18,background:'var(--err-c)',color:'var(--on-err-c)',fontSize:14.5,lineHeight:1.4}}>⚠ {d.err}</div>}
+        <button className="x-btn ghost wide" style={{marginTop:8}} disabled={d.reading} onClick={()=>go({view:'form',from:'typed',f:packetForm(p)})}>Type the numbers instead</button>
+        <div className="x-sub" style={{marginTop:8}}>The photo goes to the AI to be read, and isn’t kept.</div></>};
+    }
+    if(d.view==='form'){
+      const f=d.f,up=x=>set({f:{...f,...x,touched:true},leaveAsk:false}),un=f.liquid?'100 ml':'100 g',draftP=packetFromForm(f,d.code,p,d.from);
+      const bad=draftP.name&&draftP.n.kcal!=null&&packetOdd(draftP),ok=!!draftP.name&&draftP.n.kcal!=null;
+      const save=()=>{if(!ok)return;keepPacket(draftP);setDraft({view:'look',code:d.code,p:draftP});showToast('Saved on this phone ✓','var(--ok)');};
+      return{title:d.from==='label'?'Check the numbers':p?'Correct the packet':'From the label',sub:d.from==='label'?'Read from your photo':'Per '+un,lead,headAct:topBtn('Save',save,!ok),onSave:ok?save:()=>set({leaveAsk:false}),body:<>
+        {d.from==='label'&&<div className="x-sub" style={{margin:'0 2px 12px',color:'var(--pri)',fontWeight:700}}>✨ Compare these with the pack before you save.</div>}
+        <label className="x-lab">Name<input className="x-field" data-pk="name" value={f.name} placeholder="e.g. Butter biscuits" onChange={e=>up({name:e.target.value})}/></label>
+        <div style={{margin:'14px 0 10px'}}><Seg items={[['g','Per 100 g'],['ml','Per 100 ml']]} value={f.liquid?'ml':'g'} onChange={v=>up({liquid:v==='ml'})}/></div>
+        <div style={{display:'grid',gridTemplateColumns:'repeat(2,minmax(0,1fr))',gap:10}}>{[...PK_FORM,['pack','Whole pack',f.liquid?'ml':'g']].map(([k,l,u])=><label key={k} className="x-lab">{l} ({u})<input className="x-field" data-pk={k} type="text" inputMode="decimal" value={f[k]} placeholder={k==='kcal'?'needed':'if listed'} onChange={e=>up({[k]:e.target.value.replace(',','.').replace(/[^0-9.]/g,'')})}/></label>)}</div>
+        {bad&&<div data-pk-odd="" style={{marginTop:12,padding:'10px 14px',borderRadius:18,background:'var(--amber-c)',color:'var(--on-amber-c)',fontSize:14.5,lineHeight:1.4}}>⚠ These numbers don’t add up. Check they’re all for {un}, not for a serving.</div>}
+        <label className="x-lab" style={{display:'block',marginTop:14}}>Ingredients, if you want them<textarea className="x-field" data-pk="ing" rows={4} value={f.ing} placeholder="e.g. Wheat flour, sugar, palm oil" onChange={e=>up({ing:e.target.value})}/></label></>};
+    }
+    if(!p)return null;
+    if(d.view==='add'){
+      const a=d.amt||packetStart(p),units=packetUnits(p),m=packetMacros(p,a),meal=d.meal||defaultMeal(),e0=d.editId?dietEntries.find(x=>x.id===d.editId):null;
+      const tv=d.time||(e0?hmOf(mealTime(e0).ts):hmOf(Date.now())),isT=!e0||(e0.day||getDayKey(e0.timestamp))===TODAY;
+      const stp=a.u==='g'?(a.q>=100?10:5):a.u==='srv'?.5:1,step=k=>set({amt:{...a,q:Math.max(stp,Math.min(a.u==='g'?3000:50,pk1(a.q+k*stp)))}});
+      const start={pc:()=>p.pc.n,srv:()=>1,g:()=>Math.max(5,Math.min(3000,Math.round(packetGrams(p,a)))),pack:()=>.5};
+      const known=['pro','carbs','fat'].filter(k=>p.n[k]==null);
+      const save=()=>savePacketMeal({...d,amt:a,meal});
+      return{title:'How much?',sub:p.name,lead,headAct:topBtn('Save',save),body:<>
+        {units.length>1&&<div className="x-chips" style={{marginBottom:10}}>{units.map(([id,l])=><button key={id} className={`x-chip${a.u===id?' on':''}`} data-amt-unit={id} onClick={()=>{if(a.u!==id)set({amt:{u:id,q:start[id]()}});}}>{l}</button>)}</div>}
+        {a.u==='pack'?<div className="x-chips" data-amt="">{PK_PARTS.map(([q,l])=><button key={q} className={`x-chip${a.q===q?' on':''}`} onClick={()=>set({amt:{u:'pack',q}})} style={{flex:'1 1 40%',justifyContent:'center',minHeight:52}}>{l} · {pkShow(q*p.pack)} {p.liquid?'ml':'g'}</button>)}</div>
+        :<div className="x-card" data-amt="" style={{background:'var(--s2)',display:'flex',alignItems:'center',gap:10,padding:10,borderRadius:28}}>
+          <button className="x-ibtn" aria-label="Less" onClick={()=>step(-1)} style={{width:56,height:56,borderRadius:20,background:'var(--s4)',fontSize:26,fontWeight:800}}>−</button>
+          <span style={{flex:1,textAlign:'center'}}><b className="x-num" data-amt-n="" style={{fontSize:40}}>{pk1(a.q)}</b><span className="x-sub" style={{display:'block'}}>{a.u==='g'?(p.liquid?'ml':'grams'):packetAmount(p,a).replace(/^[\d.]+ /,'')}</span></span>
+          <button className="x-ibtn tonal" aria-label="More" onClick={()=>step(1)} style={{width:56,height:56,borderRadius:20,fontSize:26,fontWeight:800}}>+</button></div>}
+        {a.u==='g'&&<div className="x-chips" style={{marginTop:8}}>{(p.liquid?[100,150,200,250,500]:[15,30,50,100,150]).map(q=><button key={q} className={`x-chip${a.q===q?' on':''}`} onClick={()=>set({amt:{u:'g',q}})}>{q} {p.liquid?'ml':'g'}</button>)}</div>}
+        <div style={{height:10}}/>{four([m.calories,p.n.pro==null?null:m.protein,p.n.carbs==null?null:m.carbs,p.n.fat==null?null:m.fat])}
+        {known.length>0&&<div className="x-sub" style={{marginTop:8}}>“?” isn’t listed for this packet, and counts as 0.</div>}
+        {eb('Meal')}<div className="x-chips">{MEAL_TYPES.map(t=><button key={t} className={`x-chip${meal===t?' on':''}`} data-scan-meal={t} onClick={()=>set({meal:t})}>{MEAL_ICONS[t]} {t}</button>)}</div>
+        <button className="x-item" onClick={()=>set({timeOpen:!d.timeOpen})} style={{marginTop:12,borderRadius:24,background:d.timeOpen?'var(--s3)':'var(--s2)'}}><Shape kind="cookie12" size={44} fill="var(--violet-c)" color="var(--on-violet-c)" font={20}>🕐</Shape>
+          <span style={{flex:1,minWidth:0}}><span className="s" style={{display:'block',margin:0}}>Eaten at</span><span style={{fontFamily:'var(--font-ui)',fontStretch:'120%',fontWeight:850,fontSize:22}}>{!d.time&&!e0?'Now':fmt12(tv)}</span></span>
+          <span className="x-chip" style={{background:'var(--s4)'}}>{d.timeOpen?'Done':'Change'}</span></button>
+        {d.timeOpen&&<TimePicker kind={meal} value={tv} onChange={v=>set({time:v})} max={isT?hmOf(Date.now()):undefined} quick={isT?[['Now',hmOf(Date.now())],['30 min ago',hmOf(Date.now()-1800000)],['1 h ago',hmOf(Date.now()-3600000)]]:[]}/>}
+        <div className="x-sub" style={{marginTop:12}}>{p.calc?'The calories are worked out from the packet’s protein, carbs and fat.':'From the packet’s own numbers, not an estimate.'}</div></>};
+    }
+    // look: only looking
+    const rt=packetRating(p),odd=packetOdd(p),a=packetStart(p),m=packetMacros(p,a),left=Math.round(GOALS.calories.max-todayMacros.cal),un=p.liquid?'100 ml':'100 g',noK=p.n.kcal==null;
+    const LV={High:'err',Medium:'amber',Low:'mint'},levels=[['🍬','Sugar','sugar'],['🧈','Saturated fat','sat'],['🧂','Salt','salt']];
+    const what=packetAmount(p,a),fits=m.calories<=left,many=a.u==='pc'&&a.q>1;
+    const rows=[...p.ing.map((t,i)=>({t,...(pkIngNote(t)||{}),first:i===0&&!p.rough})),...(p.add.length?[{t:`Additives: ${p.add.map(x=>'INS '+x).join(', ')}`,note:p.add.map(x=>PK_ADD[x]?`${x} is ${PK_ADD[x]}`:null).filter(Boolean).join('; ').replace(/$/,'.').replace(/^\.$/,''),tag:p.add.length===1?'1 additive':`${p.add.length} additives`}]:[])];
+    return{title:p.name,sub:[p.brand,p.pack&&`${pkShow(p.pack)} ${p.liquid?'ml':'g'} pack`].filter(Boolean).join(' · ')||p.code,lead,
+      foot:<>{again}<button className="x-btn" data-scan-add="" onClick={()=>noK?go(labelPhotos()?{view:'label',photos:[]}:{view:'form',from:'typed',f:packetForm(p)}):go({view:'add',amt:a,meal:defaultMeal()})}>{noK?'Add the numbers':'Add to my food'}</button></>,
+      body:<div data-scan-look="">
+        <div style={{display:'flex',alignItems:'center',gap:8,background:'var(--s2)',borderRadius:18,padding:'9px 14px',fontSize:14,fontWeight:700,marginBottom:10}}><Sym n="visibility"/> Just looking. This isn’t in your food.</div>
+        {odd&&<div data-pk-odd="" style={{marginBottom:10,padding:'12px 14px',borderRadius:22,background:'var(--err-c)',color:'var(--on-err-c)',fontSize:14.5,fontWeight:650,lineHeight:1.4}}>⚠ These numbers don’t add up, so someone may have entered them wrong. Check the pack.</div>}
+        {!odd&&<div className="x-card" data-scan-rating="" style={{background:rt.v===0?'var(--mint-c)':rt.v==null?'var(--s2)':'var(--amber-c)',color:rt.v===0?'var(--on-mint-c)':rt.v==null?'var(--fg2)':'var(--on-amber-c)',borderRadius:'36px 18px 36px 18px',padding:'16px 18px'}}>
+          <div style={{fontFamily:'var(--font-ui)',fontStretch:'115%',fontWeight:850,fontSize:25,color:'var(--fg)'}}>{rt.v==null?'Not enough to rate':PK_OFTEN[rt.v]}</div>
+          {rt.v!=null&&<div style={{display:'flex',gap:4,margin:'10px 0 4px'}}>{PK_OFTEN.map((t,i)=><span key={t} style={{flex:1}}><i style={{display:'block',height:8,borderRadius:4,background:i===rt.v?`var(--${rt.v?'amber':'mint'})`:'rgba(0,0,0,.18)'}}/><span style={{fontSize:12,fontWeight:750,opacity:i===rt.v?1:.75}}>{t}</span></span>)}</div>}
+          <div style={{fontWeight:700,fontSize:14.5,lineHeight:1.4,marginTop:8}}>{rt.why}</div></div>}
+        {!noK&&!odd&&<div className="x-item" data-scan-fit="" style={{marginTop:8,borderRadius:22,background:fits?'var(--mint-c)':'var(--pink-c)',color:fits?'var(--on-mint-c)':'var(--on-pink-c)'}}><span style={{fontSize:22}}>🎯</span><span style={{flex:1,fontSize:14.5,fontWeight:700,lineHeight:1.4}}>
+          {what[0].toUpperCase()+what.slice(1)}: {fmtN(m.calories)} kcal. {left<=0?'You’ve already reached today’s calories.':fits?`You have ${fmtN(left)} left today, so ${many?'they fit':'it fits'}.`:`That’s ${fmtN(m.calories-left)} more than you have left today.`}</span></div>}
+        {eb('In '+un)}{noK?<><div className="t-reading" style={{fontSize:15.5,marginBottom:10}}>The nutrition numbers are missing for this packet. Add them from the pack:</div>{ways}</>:four([p.n.kcal,p.n.pro,p.n.carbs,p.n.fat])}
+        {p.calc&&<div className="x-sub" data-pk-calc="" style={{marginTop:8}}>The calories are worked out from the protein, carbs and fat. Check the pack.</div>}
+        <div className="x-list" style={{marginTop:8}}>{levels.map(([em,l,k],i)=>{const v=packetLevel(p,k);return(<div key={k} className="x-item" data-scan-level={k} style={{minHeight:52,padding:'8px 14px',borderRadius:R(i,3)}}><span style={{fontSize:22,width:28}}>{em}</span>
+          <span style={{flex:1}}><span className="t" style={{display:'block'}}>{l}</span><span className="s">{p.n[k]==null?'Not listed':(p.n[k]>0&&p.n[k]<.1?'under 0.1':pk1(p.n[k]))+' g'}</span></span>
+          {v&&<span className="x-tag" style={{background:`var(--${LV[v]}-c)`,color:`var(--on-${LV[v]}-c)`,fontSize:13,padding:'5px 12px'}}>{v}</span>}</div>);})}</div>
+        {eb('What’s in it',p.ing.length>1&&!p.rough?'most first':null)}
+        {rows.length?<div className="x-list" data-scan-ing="">{rows.map((r,i)=><div key={i} className="x-item" style={{minHeight:50,padding:'9px 14px',borderRadius:R(i,rows.length)}}><span style={{flex:1,minWidth:0}}><span className="t" style={{display:'block',overflowWrap:'anywhere'}}>{r.t}</span>{(r.note||r.first&&rows.length>1)&&<span className="s">{[r.note,r.first&&rows.length>1&&'the main ingredient'].filter(Boolean).join(' · ').replace(/^t/,'T')}</span>}</span>
+          {r.tag&&<span className="x-tag" style={{background:r.good?'var(--mint-c)':'var(--amber-c)',color:r.good?'var(--on-mint-c)':'var(--on-amber-c)',flex:'none',fontSize:12.5}}>{r.tag}</span>}</div>)}</div>
+          :<div className="x-sub">The ingredients aren’t listed for this packet. Check the pack.</div>}
+        {(p.allerg.length>0||p.traces.length>0)&&<>{eb('Allergens listed')}<div className="x-chips">{p.allerg.map(x=><span key={x} className="x-chip err">{x}</span>)}{p.traces.filter(x=>!p.allerg.includes(x)).map(x=><span key={'t'+x} className="x-chip">May contain {x.toLowerCase()}</span>)}</div>
+          <div className="x-sub" style={{marginTop:6}}>With an allergy, always read the pack itself.</div></>}
+        <div className="x-sub" style={{marginTop:16,fontSize:12.5}}>{p.src==='off'?<>Product facts from <b>Open Food Facts</b> (open data, ODbL), filled in by volunteers.</>:p.src==='label'?'Read by the AI from your photo of the label, and kept on this phone.':'Typed in by you, and kept on this phone.'}{p.src!=='off'&&p.off?' Started from Open Food Facts (ODbL).':''} High, medium and low follow the UK’s food label levels. The rating is this app’s own.</div>
+        <div className="x-chips" style={{marginTop:10}}><button className="x-chip" data-scan-fix="" onClick={()=>go({view:'form',from:'typed',f:packetForm(p)})}>✏ Correct it</button>{p.off&&<button className="x-chip" onClick={()=>window.LMNative.openUrl('https://world.openfoodfacts.org/product/'+p.code)}>Open Food Facts ↗</button>}</div>
+      </div>};
+  }
+
   /* ═══ SHEETS ═══ */
   // a feeling's details in a line, under its name: "Mild · since 8 am · about work"
   function feelSub(e,date){const t=e.sinceOpt==='tod'?'since '+todLabel(todsOf(e)).toLowerCase():e.since?fmtSince(e.since,date):'';
@@ -9863,7 +10197,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
       :<button className="x-btn outline" onClick={()=>setArm(true)}>{label}</button>;
     if(s.type==='log'){
       title='Log';sub='What would you like to add?';
-      const opts=[['🍽️','Food','AI works out the macros','pri',()=>openFood(TODAY,null)],['💧','Water','Glass, bottle or custom','sky',()=>openSheet('water',{date:TODAY},{amt:300})],...(cafCfg.on?[['☕','Coffee','Cups and caffeine','amber',()=>openCaf(TODAY)]]:[]),
+      const opts=[['🍽️','Food','AI works out the macros','pri',()=>openFood(TODAY,null)],[<Sym n="barcode_scanner"/>,'Scan a packet','Look first, log if you eat it','violet',()=>startScan()],['💧','Water','Glass, bottle or custom','sky',()=>openSheet('water',{date:TODAY},{amt:300})],...(cafCfg.on?[['☕','Coffee','Cups and caffeine','amber',()=>openCaf(TODAY)]]:[]),
         ['▶️','Start a walk','Record route, pace and steps','mint',()=>startRecording('walk')],['🥾','Start a hike','Route, climb, height and pace','mint',()=>startRecording('hike')],['🚶','Add a walk','Times, steps, distance','mint',()=>openWalk(TODAY)],['😴','Sleep','Last night','night',()=>openSleep(TODAY)],['💤','Nap','During the day','night',()=>openNap(TODAY)],
         ['⚖️','Weight','Today’s weigh-in','violet',()=>openWeight(TODAY)],['😶','Feeling',MED?'Symptoms & energy':'Energy, mood & tummy','pink',()=>openFeel(TODAY)],
         MED&&['🩺','BP','Blood pressure','pink',()=>openVital('bp',TODAY)],MED&&['🩸','Sugar','Blood glucose','amber',()=>openVital('sugar',TODAY)],
@@ -9875,6 +10209,10 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
           <Shape kind={['cookie9','cookie12','sunny','clover','cookie4','flower','cookie6','cookie9'][i]} size={44} fill="rgba(0,0,0,.28)" font={21}>{em}</Shape>
           <span><span style={{display:'block',fontWeight:850,fontSize:18,fontStretch:'115%',color:'var(--fg)'}}>{l}</span><span style={{fontSize:12,fontWeight:650}}>{sb}</span></span>
         </button>))}</div>;
+    }
+    else if(s.type==='scan'){
+      const r=renderScan(d,set,topBtn);if(!r)return null;
+      title=r.title;sub=r.sub;lead=r.lead;body=r.body;foot=r.foot;headAct=r.headAct;onSave=r.onSave||null;
     }
     else if(s.type==='food'){
       const target=s.date||d.date;const busy=isLogging||addDayLoading;const isT=target===TODAY;
@@ -9981,7 +10319,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
           {e.note&&<div className="x-card" style={{marginTop:12,background:'var(--s2)'}}><div className="t-reading" style={{color:'var(--fg2)'}}>{e.note}</div></div>}
         </>;
         foot=<>{delBtn('Delete',()=>{setDietEntries(p=>p.filter(x=>x.id!==e.id));showToast('Meal deleted','var(--text-secondary)');close();})}
-          <button className="x-btn" onClick={()=>{setEditText(e.food);setEditMT(e.mealType);set({edit:true});}}>Edit</button></>;
+          <button className="x-btn" onClick={()=>{if(editPacket(e))return;setEditText(e.food);setEditMT(e.mealType);set({edit:true});}}>Edit</button></>;
       }
     }
     else if(s.type==='itemMenu'&&(s.it||{}).kind==='coach'){
@@ -10034,7 +10372,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
       }[it.kind]||null;
       body=<div className="x-list" data-item-menu="" style={{display:'flex',flexDirection:'column',gap:6}}>
         {e?<>
-          {rowB('✏',e.skip?'I did eat: write what':'Edit',()=>go(()=>{if(e.caf){openCaf(null,e.id);return;}setEditText(e.skip?'':e.food);setEditMT(e.mealType);openSheet('meal',{id:e.id},{edit:true});}))}
+          {rowB('✏',e.skip?'I did eat: write what':'Edit',()=>go(()=>{if(e.caf){openCaf(null,e.id);return;}if(editPacket(e))return;setEditText(e.skip?'':e.food);setEditMT(e.mealType);openSheet('meal',{id:e.id},{edit:true});}))}
           {!e.caf&&<div style={{padding:'6px 4px 2px'}}><div className="x-eyebrow" style={{marginBottom:8}}>Move to</div>
             <div className="x-chips">{MEAL_TYPES.map(t=><button key={t} className={`x-chip${e.mealType===t?' on':''}`} data-move-to={t}
               onClick={()=>{if(t!==e.mealType){setDietEntries(p=>p.map(x=>x.id===e.id?{...x,mealType:t,...(x.timeSet?{}:{timestamp:pastMealTs(day,t),approxTime:true})}:x));showToast(`Moved to ${t.toLowerCase()}`);}closeSheet();}}>{MEAL_ICONS[t]} {t}</button>)}</div></div>}
@@ -11065,7 +11403,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
             <button className="x-ibtn sm" onClick={tryCloseSheet} aria-label="Close">✕</button>
           </div>
           {d.leaveAsk&&onSave&&<div data-leave-ask="" style={{marginBottom:14,padding:'12px 14px',borderRadius:22,background:'var(--amber-c)',color:'var(--on-amber-c)',display:'flex',flexDirection:'column',gap:10}}>
-            <b style={{fontSize:15,lineHeight:1.35}}>💾 Save “{String(d.text||'').trim().slice(0,40)}{String(d.text||'').trim().length>40?'…':''}” before you go?</b>
+            <b style={{fontSize:15,lineHeight:1.35}}>💾 Save “{(t=>t.slice(0,40)+(t.length>40?'…':''))(String(d.text||(d.f&&d.f.name)||'this packet').trim())}” before you go?</b>
             <span style={{fontSize:13.5,lineHeight:1.4}}>It isn’t saved yet: closing now throws it away.</span>
             <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
               <button className="x-btn sm" data-leave-save="" onClick={()=>onSave()}>Save it</button>
@@ -11073,7 +11411,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
               <button className="x-btn ghost sm" style={{color:'inherit'}} onClick={()=>set({leaveAsk:false})}>Keep editing</button></div>
           </div>}
           {body}
-          {foot&&<div className="x-sheet-foot">{foot}</div>}
+          {foot&&<div className={'x-sheet-foot'+(s.type==='scan'?' float':'')}>{foot}</div>}
         </div>
       </div>);
   }
@@ -12111,6 +12449,7 @@ const SEARCH_INDEX=[
   ['tour','Take the tour','Settings → About & updates','x:tour','','tour help guide how to use show me around explain app tutorial'],
   ['share','Share the app','Settings','x:share','','share app send to friend invite link'],
   ['food-log','Log food','Food','x:food','','log food meal add food eat what i ate khana nashta jevan calories macros'],
+  ['scan','Scan a packet','Food','x:scan','','scan packet barcode label ingredients additives palm oil hidden sugar supermarket product rating nutrition salt sodium packet scan karo'],
   ['food-week','Food by week or month','Food → History','t:diet','','food history week month past meals calories chart'],
   ['water-log','Log water','Home','x:water','','log water drink glass bottle paani'],
   ['weight-log','Log weight','Progress','x:weight','','log weight weigh in scale vajan today weight'],
@@ -12871,25 +13210,29 @@ function MadeInIndia({size=15,link=true,style}){
 }
 // Google Play's health-app rules: say plainly that it isn't a medical device, and to ask a professional
 const MED_NOTE='Yash Fit isn’t a medical device and doesn’t diagnose, treat, cure or prevent any condition. Ask your doctor or another healthcare professional for medical advice.';
-const PRIVACY_URL='https://github.com/yashgumaste/fitness-tracker/blob/main/PRIVACY.md';
+// (a beta's own policy is at its commit: main's doesn't have its new things yet)
+const PRIVACY_URL=`https://github.com/yashgumaste/fitness-tracker/blob/${/fitness-tracker\/([0-9a-f]{40})\/$/.exec(window.LMNative?.rawBase||'')?.[1]||'main'}/PRIVACY.md`;
 // What needs the AI and what works without it: shown in the setup and in Settings → AI.
 // KEEP THIS UP TO DATE: every new feature goes in one of the two lists (see CLAUDE.md).
 // in order: what people are most excited to have first, the everyday small things last (Yash, 31 Dec 2026)
 const AI_FEATURES={
-  ai:[['🍽️','Meal calories & macros from what you type or say'],['🧠','Ask the coach: day review & tomorrow’s plan'],['🥗','What to eat next'],['📈','Weekly coaching'],['🏃','Describing an activity: the right details and calories'],['🏁','Finding a race by its name, and races near you'],['☕','Unusual coffees in your own words: working out the caffeine and calories'],['🗣','Coach style: gentle, strict or hype, in Hinglish or Marathi too'],['📄','Reading prescriptions & reports'],['🩺','Health notes on meals'],['😶','Feelings in your own words: sorting what you type or say and filling in the details'],['🔍','Search: asking the AI when the app’s own search finds nothing'],['🎤','Fixing misheard words when you say what you ate']],
-  free:[['👟','Steps counted by your phone, floors, charts & animated widgets (the Dashboard widget has it all in one)'],['🚶','Walks, hikes & race mode, on your watch too, with Pause, Skip and Finish on the notification'],['🏋️','Walk training that adapts to meals and skipped jogs, & workouts'],['🫗','Tummy: how full you are, when you’ll be hungry, snack & dinner times'],['🔥','Calories burned, In & out, trends'],['💧','Water, sleep, weight & feelings'],['☕','Caffeine: cups of coffee and tea, your daily limit and last coffee time, your usuals first'],['😴','Nap reminders after a short night, at your usual nap time'],['🩸','BP, sugar & health conditions'],['📄','Report for your doctor'],['🗣','Reminders in your coach’s style and language'],['🎤','Voice typing: say what you ate or how you feel, it types into the box'],['😶','Your own feelings, kept in the list to tap next time'],['🕐','Meal time and meal picked up from what you type or say (“at 1:30 pm”, “for breakfast”)'],['⚡','Shortcuts on the app icon: Start walk, Log meal, Log water'],['🎠','Carousel Home: cards shrink into pills as you scroll'],['🏆','Celebrations, reminders, backup & app size']]};
+  ai:[['🍽️','Meal calories & macros from what you type or say'],['🧠','Ask the coach: day review & tomorrow’s plan'],['🥗','What to eat next'],['📈','Weekly coaching'],['📷','Scan a packet: reading a photo of the label when a packet isn’t found'],['🏃','Describing an activity: the right details and calories'],['🏁','Finding a race by its name, and races near you'],['☕','Unusual coffees in your own words: working out the caffeine and calories'],['🗣','Coach style: gentle, strict or hype, in Hinglish or Marathi too'],['📄','Reading prescriptions & reports'],['🩺','Health notes on meals'],['😶','Feelings in your own words: sorting what you type or say and filling in the details'],['🔍','Search: asking the AI when the app’s own search finds nothing'],['🎤','Fixing misheard words when you say what you ate']],
+  free:[['👟','Steps counted by your phone, floors, charts & animated widgets (the Dashboard widget has it all in one)'],['🚶','Walks, hikes & race mode, on your watch too, with Pause, Skip and Finish on the notification'],['🍪','Scan a packet: sugar, fat, salt and ingredients from the barcode, logged only if you say so'],['🏋️','Walk training that adapts to meals and skipped jogs, & workouts'],['🫗','Tummy: how full you are, when you’ll be hungry, snack & dinner times'],['🔥','Calories burned, In & out, trends'],['💧','Water, sleep, weight & feelings'],['☕','Caffeine: cups of coffee and tea, your daily limit and last coffee time, your usuals first'],['😴','Nap reminders after a short night, at your usual nap time'],['🩸','BP, sugar & health conditions'],['📄','Report for your doctor'],['🗣','Reminders in your coach’s style and language'],['🎤','Voice typing: say what you ate or how you feel, it types into the box'],['😶','Your own feelings, kept in the list to tap next time'],['🕐','Meal time and meal picked up from what you type or say (“at 1:30 pm”, “for breakfast”)'],['⚡','Shortcuts on the app icon: Start walk, Log meal, Log water'],['🎠','Carousel Home: cards shrink into pills as you scroll'],['🏆','Celebrations, reminders, backup & app size']]};
 function AiSplit(){
   const col=(title,tone,list)=><div style={{flex:'1 1 150px',minWidth:0,display:'flex',flexDirection:'column',gap:6,padding:'12px 14px',borderRadius:22,background:`var(--${tone}-c)`,color:`var(--on-${tone}-c)`}}>
     <b style={{fontSize:14.5,color:'var(--fg)',display:'flex',alignItems:'center',gap:6,flexWrap:'wrap'}}>{title}{tone==='violet'&&<ProChip label={(a=>a&&a.plan!=='early'?'Pro':'Pro · free now')(window.LMNative?.appAI?.allowance?.())}/>}</b>
     {list.map(([e,t])=><div key={t} style={{display:'flex',gap:8,fontSize:13,lineHeight:1.35,fontWeight:650}}><span style={{width:18,textAlign:'center',flex:'none'}}>{e}</span><span>{t}</span></div>)}</div>;
   // Google Play: no medical features (see medOK)
-  const keep=([e,t])=>medOK()||!(['🩺','🩸'].includes(e)||/prescription/i.test(t));
+  const keep=([e,t])=>(labelPhotos()||!/photo of the label/.test(t))&&(medOK()||!(['🩺','🩸'].includes(e)||/prescription/i.test(t)));
   return(<div data-ai-split="" style={{display:'flex',gap:8,flexWrap:'wrap'}}>{col('✨ Needs AI','violet',AI_FEATURES.ai.filter(keep))}{col('✓ Works without AI','mint',AI_FEATURES.free.filter(keep))}</div>);
 }
 // ── Pro (the Google Play version only). The AI features come from the app's own AI server and are Pro. The server says
 // who has it (server/README.md, "Pro"): everyone until the day it becomes paid (config/ai paidFrom), then people who pay
 // through Google Play and people Yash gave it to; everyone else has 3 meals a day read. The GitHub version has no Pro. ──
 const isPlay=()=>window.LMNative?.store==='play';
+// Scan a packet: reading a photo of the label with the AI. Off in Google Play betas until the Data safety form there says
+// that photos are sent (docs/PLAY_STORE.md); it comes on by itself in the full version, so the form must be done by then
+const labelPhotos=()=>!(isPlay()&&/beta/.test(window.LMNative?.version||''));
 /* Medical features (health conditions, BP and sugar, prescriptions and reports, the report for your doctor, illness
    symptoms) are in the GitHub version only. The report for your doctor is on Play too, in Data & backup: it holds only
    food, activity, sleep and how you felt (Play's feelings), is printed on the phone and sends nothing. On Google Play, medical apps need an organization developer account

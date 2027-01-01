@@ -42,6 +42,9 @@ function phone({shift,perm,seed}){
     PhoneSteps:{checkPermissions:async()=>({activity:P.perm}),requestPermissions:async()=>({activity:P.perm}),status:async()=>({available:true,permission:P.perm==='granted',active:false})},
     Speech:{available:async()=>({ok:true}),listen:async()=>({text:''}),stop:async()=>P.fire('Speech.end',{text:J('say','""')}),
       start:async()=>{if(P.perm!=='granted')denied('Microphone not allowed');setTimeout(()=>P.fire('Speech.partial',{text:J('say','""')}),200);return{};}},
+    // Scan a packet: Google's scanner and Open Food Facts
+    Scan:{start:async()=>({code:'8901234567890'}),lookup:async()=>{if(localStorage.getItem('t:offline')==='true')throw Object.assign(new Error('offline'),{code:'offline'});
+      return{status:200,body:JSON.stringify({status:1,product:{product_name:'Butter biscuits',brands:'Sample Foods',quantity:'120 g',product_quantity:'120',product_quantity_unit:'g',serving_size:'4 biscuits (40 g)',serving_quantity:'40',nutriments:{'energy-kcal_100g':480,proteins_100g:7,carbohydrates_100g:68,fat_100g:20,sugars_100g:24,'saturated-fat_100g':9.5,sodium_100g:.36},ingredients_text_en:'Refined Wheat Flour (Maida), Sugar, Palm Oil, Invert Syrup, Milk Solids, Raising Agents (INS 503, INS 500), Emulsifier (INS 322)',allergens_tags:['en:gluten','en:milk'],nova_group:4}})};}},
     WalkTracker:{checkPermissions:async()=>({location:P.perm,activity:P.perm}),requestPermissions:async()=>({location:P.perm,activity:P.perm}),
       start:async({kind})=>{if(P.perm!=='granted')denied('Location permission denied');put('rec',{state:'recording',kind,start:Date.now()-20*60000});return walkSt(0);},
       pause:async()=>{put('rec',{...rec(),state:'paused'});return walkSt(1e9);},resume:async()=>{put('rec',{...rec(),state:'recording'});return walkSt(1e9);},
@@ -135,6 +138,11 @@ async function day(b){
     await me.tap(p.getByRole('button',{name:/speak|say|voice|mic/i}),900);await box.filter({hasText:'one bowl poha'}).waitFor();
     await me.tap('[data-voice-stop]',700);await me.tap(p.getByRole('button',{name:'Save',exact:true}),900);
     await me.see('one bowl poha');await me.see('280');});
+  await part(me,'Scan a packet: only looking, then added',async()=>{
+    await me.tab('Food');await me.tap(me.btn(/^\W*Scan a packet/),900);await me.see('Once in a while');await me.see('Just looking');await me.pic('packet');
+    await me.tap(p.locator('.x-sheet').getByLabel('Close'));await me.gone();if(await p.getByText(/Butter biscuits/).count())throw new Error('only looking logged the packet');
+    await me.tap(me.btn(/^\W*Scan a packet/),900);await me.tap(me.btn('Add to my food'),700);await me.tap(p.getByLabel('Less'));await me.tap('[data-sheet-save]',900);await me.gone();
+    await me.see('Butter biscuits, 3 biscuits, 30 g');await me.see('144 kcal');});
   await part(me,'Floors from Home: each tap adds',async()=>{await me.tab('Home');await me.tap(me.btn('Add 1 floor'));await me.tap(me.btn('Add 3 floors'));await me.see(/\b4\s*of \d+[\s\S]*Logged by you/);});
   await part(me,'Water from Home',async()=>{await me.tab('Home');await me.tap(me.btn('Add 250 ml'));await me.tap(me.btn('Add 500 ml'));await me.see(/\b0?\.?75 ?L|750/i);});
   await part(me,'A coffee',async()=>{await me.tab('Home');await me.tap(me.btn('Add 1 cup of coffee'),700);await me.tap(me.btn('Caffeine: the day'),700);await me.see(/\d+ ?mg/);await me.pic('coffee');

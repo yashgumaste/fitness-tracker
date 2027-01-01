@@ -40,9 +40,11 @@ object UpdateCheck {
     private fun installed(c: Context): String = try { c.packageManager.getPackageInfo(c.packageName, 0).versionName ?: "" } catch (e: Exception) { "" }
 
     fun newer(a: String, b: String): Boolean {
-        val x = a.split(".").map { it.toIntOrNull() ?: 0 }; val y = b.split(".").map { it.toIntOrNull() ?: 0 }
+        val x = a.substringBefore("-").split(".").map { it.toIntOrNull() ?: 0 }; val y = b.substringBefore("-").split(".").map { it.toIntOrNull() ?: 0 }
         for (i in 0 until maxOf(x.size, y.size)) { val d = (x.getOrNull(i) ?: 0) - (y.getOrNull(i) ?: 0); if (d != 0) return d > 0 }
-        return false
+        // 2.0-beta.3 comes after 2.0-beta.2 and before 2.0
+        fun beta(v: String) = if (v.contains("-beta.")) v.substringAfter("-beta.").toIntOrNull() ?: 0 else Int.MAX_VALUE
+        return beta(a) > beta(b)
     }
 
     fun check(c: Context) {

@@ -1864,6 +1864,80 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
       await q.clock.setFixedTime(new Date('2026-11-10T08:00:00+05:30'));await q.evaluate(()=>{window.__phone.plans=[];window.__phone.fire('resume');});await q.waitForTimeout(400);
       const pl=await q.evaluate(()=>window.__phone.plans[0]);if(!pl||pl.todayMl!==0)throw new Error('a new day should start at 0, got '+JSON.stringify(pl&&[pl.date,pl.todayMl]));
     }finally{await c2.close();}});
+  // Scan a packet: only looking logs nothing; Add to my food logs the packet's own numbers; a packet that isn't found is
+  // read from a photo of its label (the scanner and Open Food Facts are stand-ins)
+  await step('Scan a packet',async()=>{
+    const ts=await p.evaluate(()=>Date.now());await p.clock.setFixedTime(ts+1000);   // the clock stands still, and an entry's id is its time: not the same as an earlier step's
+    const diet=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('lm-diet-v1')||'[]'));
+    const txt=sel=>p.$eval(sel,e=>e.innerText),bad=m=>{throw new Error(m);},tap=sel=>p.evaluate(s=>document.querySelector(s).click(),sel);   // (the clock stands still, so real taps would look like double taps)
+    await p.evaluate(()=>{window.__scanFetch=window.fetch;});
+    await p.evaluate(()=>{
+      window.__scanNext='8901234567890';window.__looked=[];
+      window.LMNative.scan={start:async()=>{const c=window.__scanNext;if(c&&c.code)throw c;return c;},lookup:async c=>{window.__looked.push(c);if(window.__scanDown)throw Object.assign(new Error('x'),{code:'offline'});
+        return c!=='8901234567890'?null:{product_name:'Butter biscuits',brands:'Sample Foods',quantity:'120 g',product_quantity:'120',product_quantity_unit:'g',serving_size:'4 biscuits (40 g)',serving_quantity:'40',
+          nutriments:{'energy-kcal_100g':480,proteins_100g:7,carbohydrates_100g:68,fat_100g:20,sugars_100g:24,'saturated-fat_100g':9.5,sodium_100g:.36},
+          ingredients_text_en:'Refined Wheat Flour (Maida) (60%), Sugar, Refined Palm Oil, Invert Syrup, _Milk_ Solids, Raising Agents [503(ii), 500(ii)], Iodised Salt, Emulsifier (INS 322)',
+          additives_tags:['en:e322','en:e500','en:e503'],allergens_tags:['en:gluten','en:milk','en:soybeans'],traces_tags:['en:nuts'],nova_group:4,ingredients_analysis_tags:['en:palm-oil']};}};});
+    // the sums, on their own
+    const u=await p.evaluate(()=>{const mk=n=>({n:{kcal:100,pro:1,carbs:1,fat:1,sugar:1,sat:.1,salt:.1,...n},ing:[],add:[]});return{
+      ok:[barcodeOk('8901234567890'),barcodeOk('8901234567891'),barcodeOk('96385074')].join(),
+      low:packetRating(mk({})).v,none:packetRating(mk({sugar:null})).v,two:packetRating(mk({sugar:30,salt:2})).v,salt:packetRating(mk({salt:98})).v,
+      kj:packetFromOff({product_name:'x',nutriments:{energy_100g:2008}},'1').n.kcal,odd:[packetOdd(mk({kcal:480,pro:7,carbs:68,fat:20})),packetOdd(mk({kcal:2008,pro:7,carbs:68,fat:20})),packetOdd(mk({kcal:40,pro:7,carbs:68,fat:20}))].join(),
+      nums:packetIngredients('Water, Colour (150d), Acidity Regulator (INS 338), Oats 100%, Flavour Enhancers (627, 631)').add.join(),piece:JSON.stringify(pkPiece('2 pcs (25g)')),
+      // a real label (Chaska Maska): the serving with the grams first, and sodium in mg, which is rated as salt
+      real:(x=>[x.n.kcal,x.n.salt.toFixed(2),packetLevel(x,'salt'),packetLevel(x,'sat'),packetLevel(x,'sugar'),packetRating(x).v,x.pc.n,x.pc.word,x.pc.g,x.serv,packetOdd(x),packetMacros(x,packetStart(x)).calories].join())(packetFromForm(labelForm({name:'Chaska Maska',per:100,kcal:525,protein_g:7.7,carbs_g:63.8,sugar_g:9.8,fat_g:26.5,sat_g:13,sodium_mg:1065,serving:'12 g (5 Biscuits)'}),'8901063367456',null,'label')),
+      // a squash (Mapro Ginger): no fat, so no saturated fat; mixed with water, so 30 ml of it; the colour named after the list
+      squash:(x=>[x.n.sat,packetLevel(x,'sugar'),packetLevel(x,'salt'),packetRating(x).v,packetAmount(x,packetStart(x)),x.add.join(' '),x.ing[1]].join())(packetFromForm({name:'Ginger Squash',liquid:true,kcal:'170',pro:'0',carbs:'43.15',sugar:'42.73',fat:'0',sat:'',na:'6.25',pack:'750',ing:'WATER,SUGAR, ACIDITY REGULATOR (CITRIC ACID), GINGER PASTE (0.5%), PRESERVATIVE (INS-211) CONTAINS PERMITTED SYNTHETIC FOOD COLOUR (INS-124) & ADDED FLAVOURS'},'8901044571179',null,'typed')),
+      // a real entry with its first lines lost and a bracket left open (Bourbon, 60 g): the colours' numbers aren't ingredients
+      lost:(x=>[x.ing.length,x.ing[1],x.add.join(' '),x.rough].join())(packetIngredients('EDIBLE MAIZI CH, 122, 110, 13 & 102), COCOA SOLIDS (2.7%), EMULSIFIERS [471 & 322(1), M.K CHOCOLATE (0.1%), IODSED SALT.')),whole:packetIngredients('Maida, Sugar, Colours (150a, 122 & 102), Raising Agents [500(ii)& [503(ii)], Salt').ing.join(),
+      // slips seen in the real database: 3 kcal biscuits, sodium in mg entered as g, 0 salt on a salted snack, a web address as the ingredients
+      slip:(x=>[x.n.kcal,x.calc,x.n.salt,packetOdd(x),x.ing[0]].join())(packetFromOff({product_name:'x',ingredients_text:'INGREDIENTS MAIDA, Sugar, Salt',nutriments:{'energy-kcal_100g':3,proteins_100g:6.9,carbohydrates_100g:77.3,fat_100g:13,salt_100g:0}},'1')),
+      mg:packetFromOff({product_name:'x',nutriments:{salt_100g:702.5}},'1').n.salt,web:packetFromOff({product_name:'x',ingredients_text:'Find us on: facebook.com/x'},'1').ing.length,empty:packetFromOff({},'1')};});
+    const want={ok:'true,false,true',low:0,none:null,two:2,salt:1,kj:480,odd:'false,true,true',nums:'150d,338,627,631',piece:'{"n":2,"word":"pieces","g":12.5}',real:'525,2.66,High,High,Medium,2,5,biscuits,2.4,12,false,63',squash:'0,High,Low,1,30 ml,211 124,SUGAR',lost:'4,COCOA SOLIDS (2.7%),122 110 102 471 322,true',whole:'Maida,Sugar,Salt',slip:'454,true,,false,MAIDA',mg:null,web:0,empty:null};
+    for(const k in want)if(u[k]!==want[k])bad(`${k}: ${u[k]}, not ${want[k]}`);
+    const n0=(await diet()).length;
+    await tab(1);await tap('[data-scan-btn]');await p.waitForSelector('[data-scan-look]');await W(500);
+    if(!/Once in a while/.test(await txt('[data-scan-rating]'))||!/High in sugar and saturated fat, made mostly from maida/.test(await txt('[data-scan-rating]')))bad('the rating: '+await txt('[data-scan-rating]'));
+    if(!/High/.test(await txt('[data-scan-level=sugar]'))||!/Medium/.test(await txt('[data-scan-level=salt]')))bad('the levels are wrong');
+    const ing=await txt('[data-scan-ing]');for(const t of ['Palm oil','Hidden sugar','INS 503, INS 500, INS 322','3 additives'])if(!ing.toLowerCase().includes(t.toLowerCase()))bad(`no "${t}" in: ${ing}`);
+    await expect('May contain nuts');
+    // both buttons are on the screen at the top of the page and at the end of it, with the list behind them
+    for(const y of [0,1e6]){await p.evaluate(y=>window.scrollTo(0,y),y);await W();
+      const r=await p.$$eval('.x-sheet-foot.float button',l=>l.map(e=>{const b=e.getBoundingClientRect(),h=document.elementFromPoint(b.x+b.width/2,b.y+b.height/2);return b.bottom<=innerHeight&&e.contains(h);}));
+      if(r.length!==2||r.includes(false))bad('Scan another and Add to my food should float on the screen');}
+    await close();await W(1200);if((await diet()).length!==n0)bad('only looking should log nothing');
+    // from the + menu, seen before: opens without internet; then logged
+    await p.evaluate(()=>{window.__scanDown=true;});await tab(0);await p.evaluate(()=>document.querySelector('.dock-add').click());await W();await click('.x-sheet .x-card','Scan a packet');await p.waitForSelector('[data-scan-look]');await W(500);
+    if((await p.evaluate(()=>window.__looked.length))!==1)bad('a packet seen before should not be looked up again');
+    await tap('[data-scan-add]');await W();if(!/4 *\n*biscuits, 40 g/.test((await txt('[data-amt]')).replace(/\s*[−+]\s*/g,'')))bad('4 biscuits should be filled in: '+await txt('[data-amt]'));await expect('192');
+    await tap('[aria-label=Less]');await W();await tap('[data-scan-meal=Snack]');await tap('[data-sheet-save]');await W(1500);
+    let e=(await diet()).pop();if(e.food!=='Butter biscuits, 3 biscuits, 30 g'||e.calories!==144||e.items[0].fat!==6||e.mealType!=='Snack'||e.pending)bad('logged wrong: '+JSON.stringify(e));
+    // Edit keeps the packet's numbers
+    await tab(1);await click('.x-entry','Butter biscuits');await W(400);await click('.x-sheet-foot .x-btn','Edit');await W(400);await click('[data-amt-unit]','Part of the pack');await click('[data-amt] button','Half');await tap('[data-sheet-save]');await W(1500);
+    e=(await diet()).pop();if(e.calories!==288||!/half of the pack, 60 g/.test(e.food)||(await diet()).length!==n0+1)bad('edited wrong: '+JSON.stringify(e));
+    // no internet, then not there: a photo of the label, checked, then only shown
+    await p.evaluate(()=>{window.__scanNext='8901234500019';});await tap('[data-scan-btn]');await p.waitForSelector('[data-scan-retry]');await W(700);await expect('No internet');
+    await p.evaluate(()=>{window.__scanDown=false;const f=window.fetch;window.fetch=async(u,o)=>{if(!/Read this food packet/.test(String(o&&o.body||'')))return f(u,o);window.__labelSent=/image\/jpeg|inline_?data/i.test(o.body);
+      const t=JSON.stringify({name:'Masala oats',brand:null,liquid:false,per:40,kcal:156,protein_g:4.8,carbs_g:26,sugar_g:1,fat_g:3.6,sat_g:.8,sodium_mg:320,pack:40,serving:null,ingredients:'Rolled oats (73%), Spices, Salt',allergens:['Gluten']}),gem=/generativelanguage/.test(String(u));
+      return{ok:true,status:200,clone(){return this;},text:async()=>t,json:async()=>gem?{candidates:[{content:{parts:[{text:t}]}}]}:{content:[{type:'text',text:t}],usage:{input_tokens:1,output_tokens:1}}};};});
+    await tap('[data-scan-retry]');await p.waitForSelector('[data-scan-missing]');await W(700);
+    const photos=await p.evaluate(()=>labelPhotos());   // off in a Google Play beta: typed instead
+    if(!photos){if(await p.$('[data-scan-label]'))bad('no label photos in a Google Play beta');await tap('[data-scan-type]');await W();
+      for(const [k,v]of Object.entries({name:'Masala oats',kcal:'390',pro:'12',carbs:'65',fat:'9',na:'800',ing:'Rolled oats (73%), Spices, Salt'}))await p.fill(`[data-pk=${k}]`,v);}
+    else{await tap('[data-scan-label]');await W();
+    await p.setInputFiles('[data-label-photo]',{name:'label.png',mimeType:'image/png',buffer:blank});await p.waitForSelector('[data-label-read]');await W();await tap('[data-label-read]');await p.waitForSelector('[data-pk=kcal]');await W(700);
+    if(await p.$eval('[data-pk=kcal]',e=>e.value)!=='390'||await p.$eval('[data-pk=na]',e=>e.value)!=='800')bad('the label is per 40 g: it should be turned into per 100 g');
+    if(!(await p.evaluate(()=>window.__labelSent)))bad('the photo should go to the AI');}
+    await tap('[data-sheet-save]');await p.waitForSelector('[data-scan-look]');await expect('Masala oats');await expect('Whole grain');await close();await W(1200);
+    if((await diet()).length!==n0+1)bad('reading a label should log nothing');
+    if(!(await p.evaluate(()=>{const k=JSON.parse(localStorage.getItem('lm-packets-v1')||'{}');return k['8901234500019']&&k['8901234500019'].src===(labelPhotos()?'label':'typed')&&!!k['8901234567890'];})))bad('packets should be kept on the phone');
+    // typed numbers aren't lost by closing; the scanner not opening: the number can be typed
+    await p.evaluate(()=>{window.__scanNext='8901234500026';});await tap('[data-scan-btn]');await p.waitForSelector('[data-scan-missing]');await W(700);await tap('[data-scan-type]');await W();
+    await p.fill('[data-pk=name]','Test');await tap('.x-sheet [aria-label=Close]');await W();if(!(await p.$('[data-leave-ask]')))bad('closing should ask first');await tap('[data-leave-drop]');await W(500);
+    await p.evaluate(()=>{window.__scanNext={code:'unavailable'};});await tap('[data-scan-btn]');await p.waitForSelector('[data-scan-num]');await W(700);await p.fill('[data-scan-num]','8901234567890');await tap('[data-sheet-save]');await p.waitForSelector('[data-scan-look]');await close();
+    await p.evaluate(()=>{window.__scanNext='';});await tap('[data-scan-btn]');await W(400);if(await p.$('.x-sheet'))bad('closing the scanner should leave you where you were');
+    await p.evaluate(()=>{window.fetch=window.__scanFetch;});
+  });
   // the walk notification's Finish: opens the walk and asks "Finish this walk?", also when that tap starts the app;
   // tapping the notification itself only opens the walk
   await step('Finish on the walk notification',async()=>{

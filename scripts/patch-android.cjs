@@ -55,6 +55,9 @@ if(!m.includes('android.speech.RecognitionService'))
 // which home screen it is (animated widgets wait for a restart on Niagara, native/WidgetMotion.kt)
 if(!m.includes('android.intent.category.HOME'))
   m=m.replace('</manifest>','    <queries>\n        <intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.HOME" /></intent>\n    </queries>\n</manifest>');
+// Scan a packet (native/ScanPlugin.kt): Google Play services fetches its barcode scanner when the app is installed
+if(!m.includes('com.google.mlkit.vision.DEPENDENCIES'))
+  m=m.replace('</application>','        <meta-data android:name="com.google.mlkit.vision.DEPENDENCIES" android:value="barcode_ui" />\n    </application>');
 if(!m.includes('com.google.android.apps.healthdata'))
   m=m.replace('</manifest>','    <queries>\n        <package android:name="com.google.android.apps.healthdata" />\n    </queries>\n</manifest>');
 if(!m.includes('ACTION_SHOW_PERMISSIONS_RATIONALE'))
@@ -124,6 +127,8 @@ dependencies {
     implementation "androidx.work:work-runtime-ktx:2.10.1"
     implementation "com.google.android.gms:play-services-auth:21.3.0"
     implementation "com.google.android.gms:play-services-location:21.3.0"
+    // Scan a packet: Google's barcode scanner screen, see native/ScanPlugin.kt
+    implementation "com.google.android.gms:play-services-code-scanner:16.1.0"
     // the phone counts steps itself (Recording API, on-device), see native/PhoneStepsPlugin.kt
     implementation "com.google.android.gms:play-services-fitness:21.3.0"
 ${PLAY?`    // the app's AI (Google Play build): App Check with Play Integrity, see native/AiServerPlugin.kt
@@ -184,6 +189,7 @@ fs.copyFileSync(path.join(__dirname,'..','native','PrintPlugin.kt'),path.join(ja
 fs.copyFileSync(path.join(__dirname,'..','native','PhoneStepsPlugin.kt'),path.join(javaDir,'PhoneStepsPlugin.kt'));
 fs.copyFileSync(path.join(__dirname,'..','native','PredictiveBackPlugin.kt'),path.join(javaDir,'PredictiveBackPlugin.kt'));
 fs.copyFileSync(path.join(__dirname,'..','native','SpeechPlugin.kt'),path.join(javaDir,'SpeechPlugin.kt'));
+fs.copyFileSync(path.join(__dirname,'..','native','ScanPlugin.kt'),path.join(javaDir,'ScanPlugin.kt'));
 // the "update ready" check: GitHub's latest release in the GitHub build, Play's in-app updates API in the Play build
 fs.copyFileSync(path.join(__dirname,'..','native',PLAY?'PlayUpdateCheck.kt':'UpdateCheck.kt'),path.join(javaDir,'UpdateCheck.kt'));
 // which store this build is for (the update check stays off in the Play build)
@@ -233,6 +239,7 @@ ${PLAY?'':'        registerPlugin(AppUpdatePlugin.class);\n'}        registerPlu
         registerPlugin(PhoneStepsPlugin.class);
         registerPlugin(PredictiveBackPlugin.class);
         registerPlugin(SpeechPlugin.class);
+        registerPlugin(ScanPlugin.class);
 ${PLAY?'        registerPlugin(AiServerPlugin.class);\n        registerPlugin(PlayUpdatePlugin.class);\n        registerPlugin(BillingPlugin.class);\n':''}        super.onCreate(savedInstanceState);
         // Android's font size setting enlarges the app's text too. Up to 15% bigger is kept; more than that
         // pushed cards and the dock past the edge of the screen, so the page slid sideways.
