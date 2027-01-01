@@ -185,6 +185,16 @@ async function check(me,n){
     catch(e){const why=/intercepts pointer events/.test(e.message)?'covered':/outside of the viewport/.test(e.message)?'off the screen':null;
       if(why){const t=await L.nth(i).evaluate(x=>(x.getAttribute('aria-label')||x.innerText||x.className).replace(/\s+/g,' ').slice(0,40)).catch(()=>null);if(t)covered.push(`"${t}" is ${why}`);}}}
   if(covered.length)throw new Error("can't be tapped: "+covered.slice(0,6).join(', '));
+  // laid out badly: a title broken inside a word, a button cut off at the side, a card with no margin
+  const bad=await me.p.evaluate(()=>{const r=[],sheet=document.querySelector('.x-sheet'),top=sheet||document.body,seen=e=>e.offsetHeight>0&&getComputedStyle(e).visibility!=='hidden';
+    const slides=e=>{for(let x=e.parentElement;x&&x!==document.body;x=x.parentElement)if(x.scrollWidth>x.clientWidth+1&&/auto|scroll/.test(getComputedStyle(x).overflowX))return true;return false;};
+    for(const h of top.querySelectorAll(sheet?'.x-sheet-head h2':'.x-head h1')){if(!seen(h))continue;const w=document.createTreeWalker(h,NodeFilter.SHOW_TEXT);
+      for(let n;n=w.nextNode();)for(const m of n.data.matchAll(/[^\s\u2010-\u2014-]+/g)){const g=document.createRange();g.setStart(n,m.index);g.setEnd(n,m.index+m[0].length);
+        if(new Set([...g.getClientRects()].map(c=>Math.round(c.top))).size>1)r.push(`the title breaks inside "${m[0]}"`);}}
+    for(const e of top.querySelectorAll('button,.x-card')){if(!seen(e)||slides(e))continue;const c=e.getBoundingClientRect(),t=(e.innerText||'').replace(/\s+/g,' ').slice(0,40);
+      if(c.right>innerWidth+1)r.push(`"${t}" runs off the side`);else if(!sheet&&e.matches('.x-card')&&c.width>innerWidth-8)r.push(`the card "${t}" has no margin`);}
+    return r;});
+  if(bad.length)throw new Error(bad.slice(0,4).join('; '));
 }
 async function everywhere(b,o){
   const me=await pickUp(b,o),{p}=me;await me.open();
