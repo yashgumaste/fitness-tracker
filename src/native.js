@@ -794,8 +794,8 @@
       return{stop:()=>SP.stop().catch(()=>{}),cancel:()=>SP.cancel().catch(()=>{})};}
   };
 
-  window.LMNative={hc,speech,phoneSteps,backGesture,widgets,printer,provider,setProvider:p=>{try{localStorage.setItem('lm-ai-provider',p);}catch(_){}},hasFreeKey,proStarted,
-    appAI:{on:IS_PLAY,status:appStatus,allowance,claim,isOwner,people,shareInvite,takeCode,check:proCheck},billing,
+  window.LMNative={hc,speech,phoneSteps,backGesture,widgets,printer,provider,setProvider:p=>{try{localStorage.setItem('lm-ai-provider',p);}catch(_){}},hasFreeKey,
+    proStarted,appAI:{on:IS_PLAY,status:appStatus,allowance,claim,isOwner,people,shareInvite,takeCode,check:proCheck},billing,
     setGeminiKey:async k=>{gemKeyCache=k||null;await kv.set('gemini_key',k||null);},hasGeminiKey:async()=>!!(await kv.get('gemini_key')),
 isNative,kv,ask:askChecked,online,usage,MODELS,setKey:async k=>{keyCache=k||null;await kv.set('anthropic_key',k||null);},hasKey:async()=>!!(await apiKey()),
     report,reportInfo,walk,drive,planLogs,testLog,clearLog,planWater,reminderExtras,testNotification,takeLoggedWater,planMove,testMove,shareBackup,openUrl,bars,setIcon,iconFor,logo:LOGO,checkUpdate,openStore,downloadUpdate,updateStatus,installUpdate,installSource,rawBase:RAW,version:'__APP_VERSION__',
