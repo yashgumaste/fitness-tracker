@@ -358,7 +358,7 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
         schedule:async(f,w)=>{st.freq=f;st.wifiOnly=w;window.__drive.push('schedule:'+f+':'+w);return{...st};},
         backupNow:async()=>{st.last=Date.now();st.lastSize=48000;window.__drive.push('backup');return{...st};},
         list:async()=>[],restore:async()=>({files:0})};});
-    await tab(4);await p.click('[aria-label="Back to settings"]').catch(()=>{});await W();await click('.x-item','Data & backup');await W(400);
+    await tab(4);await p.click('[aria-label="Back to settings"]',{timeout:3000}).catch(()=>{});await W();await click('.x-item','Data & backup');await W(400);
     await p.click('[aria-label="Back to settings"]');await W(300);await tab(0);await W(500);
     if(!(await p.$('[data-backup-nudge]')))throw new Error('Home should offer to turn on backup');
     await p.click('[data-backup-on]');await W(400);if(!(await p.$('[data-perm-ask=drive]')))throw new Error('the what-to-tap page should come first');
@@ -373,7 +373,7 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
         backupNow:async()=>{st.last=Date.now();st.lastSize=48000;window.__drive.push('backup');return{...st};},
         list:async()=>[{id:'b1',name:'fitness-backup-1.json',size:'48000',createdTime:new Date().toISOString()}],
         restore:async id=>{window.__drive.push('restore:'+id);return{files:9};}};});
-    await tab(4);await p.click('[aria-label="Back to settings"]').catch(()=>{});await W();await click('.x-item','Data & backup');await W();
+    await tab(4);await p.click('[aria-label="Back to settings"]',{timeout:3000}).catch(()=>{});await W();await click('.x-item','Data & backup');await W();
     // first, a page says what to tap on Google's sign-in screens
     await click('.x-btn','Sign in with Google');await W(400);if(!(await p.$('[data-perm-ask=drive]')))throw new Error('no what-to-tap page before Google sign-in');
     await expect('Pick your');await click('.x-btn','OK, show me');await W(600);await expect('tester@gmail.com');await expect('KB');
@@ -381,18 +381,18 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     await click('.x-btn','Restore from Drive');await W(300);await expect('latest');
     const log=await p.evaluate(()=>window.__drive.join(','));if(!/backup/.test(log)||!/schedule:weekly:false/.test(log))throw new Error('drive calls: '+log);
     await click('.x-btn','Close');await p.click('[aria-label="Back to settings"]');await W();});
-  await step('Move reminders',async()=>{await tab(4);await p.click('[aria-label="Back to settings"]').catch(()=>{});await W();await click('.x-item','Reminders');
+  await step('Move reminders',async()=>{await tab(4);await p.click('[aria-label="Back to settings"]',{timeout:3000}).catch(()=>{});await W();await click('.x-item','Reminders');
     // the On/Off inside the Movement section of the one Reminders page
     const seg=lab=>p.evaluate(lab=>{const hd=[...document.querySelectorAll('h2')].find(e=>e.textContent==='Movement');
       const card=hd.closest('div').nextElementSibling;[...card.querySelectorAll('.x-seg button')].find(x=>x.textContent.trim()===lab).click();},lab);
     await seg('On');await W(300);await expect('Remind me after sitting for');await click('.x-chip','45 min');await seg('Off');await W(300);
     await p.click('[aria-label="Back to settings"]');await W();});
-  await step('Water in sips, gulps & glasses',async()=>{await tab(4);await p.click('[aria-label="Back to settings"]').catch(()=>{});await W();await click('.x-item','Reminders');
+  await step('Water in sips, gulps & glasses',async()=>{await tab(4);await p.click('[aria-label="Back to settings"]',{timeout:3000}).catch(()=>{});await W();await click('.x-item','Reminders');
     await click('button','Sips, gulps & glasses');await expect('Your gulp is about');await p.click('[aria-label="Back to settings"]');await W();
     await tab(0);await expect('+1 glass');            // favourites: the sample history is all glassesconst before=await p.evaluate(()=>document.body.innerText.match(/([\d.]+)\s*(ml|L)\b/)?.[0]);
     await click('.x-btn','+1 glass');await W(600);
     await tab(4);await click('.x-item','Reminders');await click('button','ml');await p.click('[aria-label="Back to settings"]');await W();await tab(0);await expect('+250');});
-  await step('Logging reminders',async()=>{await tab(4);await p.click('[aria-label="Back to settings"]').catch(()=>{});await W();await click('.x-item','Reminders');
+  await step('Logging reminders',async()=>{await tab(4);await p.click('[aria-label="Back to settings"]',{timeout:3000}).catch(()=>{});await W();await click('.x-item','Reminders');
     for(const h of ['Logging','Coach','Movement','Water'])if(!(await p.$(`h2:text-is("${h}")`)))throw new Error('Reminders page should have a '+h+' section');await expect('Next ·');await click('.x-item','Snack');
     // each reminder has its own timing: move Dinner's to 1 h after, the coach's to 2 h before
     const dinnerAt=async()=>p.evaluate(()=>{const r=[...document.querySelectorAll('button.x-item')].find(e=>/\bDinner\b/.test(e.innerText)&&/Usually/.test(e.innerText));return r?r.innerText:'';});
@@ -700,7 +700,7 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     await click('.x-sheet .x-btn','Allow');await W(1800);
     if(!(await p.evaluate(()=>JSON.parse(localStorage.getItem('lm-prefs-v1')||'{}').aiShare)))throw new Error('Allow was not saved');
     await expect('From the AI: it can get things wrong');
-    await p.click('[aria-label="Back"]').catch(()=>{});await W(400);await tab(0);});
+    await p.click('[aria-label="Back"]',{timeout:3000}).catch(()=>{});await W(400);await tab(0);});
   await step('Live steps notification tapped: opens the Home page, whatever was open',async()=>{
     await tab(0);await p.click('[aria-label="Steps and walks"]');await W(400);await expect('By the hour');
     await p.evaluate(()=>window.__lmLogOpen('home'));await W(600);
@@ -772,7 +772,7 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     for(let i=errors.length-1;i>=0;i--)if(/No internet connection/.test(errors[i]))errors.splice(i,1);
     await tab(0);});
   await step('Search: by meaning from the round button on Settings, goes there; the AI when nothing fits',async()=>{
-    await tab(4);await p.click('[aria-label="Back to settings"]').catch(()=>{});await W(300);
+    await tab(4);await p.click('[aria-label="Back to settings"]',{timeout:3000}).catch(()=>{});await W(300);
     await p.click('.dock-add[aria-label="Search"]');await W(500);
     await p.fill('[data-search-q]','too many notifications');await W(200);
     const hits=await p.evaluate(()=>[...document.querySelectorAll('[data-search-hit]')].map(x=>x.dataset.searchHit));
@@ -788,7 +788,7 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     if(await p.$('[data-search-hit]'))throw new Error('nonsense should find nothing');
     await p.click('[data-search-ai]');await W(800);
     if(!(await p.$('[data-search-hit="backup"]')))throw new Error('the AI suggestion should be listed');
-    await close();await p.click('[aria-label="Back to settings"]').catch(()=>{});await W(300);await tab(0);});
+    await close();await p.click('[aria-label="Back to settings"]',{timeout:3000}).catch(()=>{});await W(300);await tab(0);});
   await step('Predictive back: the screen back leads to shows under the page while you swipe; let go early to stay, swipe through to go',async()=>{
     await tab(0);await W(300);await p.evaluate(()=>window.scrollTo(0,0));
     await p.click('button[aria-label="Steps and walks"]');await W(900);
@@ -805,10 +805,10 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     if(!(await p.$('button[aria-label="Steps and walks"]')))throw new Error('swiping through should go back to Home');
     if(await p.evaluate(()=>document.getElementById('root').style.transform||document.getElementById('root').style.visibility))throw new Error('the page should be back to normal');
     // a page with nothing kept for it: the plain backdrop, as before
-    await tab(4);await p.click('[aria-label="Back to settings"]').catch(()=>{});await W(300);
+    await tab(4);await p.click('[aria-label="Back to settings"]',{timeout:3000}).catch(()=>{});await W(300);
     await click('.x-item','Reminders');await W(900);
     r=await swipe(.5,false);if(r.peek!=='s:')throw new Error('Settings should show under its page: '+JSON.stringify(r));
-    await p.click('[aria-label="Back to settings"]').catch(()=>{});await W(300);await tab(0);});
+    await p.click('[aria-label="Back to settings"]',{timeout:3000}).catch(()=>{});await W(300);await tab(0);});
   await step('Walk training: "pick up the pace" goes by the steadier steps a minute, not a moment\'s dip',async()=>{
     const r=await p.evaluate(()=>{const P=window.__lmTrainPlan,N=window.__lmTrainNow;
       const pl=P({slot:'morning',indoor:false,ateMin:null,base:{cad:108,kmh:5.2,stride:0.75,min:30},coach:{min:30,cadence:122}});
@@ -835,7 +835,7 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
         stop:async()=>{window.__ps={...window.__ps,on:false,active:false};window.__psOff=(window.__psOff||0)+1;return{...window.__ps};},
         readBuckets:async(end,days)=>mk(end,days),readMinutes:async d=>({date:d,m:[]}),
         readFloors:async n=>({days:[{date:new Date().toLocaleDateString('en-CA'),n:400,h:Array(24).fill(0).map((_,i)=>i===9?400:0)}]})};});
-    await tab(4);await p.click('[aria-label="Back to settings"]').catch(()=>{});await W(300);await click('.x-item','Health Connect');await W(600);
+    await tab(4);await p.click('[aria-label="Back to settings"]',{timeout:3000}).catch(()=>{});await W(300);await click('.x-item','Health Connect');await W(600);
     if(!(await p.$('[data-phone-steps]')))throw new Error('no "Count steps with this phone" card');
     await p.evaluate(()=>[...document.querySelectorAll('[data-phone-steps] .x-seg button')].find(b=>b.textContent==='On').click());await W(1200);
     if(await p.evaluate(()=>window.__psOn)!==1)throw new Error('On should start counting (asking for physical activity first)');
@@ -846,46 +846,46 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     if(chk.pb!==1240||chk.bad)throw new Error('each slice should be the higher of the phone and Health Connect: '+JSON.stringify(chk));
     if(!(await has('This phone · counted by this app')))throw new Error('the sources list should show this phone');
     if(!(await p.$('[data-phone-floors]')))throw new Error('Settings should say whether this phone can count floors');
-    await p.click('[aria-label="Back to settings"]').catch(()=>{});await W(300);await tab(0);await W(800);
+    await p.click('[aria-label="Back to settings"]',{timeout:3000}).catch(()=>{});await W(300);await tab(0);await W(800);
     const fl=await p.evaluate(()=>{const e=document.querySelector('[data-floors-card]');return e&&e.innerText;});
     if(!/400/.test(fl||'')||!/Counted by this phone/.test(fl||''))throw new Error('Home should show the floors the phone counted: '+fl);
-    await tab(4);await p.click('[aria-label="Back to settings"]').catch(()=>{});await W(300);await click('.x-item','Health Connect');await W(600);
+    await tab(4);await p.click('[aria-label="Back to settings"]',{timeout:3000}).catch(()=>{});await W(300);await click('.x-item','Health Connect');await W(600);
     await p.evaluate(()=>[...document.querySelectorAll('[data-phone-steps] .x-seg button')].find(b=>b.textContent==='Off').click());await W(600);
     if(await p.evaluate(()=>window.__psOff)<1)throw new Error('Off should stop counting');
-    await p.click('[aria-label="Back to settings"]').catch(()=>{});await W(300);
+    await p.click('[aria-label="Back to settings"]',{timeout:3000}).catch(()=>{});await W(300);
     await p.evaluate(()=>{const N=window.LMNative;N.phoneSteps=window.__keepPS;N.isNative=window.__keepNat2;});await tab(0);});
   await step('Animated widgets: on by default, a Settings toggle that tells the phone',async()=>{
     await p.evaluate(()=>{const N=window.LMNative;window.__keepW=N.widgets;window.__keepNat=N.isNative;N.isNative=true;window.__motion=undefined;
       N.widgets={available:()=>true,update:async()=>{},status:async()=>({count:{steps:1},hc:true,steps:true,background:true}),requestBackground:async()=>({}),
         live:async()=>({on:false}),motion:async on=>{window.__motion=on;return{on};}};});
-    await tab(4);await p.click('[aria-label="Back to settings"]').catch(()=>{});await W(300);await click('.x-item','Health Connect');await W(600);
+    await tab(4);await p.click('[aria-label="Back to settings"]',{timeout:3000}).catch(()=>{});await W(300);await click('.x-item','Health Connect');await W(600);
     const sel=()=>p.evaluate(()=>{const b=document.querySelector('[data-motion] .x-seg button.on');return b&&b.textContent;});
     const tap=t=>p.evaluate(t=>[...document.querySelectorAll('[data-motion] .x-seg button')].find(b=>b.textContent===t).click(),t);
     if(await sel()!=='On')throw new Error('Animated widgets should be on by default, shows '+await sel());
     await tap('Off');await W(500);if(await p.evaluate(()=>window.__motion)!==false||await sel()!=='Off')throw new Error('turning it off should tell the widgets');
     await tap('On');await W(500);if(await p.evaluate(()=>window.__motion)!==true)throw new Error('turning it on should tell the widgets');
-    await p.click('[aria-label="Back to settings"]').catch(()=>{});await W(300);
+    await p.click('[aria-label="Back to settings"]',{timeout:3000}).catch(()=>{});await W(300);
     await p.evaluate(()=>{const N=window.LMNative;N.widgets=window.__keepW;N.isNative=window.__keepNat;});await tab(0);});
   await step('Live widgets: off by default, offered once a widget is on the home screen, a Settings toggle',async()=>{
     await p.evaluate(()=>{const N=window.LMNative;window.__keepW=N.widgets;window.__keepNat=N.isNative;N.isNative=true;window.__live=undefined;
       N.widgets={available:()=>true,update:async()=>{},status:async()=>({count:{steps:1},hc:true,steps:true,background:true}),requestBackground:async()=>({}),
         live:async on=>{if(on!==undefined)window.__live=on;return{on:on===undefined?false:on};},enableLive:async()=>{window.__live=true;window.__enabled=(window.__enabled||0)+1;return{on:true};}};});
-    await tab(4);await p.click('[aria-label="Back to settings"]').catch(()=>{});await W(300);await click('.x-item','Health Connect');await W(600);
+    await tab(4);await p.click('[aria-label="Back to settings"]',{timeout:3000}).catch(()=>{});await W(300);await click('.x-item','Health Connect');await W(600);
     if(!(await p.$('[data-live]')))throw new Error('no Live widgets toggle');
     const sel=()=>p.evaluate(()=>{const b=document.querySelector('[data-live] .x-seg button.on');return b&&b.textContent;});
     if(await sel()!=='Off')throw new Error('Live widgets should be off by default, shows '+await sel());
     if(await p.evaluate(()=>window.__live)===true)throw new Error('the live notification started without being asked for');
-    await p.click('[aria-label="Back to settings"]').catch(()=>{});await W(300);
+    await p.click('[aria-label="Back to settings"]',{timeout:3000}).catch(()=>{});await W(300);
     await tab(0);await W(900);await click('.top-pill .pill-main','Keep your widgets up to the minute');await W(600);
     if(await p.evaluate(()=>window.__enabled)!==1)throw new Error('the pill should turn live steps on (asking for notifications first)');
     if(await has('Keep your widgets up to the minute'))throw new Error('the offer should go once answered');
-    await tab(4);await p.click('[aria-label="Back to settings"]').catch(()=>{});await W(300);await click('.x-item','Health Connect');await W(600);
+    await tab(4);await p.click('[aria-label="Back to settings"]',{timeout:3000}).catch(()=>{});await W(300);await click('.x-item','Health Connect');await W(600);
     if(await sel()!=='On')throw new Error('Settings should show it on after the pill');
     await p.evaluate(()=>[...document.querySelectorAll('[data-live] .x-seg button')].find(b=>b.textContent==='Off').click());await W(500);
     if(await p.evaluate(()=>window.__live)!==false)throw new Error('turning Live widgets off should stop it: '+await p.evaluate(()=>window.__live));
     await p.evaluate(()=>[...document.querySelectorAll('[data-live] .x-seg button')].find(b=>b.textContent==='On').click());await W(500);
     if(await p.evaluate(()=>window.__enabled)!==2)throw new Error('turning it back on should go through the notification check');
-    await p.click('[aria-label="Back to settings"]').catch(()=>{});await W(300);
+    await p.click('[aria-label="Back to settings"]',{timeout:3000}).catch(()=>{});await W(300);
     await p.evaluate(()=>{const N=window.LMNative;N.widgets=window.__keepW;N.isNative=window.__keepNat;});await tab(0);});
   await step('A time or meal said with the food sets Eaten at and the meal',async()=>{await tab(1);
     await p.evaluate(()=>document.querySelector('.dock-add').click());await W();await expect('Log food');
@@ -994,7 +994,7 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     if(!c.some(u=>/generativelanguage/.test(u)))throw new Error('AI did not go to Gemini: '+c.join(','));});
   await step('The app’s AI (Play): App Check token, install id, a tier not a model; Pro, free for now',async()=>{
     if(!PLAY){   // the GitHub version has no Pro
-      await tab(4);await p.click('[aria-label="Back to settings"]').catch(()=>{});await W(300);
+      await tab(4);await p.click('[aria-label="Back to settings"]',{timeout:3000}).catch(()=>{});await W(300);
       if(await p.$('[data-pro-banner]')||await p.$('[data-pro-chip]'))throw new Error('the GitHub version shows Pro');return;}
     const rq=await p.evaluate(()=>(window.__appReqs||[]).filter(r=>r.b.op==='ask'));
     if(!rq.length)throw new Error('no requests to the app’s AI');
@@ -1003,7 +1003,7 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     if(r.b.body.model||!['fast','smart'].includes(r.b.tier))throw new Error('the app should send a tier and no model: '+JSON.stringify(r.b).slice(0,200));
     if(new Set(rq.map(x=>x.h['x-install-id'])).size!==1)throw new Error('the install id should stay the same');
     // Settings: the Pro banner, the Pro page with today's allowance and the early-access note
-    await tab(4);await p.click('[aria-label="Back to settings"]').catch(()=>{});await W(300);
+    await tab(4);await p.click('[aria-label="Back to settings"]',{timeout:3000}).catch(()=>{});await W(300);
     if(!(await p.$('[data-pro-banner]')))throw new Error('no Pro banner in Settings');
     await p.click('[data-pro-banner]');await W(600);
     await expect('Yash Fit Pro');await expect('Free during early access');await expect('What’s in Pro');await expect('Always free, Pro or not');
@@ -1022,7 +1022,7 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     await expect('That’s today’s AI used');await expect('come back at midnight');
     await p.evaluate(()=>{window.__appLimit=false;});await close();
     for(let i=errors.length-1;i>=0;i--)if(/used today’s 40 AI requests/.test(errors[i]))errors.splice(i,1);   // the coach logs the refusal: expected here
-    await p.click('.dock-pill.bar [aria-label=Back]').catch(()=>{});await W();
+    await p.click('.dock-pill.bar [aria-label=Back]',{timeout:3000}).catch(()=>{});await W();
     // Home: the Pro banner, until it's closed
     await tab(0);await W(300);
     if(!(await p.$('[data-pro-home]')))throw new Error('no Pro banner on Home');
@@ -1031,7 +1031,7 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
   await step('Pro (Play): the notice, 3 free meals, the plan at Google Play’s price, buying and restoring, testers, a code, and Yash’s free list',async()=>{
     if(!PLAY){if(await p.evaluate(()=>SEARCH_INDEX&&searchIndex().some(e=>e[0]==='pro-code')))throw new Error('the GitHub version should have no Pro codes in search');return;}
     const plan=async a=>{await p.evaluate(async a=>{window.__appPlan=a;await window.LMNative.appAI.status();},a);await W(400);};
-    const proPage=async()=>{await tab(4);await p.click('[aria-label="Back to settings"]').catch(()=>{});await W(300);await p.click('[data-pro-banner]');await W(600);};
+    const proPage=async()=>{await tab(4);await p.click('[aria-label="Back to settings"]',{timeout:3000}).catch(()=>{});await W(300);await p.click('[data-pro-banner]');await W(600);};
     const gone=async(t,why)=>{if(await has(t))throw new Error(why);};
     await p.evaluate(()=>{window.__bill={has:null,buys:0};window.__lmBillingStub={plan:async()=>{if(window.__bill.off)throw new Error('Pro isn’t on sale in Google Play yet');return{price:'₹99.00',period:'P1M',trial:window.__bill.noTrial?null:'P1W'};},
       buy:async()=>{window.__bill.buys++;if(window.__bill.cancel)throw new Error('Cancelled');window.__bill.has='tok-1';window.__appPlan={plan:'pro',why:'paid',limit:40,until:Date.parse('2026-12-09T12:00:00+05:30'),renews:true};return{token:'tok-1'};},
@@ -1053,7 +1053,7 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     if(await asks()!==n0)throw new Error('without Pro the coach shouldn’t be asked');
     if(await p.$('.x-sheet [data-ai-limit=pro]')){await expect('part of Pro');await expect('₹99 a month until you cancel');await click('.x-sheet button','See Pro');await W(700);if(!(await p.$('[data-pro-plan]')))throw new Error('See Pro should open the plan');}
     else if(!(await p.evaluate(()=>/✅|Coach/.test(document.body.innerText))))throw new Error('no Pro sheet for the coach');
-    await p.click('.dock-pill.bar [aria-label=Back]').catch(()=>{});await W(300);
+    await p.click('.dock-pill.bar [aria-label=Back]',{timeout:3000}).catch(()=>{});await W(300);
     // a meal over the 3: kept, waiting for tomorrow, no red error; then worked out once there's Pro
     await p.evaluate(()=>{window.__appLimit=true;});await tab(1);await p.evaluate(()=>window.__lmLogOpen('Snack'));await W(600);
     await p.fill('.x-sheet textarea','1 vada pav');await click('.x-sheet .x-btn','Save');await W(1500);
@@ -1112,7 +1112,7 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
   await step('Colour picker',async()=>{await tab(4);await click('.x-item','Look & feel');await expect('Cloth-like scrolling');await expect('Springiness');await click('.x-btn','Make your own colour');for(const m of ['RGB','HSV','Hex'])await click('.x-seg button',m);await close();});
   await step('Update check',async()=>{await p.evaluate(()=>{window.LMNative.installSource=async()=>({installedAt:Date.parse('2026-11-01T10:00:00+05:30'),updatedAt:Date.parse('2026-11-09T01:58:00+05:30'),
       installer:'com.google.android.packageinstaller',initiator:'dev.imranr.obtainium',initiatorName:'Obtainium'});});
-    await tab(4);await p.click('[aria-label="Back to settings"]').catch(()=>{});await W();await click('.x-item','About & updates');
+    await tab(4);await p.click('[aria-label="Back to settings"]',{timeout:3000}).catch(()=>{});await W();await click('.x-item','About & updates');
     // the Google Play build has no updater of its own: Play updates it
     if(await p.evaluate(()=>window.LMNative.store==='play')){await expect('Updates come from Google Play');if(await p.evaluate(()=>[...document.querySelectorAll('button.x-btn')].some(b=>/Download & install/.test(b.textContent))))throw new Error('the Play build must not download updates itself');
         if(!(await p.$('[data-play-listing]')))throw new Error('the Play build should open its Play Store page');
@@ -1131,7 +1131,7 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     await p.click('[aria-label="BMI"]');await W(500);
     const top=await p.evaluate(()=>document.querySelector('.x-sheet').innerText);
     if(/% body fat/.test(top)||!/BMI · /.test(top))throw new Error('BMI sheet should show BMI, not body fat: '+top.slice(0,160));
-    await p.click('.x-sheet [aria-label="Close"]').catch(()=>{});await p.keyboard.press('Escape').catch(()=>{});await W(500);
+    await p.click('.x-sheet [aria-label="Close"]',{timeout:3000}).catch(()=>{});await p.keyboard.press('Escape').catch(()=>{});await W(500);
     await tab(0);await W(400);if(!(await p.evaluate(()=>[...document.querySelectorAll('.x-stat')].some(e=>/Weight/.test(e.textContent)&&/BMI \d/.test(e.textContent))))){
       // the weight tile shows BMI only on a day with a weigh-in
       if(await p.evaluate(()=>[...document.querySelectorAll('.x-stat')].some(e=>/Weight\d/.test(e.textContent))))throw new Error('weight tile has no BMI');}});
@@ -1418,7 +1418,7 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
       return{early:nm(S(list,at('03:00'))),a:nm(S(list,at('05:00'))),b:nm(S(list,at('07:45'))),late:nm(S(list,at('08:00')))};});
     if(rs.early!==''||rs.a!=='Thane Half:21.1/10,No time:'||rs.b!=='Thane Half:10'||rs.late!=='')throw new Error('races starting soon: '+JSON.stringify(rs));
     // switch it on, start a walk: the plan goes to the recorder and the card shows the block and the cue
-    await tab(4);await p.click('[aria-label="Back to settings"]').catch(()=>{});await W();await click('.x-item','Walk training');await W(300);
+    await tab(4);await p.click('[aria-label="Back to settings"]',{timeout:3000}).catch(()=>{});await W();await click('.x-item','Walk training');await W(300);
     await click('.x-seg button','On');await W(300);await expect('The buzzes');await expect('Jogs next time: 3 ×');
     // choose the voice's accent from the phone's voices, hear one, use it: the plan carries it to the recorder
     await p.evaluate(()=>{const w=window.LMNative.walk;w.voices=async()=>({voices:[{name:'en-in-x-ena-local',country:'India',network:false},{name:'en-in-x-ena-network',country:'India',network:true},{name:'en-in-x-enb-local',country:'India',network:false},{name:'en-gb-x-gba-local',country:'United Kingdom',network:false},{name:'en-au-x-aua-network',country:'Australia',network:true}]});
@@ -1449,8 +1449,8 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     await W(1800);if(!(await p.$('[data-train-adapt]')))throw new Error('the card should say how the walk adapted to a skipped jog');await expect('take a longer break');
     await p.click('[aria-label="Stop training cues"]');await W(1500);if(await p.$('[data-train]'))throw new Error('training card should go when switched off');
     await click('button','Finish');await expect('Finish this walk');await click('button','Discard');await click('button','Tap again to discard');await W(800);
-    await p.click('[aria-label="Back"]').catch(()=>{});await W(600);
-    await tab(4);await p.click('[aria-label="Back to settings"]').catch(()=>{});await W();await click('.x-item','Walk training');await W(300);
+    await p.click('[aria-label="Back"]',{timeout:3000}).catch(()=>{});await W(600);
+    await tab(4);await p.click('[aria-label="Back to settings"]',{timeout:3000}).catch(()=>{});await W();await click('.x-item','Walk training');await W(300);
     await click('.x-seg button','Off');await p.click('[aria-label="Back to settings"]');await W();});
   await step('Google Play: an update waiting shows as a reminder, and opens the Play Store page',async()=>{
     await tab(4);await click('.x-item','About & updates');await W(300);
@@ -1482,7 +1482,7 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
             :{content:[{type:'text',text:t}],usage:{input_tokens:10,output_tokens:10}})};}
         return f0(u,o);};});
     await p.evaluate(()=>{window.__planned=null;window.LMNative.planLogs=async items=>{window.__planned=items;return{ok:true,count:items.length,next:items[0]||null};};});
-    await tab(4);await p.click('[aria-label="Back to settings"]').catch(()=>{});await W();await click('.x-item','Profile');await W(400);
+    await tab(4);await p.click('[aria-label="Back to settings"]',{timeout:3000}).catch(()=>{});await W();await click('.x-item','Profile');await W(400);
     await p.click('[aria-label="Add a race"]');await W(300);
     await p.fill('[data-race-edit] input.x-field','thane lakes half');await click('[data-race-edit] button','Look it up');
     for(let i=0;i<40&&await has('Finding the route');i++)await W(300);
@@ -1519,9 +1519,9 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     await tab(2);await W(400);await click('.x-seg button','Today');await W(300);await expect('Rest: race tomorrow');
     await tab(0);await p.evaluate(()=>window.__lmLogOpen('coach'));await W(1500);
     const tc=await p.evaluate(()=>Date.now());await p.clock.setFixedTime(tc+60000);
-    await p.click('[aria-label="Get a fresh review"]').catch(()=>{});await W(2800);
+    await p.click('[aria-label="Get a fresh review"]',{timeout:3000}).catch(()=>{});await W(2800);
     if(!(await p.evaluate(()=>(window.__aiBodies||[]).some(b=>/race phase \\"eve\\"/.test(b)&&/Thane Lakes Half Marathon/.test(b)))))throw new Error('the coach was not told about the race');
-    await p.click('[aria-label="Back"]').catch(()=>{});await W(500);
+    await p.click('[aria-label="Back"]',{timeout:3000}).catch(()=>{});await W(500);
     // ── race mode ──
     const rp=await p.evaluate(()=>{const P=window.__lmRacePlan,V=window.__lmRaceView,base={name:'H',km:21.1,how:'mix',timed:true,cutoffMin:210};
       const mix=P(base),walk=P({...base,how:'walk'}),limp=P(base,{hurt:{walk:'limp'}}),cant=P(base,{hurt:{walk:'cant'}}),reh=P(base,{rehearse:true});
@@ -1540,7 +1540,7 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     if(!(rp.drink>=1500&&rp.drink<=1900)||!(rp.rehDrink>=240&&rp.rehDrink<=360))throw new Error('drinks should come every ~25 min (rehearsal: ~5 min): '+rp.drink+' / '+rp.rehDrink);
     // Preview: the whole race fast, standing still, with the phone's voice and buzz
     await p.evaluate(()=>{window.__said=null;window.__buzz=[];window.LMNative.walk.sayTest=async v=>{(window.__saidAll=window.__saidAll||[]).push(v.text);window.__said=v;};});
-    await tab(4);await p.click('[aria-label="Back to settings"]').catch(()=>{});await W();await click('.x-item','Profile');await W(300);
+    await tab(4);await p.click('[aria-label="Back to settings"]',{timeout:3000}).catch(()=>{});await W();await click('.x-item','Profile');await W(300);
     await p.click('[aria-label="Preview race mode"]');await W(2500);
     if(!(await p.$('[data-race-screen]')))throw new Error('Preview should show the race screen');
     const said=await p.evaluate(()=>(window.__saidAll||[]).join(' | '));if(!/Start easy/.test(said))throw new Error('Preview should speak the cues: '+said);
@@ -1558,18 +1558,18 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     // the walk it saved shows when each cue came (to check them after a rehearsal)
     if(!(await has('cues given'))){await p.evaluate(()=>window.scrollTo(0,0));}
     await expect('cues given');await expect('Thane Lakes Half Marathon');   // named after the race, not "Afternoon walk"
-    await p.click('[aria-label="Back"]').catch(()=>{});await W(500);
+    await p.click('[aria-label="Back"]',{timeout:3000}).catch(()=>{});await W(500);
     // with a race coming, Settings → Reminders opens (the race's reminders have no timing choice; this once crashed to a black screen)
-    await tab(4);await p.click('[aria-label="Back to settings"]').catch(()=>{});await W(300);await click('.x-item','Reminders');await W(800);
+    await tab(4);await p.click('[aria-label="Back to settings"]',{timeout:3000}).catch(()=>{});await W(300);await click('.x-item','Reminders');await W(800);
     await expect('Logging');await expect('Race');if(await has('That page couldn’t open'))throw new Error('Reminders crashed with a race set');
-    await p.click('[aria-label="Back to settings"]').catch(()=>{});await W(300);
+    await p.click('[aria-label="Back to settings"]',{timeout:3000}).catch(()=>{});await W(300);
     // remove it again so the rest of the checks see a normal day
-    await tab(4);await p.click('[aria-label="Back to settings"]').catch(()=>{});await W();await click('.x-item','Profile');await W(300);
+    await tab(4);await p.click('[aria-label="Back to settings"]',{timeout:3000}).catch(()=>{});await W();await click('.x-item','Profile');await W(300);
     await click('[data-race] button','Remove');await W(300);await expect('Add a race');
     await p.click('[aria-label="Back to settings"]');await W();});
   await step('Google Play version: no medical features (health conditions, BP and sugar, prescriptions, illness symptoms); the report is in Data & backup',async()=>{
     if(!(await p.evaluate(()=>window.LMNative.store==='play')))return;
-    await tab(4);await p.click('[aria-label="Back to settings"]').catch(()=>{});await W(300);
+    await tab(4);await p.click('[aria-label="Back to settings"]',{timeout:3000}).catch(()=>{});await W(300);
     if(await has('Health & doctor'))throw new Error('the Play version should have no Health & doctor page');
     await tab(0);await p.evaluate(()=>document.querySelector('.dock-add').click());await W(500);
     const tiles=await p.evaluate(()=>[...document.querySelectorAll('.x-sheet .x-grid2 button')].map(b=>b.innerText).join('|'));
@@ -1585,7 +1585,7 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     await close();await tab(0);});
   await step('Health & doctor: conditions, BP and sugar, a prescription read, the coach and meal checks told',async()=>{
     if(await p.evaluate(()=>window.LMNative.store==='play'))return;   // the GitHub version only
-    await tab(4);await p.click('[aria-label="Back to settings"]').catch(()=>{});await W(300);await click('.x-item','Health & doctor');await W(400);
+    await tab(4);await p.click('[aria-label="Back to settings"]',{timeout:3000}).catch(()=>{});await W(300);await click('.x-item','Health & doctor');await W(400);
     await click('[data-doc=conds] .x-chip','Diabetes');await W(200);await expect('What the app does for this');await expect('sugary drinks and refined carbs');
     // a prescription photo, read by the AI (on the free key it asks first)
     const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==','base64');
@@ -1624,7 +1624,7 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     // tidy up for the rest of the checks
     await p.evaluate(()=>window.__lmTest.health({conds:[],foodsMore:'',foodsAvoid:'',track:{bp:{freq:'off',times:['08:00','20:00']},sugar:{freq:'off',times:['07:30','14:30']}}}));await W(300);});
   await step('Data & backup: Delete all my data asks first',async()=>{
-    await tab(4);await p.click('[aria-label="Back to settings"]').catch(()=>{});await W(300);await click('.x-item','Data & backup');await W(300);
+    await tab(4);await p.click('[aria-label="Back to settings"]',{timeout:3000}).catch(()=>{});await W(300);await click('.x-item','Data & backup');await W(300);
     await click('[data-erase] .x-btn','Delete all my data');await W(200);await expect('Yes, delete everything');await click('[data-erase] .x-btn','Cancel');
     await p.click('[aria-label="Back to settings"]');await W(300);await tab(0);});
   await step('What’s new: a card per change, opened for the whole story, Show me, marks for a day, every version',async()=>{
@@ -1682,7 +1682,7 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     await expect('Yash Fit v1.12');await expect('Gemini or Claude');await expect('Done');if(await has('Mark what’s new for a day'))throw new Error('an old version offers the switch');
     // Back closes the page
     await p.evaluate(()=>window.__lmBack());await W(500);if(await has('Yash Fit v1.12'))throw new Error('Back did not close the page');
-    await p.click('[aria-label="Back to settings"]').catch(()=>{});await W(300);
+    await p.click('[aria-label="Back to settings"]',{timeout:3000}).catch(()=>{});await W(300);
     await p.evaluate(V=>{const C=window.LM_CHANGELOG;C.releases=C.releases.filter(r=>r.version!==V);if(window.__wnKeep)C.releases.unshift(window.__wnKeep);},V);});
   await step('A finished race shows its course distance; the GPS distance is kept',async()=>{
     const r=await p.evaluate(()=>{const T=window.__lmTest,d0=new Date('2026-11-09T06:00:00+05:30').getTime();
