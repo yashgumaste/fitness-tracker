@@ -1909,6 +1909,38 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
       await q.evaluate(()=>{const p=JSON.parse(localStorage.getItem('lm-prefs-v1'));localStorage.setItem('lm-prefs-v1',JSON.stringify({...p,theme:'dark'}));});
       await open();await want('dark','Dark picked in the app');
     }finally{await c4.close();}});
+  // Opening: Android's splash, the page's loading screen (same logo, same place, same size, whatever the app size) and
+  // the app follow each other with nothing in between (native/OpeningPlugin.kt): the loading screen says when it's there,
+  // and goes only once the saved data is on screen. Here the phone shows things small (502 dp wide) and reads slowly.
+  await step('The app opens without flashes',async()=>{
+    const www=path.join(__dirname,'..','www'),size={width:502,height:1116},c5=await b.newContext({viewport:size,screen:size,colorScheme:'light',isMobile:true,hasTouch:true});
+    try{const q=await c5.newPage();q.on('pageerror',e=>errors.push('page error (opening): '+e.message));
+      await q.route(/^https?:/,r=>{const u=new URL(r.request().url());if(u.origin!=='https://localhost')return r.abort();
+        const f=path.join(www,decodeURIComponent(u.pathname));return f.startsWith(www+path.sep)&&fs.existsSync(f)?r.fulfill({path:f}):r.fulfill({status:404,body:''});});
+      await q.addInitScript(()=>{window.__lmNoCheer=true;window.__lmNetStub=true;const o=window.__o={};
+        localStorage.setItem('lm-boot',JSON.stringify({d:'#00FFFF',l:'#00A6A6',top:0,sh:1116}));
+        const prefs=JSON.stringify({v:JSON.stringify({setupDone:true,theme:'light',accent:'#FF0000',profile:{name:'Slow'}})}),late=x=>new Promise(r=>setTimeout(()=>r(x),900));
+        const own={Filesystem:{readFile:async({path})=>{const x=await late(path.includes('lm-prefs-v1')?prefs:null);if(!x)throw new Error('File does not exist');o.read=performance.now();return{data:x};}},
+          Preferences:{get:async()=>({value:null})},WalkTracker:{status:async()=>({state:'idle'})},PhoneTheme:{get:async()=>({light:true})}};
+        const Opening={background:async x=>{o.background=x;},done:async()=>{o.done=!document.getElementById('splash');},shown:async()=>{const r=document.getElementById('splash-logo').getBoundingClientRect(),k=screen.width/innerWidth;
+          o.shown={k,w:r.width*k,y:(r.top+r.height/2)*k,bg:getComputedStyle(document.documentElement).backgroundColor};}};
+        const plugin=n=>new Proxy({},{get:(_,m)=>m==='then'?undefined:m==='addListener'?async()=>({remove(){}}):(own[n]||{})[m]||(async()=>({}))});
+        window.Capacitor={isNativePlatform:()=>true,getPlatform:()=>'android',Plugins:{Opening},registerPlugin:plugin};
+        // what's under the loading screen as it starts to go
+        const look=()=>{const s=document.getElementById('splash');if(s&&s.style.opacity==='0'){o.left={at:performance.now(),theme:document.documentElement.dataset.theme,
+          pri:document.documentElement.style.getPropertyValue('--pri'),home:!!document.querySelector('.dock-tab')};return;}requestAnimationFrame(look);};look();});
+      await q.goto('https://localhost/index.html');
+      await q.waitForFunction(()=>window.__o.left&&'done' in window.__o,null,{timeout:15000});
+      const o=await q.evaluate(()=>window.__o),s=o.shown,bad=m=>{throw new Error(m+': '+JSON.stringify(o));};
+      if(!s)bad('the loading screen never said it was there');
+      if(!(s.k>1.15))bad('the page should be shown bigger on this phone');
+      if(Math.abs(s.w-160)>1||Math.abs(s.y-559.6)>1.5)bad('the logo is not where and as big as Android’s');
+      if(s.bg!=='rgb(255, 255, 255)')bad('not white behind it in light mode');
+      if(!o.done)bad('told Android too early that the loading screen has gone');
+      if(!o.read||o.left.at<o.read)bad('the loading screen went before the saved data was read');
+      if((o.background||{}).color!=='#F6FAFA')bad('an empty web view should have the app’s own colour');
+      if(o.left.theme!=='light'||!o.left.home||!o.left.pri||/00FFFF|00A6A6/i.test(o.left.pri))bad('what it uncovered was not the app with its saved settings');
+    }finally{await c5.close();}});
   await step('Saved to storage',async()=>{await W(1200);const ok=await p.evaluate(()=>Object.keys(localStorage).some(k=>k.startsWith('fs:')));if(!ok)throw new Error('nothing was saved');});
 
   await b.close();
