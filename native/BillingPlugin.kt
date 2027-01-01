@@ -109,6 +109,10 @@ class BillingPlugin : Plugin() {
     private fun onPurchases(r: BillingResult, purchases: List<Purchase>?) {
         val call = buying
         buying = null
+        // after Google's sheet has opened, a declined card comes back as "billing unavailable" too: the phone is fine
+        if (r.responseCode == BillingResponseCode.BILLING_UNAVAILABLE) {
+            call?.reject("The payment didn’t go through, so you weren’t charged. Try again, or choose another way to pay", r.responseCode.toString()); return
+        }
         if (r.responseCode != BillingResponseCode.OK) { call?.let { fail(it, r) }; return }
         val p = purchases.orEmpty().firstOrNull { it.products.contains(PRO) }
         if (p == null) { call?.reject("Google Play didn’t confirm the purchase. Tap Restore Pro in a minute", "-1"); return }
