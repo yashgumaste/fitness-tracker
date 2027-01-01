@@ -56,6 +56,7 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
       if(/ai\.test/.test(String(u))){(window.__appReqs=window.__appReqs||[]).push({h:o.headers,b:JSON.parse(body)});
         // codes and the free list (the Pro step): __appOp answers {status, body}
         if(/"op":"(claim|free)"/.test(body)){const a=window.__appOp(JSON.parse(body));return{ok:a.status===200,status:a.status,clone(){return this;},json:async()=>a.body,text:async()=>JSON.stringify(a.body)};}
+        if(window.__appDown&&/"op":"status"/.test(body))throw new TypeError('Failed to fetch');
         if(/"op":"status"/.test(body))return{ok:true,status:200,clone(){return this;},text:async()=>'',json:async()=>({enabled:true,allowance:allow(window.__appUsed||0)})};
         if(window.__appLimit)return{ok:false,status:429,clone(){return this;},json:async()=>({}),
           text:async()=>JSON.stringify({type:'error',error:{type:'daily_limit',message:window.__appPlan?'Today’s 3 free meals are read.':'You’ve used today’s 40 AI requests. They come back at midnight.'},allowance:allow(window.__appPlan?3:40)})};
@@ -1062,7 +1063,10 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     await p.evaluate(()=>{window.__appLimit=false;});
     // Google Play closed without paying: nothing said, nothing changed. Then bought: the token goes with every request
     await proPage();await W(300);await p.evaluate(()=>{window.__bill.cancel=true;});await p.click('[data-pro-buy]');await W(500);if(!(await p.$('[data-pro-plan]')))throw new Error('cancelling should leave the plan there');
-    await p.evaluate(()=>{window.__bill.cancel=false;});await p.click('[data-pro-buy]');await W(900);
+    // paid, but the server can't be reached that minute: not "No internet, try again" as if the payment had failed; it's asked again on coming back
+    await p.evaluate(()=>{window.__bill.cancel=false;window.__appDown=true;});await p.click('[data-pro-buy]');await W(500);await expect('You have Pro. Thank you!');
+    await p.evaluate(()=>{window.__appDown=false;});if(await p.evaluate(()=>window.LMNative.appAI.allowance().at))throw new Error('the last answer should count as old after a purchase it missed');
+    await p.evaluate(()=>window.LMNative.appAI.status());await W(700);
     await expect('You have Pro');await expect('renews on 9 Dec');if(await p.$('[data-pro-plan]'))throw new Error('no plan to buy once there is Pro');
     if((await p.evaluate(()=>window.__appReqs.pop().h['x-pro-token']))!=='tok-1')throw new Error('the purchase token should go to the server');
     await click('[data-pro-paid] button','Manage or cancel');if(!(await p.evaluate(()=>window.__bill.managed)))throw new Error('no way to cancel');

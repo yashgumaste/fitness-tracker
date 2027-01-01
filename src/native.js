@@ -112,6 +112,8 @@
       why:a.why||null,paidFrom:/^\d{4}-\d\d-\d\d$/.test(a.paidFrom||'')?a.paidFrom:null,until:+a.until||0,renews:a.renews!==false,tag:a.tag||null,at:Date.now()}));}catch(_){}
     try{window.dispatchEvent(new Event('lm-allowance'));}catch(_){}
   }
+  // the next check at the start or on coming back asks the server again, however fresh the last answer is
+  function staleAllowance(){try{const a=JSON.parse(localStorage.getItem('lm-ai-allowance')||'null');if(a)localStorage.setItem('lm-ai-allowance',JSON.stringify({...a,at:0}));}catch(_){}}
   function allowance(){
     let a=null;try{a=JSON.parse(localStorage.getItem('lm-ai-allowance')||'null');}catch(_){}
     if(!a)return null;if(a.resetsAt&&Date.now()>=a.resetsAt)a={...a,used:0};return a;
@@ -138,7 +140,10 @@
     // what Google Play sells: {price: '₹99', trialDays: 7 or 0}
     async plan(){const r=await bill().plan();return{price:String(r.price||'').replace(/[.,]00$/,''),trialDays:isoDays(r.trial)};},
     // Google Play's payment sheet; {pending:true} while a payment (cash, some UPI) is on its way
-    async buy(){const r=await bill().buy();if(r.pending||!r.token)return{pending:true};await setProToken(r.token);await appStatus();return{ok:true};},
+    async buy(){const r=await bill().buy();if(r.pending||!r.token)return{pending:true};await setProToken(r.token);
+      // paid, whatever the server says now: if it can't be reached this minute, that's not a failed payment, so ask again soon
+      try{await appStatus();}catch(e){console.warn('pro',e&&e.message);staleAllowance();setTimeout(()=>proCheck(),15e3);}
+      return{ok:true};},
     // what this Google account has: at each start, and for Restore Pro. Nothing there: any old token goes
     async sync(){const r=await bill().purchases(),p=(r.purchases||[]).find(x=>x.token),old=await proToken(),t=p?p.token:null;
       if(t!==old)await setProToken(t);return{has:!!t,changed:t!==old};},

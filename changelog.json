@@ -21,6 +21,14 @@
       "sub": "Measure neck and waist to see it",
       "text": "Setup never asks for your neck and waist, so the app used example sizes and showed a body fat and a target weight worked out from them. Now it shows body fat only after you measure your neck and waist (Settings → Body), and the coach no longer hears about a waist you never gave. If you did measure them, nothing changes.",
       "where": "settings:body"
+    },
+    {
+      "icon": "payments",
+      "title": "Paid means paid",
+      "sub": "When the connection drops right after",
+      "text": "If the internet dropped just after you paid for Pro, the app said the payment had failed. It now takes the payment as done and checks again a little later.",
+      "store": "play",
+      "where": "settings:pro"
     }
   ],
   "releases": [
