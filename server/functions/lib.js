@@ -8,7 +8,7 @@ const MODELS={fast:'claude-haiku-5-5',smart:'claude-sonnet-5-5'};
 const DEFAULTS={
   enabled:true,        // false pauses the app's AI for everyone (the app says so)
   freeForAll:true,     // early access: everyone gets the Pro allowance, free (until paidFrom, if that's set)
-  paidFrom:null,       // 'YYYY-MM-DD' (IST): the day Pro becomes paid. The app gives notice until then, and it switches by itself
+  paidFrom:'2027-01-08', // Yash, 1 Jan 2027. 'YYYY-MM-DD' (IST): the day Pro becomes paid. The app gives notice until then, and it switches by itself
   perDay:40,           // AI requests a day for each phone while freeForAll (or on Pro)
   freePerDay:3,        // once Pro is paid: meals a day the AI reads for someone without Pro (nothing else)
   freeVoicePerDay:6,   // and how often it checks their spoken words for misheard ones
