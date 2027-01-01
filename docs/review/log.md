@@ -87,12 +87,12 @@ was 15% slower in repeated runs; no long tasks while scrolling Home, Carousel Ho
   neck and waist are measured. Yash's own numbers stay (`tapeOf` in `src/app.html`). Smoke test and Friday part added.
 - Pro: if the internet dropped right after paying, the app said the payment had failed. It now takes the payment as done and
   asks the server again. Smoke test extended.
+- Layout, with Yash's go-ahead the same evening: Settings → Walk training had no side margins; on a 320 px phone the "Heart
+  condition / abnormal stress test (TMT)" chip ran off the card; the title "Body measurements" broke inside the word (now
+  "Your body"). The Friday check now looks for all three kinds on every screen.
 - The smoke test waited 30 s at each optional button that wasn't there (43 of them); now 3 s.
 
 **Left open**
-- Yash's choice (mock in the project's files): Settings → Walk training has no side margins, unlike every other page; on a
-  320 px phone the "Heart condition / abnormal stress test (TMT)" chip runs off the card; the title "Body measurements"
-  breaks inside the word.
 - App report #43: Google Play answers 401 when the server checks purchases; waits for the Play Console permission. Don't set
   the paid date before it's gone.
 - Low: last reviews' App Check token reuse stays open until `config/ai` has `oneUseTokens: true` (can't be seen from here).

@@ -29,6 +29,12 @@
       "text": "If the internet dropped just after you paid for Pro, the app said the payment had failed. It now takes the payment as done and checks again a little later.",
       "store": "play",
       "where": "settings:pro"
+    },
+    {
+      "icon": "format_size",
+      "title": "Tidier pages",
+      "sub": "Margins, a long chip and a title",
+      "text": "Settings → Walk training has the same margins as the other pages. On small phones, a long health condition goes onto two lines instead of running off the card. The panel for your measurements is now called “Your body”, which fits on one line."
     }
   ],
   "releases": [
