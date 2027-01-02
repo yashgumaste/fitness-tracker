@@ -82,6 +82,9 @@ async function pickUp(b,o={}){
     W:ms=>p.waitForTimeout(ms||550),
     // a real tap: Playwright scrolls there, waits until it holds still, and fails if anything else is on top
     tap:async(what,w)=>{const l=(typeof what==='string'?p.locator(what):what).first();await l.tap();await me.W(w);},
+    // a finger held down for ms
+    hold:async(l,ms)=>{const r=await l.first().boundingBox(),x=r.x+r.width/2,y=r.y+r.height/2,cdp=await c.newCDPSession(p),t=(type,touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints});
+      await t('touchStart',[{x,y}]);await me.W(ms);await t('touchEnd',[]);await cdp.detach();await me.W(900);},
     btn:(name,scope)=>(scope?p.locator(scope):p).getByRole('button',{name}),
     see:async t=>{await p.waitForFunction(([s,f])=>{const x=document.body.innerText.replace(/\s+/g,' ');return f==null?x.toLowerCase().includes(s.toLowerCase()):new RegExp(s,f).test(x);},
       t instanceof RegExp?[t.source,t.flags]:[t,null],{timeout:6000}).catch(()=>{throw new Error(`${t} is not on the screen`);});},
@@ -166,7 +169,8 @@ async function day(b){
     await me.tab('Food');await me.tap(p.getByText('2 boiled eggs').first(),700);await me.tap(me.btn('Edit','.x-sheet'),600);await p.locator('.x-sheet textarea').first().fill('3 boiled eggs');await me.tap(me.btn(/^Save/,'.x-sheet'),1500);
     await me.see('3 boiled eggs');if(await p.locator('.x-sheet').count()){await me.tap(p.locator('.x-sheet').getByLabel('Close'));await me.gone();}
     await p.getByText('one bowl poha').first().scrollIntoViewIfNeeded();await me.tap(p.getByText('one bowl poha').first(),700);await me.pic('edit');
-    await me.tap(me.btn(/Delete/,'.x-sheet'),900);if(await p.locator('.x-sheet').count())await me.tap(me.btn(/delete|tap again|sure/i,'.x-sheet'),900);
+    // a tap alone keeps the meal; pressing and holding deletes it
+    const del=me.btn(/Hold to delete/,'.x-sheet');await me.tap(del,900);if(!(await p.locator('.x-sheet').count()))throw new Error('one tap should not delete');await me.hold(del,1100);
     await p.getByText('one bowl poha').first().waitFor({state:'detached',timeout:4000}).catch(()=>{throw new Error('the deleted meal is still there');});   /* its copy turns to dust first */});
   await part(me,'Turn on water reminders: the phone gets them',async()=>{
     await me.tab('Settings');await me.tap(p.getByRole('button',{name:/Reminders/}),700);

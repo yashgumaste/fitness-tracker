@@ -8,6 +8,52 @@
       "where": "diet",
       "show": true,
       "img": "docs/whatsnew/scan-packet.png"
+    },
+    {
+      "icon": "restaurant",
+      "title": "Your meal’s calories pop up",
+      "sub": "Right after you log it",
+      "text": "Log a meal and the “Dinner logged” message now stays while the AI works it out, then opens up to show the calories, the protein and where that leaves your day. It goes away by itself after a few seconds, and never blocks a tap.",
+      "img": "docs/whatsnew/meal-message.png",
+      "where": "diet"
+    },
+    {
+      "icon": "map",
+      "title": "Watch your route again",
+      "sub": "It draws itself on the map",
+      "text": "Open a recorded walk, hike or run and the route draws itself from start to finish, with the distance counting up beside the dot. Touch the map to see it all at once.",
+      "img": "docs/whatsnew/route-draws.png",
+      "where": "fitness"
+    },
+    {
+      "icon": "touch_app",
+      "title": "Hold to delete",
+      "sub": "One press instead of two taps",
+      "text": "To delete a meal, a walk or anything else you logged, press Hold to delete and keep holding while it fills up. Let go early and nothing happens. Discarding a walk you’re recording works the same way. With TalkBack, press it and then press again to confirm.",
+      "img": "docs/whatsnew/hold-delete.png",
+      "where": "diet"
+    },
+    {
+      "icon": "water_drop",
+      "title": "Water floats up",
+      "sub": "So do floors and coffee",
+      "text": "Tap +250 and it floats up off the button, so you can see that it counted. Floors and coffee do the same.",
+      "img": "docs/whatsnew/water-pop.png",
+      "where": "home"
+    },
+    {
+      "icon": "calculate",
+      "title": "Numbers that roll",
+      "sub": "When they change",
+      "text": "Calories, protein, carbs, fat, calories burned, water, floors and caffeine now roll to their new number, and the calorie bars fill up along with them. If something changed while you were on another page, it rolls when you come back.",
+      "where": "home"
+    },
+    {
+      "icon": "animation",
+      "title": "Tab icons move",
+      "sub": "Each in its own way",
+      "text": "Tap a tab at the bottom and its icon moves: the fork and knife wiggle, the dumbbell lifts, the bars grow, the gear turns and the house bounces. If your phone’s animations are turned off, none of this moves.",
+      "where": "home"
     }
   ],
   "releases": [
