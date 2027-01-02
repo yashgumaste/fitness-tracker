@@ -41,8 +41,12 @@ assert.strictEqual(read('release-notes.md').split('\n')[0],'Bug fixes and perfor
 put({unreleased:[{fix:true},a,b,...[1,2,3,4].map(n=>it('Change '+n,'x'))],releases:[old]});run('play','1.7','1.5');
 notes=read('play-notes.txt');c=JSON.parse(read('changelog.json'));
 assert(notes.startsWith('• Route: A line\n• Cups: A line\n'));assert(notes.endsWith('• …and 2 more in the app’s What’s new\n• Bug fixes and performance improvements\n'),notes);
+assert.strictEqual(read('play-what.txt').trim(),'Your route draws itself, coffees count, and x. Plus bug fixes and performance improvements.');
 assert.strictEqual(c.releases.length,1);assert.strictEqual(c.releases[0].items.filter(i=>i.fix).length,1);
 fs.rmSync(dir,{recursive:true});
+// the sentences the Play version's update notification reads: by build number, the newest 10 of each big version
+const {add}=require('../scripts/play-note.cjs');let list={};for(let n=2001;n<2012;n++)list=add(list,String(n),'2.0-beta.'+(n-2000),'x');
+list=add(list,'168','1.168','Bug fixes.');assert.strictEqual(Object.keys(list).length,11);assert(!list[2001]&&list[2011].version==='2.0-beta.11'&&list[168].what==='Bug fixes.');
 
 // and what's waiting right now
 const now=problems(JSON.parse(fs.readFileSync(path.join(__dirname,'../changelog.json'),'utf8')).unreleased);

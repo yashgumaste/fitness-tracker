@@ -61,7 +61,7 @@ Your location is used **while you're recording a walk, hike or race** (Start →
 **Find races near me** (optional, off until you turn it on in Settings → Profile): once a week, the **name of your city** (which you type or confirm) is sent to the AI to look up races on the web, never where you are. If you tap *Use my last walk's area*, the area of your last walk, rounded to about 10 km, is looked up on OpenStreetMap to fill in the city's name. On a race morning, the app checks once whether you're near a race's start, only if location is already allowed; that stays on your phone. Turn it off any time.
 
 ## Notifications and the live step count
-Reminders, the live step notification and celebrations are made on your phone from your own data. Update checks (in versions installed from GitHub) ask GitHub for the latest version number; nothing about you is sent.
+Reminders, the live step notification and celebrations are made on your phone from your own data. Update checks ask GitHub (in versions installed from GitHub) or Google Play for the latest version number, and read a line about what's new from GitHub; nothing about you is sent.
 
 ## Sharing
 The app doesn't share your data with anyone. The only places it goes are the ones you use above: Health Connect, your own Google Drive, and the AI you chose (Anthropic, through the app's server on Google Cloud for the app's own AI), which process it only to answer you.

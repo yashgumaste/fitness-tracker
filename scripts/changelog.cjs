@@ -73,5 +73,6 @@ Updates install over the old version and keep your data.
   if(top.length>n)txt+=`• …and ${top.length-n} more in the app’s What’s new\n`;
   if(fix||!txt)txt+=`• ${(fix||fixCard(true)).text}\n`;
   fs.writeFileSync(path.join(root,'play-notes.txt'),txt);
+  fs.writeFileSync(path.join(root,'play-what.txt'),brief(items)+'\n');   // for the update notification (play-note.cjs)
   console.log(`changelog: Play ${version} · ${items.length} item(s) · since ${lastPlay||'the latest release'}\n${txt}`);
 }else throw new Error('unknown command '+cmd);

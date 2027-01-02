@@ -150,6 +150,7 @@ jobs:
           # asked for by hand, so not being sent (3: a review is under way, or a later version is public) is a failure here
           node scripts/play-upload.cjs "FitnessTracker-$APP_VERSION.aab" production play-notes.txt
           git tag "play-v$APP_VERSION" && git push -q origin "play-v$APP_VERSION" || echo "::warning::Couldn't save the play-v$APP_VERSION tag"
+          node scripts/play-note.cjs "$APP_VERSION" "$BUILD" || echo "::warning::The update notification won't say what's new in $APP_VERSION"
           echo "### Sent $APP_VERSION to Google Play · everyone, after Google's review" >> $GITHUB_STEP_SUMMARY
           cat play-notes.txt >> $GITHUB_STEP_SUMMARY
 
@@ -165,5 +166,6 @@ jobs:
           # 3: not sent, so a review under way isn't started over (no play-v tag then, so the next version's notes have it all)
           node scripts/play-upload.cjs "FitnessTracker-$APP_VERSION.aab" internal,alpha play-notes.txt || { R=$?; [ $R = 3 ] && exit 0; exit $R; }
           git tag "play-v$APP_VERSION" && git push -q origin "play-v$APP_VERSION" || echo "::warning::Couldn't save the play-v$APP_VERSION tag"
+          node scripts/play-note.cjs "$APP_VERSION" "$BUILD" || echo "::warning::The update notification won't say what's new in $APP_VERSION"
           echo "### Sent $APP_VERSION to Google Play · internal testing and the closed test" >> $GITHUB_STEP_SUMMARY
           cat play-notes.txt >> $GITHUB_STEP_SUMMARY

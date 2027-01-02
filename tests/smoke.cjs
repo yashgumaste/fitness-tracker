@@ -1541,6 +1541,18 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     const a=await see('','1.31',1),b=await see('Previous walk','1.42',1);if(a===b)throw new Error('the map is still the other walk’s');
     await see('Previous walk','',0);await see('Next walk','1.42',1);if(await see('Next walk','1.31',1)!==a)throw new Error('back at the first walk, its map should be back');
     await p.evaluate(()=>['nav1','nav2'].forEach(i=>window.__lmTest.dropTrack(i)));await p.evaluate(()=>window.__lmBack());await W(700);});
+  await step('Update on the notification (GitHub version): opens About & updates and starts the download; nothing newer, it says so',async()=>{
+    if(PLAY)return;   // there, Update opens Google Play without the app
+    await p.evaluate(()=>{const N=window.LMNative;window.__keepN={c:N.checkUpdate,d:N.downloadUpdate,s:N.updateStatus};window.__dl=[];
+      N.checkUpdate=async()=>({newer:true,latest:'9.9',url:'x',items:[]});N.downloadUpdate=async u=>{window.__dl.push(u.latest);return 'native';};N.updateStatus=async()=>({state:'downloading',done:3,total:10});});
+    await p.evaluate(()=>window.__lmLogOpen('update-now'));await W(900);await expect('Version 9.9');await expect('Downloading');
+    await p.evaluate(()=>window.__lmLogOpen('update-now'));await W(500);   // tapped again meanwhile: one download
+    if(await p.evaluate(()=>window.__dl.join())!=='9.9')throw new Error('downloads started: '+await p.evaluate(()=>window.__dl.join()));
+    await p.evaluate(()=>{window.LMNative.updateStatus=async()=>({state:'failed'});});await W(900);
+    await p.evaluate(()=>{window.LMNative.checkUpdate=async()=>({newer:false});window.__lmLogOpen('update-now');});await W(500);await expect('You have the latest version');
+    if(await has('Version 9.9'))throw new Error('the update card stays although nothing is newer');
+    await p.evaluate(()=>Object.assign(window.LMNative,{checkUpdate:window.__keepN.c,downloadUpdate:window.__keepN.d,updateStatus:window.__keepN.s}));
+    await p.click('[aria-label="Back to settings"]');await W(300);await tab(0);});
   await step('Google Play: an update waiting shows as a reminder, and opens the Play Store page',async()=>{
     await tab(4);await click('.x-item','About & updates');await W(300);
     if(!PLAY){if(await p.$('[data-play-listing]'))throw new Error('the GitHub version has no Play Store button');await p.click('[aria-label="Back to settings"]');await W(300);await tab(0);return;}

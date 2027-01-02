@@ -197,6 +197,7 @@ fs.copyFileSync(path.join(__dirname,'..','native','PredictiveBackPlugin.kt'),pat
 fs.copyFileSync(path.join(__dirname,'..','native','SpeechPlugin.kt'),path.join(javaDir,'SpeechPlugin.kt'));
 // the "update ready" check: GitHub's latest release in the GitHub build, Play's in-app updates API in the Play build
 fs.copyFileSync(path.join(__dirname,'..','native',PLAY?'PlayUpdateCheck.kt':'UpdateCheck.kt'),path.join(javaDir,'UpdateCheck.kt'));
+fs.copyFileSync(path.join(__dirname,'..','native','UpdateNote.kt'),path.join(javaDir,'UpdateNote.kt'));
 // which store this build is for (the update check stays off in the Play build)
 fs.writeFileSync(path.join(javaDir,'StoreKind.kt'),`package com.yashgumaste.fitnesstracker\n\n/** Written by scripts/patch-android.cjs: true in the Google Play build */\nobject StoreKind { const val PLAY = ${PLAY} }\n`);
 // The app's AI (Google Play build): the App Check plugin, and Firebase's settings from the FIREBASE_ANDROID_CONFIG secret
@@ -372,6 +373,14 @@ if(!m.includes('LogAlarmReceiver')){
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
+    </application>`);
+  fs.writeFileSync(mf,m);
+}
+// The "is available" notification: its Update (an activity that's never seen) and Not now
+m=fs.readFileSync(mf,'utf8');
+if(!m.includes('UpdateGoActivity')){
+  m=m.replace('</application>',`        <activity android:name=".UpdateGoActivity" android:exported="false" android:theme="@android:style/Theme.NoDisplay" android:taskAffinity="" android:noHistory="true" android:excludeFromRecents="true" />
+        <receiver android:name=".UpdateLaterReceiver" android:exported="false" />
     </application>`);
   fs.writeFileSync(mf,m);
 }
