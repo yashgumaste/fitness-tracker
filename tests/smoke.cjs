@@ -1315,12 +1315,13 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
       return{said:rd('two small strong filter coffees with jaggery at 11'),mach:C.read('strong cappuccino from nescafe premio',o).c.m,mine:rd('office coffee'),odd:C.read('coconut coffee',o).sure,sugar:rd('coffee without sugar'),
         mg:[{d:'cup',sz:'r',st:'r',n:1},{d:'cup',sz:'s',st:'r',n:1},{d:'cup',sz:'r',st:'s',n:1},{d:'cappuccino',sz:'l',st:'r',n:2}].map(c=>C.calc(c).mg).join(),black:C.calc({d:'black',n:1}).kcal,
         food:['poha and 2 cups of chai','tea biscuits','coffee cake','2 chapati, dal','idli, 1 filter coffee','1 cup no sugar tea','bina cheeni ki chai','poha, no tea','2 tea spoons honey','500 ml coke'].map(food=>C.mg({food})).join(),
+        named:C.named({food:'1 plate upma 1 cup coffee without sugar, 2 masala chai and tea biscuits',mealType:'Breakfast'}).map(x=>x.name+x.n+'='+x.mg).join()+'/'+[{food:'2 chai',mealType:'Snack',skip:true},{food:'Filter coffee',mealType:'Coffee',caf:{mg:100}},{food:'dal rice'}].map(e=>C.named(e).length).join(),
         plain:[rd('bina cheeni chai'),rd('sugar free chai').replace(/,\w+$/,'')].join(' '),
         lim:[{kg:62,age:30},{kg:45,age:30},{kg:50,age:15},{kg:80,preg:true},{kg:80,own:400},{}].map(x=>C.limit(x).day).join(),once:C.limit({kg:62}).once,
         half:Math.round(C.level([{ts:H(0),mg:100}],H(5))),none:C.level([{ts:H(1),mg:100}],H(0)),
         us:C.usuals([1,2,3,4].map(i=>({ts:H(-24*i),c:{d:'cappuccino'}})).concat([1,2].map(i=>({ts:H(-24*i-5),c:{d:'chai'}})),[{ts:H(-30),c:{d:'latte'}}]),now).map(u=>u.c.d+u.n).join(),
         bad:C.machines.flatMap(m=>m[2]).filter(i=>!C.drinks.some(d=>d.id===i)).join()};});
-    const want={said:'filter,2,s,s,jaggery,11:00,true',mach:'premio',mine:'Office coffee,1,s,s,jaggery,,true',odd:false,sugar:'cup,1,r,r,none,,true',mg:'60,40,90,126',black:0,food:'90,0,0,0,100,45,45,0,0,35',plain:'chai,1,r,r,none,,true chai,1,r,r,none,',lim:'300,255,150,200,400,300',once:185,half:50,none:0,us:'cappuccino4,chai2',bad:''};
+    const want={said:'filter,2,s,s,jaggery,11:00,true',mach:'premio',mine:'Office coffee,1,s,s,jaggery,,true',odd:false,sugar:'cup,1,r,r,none,,true',mg:'60,40,90,126',black:0,food:'90,0,0,0,100,45,45,0,0,35',named:'Coffee1=60,2 × Masala chai2=90/0,0,0',plain:'chai,1,r,r,none,,true chai,1,r,r,none,',lim:'300,255,150,200,400,300',once:185,half:50,none:0,us:'cappuccino4,chai2',bad:''};
     for(const k in want)if(r[k]!==want[k])throw new Error(`${k}: got ${r[k]}, want ${want[k]}`);
     const diet=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('lm-diet-v1')||'[]').filter(e=>e.caf));
     const t0=await p.evaluate(()=>Date.now());await p.clock.setFixedTime(new Date('2026-11-09T13:05:00+05:30'));
@@ -1366,10 +1367,23 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
       await p.click('[data-caf-tog="jit"]');await W();await close();
       // in Tummy and in Food, and never as a meal
       await tab(1);await W(500);if(!/Coffee & tea[\s\S]*155 mg/.test(await p.$eval('[data-coffee-food]',e=>e.innerText)))throw new Error('Food should list the coffees');
+      // a drink named in a meal is listed there too, with its meal; the meal keeps its calories. On past days as well
+      const cof=()=>p.$eval('[data-coffee-food]',e=>e.innerText),eaten=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('lm-diet-v1')).filter(e=>e.mealType!=='Coffee').length);
+      if(await p.$('[data-caf-inmeal]'))throw new Error('no meal names a drink yet');const meals=await eaten();
+      await p.evaluate(()=>window.__lmLogOpen('food-say',{kind:'food-say',text:'idli and 1 masala chai',meal:'Breakfast'}));await W(600);await click('.x-sheet .x-btn','Save');await W(1800);await tab(1);await W(400);
+      if(await eaten()!==meals+1)throw new Error('the meal with a chai was not saved');
+      {const t=await cof();if(!/3 cups · ≈200 mg caffeine/.test(t)||!/Masala chai\s*≈45 mg caffeine\s*\S*\s*In your breakfast/.test(t)||!/stay in the meal/.test(t))throw new Error('Food should list the chai in breakfast: '+t);}
+      await click('.x-seg button','History');await W(300);await click('.x-seg button','Every day');await W(500);
+      if(!/Coffee & tea\s*3 cups · ≈200 mg/.test(await p.$eval('section[aria-label="Coffee"]',e=>e.innerText)))throw new Error('the day in History should list it too');
+      await click('.x-seg button','Today');await W(400);
+      await p.click('[data-caf-inmeal]');await W(500);if(!(await has('idli and 1 masala chai'))&&!/idli and 1 masala chai/.test(await p.$$eval('.x-sheet textarea',l=>l.map(x=>x.value).join())))throw new Error('tapping it should open its meal');
+      await click('.x-sheet-foot .x-btn','Hold to delete');await W(200);await click('.x-sheet-foot .x-btn','Confirm delete');await W(1500);
+      if(await eaten()!==meals||await p.$('[data-caf-inmeal]'))throw new Error('deleting the meal should take its chai away');
       await p.click('[data-tummy-gauge]');await W(600);{const l=await p.$eval('[data-tummy-coffee]',e=>e.innerText);if((l.match(/You had .+ at \d+:\d\d [AP]M/g)||[]).length!==2||!/kcal/.test(l))throw new Error('Tummy should say which coffees you had, and when: '+l);}
       if(await p.$$eval('[data-tummy-cup]',e=>e.length)!==2)throw new Error('Tummy’s day should mark 2 coffees');await close();
     }finally{
       // leave the day as it was
+      await close();
       for(let i=0;i<4&&(await diet()).length;i++){await tab(1);await W(300);const id=await p.$('[data-coffee-food] .x-entry');if(!id)break;await id.click();await W(400);await click('.x-sheet-foot .x-btn','Hold to delete');await W(200);await click('.x-sheet-foot .x-btn','Confirm delete');await W(1500);}
       await p.clock.setFixedTime(t0);await W(300);}
     if((await diet()).length)throw new Error('coffees left behind');});
@@ -1515,6 +1529,18 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     await p.emulateMedia({reducedMotion:'reduce'});await tab(0);await W(500);const w2=await num();await btn('Add 250 ml');await W(60);
     const still=await n('.lm-pop,.lm-roll.on,.lm-roll.wait'),w3=await num();await p.emulateMedia({reducedMotion:null});await p.evaluate(()=>window.scrollTo(0,0));
     if(still||w3===w2)throw new Error(`animations off: ${still} moving, water ${w2} to ${w3}`);});
+  await step('From walk to walk with the arrows: only that walk’s map shows',async()=>{
+    // two recorded walks in the afternoon, next to each other (the morning's walk was typed in: no map)
+    await p.evaluate(()=>{const mk=(id,at,lat,km)=>{const s=new Date(`2026-11-09T${at}:00+05:30`).getTime(),pts=[];for(let i=0;i<=40;i++)pts.push([i*30,lat+i*km*.0002,72.86,10,i*35]);
+      window.__lmTest.addTrack({id,start:s,end:s+1200000,kind:'walk',altSrc:'gps',movingMs:1200000,steps:1400,distGps:km*1000,distSteps:0,pts});};mk('nav1','15:30',19.06,1.42);mk('nav2','17:30',19.09,1.31);});
+    await tab(2);await W(500);await p.evaluate(()=>{const e=[...document.querySelectorAll('button')].find(b=>/1\.3 km/.test(b.textContent)&&/1,400 steps/.test(b.textContent));if(!e)throw new Error('no card for the walk');e.click();});
+    const see=async(l,km,n)=>{if(l)await p.evaluate(l=>document.querySelector(`.dock [aria-label="${l}"]`).click(),l);await W(900);   // not a real tap: the clock stands still here, so the double-tap guard would take the second one
+      
+      const r=await p.evaluate(()=>{const m=[...document.querySelectorAll('[aria-label="Route map"]')];return{km:document.querySelector('.x-card.mint.sa .x-num').textContent,maps:m.length,del:document.querySelectorAll('.x-wrap .lm-hold').length,tile:m.length?m[0].parentElement.querySelector('img').src:''};});
+      if((km&&r.km!==km)||r.maps!==n||r.del!==n)throw new Error(`${l||'opened'}: should show ${km||'a walk'} with ${n} map and ${n} delete button, not ${JSON.stringify(r)}`);return r.tile;};
+    const a=await see('','1.31',1),b=await see('Previous walk','1.42',1);if(a===b)throw new Error('the map is still the other walk’s');
+    await see('Previous walk','',0);await see('Next walk','1.42',1);if(await see('Next walk','1.31',1)!==a)throw new Error('back at the first walk, its map should be back');
+    await p.evaluate(()=>['nav1','nav2'].forEach(i=>window.__lmTest.dropTrack(i)));await p.evaluate(()=>window.__lmBack());await W(700);});
   await step('Google Play: an update waiting shows as a reminder, and opens the Play Store page',async()=>{
     await tab(4);await click('.x-item','About & updates');await W(300);
     if(!PLAY){if(await p.$('[data-play-listing]'))throw new Error('the GitHub version has no Play Store button');await p.click('[aria-label="Back to settings"]');await W(300);await tab(0);return;}

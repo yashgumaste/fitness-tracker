@@ -121,6 +121,7 @@ jobs:
         run: |
           npx playwright install --with-deps chromium
           node tests/version.cjs
+          node tests/whats-new.cjs
           node tests/smoke.cjs
 
       - name: Use the app like a person (real taps through a day; the build stops here if a main step breaks)
