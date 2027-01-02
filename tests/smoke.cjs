@@ -181,7 +181,7 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     const t2=await p.$eval('[data-floors-card]',e=>e.innerText);if(!/10\s*of 10/.test(t2)||!/Logged 2 times/.test(t2))throw new Error('two entries should add up to 10: '+t2);
     await p.click('[data-floors-open]');await W(300);
     if(await p.$eval('[data-floor-total]',e=>e.textContent)!=='10')throw new Error('the sheet should show 10 floors logged');
-    await p.click('[data-floor-row="1"]');await W(200);await click('.x-sheet-foot .x-btn','Delete');await W(200);await click('.x-sheet-foot .x-btn','Confirm delete');await W(400);
+    await p.click('[data-floor-row="1"]');await W(200);await click('.x-sheet-foot .x-btn','Hold to delete');await W(200);await click('.x-sheet-foot .x-btn','Confirm delete');await W(400);
     const bu=await p.evaluate(()=>[...document.querySelectorAll('button')].find(b=>/kcal so far today/.test(b.textContent))?.innerText||'');
     if(!/Floors/.test(bu))throw new Error('floors should count in calories burned: '+bu);
     // the report: every day's food, energy, steps and floors, sleep and feelings; printed (here: caught).
@@ -196,7 +196,7 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     if(PLAY&&/Feverish|Cough|Sore throat|Vomiting|BP|[Ss]ugar|[Pp]rescription/.test(rep))throw new Error('the Play report should have nothing medical');
     await p.evaluate(()=>document.querySelector('.x-sheet [aria-label=Close]')?.click());await W(300);await p.click('[aria-label="Back to settings"]');await W(300);}
     // back to the counted floors
-    await tab(0);await p.click('[data-floors-open]');await W(300);await p.click('[data-floor-row="0"]');await W(200);await click('.x-sheet-foot .x-btn','Delete');await W(200);await click('.x-sheet-foot .x-btn','Confirm delete');await W(400);
+    await tab(0);await p.click('[data-floors-open]');await W(300);await p.click('[data-floor-row="0"]');await W(200);await click('.x-sheet-foot .x-btn','Hold to delete');await W(200);await click('.x-sheet-foot .x-btn','Confirm delete');await W(400);
     if(!/0\s*of 10/.test(await p.$eval('[data-floors-card]',e=>e.innerText)))throw new Error('floors should go back to the counted ones');
     await tab(1);await W(300);});
   await step('Food history',async()=>{await click('.x-seg button','History');
@@ -734,7 +734,7 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     // a confirm button that appears where Delete was can't be pressed by the same double tap
     await p.evaluate(()=>{const b=[...document.querySelectorAll('.x-stat')].find(e=>/Weight/.test(e.textContent));b.click();});await W(500);
     await dbl('.x-sheet-foot .x-btn.outline');
-    if(!(await has('Confirm delete'))||!(await p.$('.x-sheet')))throw new Error('double tap on Delete should only arm it, not delete');
+    if(!(await has('Hold to delete'))||!(await p.$('.x-sheet')))throw new Error('two quick taps on Hold to delete should do nothing');
     await close();await W(300);
     // steppers still take quick taps: two quick taps on + are two
     await p.evaluate(()=>window.__lmLogOpen('sleep'));await W(700);
@@ -772,7 +772,7 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
   await step('Edit a meal with no internet, or while the AI is still reading it: never the old numbers under new words',async()=>{
     const row=t=>p.evaluate(t=>([...document.querySelectorAll('.x-entry')].find(e=>e.innerText.includes(t))||{innerText:''}).innerText.replace(/\s+/g,' '),t);
     const edit=async(from,to)=>{await click('.x-entry',from);await W(500);await click('.x-sheet-foot .x-btn','Edit');await W(300);await p.fill('.x-sheet textarea',to);await click('.x-sheet .x-btn','Save');await W(900);await close();await W(300);};
-    const del=async t=>{await click('.x-entry',t);await W(500);await click('.x-sheet-foot .x-btn','Delete');await W(200);await click('.x-sheet-foot .x-btn','Confirm delete');await W(1200);};
+    const del=async t=>{await click('.x-entry',t);await W(500);await click('.x-sheet-foot .x-btn','Hold to delete');await W(200);await click('.x-sheet-foot .x-btn','Confirm delete');await W(1200);};
     await tab(1);await p.evaluate(()=>window.__lmLogOpen('Snack'));await W(600);await p.fill('.x-sheet textarea','1 guava');await click('.x-sheet .x-btn','Save');await W(1200);await tab(1);
     if(!/140 kcal/.test(await row('1 guava')))throw new Error('the meal should have its calories: '+await row('1 guava'));
     await p.evaluate(()=>{window.__lmNetStub=false;});
@@ -1133,7 +1133,7 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     await p.click('[aria-label="Back to settings"]');await W(300);
     await p.evaluate(()=>{window.LMNative.kv.set('pro_owner',null);window.__appPlan=null;delete window.__lmBillingStub;localStorage.removeItem('lm-ai-allowance');});
     // leave the day as it was: Pro free for everyone, and without the extra meal (later steps count on the calories)
-    await plan(null);await tab(1);await W(300);await click('.x-entry','vada pav');await W(500);await click('.x-sheet-foot .x-btn','Delete');await W(200);await click('.x-sheet-foot .x-btn','Confirm delete');await W(1500);
+    await plan(null);await tab(1);await W(300);await click('.x-entry','vada pav');await W(500);await click('.x-sheet-foot .x-btn','Hold to delete');await W(200);await click('.x-sheet-foot .x-btn','Confirm delete');await W(1500);
     await gone('1 vada pav','the extra meal should be deleted');
     for(let i=errors.length-1;i>=0;i--)if(/3 free meals|part of Pro/.test(errors[i]))errors.splice(i,1);
     });
@@ -1315,12 +1315,13 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
       return{said:rd('two small strong filter coffees with jaggery at 11'),mach:C.read('strong cappuccino from nescafe premio',o).c.m,mine:rd('office coffee'),odd:C.read('coconut coffee',o).sure,sugar:rd('coffee without sugar'),
         mg:[{d:'cup',sz:'r',st:'r',n:1},{d:'cup',sz:'s',st:'r',n:1},{d:'cup',sz:'r',st:'s',n:1},{d:'cappuccino',sz:'l',st:'r',n:2}].map(c=>C.calc(c).mg).join(),black:C.calc({d:'black',n:1}).kcal,
         food:['poha and 2 cups of chai','tea biscuits','coffee cake','2 chapati, dal','idli, 1 filter coffee','1 cup no sugar tea','bina cheeni ki chai','poha, no tea','2 tea spoons honey','500 ml coke'].map(food=>C.mg({food})).join(),
+        named:C.named({food:'1 plate upma 1 cup coffee without sugar, 2 masala chai and tea biscuits',mealType:'Breakfast'}).map(x=>x.name+x.n+'='+x.mg).join()+'/'+[{food:'2 chai',mealType:'Snack',skip:true},{food:'Filter coffee',mealType:'Coffee',caf:{mg:100}},{food:'dal rice'}].map(e=>C.named(e).length).join(),
         plain:[rd('bina cheeni chai'),rd('sugar free chai').replace(/,\w+$/,'')].join(' '),
         lim:[{kg:62,age:30},{kg:45,age:30},{kg:50,age:15},{kg:80,preg:true},{kg:80,own:400},{}].map(x=>C.limit(x).day).join(),once:C.limit({kg:62}).once,
         half:Math.round(C.level([{ts:H(0),mg:100}],H(5))),none:C.level([{ts:H(1),mg:100}],H(0)),
         us:C.usuals([1,2,3,4].map(i=>({ts:H(-24*i),c:{d:'cappuccino'}})).concat([1,2].map(i=>({ts:H(-24*i-5),c:{d:'chai'}})),[{ts:H(-30),c:{d:'latte'}}]),now).map(u=>u.c.d+u.n).join(),
         bad:C.machines.flatMap(m=>m[2]).filter(i=>!C.drinks.some(d=>d.id===i)).join()};});
-    const want={said:'filter,2,s,s,jaggery,11:00,true',mach:'premio',mine:'Office coffee,1,s,s,jaggery,,true',odd:false,sugar:'cup,1,r,r,none,,true',mg:'60,40,90,126',black:0,food:'90,0,0,0,100,45,45,0,0,35',plain:'chai,1,r,r,none,,true chai,1,r,r,none,',lim:'300,255,150,200,400,300',once:185,half:50,none:0,us:'cappuccino4,chai2',bad:''};
+    const want={said:'filter,2,s,s,jaggery,11:00,true',mach:'premio',mine:'Office coffee,1,s,s,jaggery,,true',odd:false,sugar:'cup,1,r,r,none,,true',mg:'60,40,90,126',black:0,food:'90,0,0,0,100,45,45,0,0,35',named:'Coffee1=60,2 × Masala chai2=90/0,0,0',plain:'chai,1,r,r,none,,true chai,1,r,r,none,',lim:'300,255,150,200,400,300',once:185,half:50,none:0,us:'cappuccino4,chai2',bad:''};
     for(const k in want)if(r[k]!==want[k])throw new Error(`${k}: got ${r[k]}, want ${want[k]}`);
     const diet=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('lm-diet-v1')||'[]').filter(e=>e.caf));
     const t0=await p.evaluate(()=>Date.now());await p.clock.setFixedTime(new Date('2026-11-09T13:05:00+05:30'));
@@ -1358,7 +1359,7 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
       await p.evaluate(()=>{delete window.LMNative.speech.live;window.__lmSpeechOn(false);});await close();
       // the day; editing and deleting; the limit
       await p.click('[data-caf-card]>button');await W(500);if(await p.$$eval('[data-caf-row]',e=>e.length)!==3)throw new Error('the day should list 3 coffees');await expect('Still in your body');await expect('left at bedtime');
-      await click('[data-caf-row]','Bulletproof');await W(500);await expect('Edit coffee');await click('.x-sheet-foot .x-btn','Delete');await W(200);await click('.x-sheet-foot .x-btn','Confirm delete');await W(1500);
+      await click('[data-caf-row]','Bulletproof');await W(500);await expect('Edit coffee');await click('.x-sheet-foot .x-btn','Hold to delete');await W(200);await click('.x-sheet-foot .x-btn','Confirm delete');await W(1500);
       if((await diet()).length!==2)throw new Error('the coffee was not deleted');
       await p.click('[data-caf-card]>button');await W(500);await p.click('[data-caf-limit-open]');await W(500);await p.click('[data-caf-tog="jit"]');await W();
       if(await p.$eval('[data-caf-limit-n]',e=>e.textContent)!=='200 mg')throw new Error('jittery should make it 200 mg');
@@ -1366,11 +1367,24 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
       await p.click('[data-caf-tog="jit"]');await W();await close();
       // in Tummy and in Food, and never as a meal
       await tab(1);await W(500);if(!/Coffee & tea[\s\S]*155 mg/.test(await p.$eval('[data-coffee-food]',e=>e.innerText)))throw new Error('Food should list the coffees');
+      // a drink named in a meal is listed there too, with its meal; the meal keeps its calories. On past days as well
+      const cof=()=>p.$eval('[data-coffee-food]',e=>e.innerText),eaten=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('lm-diet-v1')).filter(e=>e.mealType!=='Coffee').length);
+      if(await p.$('[data-caf-inmeal]'))throw new Error('no meal names a drink yet');const meals=await eaten();
+      await p.evaluate(()=>window.__lmLogOpen('food-say',{kind:'food-say',text:'idli and 1 masala chai',meal:'Breakfast'}));await W(600);await click('.x-sheet .x-btn','Save');await W(1800);await tab(1);await W(400);
+      if(await eaten()!==meals+1)throw new Error('the meal with a chai was not saved');
+      {const t=await cof();if(!/3 cups · ≈200 mg caffeine/.test(t)||!/Masala chai\s*≈45 mg caffeine\s*\S*\s*In your breakfast/.test(t)||!/stay in the meal/.test(t))throw new Error('Food should list the chai in breakfast: '+t);}
+      await click('.x-seg button','History');await W(300);await click('.x-seg button','Every day');await W(500);
+      if(!/Coffee & tea\s*3 cups · ≈200 mg/.test(await p.$eval('section[aria-label="Coffee"]',e=>e.innerText)))throw new Error('the day in History should list it too');
+      await click('.x-seg button','Today');await W(400);
+      await p.click('[data-caf-inmeal]');await W(500);if(!(await has('idli and 1 masala chai'))&&!/idli and 1 masala chai/.test(await p.$$eval('.x-sheet textarea',l=>l.map(x=>x.value).join())))throw new Error('tapping it should open its meal');
+      await click('.x-sheet-foot .x-btn','Hold to delete');await W(200);await click('.x-sheet-foot .x-btn','Confirm delete');await W(1500);
+      if(await eaten()!==meals||await p.$('[data-caf-inmeal]'))throw new Error('deleting the meal should take its chai away');
       await p.click('[data-tummy-gauge]');await W(600);{const l=await p.$eval('[data-tummy-coffee]',e=>e.innerText);if((l.match(/You had .+ at \d+:\d\d [AP]M/g)||[]).length!==2||!/kcal/.test(l))throw new Error('Tummy should say which coffees you had, and when: '+l);}
       if(await p.$$eval('[data-tummy-cup]',e=>e.length)!==2)throw new Error('Tummy’s day should mark 2 coffees');await close();
     }finally{
       // leave the day as it was
-      for(let i=0;i<4&&(await diet()).length;i++){await tab(1);await W(300);const id=await p.$('[data-coffee-food] .x-entry');if(!id)break;await id.click();await W(400);await click('.x-sheet-foot .x-btn','Delete');await W(200);await click('.x-sheet-foot .x-btn','Confirm delete');await W(1500);}
+      await close();
+      for(let i=0;i<4&&(await diet()).length;i++){await tab(1);await W(300);const id=await p.$('[data-coffee-food] .x-entry');if(!id)break;await id.click();await W(400);await click('.x-sheet-foot .x-btn','Hold to delete');await W(200);await click('.x-sheet-foot .x-btn','Confirm delete');await W(1500);}
       await p.clock.setFixedTime(t0);await W(300);}
     if((await diet()).length)throw new Error('coffees left behind');});
   await step('Injury: where, side, how, walking; walk training goes easy',async()=>{
@@ -1476,10 +1490,45 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
       jogSkips:1,adaptNote:"No jog this time? That's fine, take a longer break. Fast walking now. The next jog in 3 minutes, and a shorter one."};});
     await W(1800);if(!(await p.$('[data-train-adapt]')))throw new Error('the card should say how the walk adapted to a skipped jog');await expect('take a longer break');
     await p.click('[aria-label="Stop training cues"]');await W(1500);if(await p.$('[data-train]'))throw new Error('training card should go when switched off');
-    await click('button','Finish');await expect('Finish this walk');await click('button','Discard');await click('button','Tap again to discard');await W(800);
+    await click('button','Finish');await expect('Finish this walk');await click('button','Hold to discard');await W(200);await click('button','Discard this');await W(800);
     await p.click('[aria-label="Back"]',{timeout:3000}).catch(()=>{});await W(600);
     await tab(4);await p.click('[aria-label="Back to settings"]',{timeout:3000}).catch(()=>{});await W();await click('.x-item','Walk training');await W(300);
     await click('.x-seg button','Off');await p.click('[aria-label="Back to settings"]');await W();});
+  await step('Small movements: numbers roll, +250 floats up, the route draws itself, hold to delete, tab icons, the message grows',async()=>{
+    const n=q=>p.evaluate(q=>document.querySelectorAll(q).length,q),btn=l=>p.evaluate(l=>{const b=[...document.querySelectorAll('button')].find(b=>b.getAttribute('aria-label')===l);b.scrollIntoView({block:'center'});b.click();},l);
+    const num=()=>p.evaluate(()=>[...document.querySelectorAll('button')].find(b=>b.getAttribute('aria-label')==='Open water log').querySelector('.x-num').textContent);
+    await tab(0);await W(600);const w0=await num();await p.evaluate(()=>{const b=document.querySelector('[data-floors-card]');b&&b.scrollIntoView({block:'center'});});await W(300);
+    // the number is right at once (a screen reader never hears the old one); only the drawing rolls, and it goes again
+    await btn('Add 500 ml');await W(60);const w1=await num();if(w1===w0)throw new Error(`water stays ${w0}`);if(!(await n('.lm-pop')))throw new Error('no +500 over the button');
+    await p.waitForFunction(()=>document.querySelector('.lm-roll.on .o b'),null,{timeout:3000}).catch(()=>{throw new Error('the water number did not roll');});
+    await W(1800);if(await n('.lm-pop,.lm-roll.on,.lm-roll.wait'))throw new Error('something stayed after the numbers rolled');
+    if(await p.evaluate(()=>[...document.querySelectorAll('.lm-roll')].some(e=>e.querySelector('.o').childNodes.length||getComputedStyle(e.querySelector('.t')).webkitTextFillColor==='rgba(0, 0, 0, 0)')))throw new Error('a number is still see-through');
+    await p.evaluate(()=>window.scrollTo(0,0));
+    // the bars of Progress grow, then the icon is back
+    await tab(3);if(!(await n('.lm-bars i')))throw new Error('no moving bars on Progress');await W(1100);if(await n('.lm-bars'))throw new Error('the bars should go');
+    // the message after logging stays until the AI answers, then shows the meal's calories and the day's
+    await p.evaluate(()=>{window.__slowAI=true;});await tab(0);await p.evaluate(()=>document.querySelector('.dock-add').click());await W();
+    await click('.x-sheet button','Food');await p.fill('.x-sheet textarea','2 boiled eggs again');await click('.x-sheet-head button','Save');await W(1500);
+    if((await n('[data-blob=wait]'))!==1)throw new Error('no “logged” message waiting for the AI');
+    await p.evaluate(()=>{window.__slowAI=false;});await p.waitForSelector('[data-blob=open]',{state:'attached',timeout:5000});await W(900);
+    const m=await p.evaluate(()=>document.querySelector('.lm-blob').innerText.replace(/\s+/g,' '));if(!/logged 140 kcal 12 g protein .*(today|of )/.test(m))throw new Error('the message says: '+m);
+    await W(4700);if(await n('.lm-blob'))throw new Error('the message should go by itself');
+    // press and hold: letting go early keeps the meal, a full hold deletes it
+    await tab(1);await click('.x-entry','2 boiled eggs again');await W(600);const b=await (await p.$('.x-sheet-foot .lm-hold')).boundingBox();await p.mouse.move(b.x+30,b.y+20);
+    await p.mouse.down();await W(450);await p.mouse.up();await W(700);if(!(await p.$('.x-sheet .lm-hold:not(.go)')))throw new Error('half a hold should change nothing');
+    await p.mouse.down();await W(1150);await p.mouse.up();await W(2200);if(await p.$('.x-sheet')||await has('2 boiled eggs again'))throw new Error('a full hold should delete the meal');
+    // a walk's page: the route draws itself, then it's a plain map again
+    const s=await p.evaluate(()=>{const s=Date.now()-7200000,pts=[];for(let i=0;i<=60;i++)pts.push([i*20,19.06+i*.0001,72.86+Math.sin(i/9)*.001,10,i*25]);
+      window.__lmTest.addTrack({id:'draw1',start:s,end:s+1200000,kind:'walk',altSrc:'gps',movingMs:1200000,steps:1500,distGps:1100,distSteps:0,pts});return s;});
+    await tab(2);await W(500);await p.evaluate(()=>{const e=[...document.querySelectorAll('button')].find(b=>/1\.1\d? km/.test(b.textContent)&&/1,500 steps/.test(b.textContent));if(!e)throw new Error('no card for the walk');e.click();});
+    await p.waitForSelector('[data-drawing]',{state:'attached',timeout:4000}).catch(()=>{throw new Error('the route should draw itself');});
+    await p.waitForFunction(()=>/ km/.test(document.querySelector('[data-d=txt]')?.textContent||''),null,{timeout:4000});
+    await p.waitForSelector('[data-drawing]',{state:'detached',timeout:8000});if(await n('[data-d=all][stroke-dasharray]'))throw new Error('the route should be whole again');
+    await click('button','Hold to delete this walk');await W(200);await click('button','Confirm: delete this walk');await W(700);
+    // the phone's animations are off: nothing moves, and the numbers and messages are still right
+    await p.emulateMedia({reducedMotion:'reduce'});await tab(0);await W(500);const w2=await num();await btn('Add 250 ml');await W(60);
+    const still=await n('.lm-pop,.lm-roll.on,.lm-roll.wait'),w3=await num();await p.emulateMedia({reducedMotion:null});await p.evaluate(()=>window.scrollTo(0,0));
+    if(still||w3===w2)throw new Error(`animations off: ${still} moving, water ${w2} to ${w3}`);});
   await step('Google Play: an update waiting shows as a reminder, and opens the Play Store page',async()=>{
     await tab(4);await click('.x-item','About & updates');await W(300);
     if(!PLAY){if(await p.$('[data-play-listing]'))throw new Error('the GitHub version has no Play Store button');await p.click('[aria-label="Back to settings"]');await W(300);await tab(0);return;}
@@ -1808,7 +1857,7 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     await W(1600);await click('[data-move-to]','Snack');await W(2000);
     const mt=await p.evaluate(()=>(JSON.parse(localStorage.getItem('lm-diet-v1')||'[]')).find(e=>e.skip)?.mealType);
     if(mt!=='Snack'){await W(1500);const m2=await p.evaluate(()=>(JSON.parse(localStorage.getItem('lm-diet-v1')||'[]')).find(e=>e.skip)?.mealType);if(m2!=='Snack')throw new Error('Move to should move it: '+m2);}
-    await hold(sel);await click('.x-sheet .x-btn','Delete');await W(200);await click('.x-sheet .x-btn','Confirm delete');await W(1800);
+    await hold(sel);await click('.x-sheet .x-btn','Hold to delete');await W(200);await click('.x-sheet .x-btn','Confirm delete');await W(1800);
     if(await p.evaluate(()=>(JSON.parse(localStorage.getItem('lm-diet-v1')||'[]')).some(e=>e.skip)))throw new Error('Delete should delete it');
     // a plain tap opens the meal, no actions
     const any='.x-entry[data-lp]';if(await p.$(any)){await p.click(any);await W(500);
