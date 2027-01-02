@@ -1,0 +1,9 @@
+shown: 0
+told: toldAt" value="1798890412004
+TAP Not now at 
+after Not now: 0
+told later: toldAt" value="1798890412004
+TAP Update at 237 957
+after Update: 0
+opened:     topResumedActivity=ActivityRecord{f84363a u0 com.google.android.packageinstaller/com.android.packageinstaller.InstallStaging t12}
+real check: 0
