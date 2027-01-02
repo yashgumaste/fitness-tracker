@@ -22,7 +22,7 @@ CAFFEINE
 STEPS AND WALKS
 • Your phone counts your steps all day, even with the app closed, using almost no battery
 • Steps from a watch or another app come in through Health Connect, and are never counted twice
-• Record walks, hikes and runs with GPS: route on a map, distance, pace, climb and steps, with Pause, Skip and Finish on the notification
+• Record walks, hikes and runs with GPS: a route that draws itself on the map, distance, pace, climb and steps, with Pause, Skip and Finish on the notification
 • Race mode with pace cues, and walk training plans
 • Floors climbed, with a daily goal
 • Fireworks when you reach your step goal

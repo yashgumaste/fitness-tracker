@@ -257,6 +257,49 @@ textarea.x-field{resize:none;line-height:1.45;}
 .lm-ripple{animation:lm-ripple .55s ease-out both;transform-box:fill-box;transform-origin:center}
 .lm-slosh{animation:lm-slosh .9s ease-in-out both}
 .lm-bump{animation:lm-bump .5s cubic-bezier(.3,1.5,.5,1)}
+/* a number rolling to its new value (Roll): .wait draws the old one until it's seen, .on the digits over the see-through text */
+.lm-roll{position:relative;display:inline-block;white-space:nowrap}
+.lm-roll>.o{display:none}
+.lm-roll.wait>.t{font-size:0;letter-spacing:0}
+.lm-roll.wait::before{content:attr(data-was)}
+.lm-roll.on>.t{-webkit-text-fill-color:transparent}
+.lm-roll.on>.o{display:flex;position:absolute;left:0;top:0;height:100%;align-items:center}
+.lm-roll .o b{position:relative;display:block;flex:none;height:1.24em;line-height:1.24em;font-weight:inherit;white-space:pre}
+.lm-roll .o b.r{overflow:hidden;-webkit-mask-image:linear-gradient(transparent,#000 14%,#000 86%,transparent);mask-image:linear-gradient(transparent,#000 14%,#000 86%,transparent)}
+.lm-roll .o b>span{position:absolute;left:0;right:0;top:0;display:flex;flex-direction:column;will-change:transform}
+.lm-roll .o i{display:block;height:1.24em;text-align:center;font-style:normal;white-space:pre}
+.lm-roll .o i.m{display:inline-block}
+.lm-roll .o i::before{content:attr(data-d)}
+.lm-pop{position:fixed;z-index:90;display:flex;align-items:center;gap:2px;pointer-events:none;white-space:nowrap;font:850 20px/1.1 var(--font-ui);text-shadow:0 1px 8px var(--bg),0 0 3px var(--bg)}
+/* press and hold (HoldBtn): the fill is ::before, the label on top of it ::after */
+.x-btn.lm-hold{position:relative;overflow:hidden;isolation:isolate;color:var(--err);touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;transition:border-radius .28s var(--spring),transform .2s var(--m-emph)!important}
+.x-btn.outline.lm-hold{box-shadow:inset 0 0 0 1.5px var(--err)}
+.lm-hold::before{content:'';position:absolute;inset:0;z-index:-1;background:var(--err);transform:scaleX(0);transform-origin:0 50%;transition:transform .28s var(--m-emph)}
+.lm-hold::after{content:attr(data-l);position:absolute;inset:0;display:grid;place-items:center;color:var(--on-err);clip-path:inset(0 100% 0 0);transition:clip-path .28s var(--m-emph)}
+.lm-hold.go{transform:scale(.97);border-radius:14px}
+.lm-hold.go::before{transform:none;transition:transform .9s linear}
+.lm-hold.go::after{clip-path:inset(0 0 0 0);transition:clip-path .9s linear}
+.lm-hold.arm::before{transform:none}.lm-hold.arm::after{clip-path:none}
+.lm-hold.hint{animation:lm-nudge .45s linear}
+.lm-hold.hint::before{animation:lm-hold-hint .6s var(--m-emph)}
+@keyframes lm-nudge{20%,60%{transform:translateX(-4px)}40%,80%{transform:translateX(4px)}}
+@keyframes lm-hold-hint{0%{transform:scaleX(.12);opacity:.3}45%{transform:scaleX(.5);opacity:.3}100%{transform:scaleX(0);opacity:.3}}
+.dock-tab{position:relative}
+.lm-bars{position:absolute;inset:0;display:flex;gap:2.1px;align-items:flex-end;justify-content:center;padding-bottom:18.2px;pointer-events:none;opacity:0}
+.lm-bars i{width:4.2px;border-radius:1.5px;background:currentColor;transform-origin:bottom}
+/* the message that grows (BlobToast) */
+.lm-blob{position:fixed;left:0;right:0;bottom:calc(100px + env(safe-area-inset-bottom,0px));height:170px;z-index:500;pointer-events:none}
+.lm-blob svg{position:absolute;inset:0;overflow:visible;filter:drop-shadow(0 6px 14px rgba(0,0,0,.35))}
+.lm-blob .h,.lm-blob .x{position:absolute;left:0;top:0;color:var(--bg);white-space:nowrap}
+.lm-blob .h{display:flex;align-items:center;gap:8px;font-weight:800;font-size:15px}
+.lm-blob .x{font-size:14px;font-weight:650;max-width:calc(100vw - 72px);opacity:0}
+.lm-blob .x>div{display:flex;gap:8px;align-items:baseline}
+.lm-blob .x b{font-size:26px}
+.lm-blob .x small{display:block;margin-top:5px;font-size:14px;opacity:.78;overflow:hidden;text-overflow:ellipsis}
+.lm-blob .dots{display:inline-flex;gap:3px;margin-left:-2px}
+.lm-blob .dots i{width:4px;height:4px;border-radius:2px;background:currentColor;animation:lm-dots 1.1s infinite ease-in-out}
+.lm-blob .dots i:nth-child(2){animation-delay:.15s}.lm-blob .dots i:nth-child(3){animation-delay:.3s}
+@keyframes lm-dots{0%,60%,100%{opacity:.3}30%{opacity:1}}
 @media (prefers-reduced-motion:reduce){.lm-drop,.lm-splash-l,.lm-splash-r,.lm-ripple{animation:none!important;opacity:0}.lm-slosh,.lm-bump,.lm-grow,.lm-grow-x,.lm-ping{animation:none!important}}
 </style>
 <link rel="stylesheet" href="vendor/fonts.css">
@@ -3416,7 +3459,6 @@ function App(){
   const [wordsEdit,setWordsEdit]=useState(null);   // which feeling's own words are being changed
   const [sinceEdit,setSinceEdit]=useState(null);   // which feeling's exact start time is being picked   // {type,...params} — the one bottom sheet
   const [draft,setDraft]=useState({});
-  const [arm,setArm]=useState(false);      // delete armed
   const [homeDay,setHomeDay]=useState(null);
   const [setupOpen,setSetupOpen]=useState(false);
   const [wnPage,setWnPage]=useState(null);   // the full What's new page: {v: version, fresh: shown after an update}
@@ -3549,6 +3591,8 @@ function App(){
 
   // Shared
   const [toast,setToast]=useState(null);
+  const [blob,setBlob_]=useState(null),blobNow=useRef(null),blobSeen=useRef(false);   // the meal being logged (BlobToast): {id,label,day,carb,res}
+  const setBlob=b=>{blobNow.current=b;setBlob_(b);};
   const [showBackup,setShowBackup]=useState(false);
   const [showExportText,setShowExportText]=useState(false);
   const importBoxRef=useRef(null);
@@ -3593,6 +3637,7 @@ function App(){
   }
   /* ─── PERSISTENT STORAGE via artifact db ─── */
   const [storageReady,setStorageReady]=useState(false);
+  useEffect(()=>{if(!storageReady)return;const t=setTimeout(()=>{rollOn.v=true;},900);return()=>clearTimeout(t);},[storageReady]);
   // Dec 2026: the scrolling effect is now off by default, and switched off once for everyone who had it (they can turn it
   // back on in Settings → Look & feel)
   // 1.12x marked meals not mentioned as skipped ("2 bananas" → lunch, snack and dinner skipped): those markers (made
@@ -3943,8 +3988,14 @@ function App(){
   // an error (red) can be sent to the developer from the message itself: Report (see LMNative.report)
   function showToast(msg,color='var(--ok)',opts){
     const r=opts&&'report' in opts?opts.report:(/danger|--err\)/.test(color)?{}:null);
+    if(blobNow.current)setBlob(null);   // one message at a time
     const t={msg,color,id:Date.now()+Math.random(),report:r?{where:r.where||(typeof hereStr==='function'?hereStr():''),code:r.code||''}:null};
     setToast(t);setTimeout(()=>setToast(c=>c&&c.id===t.id?null:c),r?7000:3000);}
+  // a meal was logged and the AI is working out its numbers: this message stays, and grows to show them (macroBg)
+  function mealToast(e,label){
+    if(e.skip)return showToast(`Noted: ${e.mealType.toLowerCase()} skipped`);
+    if(fxStill()||!e.pending)return showToast(`${label} · working out macros…`);
+    setToast(null);setBlob({id:e.id,n:Date.now(),label,day:e.day||getDayKey(e.timestamp)});}
   async function sendReport(r){
     try{const how=await window.LMNative?.report?.(r);if(how==='sent')showToast('Sent to the developer — thank you','var(--ok)',{report:null});}
     catch(e){showToast((e&&e.message)||'Couldn’t send the report','var(--warn)',{report:null});}}
@@ -4060,9 +4111,13 @@ function App(){
         sugary:!!parsed.sugary,fried:!!parsed.fried,salty:!!parsed.salty,health_note:parsed.health_note||'',
         note:parsed.note||'',context,protein:sum('protein'),calories:sum('calories'),carbs:sum('carbs'),fat:sum('fat'),pending:false,macroErr:false,aiWait:null};
       setDietEntries(p=>p.map(en=>mine(en)?{...en,...upd}:en));
-      if(upd.carbHeavy)showToast('⚠ Carb-heavy meal','var(--warn)');
-      else if(upd.proteinScore==='high')showToast(`💪 +${rnd(upd.protein||0)}g protein`,'var(--pro)');
+      const bl=blobNow.current;
+      if(bl&&bl.id===entry.id&&blobSeen.current)setBlob({...bl,carb:upd.carbHeavy,res:{kcal:fmtN(rnd(upd.calories||0)),pro:fmtN(rnd(upd.protein||0))}});
+      else{if(bl&&bl.id===entry.id)setBlob(null);
+        if(upd.carbHeavy)showToast('⚠ Carb-heavy meal','var(--warn)');
+        else if(upd.proteinScore==='high')showToast(`💪 +${rnd(upd.protein||0)}g protein`,'var(--pro)');}
     }catch(err){
+      if(blobNow.current&&blobNow.current.id===entry.id)setBlob(null);
       // the reason stays on the meal (its sheet shows it, with Report)
       const why=String((err&&err.message)||'something went wrong').slice(0,220);
       // today's AI is used up (a sheet has said so): this meal is worked out by itself tomorrow, or as soon as there's Pro
@@ -4106,7 +4161,7 @@ function App(){
     if(!food)return false;
     const now=new Date(at||Date.now()).toISOString();
     const e=logFood({food,mealType:meal||mealType,timestamp:now,day:getDayKey(now),...(at?(approx?{approxTime:true}:{timeSet:true}):{})});
-    showToast(e.skip?`Noted: ${e.mealType.toLowerCase()} skipped`:'Logged · working out macros…');
+    mealToast(e,`${e.mealType} logged`);
   }
 
   async function handleDietEdit(id){
@@ -4139,13 +4194,13 @@ function App(){
     if(!text)return;
     const e=logFood(at?{food:text,mealType:meal,timestamp:new Date(at).toISOString(),timeSet:true}
       :{food:text,mealType:meal,timestamp:pastMealTs(dayKey,meal),approxTime:true,day:dayKey});
-    setAddingToDay(null);showToast(e.skip?`Noted: ${e.mealType.toLowerCase()} skipped`:'Added · working out macros…');
+    setAddingToDay(null);mealToast(e,`${meal} added`);
   }
 
   async function handleAddNewDay(text,meal,date){
     if(!date||!text)return;
     const e=logFood({food:text,mealType:meal,timestamp:pastMealTs(date,meal),approxTime:true,day:date});
-    setShowNewDay(false);showToast(e.skip?`Noted: ${e.mealType.toLowerCase()} skipped`:'Added · working out macros…');
+    setShowNewDay(false);mealToast(e,`${meal} added`);
   }
 
   async function calcEntry(id){
@@ -5187,7 +5242,7 @@ Reply ONLY with valid JSON (no markdown):
   // walk is loaded (the app may just be starting). Race mode has its own Hold to finish, so it only opens.
   const wantFinish=useRef(0);
   const askFinish=()=>{if(!wantFinish.current||!recRef.current)return;const fresh=Date.now()-wantFinish.current<20000;wantFinish.current=0;
-    if(fresh)setRec(p=>p&&p.state!=='idle'&&!p.saving&&!(p.train&&p.train.race)?{...p,confirm:true,arm:false}:p);};
+    if(fresh)setRec(p=>p&&p.state!=='idle'&&!p.saving&&!(p.train&&p.train.race)?{...p,confirm:true}:p);};
   useEffect(askFinish,[!!rec]);
   useEffect(()=>{const open=fin=>{setSheet(null);setRecOpen(true);if(fin){wantFinish.current=Date.now();askFinish();}};
     window.__lmWalkOpen=open;
@@ -5445,7 +5500,7 @@ Health rules: follow the doctor's and dietician's advice over general targets; d
   const aiOK=again=>{if(aiShareRef.current)return true;aiAgain.current=again||null;openSheet('aiconsent');return false;};
   const setAiShare=v=>{aiShareRef.current=!!v;setPrefs(p=>({...p,aiShare:v,aiShareAt:Date.now()}));};
   // ── Prescriptions and reports: a photo or PDF the AI reads; what it found feeds the coach ──
-  const [rxBusy,setRxBusy]=useState(null),[rxAsk,setRxAsk]=useState(null),[rxOpen,setRxOpen]=useState(null),[rxDel,setRxDel]=useState(null),[docTime,setDocTime]=useState(null);
+  const [rxBusy,setRxBusy]=useState(null),[rxAsk,setRxAsk]=useState(null),[rxOpen,setRxOpen]=useState(null),[docTime,setDocTime]=useState(null);
   const fileData=f=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result));r.onerror=()=>rej(new Error('Couldn’t open that file'));r.readAsDataURL(f);});
   const shrinkImg=(url,max,q)=>new Promise(res=>{const im=new Image();im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');
     c.width=Math.max(1,Math.round(im.width*k));c.height=Math.max(1,Math.round(im.height*k));c.getContext('2d').drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',q));};im.onerror=()=>res(null);im.src=url;});
@@ -5695,7 +5750,7 @@ Reply with ONLY this JSON:
         :<nav className="dock-pill" aria-label="Sections">
           {tabs.map(([t,d,l])=>(
             <button key={t} className={`dock-tab${active===t?' on':''}`} aria-label={l} aria-current={active===t?'page':undefined}
-              onClick={()=>switchTab(t,t==='fitness'&&tab!=='fitness'?()=>setSelectedDate(TODAY):null)}><Ico d={d} size={26} fill={active===t}/>{isNewAt(t)&&<i className="dock-new" data-new-dot=""/>}</button>))}
+              onClick={e=>{dockMove(e.currentTarget,t);switchTab(t,t==='fitness'&&tab!=='fitness'?()=>setSelectedDate(TODAY):null);}}><Ico d={d} size={26} fill={active===t}/>{isNewAt(t)&&<i className="dock-new" data-new-dot=""/>}</button>))}
         </nav>}
         {fab&&<span className="fab-wrap">
           {fabTip&&fabTip.id===fab.id&&<span key={fabTip.n} className="fab-tip" aria-hidden="true">{fab.label}{canHold?<small> · hold for more</small>:null}</span>}
@@ -5831,13 +5886,13 @@ Reply with ONLY this JSON:
       `${sleepMin(sl)?` · slept ${sleepText(sl)}`:''}${waterMl(day)?` · water ${fmtL(waterMl(day))}`:''}${cafDay(day)?` · caffeine ~${cafDay(day)} mg`:''}${weightLog[day]?` · ${weightLog[day]} kg`:''}${sy.length?` · felt: ${sy.map(s=>symptomText(s,day)).join(', ')}`:''}`;}
   // the meal for now, by when today started (see dayStart)
   const defaultMeal=()=>{const d=new Date();return mealByClock(d.getHours()*60+d.getMinutes());};
-  function openSheet(type,params={},d={}){if(!sheet)sheetBack.current={y:window.scrollY,k:tab+dietView+fitView};setSheet({type,...params});setDraft(d);setArm(false);}
+  function openSheet(type,params={},d={}){if(!sheet)sheetBack.current={y:window.scrollY,k:tab+dietView+fitView};setSheet({type,...params});setDraft(d);}
   // the sheet and its contents go together inside the transition, so it never draws once with its contents cleared
   const sheetUnsaved=()=>!!(sheet&&(sheet.type==='food'||sheet.type==='feel')&&String(draft.text||'').trim());
   // ✕, a tap outside and back: food that's typed but not saved asks first (the second time, it closes)
   function tryCloseSheet(){if(sheetUnsaved()&&!draft.leaveAsk){setDraft(p=>({...p,leaveAsk:true}));try{navigator.vibrate&&navigator.vibrate(15);}catch(_){}return;}closeSheet();}
-  function closeSheet(){if(!sheet){setDraft({});setArm(false);return;}vtCur.current={...vtCur.current,sheet:null};
-    vtRun('unsheet',()=>{setSheet_(null);setDraft({});setArm(false);});}
+  function closeSheet(){if(!sheet){setDraft({});return;}vtCur.current={...vtCur.current,sheet:null};
+    vtRun('unsheet',()=>{setSheet_(null);setDraft({});});}
   // Delete from a sheet: it closes, and the entry's row on the page under it turns to dust (see dustRow). No row in
   // sight, or animations off: it's just deleted.
   function dustDelete(match,del){closeSheet();if(fxStill())return del();
@@ -7079,16 +7134,16 @@ Reply with ONLY this JSON:
           <span className="x-tag" style={{marginLeft:'auto',background:'var(--bg)',color:st[1]}}>{st[0]}</span>
         </div>
         <div style={{display:'flex',alignItems:'baseline',gap:8,margin:'10px 0 12px',flexWrap:'wrap'}}>
-          <span className="x-num" style={{fontSize:54,color:'var(--fg)'}}>{fmtN(kcal)}</span>
+          <span className="x-num" style={{fontSize:54,color:'var(--fg)'}}><Roll id={`fuel:${d}`}>{fmtN(kcal)}</Roll></span>
           <span style={{fontWeight:750}}>of {fmtN(lo)}–{fmtN(hi)} kcal</span>
         </div>
-        <WavyBar value={kcal} max={hi} color="var(--pri)" track="rgba(0,0,0,.32)" h={18} over={kcal>hi}/>
+        <RollBar id={`fuel:${d}`} value={kcal} max={hi} color="var(--pri)" track="rgba(0,0,0,.32)" h={18} over={kcal>hi}/>
         <div className="x-grid3" style={{marginTop:16}}>
           {[['Protein',m.pro,GOALS.protein.target,'var(--violet)'],['Carbs',m.carbs,tg?tg.carbs:MACRO_T.carbs,'var(--amber)'],['Fat',m.fat,tg?tg.fat:MACRO_T.fat,'var(--pink)']].map(([l,v,t,c])=>(
             <div key={l} style={{minWidth:0}}>
               <div style={{fontSize:12,fontWeight:750}}>{l}</div>
-              <div style={{margin:'4px 0 7px',whiteSpace:'nowrap'}}><span className="x-num" style={{fontSize:21,color:'var(--fg)'}}>{rnd(v)}</span><span style={{fontSize:12,fontWeight:700}}> / {t} g</span></div>
-              <WavyBar value={v} max={t} color={c} track="rgba(0,0,0,.32)" h={11}/>
+              <div style={{margin:'4px 0 7px',whiteSpace:'nowrap'}}><span className="x-num" style={{fontSize:21,color:'var(--fg)'}}><Roll id={`${l}:${d}`}>{rnd(v)}</Roll></span><span style={{fontSize:12,fontWeight:700}}> / {t} g</span></div>
+              <RollBar id={`${l}:${d}`} value={v} max={t} color={c} track="rgba(0,0,0,.32)" h={11}/>
             </div>))}
         </div>
         {onClick&&d===TODAY&&rodN&&rodN.tummy&&(tm=>{const w=tm.words.act1;   // Tummy on Home: the card opens Food, where the rest is
@@ -7160,7 +7215,7 @@ Reply with ONLY this JSON:
           {tag&&<span className="x-tag" style={{marginLeft:'auto',background:'var(--bg)',color:tag[1]}}>{tag[0]}</span>}
         </div>
         <div style={{display:'flex',alignItems:'baseline',gap:8,margin:'10px 0 12px',flexWrap:'wrap'}}>
-          <span className="x-num" style={{fontSize:48,color:'var(--fg)'}}>{fmtN(b.total)}</span>
+          <span className="x-num" style={{fontSize:48,color:'var(--fg)'}}><Roll id={`burn:${day}`}>{fmtN(b.total)}</Roll></span>
           <span style={{fontWeight:750}}>kcal{b.partial?' so far today':''}</span>
         </div>
         <div style={{display:'flex',height:16,borderRadius:8,overflow:'hidden',gap:3,background:'rgba(0,0,0,.3)'}} aria-hidden="true">
@@ -7344,29 +7399,29 @@ Reply with ONLY this JSON:
               drops={waterFx&&waterFx.ml>=500?2:1} bumpKey={waterFx&&waterFx.day===day&&waterFx.bump?waterFx.n:undefined}/></span>
           <span style={{minWidth:0}}>
             <span className="x-eyebrow" style={{color:'inherit',display:'block'}}>Water</span>
-            <span className="x-num" style={{fontSize:28,color:'var(--fg)'}}>{fmtL(tot)}</span>
+            <span className="x-num" style={{fontSize:28,color:'var(--fg)'}}><Roll id={`water:${day}`}>{fmtL(tot)}</Roll></span>
             <span style={{fontSize:13,fontWeight:700,display:'block'}}>{tot>=goal?'Goal reached ✓':`${fmtL(left)} to go of ${fmtL(goal)}`}</span>
           </span>
         </button>
         <div style={{display:'flex',flexDirection:'column',gap:6}}>
           {waterBtns.map(([ml,em,lab])=>(
-            <button key={lab} className="x-btn sm" onClick={()=>tapWater(day,ml)} aria-label={`Add ${natWater?lab.slice(1):fmtL(ml)}`} style={{background:'var(--sky)',color:'var(--bg)',minWidth:88,whiteSpace:'nowrap'}}>{em} {lab}</button>))}
+            <button key={lab} className="x-btn sm" onClick={e=>{popUp(e.currentTarget,lab,'water_drop','var(--on-sky-c)');tapWater(day,ml);}} aria-label={`Add ${natWater?lab.slice(1):fmtL(ml)}`} style={{background:'var(--sky)',color:'var(--bg)',minWidth:88,whiteSpace:'nowrap'}}>{em} {lab}</button>))}
         </div>
       </div>);
   }
   function renderCafCard(day){
     const mg=cafDay(day),isT=day===TODAY,over=mg>cafLim.day,nowM=new Date().getHours()*60+new Date().getMinutes(),n=cafCups(day);
-    const add=sz=>cafSave(cafNew({d:'cup',sz}),cafTs(day,null));
+    const add=(sz,e)=>{const c=cafNew({d:'cup',sz});popUp(e.currentTarget,`+${cafCalc(c).mg} mg`,'coffee','var(--on-amber-c)');cafSave(c,cafTs(day,null));};
     return(
       <div className="x-card" data-caf-card="" style={{background:'var(--amber-c)',color:'var(--on-amber-c)',borderRadius:'40px 18px 40px 18px',display:'flex',gap:12,alignItems:'center',padding:'14px 16px'}}>
         <button onClick={()=>openSheet('cafday',{date:day})} aria-label="Caffeine: the day" style={{border:'none',background:'transparent',padding:0,display:'flex',alignItems:'center',gap:12,flex:1,minWidth:0,textAlign:'left',color:'inherit'}}>
           <WavyRing value={mg} max={cafLim.day} size={60} color={over?'var(--err)':'var(--amber)'} track="rgba(0,0,0,.28)" sw={6} wave={0}><span aria-hidden="true" style={{fontSize:23}}>☕</span></WavyRing>
           <span style={{minWidth:0}}><span className="x-eyebrow" style={{color:'inherit',display:'block'}}>Caffeine</span>
-            <span style={{whiteSpace:'nowrap'}}><b className="x-num" style={{fontSize:26,color:'var(--fg)'}}>{fmtN(mg)}</b><span style={{fontWeight:750,fontSize:14.5}}> of {cafLim.day} mg</span></span>
+            <span style={{whiteSpace:'nowrap'}}><b className="x-num" style={{fontSize:26,color:'var(--fg)'}}><Roll id={`caf:${day}`}>{fmtN(mg)}</Roll></b><span style={{fontWeight:750,fontSize:14.5}}> of {cafLim.day} mg</span></span>
             <span data-caf-line="" style={{fontSize:13,fontWeight:700,display:'block'}}>{over?'Over your limit':isT&&cafLast!=null?(nowM<=cafLast?`Last coffee by ${cafClock(cafLast)}`:'Too late for coffee today'):n?cupsWord(n):'None logged'}</span></span>
         </button>
         <div style={{display:'flex',flexDirection:'column',gap:6}}>
-          {[['r','Cup','Add 1 cup of coffee'],['s','Small','Add 1 small cup of coffee']].map(([sz,l,a])=><button key={sz} className="x-btn sm" data-caf-add={sz} aria-label={a} onClick={()=>add(sz)} style={{background:'var(--amber)',color:'var(--bg)',minWidth:88,padding:'0 12px',whiteSpace:'nowrap'}}>☕ + {l}</button>)}
+          {[['r','Cup','Add 1 cup of coffee'],['s','Small','Add 1 small cup of coffee']].map(([sz,l,a])=><button key={sz} className="x-btn sm" data-caf-add={sz} aria-label={a} onClick={e=>add(sz,e)} style={{background:'var(--amber)',color:'var(--bg)',minWidth:88,padding:'0 12px',whiteSpace:'nowrap'}}>☕ + {l}</button>)}
         </div>
       </div>);
   }
@@ -7557,7 +7612,7 @@ Reply with ONLY this JSON:
       <div className="dock" role="toolbar" aria-label={`${what} controls`}>
         <div className="dock-pill" style={{gap:6,padding:6}}>
           <button onClick={toggle} style={{height:52,minWidth:132,borderRadius:26,border:'none',background:'transparent',color:'var(--dock-ic)',fontWeight:850,fontSize:17,padding:'0 18px'}}>{paused?'▶  Resume':'⏸  Pause'}</button>
-          <button onClick={()=>setRec(p=>({...p,confirm:true,arm:false}))} style={{height:52,minWidth:132,borderRadius:26,border:'none',background:'var(--s0)',color:'var(--pri)',fontWeight:850,fontSize:17,padding:'0 18px'}}>■  Finish</button>
+          <button onClick={()=>setRec(p=>({...p,confirm:true}))} style={{height:52,minWidth:132,borderRadius:26,border:'none',background:'var(--s0)',color:'var(--pri)',fontWeight:850,fontSize:17,padding:'0 18px'}}>■  Finish</button>
         </div>
       </div>
       {r.confirm&&<div onClick={()=>setRec(p=>({...p,confirm:false}))} style={{position:'fixed',inset:0,zIndex:300,background:'rgba(0,0,0,.72)',display:'flex',alignItems:'flex-end',justifyContent:'center',padding:16}}>
@@ -7566,7 +7621,7 @@ Reply with ONLY this JSON:
           <div className="x-sub">{km.toFixed(2)} km · {fmtDur(sec)}{hike&&r.gainM>=1?` · ↑ ${Math.round(r.gainM)} m`:''}{r.steps?` · ${fmtN(r.steps)} steps`:''}{km<0.05?' — very short, but you can still save it':''}</div>
           <button className="x-btn" disabled={r.saving} onClick={()=>finishRecording(true)}>{r.saving?'Saving…':`✓  Save ${what}`}</button>
           <button className="x-btn tonal" onClick={()=>setRec(p=>({...p,confirm:false}))}>Keep going</button>
-          <button className="x-btn ghost" style={{color:'var(--err)'}} onClick={()=>r.arm?finishRecording(false):setRec(p=>({...p,arm:true}))}>{r.arm?'Tap again to discard':'Discard'}</button>
+          <HoldBtn className="x-btn ghost" label="Hold to discard" confirm={`Discard this ${what}`} onDone={()=>finishRecording(false)}/>
         </div>
       </div>}
     </div>);
@@ -7583,7 +7638,7 @@ Reply with ONLY this JSON:
   const walkFab=()=>rec?{id:'rec',icon:ICON.rec,label:'Back to the recording',act:()=>setRecOpen(true)}
     :{id:'walk',icon:ICON.play,label:startModeNow()==='race'?'Start race mode':`Start a ${startModeNow()}`,act:()=>startMode(startModeNow())};
   function renderActPage(){
-    const {date,id,del}=actPage;const mv=moveDay(date);const w=mv.walks.find(x=>x.id===id);
+    const {date,id}=actPage;const mv=moveDay(date);const w=mv.walks.find(x=>x.id===id);
     const head=(title,sub,emoji)=>(<div className="x-head" style={{alignItems:'center',justifyContent:'flex-start'}}>
       <button className="x-ibtn" aria-label="Back" onClick={()=>setActPage(null)}><Ico d={ICON.left} size={24}/></button>
       <Shape kind="cookie9" size={44} fill="var(--mint-c)" color="var(--on-mint-c)" font={20}>{emoji}</Shape>
@@ -7617,7 +7672,7 @@ Reply with ONLY this JSON:
     return(<div>
       {head(w.name,`${dateLong(date)} · ${w.end?fmtSpan(w.start,w.end):'time not set'}`,w.kind==='run'?'🏃':w.emoji)}
       <div className="x-wrap" style={{paddingTop:0}}>
-        {gps&&<RouteMap pts={w.track.pts} height={290} dark={!isLight} jogs={st.jogs||[]}/>}
+        {gps&&<RouteMap key={w.trackId} pts={w.track.pts} height={290} dark={!isLight} jogs={st.jogs||[]} draw km={w.km}/>}
         {gps&&w.track.race&&(()=>{const R=w.track.race,cs=(R.cues||[]).filter(c=>c[1]!=='say'||c[2]);
           const lab={soon:'📳 10 s warning',jog:'📳 Run',walk:'📳 Walk',drink:'📳 Drink',tired:'📳 Slowing',adapt:'🔀',km:'🔊',finish:'🏅',say:'🔊',block:'📳'};
           return(<div className="x-card" data-cuelog="" style={{display:'flex',flexDirection:'column',gap:6}}>
@@ -7683,8 +7738,8 @@ Reply with ONLY this JSON:
           <div className="x-sub" style={{lineHeight:1.5}}>Found from your phone’s steps, so distance, pace and stride (≈) are estimated from your steps. Next time, tap <b>Start a walk</b> to record the route, pace for each km and climb.</div>
           {date===TODAY&&!rec&&<button className="x-btn" onClick={()=>startRecording('walk')}>▶  Start a walk</button>}</div>}
         {w.src==='manual'&&<button className="x-btn outline" onClick={()=>openWalk(date,w.slot)}>Edit this walk</button>}
-        {gps&&<button className="x-btn ghost" style={{color:'var(--err)'}} onClick={()=>{if(!del){setActPage(a=>({...a,del:true}));return;}
-          setTracks(p=>{const n={...p};delete n[w.trackId];return n;});setActPage(null);showToast(hike?'Hike deleted':'Walk deleted');}}>{del?`Tap again to delete this ${hike?'hike':'walk'}`:`Delete ${hike?'hike':'walk'}`}</button>}
+        {gps&&<HoldBtn key={w.trackId} className="x-btn ghost" label={`Hold to delete this ${hike?'hike':'walk'}`} confirm={`Confirm: delete this ${hike?'hike':'walk'}`}
+          onDone={()=>{setTracks(p=>{const n={...p};delete n[w.trackId];return n;});setActPage(null);showToast(hike?'Hike deleted':'Walk deleted');}}/>}
       </div>
     </div>);
   }
@@ -8080,14 +8135,14 @@ Reply with ONLY this JSON:
                 <WavyRing value={f.n} max={g} size={58} color="var(--amber)" track="rgba(0,0,0,.28)" sw={6} wave={0}><span aria-hidden="true" style={{fontSize:22}}>🪜</span></WavyRing>
                 <span style={{minWidth:0}}>
                   <span className="x-eyebrow" style={{color:'inherit',display:'block'}}>Floors</span>
-                  <span style={{whiteSpace:'nowrap'}}>{f.est&&<b style={{color:'var(--fg)'}}>about </b>}<b className="x-num" style={{fontSize:24,color:'var(--fg)'}}>{f.n}</b><span style={{fontWeight:750}}> of {g}</span></span>
+                  <span style={{whiteSpace:'nowrap'}}>{f.est&&<b style={{color:'var(--fg)'}}>about </b>}<b className="x-num" style={{fontSize:24,color:'var(--fg)'}}><Roll id={`floors:${day}`}>{f.n}</Roll></b><span style={{fontWeight:750}}> of {g}</span></span>
                   <span style={{display:'block',fontSize:12.5,fontWeight:650}}>{!f.n?(f.noClimb?'No big climb. Tap to add stairs':'None yet'):f.src==='both'?`${f.n-f.logged} ${f.est?'by GPS':'counted'} + ${f.logged} added`
                     :f.est?'Estimated by GPS'
                     :`${f.src==='manual'?(f.logs&&f.logs.length>1?`Logged ${f.logs.length} times`:'Logged by you'):f.src==='hc'?'From Health Connect':f.src==='phone'?'Counted by this phone':'From your recorded walks'}${fk?` · ${fk} kcal`:''}`}</span>
                 </span>
               </button>
               <div style={{display:'flex',flexDirection:'column',gap:6}}>
-                {[1,3].map(n=><button key={n} className="x-btn sm" data-floor-add={n} aria-label={`Add ${n} floor${n===1?'':'s'}`} onClick={()=>addFloors(day,n)} style={{background:'var(--amber)',color:'var(--bg)',minWidth:88,whiteSpace:'nowrap'}}>🪜 +{n}</button>)}
+                {[1,3].map(n=><button key={n} className="x-btn sm" data-floor-add={n} aria-label={`Add ${n} floor${n===1?'':'s'}`} onClick={e=>{popUp(e.currentTarget,`+${n}`,'stairs','var(--on-amber-c)');addFloors(day,n);}} style={{background:'var(--amber)',color:'var(--bg)',minWidth:88,whiteSpace:'nowrap'}}>🪜 +{n}</button>)}
               </div>
             </div>);})()},
       {key:'water',pill:['var(--sky-c)','var(--on-sky-c)','💧',`${(waterMl(day)/1000).toFixed(1)} L`,'Water'],node:renderWaterCard(day)},
@@ -8182,7 +8237,7 @@ Reply with ONLY this JSON:
       const e=logFood({food,mealType:meal,timestamp:iso,day:getDayKey(iso),...(b.time||said?{timeSet:true}:timeNote==='usual time'?{approxTime:true}:{})});
       setEatBox({text:'',meal:null,mealText:null,time:null,timeOpen:false});
       const a=document.activeElement;if(a&&a.blur)a.blur();   // saved: the keyboard goes down
-      showToast(e.skip?`Noted: ${e.mealType.toLowerCase()} skipped`:`${meal} logged · working out macros…`);};
+      mealToast(e,`${meal} logged`);};
     const keep=e=>e.preventDefault();   // tapping a chip keeps the keyboard up
     const vb=voiceBits('box',text,meal);
     return(
@@ -9120,8 +9175,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
           <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
             {!rx.applied&&((x.condition_ids||[]).length>0||(x.foods_more||[]).length>0||(x.foods_avoid||[]).length>0||+x.fluid_limit_ml>0)&&<button className="x-btn sm" onClick={()=>applyRx(rx)}>➕ Add to my health profile</button>}
             <button className="x-btn tonal sm" onClick={()=>setRxList(p=>p.map(r=>r.id===rx.id?{...r,use:r.use===false}:r))}>{rx.use===false?'Use it for suggestions':'Don’t use it for suggestions'}</button>
-            {rxDel===rx.id?<button className="x-btn danger sm" onClick={()=>{setRxList(p=>p.filter(r=>r.id!==rx.id));setRxDel(null);setRxOpen(null);}}>Confirm delete</button>
-              :<button className="x-btn outline sm" onClick={()=>setRxDel(rx.id)}>Delete</button>}</div>
+            <HoldBtn className="x-btn outline sm" label="Hold to delete" onDone={()=>{setRxList(p=>p.filter(r=>r.id!==rx.id));setRxOpen(null);}}/></div>
           <div className="x-sub" style={{fontSize:12.5,lineHeight:1.45}}>Check it against the paper: the AI can misread handwriting. The coach only takes the medicines into account; it never tells you to change them.</div>
         </>}
       </div>);};
@@ -9748,7 +9802,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
             <div><div className="x-eyebrow" style={{marginBottom:8}}>Powered by</div>
               <div style={{display:'flex',flexDirection:'column',gap:6,fontSize:14,lineHeight:1.45}}>
                 {[['✨','AI coach & food analysis',isPlay()?'Claude by Anthropic':'Claude by Anthropic, or Gemini by Google'],['❤️','Steps, sleep & workouts','Health Connect by Android'],
-                  ['📍','Walk routes & pace','Your phone’s GPS and step counter'],['🧱','Built with','React, Capacitor and Kotlin · Material 3 Expressive design'],['🎉','Some animations',<details data-rg-licence=""><summary>Adapted from RepGem by ismnoiet (MIT licence)</summary><span style={{display:'block',fontSize:11.5,marginTop:6}}>{RG_LICENCE}</span></details>]].map(([e,a,b])=>
+                  ['📍','Walk routes & pace','Your phone’s GPS and step counter'],['🧱','Built with','React, Capacitor and Kotlin · Material 3 Expressive design'],['🎉','Some animations',<details data-rg-licence=""><summary>Adapted from RepGem by ismnoiet, {FX_CREDITS.map(c=>c[0]).join(', ')} (MIT licence)</summary><span style={{display:'block',fontSize:11.5,marginTop:6}}>{FX_CREDITS.map(([n,c])=>`${n}: Copyright (c) ${c}. `).join('')}RepGem: {RG_LICENCE}</span></details>]].map(([e,a,b])=>
                   <div key={a} style={{display:'flex',gap:10}}><span style={{width:22,textAlign:'center'}}>{e}</span><span><b>{a}</b><span className="x-sub" style={{display:'block',fontSize:13}}>{b}</span></span></div>)}
               </div></div>
           </div>
@@ -9892,9 +9946,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
     // Save sits at the top, next to the title, on every sheet you type in: the keyboard can't cover it there.
     // (mousedown is kept off so a tap while typing saves, instead of only closing the keyboard)
     const topBtn=(label,onClick,disabled)=><button className="x-btn sm sheet-save" data-sheet-save="" disabled={!!disabled} onMouseDown={e=>e.preventDefault()} onClick={onClick}>{label}</button>;
-    const delBtn=(label,fn)=>arm
-      ?<button className="x-btn danger" onClick={fn}>Confirm delete</button>
-      :<button className="x-btn outline" onClick={()=>setArm(true)}>{label}</button>;
+    const delBtn=fn=><HoldBtn key={`del${s.id||''}${d.slot||''}`} label="Hold to delete" onDone={fn}/>;
     if(s.type==='log'){
       title='Log';sub='What would you like to add?';
       const opts=[['🍽️','Food','AI works out the macros','pri',()=>openFood(TODAY,null)],['💧','Water','Glass, bottle or custom','sky',()=>openSheet('water',{date:TODAY},{amt:300})],...(cafCfg.on?[['☕','Coffee','Cups and caffeine','amber',()=>openCaf(TODAY)]]:[]),
@@ -10014,7 +10066,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
             <b>🩺 For your health: </b>{[HG.flags.sugary&&e.sugary&&'sugary',HG.flags.fried&&e.fried&&'oily',HG.flags.salty&&e.salty&&'salty'].filter(Boolean).join(', ').replace(/^./,c=>c.toUpperCase())}{(HG.flags.sugary&&e.sugary)||(HG.flags.fried&&e.fried)||(HG.flags.salty&&e.salty)?'. ':''}{e.health_note||''}</div>}
           {e.note&&<div className="x-card" style={{marginTop:12,background:'var(--s2)'}}><div className="t-reading" style={{color:'var(--fg2)'}}>{e.note}</div></div>}
         </>;
-        foot=<>{delBtn('Delete',()=>{showToast('Meal deleted','var(--text-secondary)');dustDelete(x=>x.kind==='meal'&&x.eid===e.id,()=>setDietEntries(p=>p.filter(x=>x.id!==e.id)));})}
+        foot=<>{delBtn(()=>{showToast('Meal deleted','var(--text-secondary)');dustDelete(x=>x.kind==='meal'&&x.eid===e.id,()=>setDietEntries(p=>p.filter(x=>x.id!==e.id)));})}
           <button className="x-btn" onClick={()=>{setEditText(e.food);setEditMT(e.mealType);set({edit:true});}}>Edit</button></>;
       }
     }
@@ -10079,7 +10131,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
           {rowB('📂','Open',open)}
         </>:rowB('📂','Open',open)}
       </div>;
-      foot=del?delBtn('Delete',()=>{showToast('Deleted','var(--text-secondary)');dustDelete(x=>x.kind===it.kind&&['day','eid','id','idx','slot','k'].every(k=>x[k]===it[k]),del);}):null;
+      foot=del?delBtn(()=>{showToast('Deleted','var(--text-secondary)');dustDelete(x=>x.kind===it.kind&&['day','eid','id','idx','slot','k'].every(k=>x[k]===it[k]),del);}):null;
     }
     else if(s.type==='walk'){
       const date=s.date;const ex=walkLog[date]?.[d.slot];
@@ -10096,7 +10148,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
       const nowHM=hmOf(Date.now());
       const stepDur=n=>set({dur:String(Math.max(5,Math.min(595,(d.dur===''?WALK_GOAL.min:durN)+n)))});
       body=<>
-        <Seg items={WALK_SLOTS.map(sl=>[sl.id,`${sl.emoji} ${sl.label}`])} value={d.slot} onChange={sl=>{setDraft(walkDraft(walkLog[date]?.[sl]||{},sl));setArm(false);}}/>
+        <Seg items={WALK_SLOTS.map(sl=>[sl.id,`${sl.emoji} ${sl.label}`])} value={d.slot} onChange={sl=>{setDraft(walkDraft(walkLog[date]?.[sl]||{},sl));}}/>
         <div className="x-eyebrow" style={{margin:'16px 2px 8px'}}>Time</div>
         <Seg items={[['dur','Start + duration'],['range','From – to']]} value={mode} onChange={setMode}/>
         {mode==='dur'?<>
@@ -10143,7 +10195,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
           {mm.km?<span className="x-chip amber">🔥 ≈{Math.round(mm.km*(latestWeight?.w||79)*0.5)} kcal</span>:null}
         </div>:<div className="x-sub" style={{marginTop:12}}>Target per walk: {fmtN(WALK_GOAL.steps)} steps · {WALK_GOAL.km} km · {WALK_GOAL.min} min</div>}
       </>;
-      headAct=topBtn('Save',save);foot=ex?delBtn('Delete',()=>{deleteWalk(date,d.slot);close();}):null;
+      headAct=topBtn('Save',save);foot=ex?delBtn(()=>{deleteWalk(date,d.slot);close();}):null;
     }
     else if(s.type==='caf'){
       const date=s.date,isT=date===TODAY,sofar=cafDay(date)-(s.id?cafMg(dietEntries.find(x=>x.id===s.id)):0);
@@ -10246,7 +10298,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
           <div className="x-sub" style={{marginTop:8}}>{vb.hint||(d.none?'Couldn’t find a drink in that. Try a few plain words, like “strong filter coffee”.':'Say the drink, how many, how strong and when. It fills in by itself.')}</div>
           {typed&&!vb.on&&<button className="x-btn wide" data-caf-read="" disabled={!!d.busy} style={{marginTop:10}} onMouseDown={keep} onClick={()=>readCaf(date,d.text)}>{d.busy?<><BtnSpinner size={18}/>Reading…</>:'Fill it in'}</button>}</>}
       </>;
-      if(s.id)foot=delBtn('Delete',()=>{showToast('Deleted','var(--text-secondary)');dustDelete(x=>x.kind==='meal'&&x.eid===s.id,()=>setDietEntries(p=>p.filter(y=>y.id!==s.id)));});
+      if(s.id)foot=delBtn(()=>{showToast('Deleted','var(--text-secondary)');dustDelete(x=>x.kind==='meal'&&x.eid===s.id,()=>setDietEntries(p=>p.filter(y=>y.id!==s.id)));});
       }
     }
     else if(s.type==='cafday'){
@@ -10450,7 +10502,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
           <span style={{flex:1}}><span className="t" style={{display:'block'}}>{fmt12(n.from)} → {fmt12(n.to)}</span><span className="s">{fmtHM(walkMinutes(n.from,n.to))}</span></span>
           <span className="x-chip" style={{background:'var(--s4)'}}>Change</span></button>)}
       </>;
-      foot=<>{has&&delBtn('Delete',()=>{setSleepLog(p=>{const n={...p},naps=napsOf(p[date]);if(naps.length)n[date]={naps};else delete n[date];return n;});close();})}<button className="x-btn" onClick={save}>Save sleep</button></>;
+      foot=<>{has&&delBtn(()=>{setSleepLog(p=>{const n={...p},naps=napsOf(p[date]);if(naps.length)n[date]={naps};else delete n[date];return n;});close();})}<button className="x-btn" onClick={save}>Save sleep</button></>;
     }
     else if(s.type==='nap'){
       const date=s.date,idx=s.idx,m=walkMinutes(d.from,d.to),others=napsOf(sleepLog[date]).map((n,i)=>({...n,i})).filter(n=>n.i!==idx);
@@ -10488,7 +10540,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
         </div>
         {others.length>0&&<div className="x-sub" style={{marginTop:12}}>Also that day: {others.map(n=>`${fmt12(n.from)} → ${fmt12(n.to)}`).join(', ')}</div>}
       </>;
-      foot=<>{idx!=null&&delBtn('Delete',()=>{setSleepLog(p=>{const cur=p[date]||{},naps=napsOf(cur).filter((_,i)=>i!==idx),n={...p};
+      foot=<>{idx!=null&&delBtn(()=>{setSleepLog(p=>{const cur=p[date]||{},naps=napsOf(cur).filter((_,i)=>i!==idx),n={...p};
           const rest={...cur,naps};if(!naps.length)delete rest.naps;if(Object.keys(rest).length)n[date]=rest;else delete n[date];return n;});close();})}
         <button className="x-btn" onClick={save}>Save nap</button></>;
     }
@@ -10500,7 +10552,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
       body=<><input type="text" inputMode="numeric" autoFocus className="x-field" placeholder="e.g. 9500" value={d.v} onChange={e=>set({v:e.target.value.replace(/[^0-9]/g,'')})}
           onKeyDown={e=>{if(e.key==='Enter')save();}} style={{fontSize:28,fontWeight:850,textAlign:'center'}}/>
         <div className="x-sub" style={{marginTop:8,textAlign:'center'}}>From your phone's health app — counts every step, not just the walks</div></>;
-      headAct=topBtn('Save',save,!d.v);foot=has?delBtn('Delete',()=>{deleteWalk(date,null);close();}):null;
+      headAct=topBtn('Save',save,!d.v);foot=has?delBtn(()=>{deleteWalk(date,null);close();}):null;
     }
     else if(s.type==='floors'){
       // each time you climb, its own entry with one time (no finish time: it doesn't take long); the list and the day's
@@ -10543,7 +10595,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
           {(noBaro||gpsW.length>0)&&<><br/><span data-floors-gps="">{noBaro?'This phone has no air-pressure sensor':'Your walk’s height came from GPS'}, so only big climbs (about 20 m or more) are found. Add ordinary stairs here.</span></>}
           {(hcN>0||wf>0||pfN>0)&&<><br/>What you add here comes on top of that.</>}</div></>;
       headAct=topBtn('Save',save);
-      foot=idx!=null?<>{delBtn('Delete',()=>{store(logs.filter((_,j)=>j!==idx));close();setTimeout(()=>syncHC(false),300);})}
+      foot=idx!=null?<>{delBtn(()=>{store(logs.filter((_,j)=>j!==idx));close();setTimeout(()=>syncHC(false),300);})}
           <button className="x-btn outline" onClick={()=>set({i:null,v:'1',at:floorAt(date),open:null})}>Add new instead</button></>:null;
     }
     else if(s.type==='weight'){
@@ -10554,7 +10606,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
       const v=parseFloat(d.v);
       const save=()=>{if(!(v>20))return;setWeightLog(p=>({...p,[date]:v}));showToast(`${v} kg logged`,'var(--ok)');close();};
       body=<WeightDial v={d.v} last={prevK?+weightLog[prevK]:null} lastLine={prevK?`Last: ${weightLog[prevK]} kg on ${dateNice(prevK)}`:''} onChange={x=>set({v:x})} onEnter={save}/>;
-      headAct=topBtn('Save',save,!(v>20));foot=has?delBtn('Delete',()=>{setWeightLog(p=>{const n={...p};delete n[date];return n;});close();}):null;
+      headAct=topBtn('Save',save,!(v>20));foot=has?delBtn(()=>{setWeightLog(p=>{const n={...p};delete n[date];return n;});close();}):null;
     }
     else if(s.type==='tummy'){
       const tm=rodN&&rodN.tummy,fb=tummyCfg.fb,recent=fb&&Date.now()-fb.at<30*60000;
@@ -10767,7 +10819,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
               <span style={{flex:1,minWidth:0}} className="s">{dateNice(dd)} · {fmtTime(v.t)}{v.k==='sugar'?' · '+sugarWhenName(v.when):''}</span>
               <span className="x-tag" style={{background:`var(--${b.tone}-c)`,color:`var(--on-${b.tone}-c)`}}>{b.label}</span></button>;})}</div></>}
       </>;
-      headAct=topBtn('Save',save,!ok);foot=s.id?delBtn('Delete',()=>{setVitals(p=>({...p,[date]:(p[date]||[]).filter(x=>x.id!==s.id)}));close();}):null;
+      headAct=topBtn('Save',save,!ok);foot=s.id?delBtn(()=>{setVitals(p=>({...p,[date]:(p[date]||[]).filter(x=>x.id!==s.id)}));close();}):null;
     }
     else if(s.type==='feel'){
       const date=s.date;const list=symptomLog[date]||[];
@@ -10992,7 +11044,7 @@ ${t3?`<h2>What was eaten</h2><table><tbody>${t3}</tbody></table>`:''}
         {kc>0&&<div className="x-sub" data-act-kcal="" style={{marginTop:14,fontWeight:700}}>≈ {kc} kcal{(kind==='time'||kind==='count')?` · ${Math.round(actMinutes(act,known))} min at ${actMet(act,known).toFixed(1)} MET, for ${Math.round(kgNow)} kg`:''}</div>}
       </>;
       const empty=!act.name.trim()&&!act.min&&!act.count&&!act.sets.some(x=>x.reps||x.weight);
-      headAct=topBtn('Save',()=>{if(empty)removeCustomActivity(act.id);else remember();close();});foot=delBtn('Delete',()=>{removeCustomActivity(act.id);close();});
+      headAct=topBtn('Save',()=>{if(empty)removeCustomActivity(act.id);else remember();close();});foot=delBtn(()=>{removeCustomActivity(act.id);close();});
     }
     else if(s.type==='body'){
       const num=v=>parseFloat(String(v).replace(',','.'));
@@ -11915,12 +11967,21 @@ Only facts you actually found; use null when unsure; never guess times, cutoffs 
   const dockOn=!kbOpen&&!sheet&&!setupOpen&&!recOpen&&!wnPage;
   clothRef.current={...CLOTH_DEF,...(prefs.cloth||{})};
   fabNow.current=dockOn&&dockSpec.fab?dockSpec.fab.id:null;
+  // the growing message: the meal's numbers, and what they mean for the day (worked out here, so the day already has the meal in it)
+  const blobShow=blobSeen.current=!!blob&&!sheet&&!setupOpen&&!wnPage&&!cheerShow;
+  useEffect(()=>{if(blob&&blob.res&&!blobShow)setBlob(null);// eslint-disable-next-line react-hooks/exhaustive-deps
+  },[blobShow]);   // a sheet opened over it: it doesn't come back later
+  const blobRes=useMemo(()=>{if(!blob||!blob.res)return null;const k=rnd(macrosOf(blob.day).cal),lo=GOALS.calories.min,hi=GOALS.calories.max;
+    return{...blob.res,line:blob.day!==TODAY?`${fmtN(k)} kcal that day`:blob.carb?`Carb-heavy meal · ${fmtN(k)} kcal today`:k<lo?`${fmtN(lo-k)} kcal to go today`:k<=hi?`In range for today: ${fmtN(k)} of ${fmtN(lo)}–${fmtN(hi)}`:`${fmtN(k-hi)} kcal over for today`};
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[blob]);
   return(
     <div style={{minHeight:'100dvh',background:'var(--bg)',color:'var(--text-primary)',display:'flex',flexDirection:'column',position:'relative'}}>
       {cheerShow&&<Celebrate c={cheerShow} onClose={()=>setCheerShow(null)}/>}
       {drop&&!cheerShow&&!sheet&&!setupOpen&&!wnPage&&!overlayEl&&<DropBanner key={drop.at} d={drop} onClose={()=>setDrop(null)}/>}
       {net!=='on'&&<div className={`net-bar ${net}`} role="status" data-net={net}>{net==='off'?'No connection':'Back online'}</div>}
       {toast&&<div className="x-snack" role="status" style={sheet?{top:'calc(12px + env(safe-area-inset-top,0px))',bottom:'auto'}:null}><i style={{background:toast.color}}/><span style={{minWidth:0}}>{toast.msg}</span>{toast.report&&<button data-report="" onClick={()=>{const t=toast;setToast(null);sendReport({msg:t.msg,...t.report});}}>Report</button>}</div>}
+      {blobShow&&<BlobToast key={blob.n} label={blob.label} res={blobRes} onDone={()=>setBlob(null)}/>}
       {setupOpen&&!sheet&&renderSetup()}
       {tourAt!=null&&!setupOpen&&!sheet&&renderTour()}
       {wnPage&&!setupOpen&&!sheet&&renderWhatsNewPage()}
@@ -12573,6 +12634,151 @@ function dustRow(row,del,wait=.22){
   requestAnimationFrame(f);
 }
 
+// ── Small movements after other open projects, each written again here for the web page ──
+// Rolling numbers (NumberFlow), "+250" off a button (Pow), press and hold to delete (interior), tab icons that move
+// (pqoqubbw/icons) and the message that grows (goey-toast). All MIT: the notices are in About (FX_CREDITS), with
+// RG_LICENCE's text. None of them move when the phone's animations are off.
+const FX_CREDITS=[['NumberFlow','2024 Maxwell Barvian'],['Pow','2023 Emerge Tools, Inc.'],['interior','2026 ozzy'],['pqoqubbw/icons','2024-2026 pqoqubbw'],['goey-toast','2026 anl331']];
+// a spring from 0 to 1: resp in seconds, z under 1 goes a little past the end first
+const fxSpring=(t,resp,z)=>{if(t<=0)return 0;const w=2*Math.PI/resp,d=w*Math.sqrt(1-z*z);return 1-Math.exp(-z*w*t)*(Math.cos(d*t)+z*w/d*Math.sin(d*t));};
+// keyframes from a function of the seconds passed (older WebViews have no linear() easing for a spring)
+const fxKeys=(ms,fn)=>{const n=Math.ceil(ms/20);return Array.from({length:n+1},(_,i)=>fn(i/n*ms/1000));};
+// cb once el is really on the screen (not behind an open sheet, not further down the page); returns how to call it off
+function whenSeen(el,cb,wait=160){
+  let tm=0,io=null;const go=()=>{io&&io.disconnect();io=null;tm=setTimeout(cb,wait);};
+  if(window.IntersectionObserver){io=new IntersectionObserver(es=>{if(io&&es.some(e=>e.isIntersecting))go();},{threshold:.5});io.observe(el);}else go();
+  return()=>{clearTimeout(tm);io&&io.disconnect();io=null;};
+}
+// what each number last showed (by id, with the day in it): a change made while another page was open still rolls when you're back
+const rollSeen={},rollOn={v:false};   // rollOn: set once your data is in, so numbers don't roll up from 0 as the app opens
+// "1,560" and "1.75 L" in columns that belong together: whole digits from the right, decimals and the unit from the left
+function rollCols(a,b){
+  const cut=s=>{const m=/^([\d,]*)(\.\d+)?([\s\S]*)$/.exec(s);return[m[1],m[2]||'',m[3]];},A=cut(a),B=cut(b),out=[];
+  A.forEach((x,k)=>{const y=B[k],n=Math.max(x.length,y.length);for(let i=0;i<n;i++)out.push(k?[x[i]||'',y[i]||'']:[x[x.length-n+i]||'',y[y.length-n+i]||'']);});
+  return out;
+}
+const rollVal=s=>(parseFloat(String(s).replace(/,/g,''))||0)*(/ml/.test(s)?.001:1);
+// draws the roll from a to b into o, over the real text; returns how long it takes (ms)
+function rollDraw(el,o,a,b){
+  const mk=(tag,cls,ch)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(ch!=null)e.dataset.d=ch;return e;};
+  const cols=rollCols(a,b),up=rollVal(b)>=rollVal(a),H=1.24,DUR=900,ease='cubic-bezier(.16,1,.3,1)',dig=c=>/\d/.test(c);
+  const probe=cols.map(c=>c.map(ch=>{const e=mk('i','m',ch);o.appendChild(e);return e;})),w=probe.map(c=>c.map(e=>e.getBoundingClientRect().width));o.textContent='';
+  const sum=k=>w.reduce((s,x)=>s+x[k],0);
+  cols.forEach(([x,y],i)=>{
+    const c=mk('b',dig(y)||dig(x)?'c r':'c'),t={duration:DUR,delay:(cols.length-1-i)*30,easing:ease,fill:'both'},[wa,wb]=w[i];c.style.width=wb+'px';
+    if(Math.abs(wa-wb)>.2)c.animate([{width:wa+'px'},{width:wb+'px'}],t);
+    if(dig(x)||dig(y)){
+      let list=[x,y];
+      if(dig(x)&&dig(y)){const n=up?(+y-+x+10)%10:(+x-+y+10)%10;list=Array.from({length:n+1},(_,j)=>String((+x+(up?j:-j)+10)%10));}
+      const s=mk('span');list.forEach(d=>s.appendChild(mk('i','',d)));if(!up)s.style.cssText='flex-direction:column-reverse;bottom:0;top:auto';c.appendChild(s);
+      if(list.length>1)s.animate([{transform:'none'},{transform:`translateY(${(up?-1:1)*(list.length-1)*H}em)`}],t);
+    }else if(x===y)c.appendChild(mk('i','',y));
+    else{const p=mk('i','',x),q=mk('i','',y);p.style.position='absolute';c.append(p,q);p.animate([{opacity:1},{opacity:0}],{...t,duration:250});q.animate([{opacity:0},{opacity:1}],{...t,duration:350});}
+    o.appendChild(c);});
+  const wa=sum(0),wb=sum(1);if(Math.abs(wa-wb)>.5)el.animate([{width:wa+'px'},{width:wb+'px'}],{duration:DUR,easing:ease});
+  return DUR+cols.length*30;
+}
+/* A number that rolls to its new value. The text itself is always the real value (for a screen reader too); until the
+   change is seen the old one is drawn in its place, then the digits are drawn over it. id: what it counts, and the day. */
+function Roll({id,children}){
+  const txt=String(children),ref=useRef(null);
+  useLayoutEffect(()=>{
+    const el=ref.current,from=rollSeen[id];
+    if(!el||from==null||from===txt||!rollOn.v||!el.animate||fxStill()){rollSeen[id]=txt;return;}
+    const o=el.lastChild;let tm=0;const clear=()=>{clearTimeout(tm);el.classList.remove('wait','on');o.textContent='';};
+    el.dataset.was=from;el.classList.add('wait');
+    const stop=whenSeen(el,()=>{rollSeen[id]=txt;el.classList.remove('wait');el.classList.add('on');
+      try{tm=setTimeout(clear,rollDraw(el,o,from,txt));}catch(_){clear();}});
+    return()=>{stop();clear();};
+  },[id,txt]);
+  return <span className="lm-roll" ref={ref}><span className="t">{txt}</span><span className="o" aria-hidden="true"/></span>;
+}
+// a WavyBar that fills along with its number (same id)
+function RollBar({id,value=0,max=1,over,...p}){
+  const key=id+'/bar',ref=useRef(null),S=useRef({}).current,[v,setV]=useState(()=>rollSeen[key]==null?value:rollSeen[key]);
+  useLayoutEffect(()=>{
+    const from=S.key===key&&S.v!=null?S.v:rollSeen[key],show=x=>{S.v=x;setV(x);};S.key=key;
+    if(from==null||from===value||!rollOn.v||fxStill()){rollSeen[key]=value;show(value);return;}
+    show(from);let raf=0;
+    const stop=whenSeen(ref.current,()=>{rollSeen[key]=value;const t0=performance.now();
+      const f=now=>{const k=fxCl((now-t0)/900);show(k<1?fxMix(from,value,1-Math.pow(1-k,4)):value);if(k<1)raf=requestAnimationFrame(f);};raf=requestAnimationFrame(f);});
+    return()=>{stop();cancelAnimationFrame(raf);};
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[key,value]);
+  return <span ref={ref} style={{display:'block'}}><WavyBar value={v} max={max} over={over&&v>max} {...p}/></span>;
+}
+
+// "+250" floats up off the button that was tapped, swaying a little; each tap sends its own
+let popN=0;
+function popUp(el,text,icon,color){
+  if(!el||!el.animate||fxStill())return;const r=el.getBoundingClientRect(),cp=(window.LM_ICONS||{})[icon],side=popN++%2?-1:1;if(!r.width)return;
+  const d=document.createElement('div');d.className='lm-pop';d.setAttribute('aria-hidden','true');d.style.color=color;
+  if(cp){const s=document.createElement('span');s.className='sym fill';s.dataset.i=String.fromCodePoint(cp);s.style.cssText=`font-size:${20/1.2/textZoom()}px;width:20px;height:20px;--sym-opsz:20`;d.append(s);}
+  d.append(text);document.body.appendChild(d);
+  d.style.left=fxCl(r.left+(r.width-d.offsetWidth)/2,8,Math.max(8,window.innerWidth-d.offsetWidth-8))+'px';d.style.top=r.top-14+'px';
+  const a=d.animate(fxKeys(1150,t=>{const p=fxSpring(t,1.1,.95);return{opacity:t<.12?t/.12:1-fxCl((t-.75)/.4),
+    transform:`translate(${(Math.sin(p*1.4*Math.PI)*12*side).toFixed(1)}px,${(-p*62).toFixed(1)}px) rotate(${((1-p)*-7*side).toFixed(1)}deg) scale(${(.7+.45*fxSpring(t,.35,.6)).toFixed(3)})`};}),{duration:1150,fill:'both'});
+  a.onfinish=a.oncancel=()=>d.remove();setTimeout(()=>d.remove(),1500);
+}
+
+/* One press and hold instead of two taps: the colour fills the button, and letting go early (or starting to scroll)
+   drains it again. Without a finger on it (TalkBack, a keyboard) it asks first: press, then press again to confirm. */
+function HoldBtn({label,confirm='Confirm delete',onDone,className='x-btn outline',style,...rest}){
+  const MS=900,ref=useRef(null),S=useRef({}).current,[arm,setArm]=useState(false);
+  const buzz=v=>{try{navigator.vibrate&&navigator.vibrate(v);}catch(_){}};
+  const stop=()=>{clearTimeout(S.tm);S.on=false;ref.current&&ref.current.classList.remove('go');};
+  useEffect(()=>()=>clearTimeout(S.tm),[]);// eslint-disable-line react-hooks/exhaustive-deps
+  const down=e=>{if(e.button||S.on)return;const b=ref.current;Object.assign(S,{on:true,at:performance.now(),x:e.clientX,y:e.clientY});b.classList.remove('hint');b.classList.add('go');buzz(8);
+    S.tm=setTimeout(()=>{stop();buzz([20,50,30]);onDone();},MS);};
+  const up=()=>{if(!S.on)return;stop();const b=ref.current;if(b&&performance.now()-S.at<350){void b.offsetWidth;b.classList.add('hint');}};   // a quick tap: it shows that it wants a hold
+  return <button ref={ref} className={`${className} lm-hold${arm?' arm':''}`} style={style} data-l={arm?confirm:label} data-hold="" {...rest}
+    onPointerDown={down} onPointerUp={up} onPointerLeave={up} onPointerCancel={stop} onContextMenu={e=>e.preventDefault()}
+    onPointerMove={e=>{if(S.on&&Math.hypot(e.clientX-S.x,e.clientY-S.y)>14)stop();}}
+    onKeyDown={e=>{if(e.repeat)e.preventDefault();}}
+    onClick={e=>{const touch=S.at&&e.detail!==0;S.at=0;if(touch)return;if(arm)onDone();else setArm(true);}}>{arm?confirm:label}</button>;
+}
+
+// the icon of the tab that was just opened moves a little, each in its own way
+function dockMove(btn,t){
+  const ic=btn&&btn.querySelector('.sym');if(!ic||!ic.animate||fxStill())return;
+  const LATE=170,o={delay:LATE,fill:'backwards'},go=(ms,fn)=>ic.animate(fxKeys(ms,x=>({transform:fn(x)})),{duration:ms,...o});
+  if(t==='home'){ic.style.transformOrigin='50% 85%';go(1000,x=>{const s=Math.sin(x*15)*Math.exp(-x*4.2);return`scale(${1+.16*s},${1-.22*s})`;});}
+  else if(t==='diet')go(1000,x=>`rotate(${Math.sin(x*17)*20*Math.exp(-x*4.2)}deg)`);
+  else if(t==='fitness')go(1100,x=>{const l=Math.abs(Math.sin(x*Math.PI*2.1))*Math.exp(-x*4.2)*1.5;return`translateY(${-6.5*l}px) rotate(${-10*l}deg)`;});
+  else if(t==='settings')go(1200,x=>`rotate(${180*fxSpring(x,.95,.62)}deg)`);
+  else if(t==='progress'){   // three bars in the icon's place while they grow, then the icon again
+    btn.querySelectorAll('.lm-bars').forEach(x=>x.remove());
+    const s=document.createElement('span'),ms=950;s.className='lm-bars';s.setAttribute('aria-hidden','true');
+    [11,17,7].forEach((h,j)=>{const b=document.createElement('i');b.style.height=h+'px';s.appendChild(b);b.animate(fxKeys(ms,x=>({transform:`scaleY(${fxSpring(x-.08*j,.42,.5)})`})),{duration:ms,delay:LATE,fill:'both'});});
+    btn.appendChild(s);ic.animate([{opacity:0},{opacity:0}],{duration:ms,delay:LATE});s.animate([{opacity:1},{opacity:1}],{duration:ms,delay:LATE});setTimeout(()=>s.remove(),ms+LATE+40);}
+}
+
+/* The message after logging a meal: a pill ("Dinner logged") that waits for the AI, then grows to show the calories,
+   like a drop getting bigger, and leaves. Nothing on it to press, and taps go through it. res: {kcal, pro, line} */
+function BlobToast({label,res,onDone}){
+  const ref=useRef(null),S=useRef({}).current,end=useRef(onDone);end.current=onDone;
+  const tick=()=>{const s=ref.current;if(!s)return;cancelAnimationFrame(S.raf);clearTimeout(S.tm);
+    const now=performance.now(),at=x=>x==null?-1:(now-x)/1000,t=at(S.t0),tg=at(S.tg),te=at(S.te),W=s.clientWidth,H=s.clientHeight;
+    const c=te>0?1-fxSmooth(fxCl(te/.4)):1,g=Math.max(0,fxSpring(tg,.6,.66)*c),out=te>0?fxSmooth(fxCl((te-(S.tg!=null?.36:0))/.3)):0,i=fxSpring(t,.5,.68);
+    const hw=S.h.offsetWidth+30,ph=Math.max(46,S.h.offsetHeight+22),xh=S.x.offsetHeight,bw=Math.min(W-32,Math.max(S.x.scrollWidth+40,hw+50)),bh=xh+26;
+    const y=H-ph-g*(bh-8)+(1-i)*90+out*110,x=(W-hw)/2-g*((bw-hw)/2-6),set=(e,...v)=>['x','y','width','height'].forEach((k,n)=>e.setAttribute(k,Math.max(k==='x'||k==='y'?-999:0,v[n]).toFixed(1)));
+    set(S.a,x,y,hw,ph);S.b.style.opacity=g>.02?1:0;set(S.b,(W-bw)/2+(1-g)*((bw-hw)/2+10),y+ph-10-(1-g)*30,fxMix(hw-20,bw,g),fxMix(30,bh,g));
+    s.style.opacity=1-out;S.h.style.transform=`translate(${(x+15).toFixed(1)}px,${(y+(ph-S.h.offsetHeight)/2).toFixed(1)}px)`;
+    S.x.style.opacity=fxCl((g-.6)/.35);S.x.style.transform=`translate(${((W-bw)/2+20).toFixed(1)}px,${(y+ph+2-(1-fxCl(g))*10).toFixed(1)}px)`;
+    if(S.te!=null&&te>(S.tg!=null?.68:.32)){end.current();return;}
+    if(t<1.2||(tg>=0&&tg<1.3)||te>=0){S.raf=requestAnimationFrame(tick);return;}   // moving
+    const next=S.te!=null?S.te:null;if(next!=null)S.tm=setTimeout(tick,Math.max(16,next-now));};
+  useLayoutEffect(()=>{const q=k=>ref.current.querySelector(`[data-${k}]`);Object.assign(S,{t0:performance.now(),tg:null,te:performance.now()+12000,a:q('a'),b:q('b'),h:q('h'),x:q('x')});tick();
+    return()=>{cancelAnimationFrame(S.raf);clearTimeout(S.tm);};},[]);// eslint-disable-line react-hooks/exhaustive-deps
+  useLayoutEffect(()=>{if(!res||S.tg!=null)return;S.tg=Math.max(performance.now()+60,S.t0+750);S.te=S.tg+4300;clearTimeout(S.tm);S.tm=setTimeout(tick,Math.max(0,S.tg-performance.now()));},[res]);// eslint-disable-line react-hooks/exhaustive-deps
+  return(<div ref={ref} className="lm-blob" role="status" data-blob={res?'open':'wait'}>
+    <svg width="100%" height="100%" aria-hidden="true"><defs><filter id="lm-goo" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur in="SourceGraphic" stdDeviation="7"/><feColorMatrix values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 20 -9"/></filter></defs>
+      <g filter="url(#lm-goo)" style={{fill:'var(--fg)'}}><rect data-a="" rx="23"/><rect data-b="" rx="26"/></g></svg>
+    <div data-h="" className="h"><Sym n="check_circle" size={20} fill/>{label}{!res&&<span className="dots" aria-hidden="true"><i/><i/><i/></span>}</div>
+    <div data-x="" className="x">{res&&<><div><b className="x-num">{res.kcal} kcal</b><span>{res.pro} g protein</span></div><small>{res.line}</small></>}</div>
+  </div>);
+}
+
 // The trophy moment: fireworks, a trophy popping in, the steps, the goal or the record beaten. Tap anywhere to close.
 function Celebrate({c,onClose}){
   const fmtN=n=>NF_IN.format(Math.round(n||0));   // one formatter for all (toLocaleString makes a new one each call)
@@ -13065,8 +13271,10 @@ function recNow(pts,spm,sspm){
 }
 // The route on an OpenStreetMap map. Drag to move it, pinch (or scroll) to zoom, double-tap to zoom in; 2 s after
 // you let go it glides back to fit the whole route (or, while recording, to where you are).
-function RouteMap({pts,height=280,live=false,dark=true,round=28,jogs=[]}){
+// draw: the route draws itself once, from the start, with the distance (km) next to the dot; a touch shows it all
+function RouteMap({pts,height=280,live=false,dark=true,round=28,jogs=[],draw=false,km=0}){
   const ref=useRef(null);const [w,setW]=useState(360);
+  const svg=useRef(null),shape=useRef(null),[drawing,setDrawing]=useState(()=>draw&&!live&&(pts||[]).length>2&&!fxStill());
   useEffect(()=>{const el=ref.current;if(!el)return;const f=()=>setW(el.clientWidth||360);f();
     const ro=window.ResizeObserver?new ResizeObserver(f):null;ro&&ro.observe(el);return()=>ro&&ro.disconnect();},[]);
   const H=height,pad=36;
@@ -13097,7 +13305,7 @@ function RouteMap({pts,height=280,live=false,dark=true,round=28,jogs=[]}){
   const zoomAt=(cur,f,px,py)=>{const z2=Math.max(3,Math.min(19,cur.z+Math.log2(f))),[cx,cy]=toWorld(cur.lat,cur.lon,cur.z);
     const wx=cx+(px-w/2),wy=cy+(py-H/2),k=2**(z2-cur.z),nx=wx*k-(px-w/2),ny=wy*k-(py-H/2),[lat,lon]=fromWorld(nx,ny,z2);return{lat,lon,z:z2};};
   const local=e=>{const r=ref.current.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top];};
-  const onDown=e=>{if(!ll.length)return;cancelAnimationFrame(g.current.anim);clearTimeout(g.current.t);
+  const onDown=e=>{if(!ll.length)return;setDrawing(false);cancelAnimationFrame(g.current.anim);clearTimeout(g.current.t);
     try{e.currentTarget.setPointerCapture(e.pointerId);}catch(_){}g.current.ptrs.set(e.pointerId,local(e));g.current.view=g.current.view||view||fit;
     const now=Date.now();if(g.current.ptrs.size===1&&now-g.current.last<300){const[px,py]=local(e);set(zoomAt(g.current.view,2,px,py));}g.current.last=now;};
   const onMove=e=>{const P=g.current.ptrs;if(!P.has(e.pointerId))return;const prev=[...P.values()],old=P.get(e.pointerId),nw=local(e);P.set(e.pointerId,nw);
@@ -13107,7 +13315,7 @@ function RouteMap({pts,height=280,live=false,dark=true,round=28,jogs=[]}){
       if(d0>4){const mid=[(nw[0]+o[0])/2,(nw[1]+o[1])/2],mid0=[(old[0]+o[0])/2,(old[1]+o[1])/2];
         let nv=zoomAt(cur,d1/d0,mid[0],mid[1]);const[cx,cy]=toWorld(nv.lat,nv.lon,nv.z),[lat,lon]=fromWorld(cx-(mid[0]-mid0[0]),cy-(mid[1]-mid0[1]),nv.z);set({lat,lon,z:nv.z});}}};
   const onUp=e=>{g.current.ptrs.delete(e.pointerId);if(!g.current.ptrs.size)back();};
-  const onWheel=e=>{if(!ll.length)return;const[px,py]=local(e);set(zoomAt(g.current.view||view||fit,e.deltaY<0?1.25:0.8,px,py));back();};
+  const onWheel=e=>{if(!ll.length)return;setDrawing(false);const[px,py]=local(e);set(zoomAt(g.current.view||view||fit,e.deltaY<0?1.25:0.8,px,py));back();};
   // draw: tiles at the whole zoom level below, scaled by the fraction
   const z=Math.floor(v.z+1e-9),k=2**(v.z-z),[cx,cy]=toWorld(v.lat,v.lon,z);
   const ox=cx-w/2/k,oy=cy-H/2/k;
@@ -13117,21 +13325,38 @@ function RouteMap({pts,height=280,live=false,dark=true,round=28,jogs=[]}){
   const xy=ll.map(p=>[(lonX(p[1],z)-ox)*k,(latY(p[0],z)-oy)*k]);
   const d=xy.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' ');
   const ts=256*k+0.5;
+  if(drawing){let t=0;const cum=xy.map((p,i)=>t+=i?Math.hypot(p[0]-xy[i-1][0],p[1]-xy[i-1][1]):0);shape.current={xy,cum,len:t||1,w,km,jogs:jogs.map(j=>[cum[j.i0]/(t||1),cum[Math.min(j.i1,xy.length-1)]/(t||1)])};}
+  useLayoutEffect(()=>{
+    if(!drawing||!svg.current)return;const s=svg.current,q=k=>[...s.querySelectorAll(`[data-d=${k}]`)],[all,jog,[dot],[halo],[tag],[txt],[end]]=['all','jog','dot','halo','tag','txt','end'].map(q);
+    const DUR=2.6;let raf=0,t0=0,i=1;if(end)end.style.transform='scale(0)';
+    const f=now=>{t0=t0||now;const S=shape.current,t=(now-t0)/1000,u=fxCl(t/DUR),k=u<.5?2*u*u:1-Math.pow(-2*u+2,2)/2,at=k*S.len;
+      while(i<S.cum.length-1&&S.cum[i]<at)i++;const a=S.xy[i-1],b=S.xy[i],g=fxCl((at-S.cum[i-1])/((S.cum[i]-S.cum[i-1])||1)),x=fxMix(a[0],b[0],g),y=fxMix(a[1],b[1],g);
+      all.forEach(e=>e.setAttribute('stroke-dashoffset',1-k));jog.forEach((e,n)=>{const[j0,j1]=S.jogs[n],p=fxCl((k-j0)/((j1-j0)||1));e.setAttribute('stroke-dashoffset',1-p);e.style.opacity=p>0?1:0;});
+      const o=1-fxRamp(t,DUR,DUR+.15);dot.setAttribute('transform',`translate(${x.toFixed(1)} ${y.toFixed(1)})`);dot.style.opacity=o;halo.setAttribute('r',(15+4*Math.sin(t*6)).toFixed(1));
+      const tx=fxCl(x-37,4,S.w-78),ty=y-46<4?y+18:y-46;tag.setAttribute('transform',`translate(${tx.toFixed(1)} ${ty.toFixed(1)})`);tag.style.opacity=fxRamp(t,0,.15)*(1-fxRamp(t,DUR+.7,DUR+1));
+      const l=(S.km*k).toFixed(1)+' km';if(txt.textContent!==l)txt.textContent=l;if(end)end.style.transform=`scale(${fxSpring(t-DUR,.4,.55).toFixed(3)})`;
+      if(t<DUR+1)raf=requestAnimationFrame(f);else setDrawing(false);};
+    const stop=whenSeen(ref.current,()=>{raf=requestAnimationFrame(f);},450);   // after the page has come in
+    return()=>{stop();cancelAnimationFrame(raf);if(end)end.style.transform='';jog.forEach(e=>{e.style.opacity='';});};
+  },[drawing]);
+  const dash=drawing?{pathLength:1,strokeDasharray:'1 1',strokeDashoffset:1}:{};
   return(<div ref={ref} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onWheel={onWheel}
       style={{position:'relative',height:H,borderRadius:round,overflow:'hidden',background:'var(--s2)',touchAction:ll.length?'none':'auto',
       backgroundImage:'radial-gradient(var(--line) 1px, transparent 1px)',backgroundSize:'18px 18px',cursor:ll.length?'grab':'default'}}>
     {tiles.map(t=><img key={t.k} alt="" src={`https://tile.openstreetmap.org/${t.k}.png`} draggable="false" onError={e=>{e.currentTarget.style.visibility='hidden';}}
       style={{position:'absolute',left:t.x,top:t.y,width:ts,height:ts,filter:dark?'invert(1) hue-rotate(180deg) brightness(.82) contrast(.88) saturate(.5)':'saturate(.7)',pointerEvents:'none'}}/>)}
-    {xy.length>0&&<svg width={w} height={H} style={{position:'absolute',left:0,top:0,overflow:'visible',pointerEvents:'none'}} aria-label="Route map" role="img">
-      <path d={d} fill="none" stroke="var(--bg)" strokeWidth="10" strokeLinejoin="round" strokeLinecap="round" opacity=".85"/>
-      <path d={d} fill="none" stroke="var(--pri)" strokeWidth="5.5" strokeLinejoin="round" strokeLinecap="round"/>
-      {jogs.map((j,n)=><path key={n} d={xy.slice(j.i0,j.i1+1).map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' ')}
+    {xy.length>0&&<svg width={w} height={H} style={{position:'absolute',left:0,top:0,overflow:'visible',pointerEvents:'none'}} aria-label="Route map" role="img" ref={svg} data-drawing={drawing?'':undefined}>
+      <path data-d="all" {...dash} d={d} fill="none" stroke="var(--bg)" strokeWidth="10" strokeLinejoin="round" strokeLinecap="round" opacity=".85"/>
+      <path data-d="all" {...dash} d={d} fill="none" stroke="var(--pri)" strokeWidth="5.5" strokeLinejoin="round" strokeLinecap="round"/>
+      {jogs.map((j,n)=><path key={n} data-d="jog" {...dash} style={drawing?{opacity:0}:undefined} d={xy.slice(j.i0,j.i1+1).map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' ')}
         fill="none" stroke="var(--amber)" strokeWidth="6.5" strokeLinejoin="round" strokeLinecap="round"/>)}
       <circle cx={xy[0][0]} cy={xy[0][1]} r="8" fill="var(--mint)" stroke="var(--bg)" strokeWidth="3"/>
       {live?<g><circle cx={xy[xy.length-1][0]} cy={xy[xy.length-1][1]} r="16" fill="var(--pri)" opacity=".25" className="lm-ping"/>
           <circle cx={xy[xy.length-1][0]} cy={xy[xy.length-1][1]} r="8" fill="var(--pri)" stroke="#fff" strokeWidth="3"/></g>
-        :xy.length>1&&<g><circle cx={xy[xy.length-1][0]} cy={xy[xy.length-1][1]} r="9" fill="var(--bg)" stroke="var(--pri)" strokeWidth="3"/>
+        :xy.length>1&&<g data-d="end" style={{transformBox:'fill-box',transformOrigin:'center'}}><circle cx={xy[xy.length-1][0]} cy={xy[xy.length-1][1]} r="9" fill="var(--bg)" stroke="var(--pri)" strokeWidth="3"/>
           <circle cx={xy[xy.length-1][0]} cy={xy[xy.length-1][1]} r="3.5" fill="var(--pri)"/></g>}
+      {drawing&&<><g data-d="dot" style={{opacity:0}}><circle data-d="halo" r="15" fill="var(--pri)" opacity=".28"/><circle r="8.5" fill="var(--pri)" stroke="#fff" strokeWidth="3"/></g>
+        <g data-d="tag" style={{opacity:0}} aria-hidden="true"><rect width="74" height="28" rx="14" style={{fill:'var(--bg)'}}/><text data-d="txt" x="37" y="19" textAnchor="middle" style={{font:'800 14px var(--font-ui)',fill:'var(--fg)'}}/></g></>}
     </svg>}
     {!xy.length&&<div style={{position:'absolute',inset:0,display:'grid',placeItems:'center',color:'var(--fg2)',fontWeight:700}}>{live?'📡 Finding GPS…':'No route'}</div>}
     {tiles.length>0&&<span style={{position:'absolute',right:10,bottom:8,fontSize:10,fontWeight:700,color:'var(--fg2)',background:'var(--bg)',padding:'2px 6px',borderRadius:8,opacity:.85,pointerEvents:'none'}}>© OpenStreetMap</span>}
