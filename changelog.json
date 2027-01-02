@@ -4,62 +4,65 @@
       "icon": "restaurant",
       "title": "Your meal’s calories pop up",
       "sub": "Right after you log it",
-      "text": "Log a meal and the “Dinner logged” message now stays while the AI works it out, then opens up to show the calories, the protein and where that leaves your day. It goes away by itself after a few seconds, and never blocks a tap.",
+      "short": "meal calories pop up",
+      "text": "The “Dinner logged” message stays while the AI works, then opens up with the calories, the protein and where that leaves your day.",
       "img": "docs/whatsnew/meal-message.png",
-      "where": "diet"
-    },
-    {
-      "icon": "local_cafe",
-      "title": "Every cup in one place",
-      "sub": "Coffee and tea from your meals too",
-      "text": "A coffee or chai you type inside a meal (“2 eggs and 1 masala chai”) now also shows under Coffee & tea in Food, with the meal it’s in, so the cups and caffeine there match the Caffeine page. Its calories stay in the meal and are counted once. Tap it to open the meal. Past days show it too.",
-      "img": "docs/whatsnew/meal-coffees.png",
       "where": "diet"
     },
     {
       "icon": "map",
       "title": "Watch your route again",
       "sub": "It draws itself on the map",
-      "text": "Open a recorded walk, hike or run and the route draws itself from start to finish, with the distance counting up beside the dot. Touch the map to see it all at once.",
+      "short": "your walk’s route draws itself",
+      "text": "Open a recorded walk, hike or run and the route draws itself from start to finish, with the distance counting up. Touch the map to see it all at once.",
       "img": "docs/whatsnew/route-draws.png",
       "where": "fitness"
+    },
+    {
+      "icon": "local_cafe",
+      "title": "Every cup in one place",
+      "sub": "Coffee and tea from your meals too",
+      "short": "coffees in meals count too",
+      "text": "A coffee or chai you type inside a meal now also shows under Coffee & tea in Food, with its caffeine. Its calories are still counted once.",
+      "img": "docs/whatsnew/meal-coffees.png",
+      "where": "diet"
     },
     {
       "icon": "touch_app",
       "title": "Hold to delete",
       "sub": "One press instead of two taps",
-      "text": "To delete a meal, a walk or anything else you logged, press Hold to delete and keep holding while it fills up. Let go early and nothing happens. Discarding a walk you’re recording works the same way. With TalkBack, press it and then press again to confirm.",
+      "short": "deleting takes one long press",
+      "text": "To delete something you logged, press Hold to delete until it fills up. Let go early and nothing happens. With TalkBack, press it and then press again.",
       "img": "docs/whatsnew/hold-delete.png",
       "where": "diet"
-    },
-    {
-      "icon": "water_drop",
-      "title": "Water floats up",
-      "sub": "So do floors and coffee",
-      "text": "Tap +250 and it floats up off the button, so you can see that it counted. Floors and coffee do the same.",
-      "img": "docs/whatsnew/water-pop.png",
-      "where": "home"
     },
     {
       "icon": "calculate",
       "title": "Numbers that roll",
       "sub": "When they change",
-      "text": "Calories, protein, carbs, fat, calories burned, water, floors and caffeine now roll to their new number, and the calorie bars fill up along with them. If something changed while you were on another page, it rolls when you come back.",
+      "short": "numbers roll as they change",
+      "text": "Calories, protein, water, floors and caffeine roll to their new number, and the calorie bars fill up along with them.",
+      "where": "home"
+    },
+    {
+      "icon": "water_drop",
+      "title": "Water floats up",
+      "sub": "So do floors and coffee",
+      "short": "water floats up as you log it",
+      "text": "Tap +250 and it floats up off the button, so you can see that it counted. Floors and coffee do the same.",
+      "img": "docs/whatsnew/water-pop.png",
       "where": "home"
     },
     {
       "icon": "animation",
       "title": "Tab icons move",
       "sub": "Each in its own way",
-      "text": "Tap a tab at the bottom and its icon moves: the fork and knife wiggle, the dumbbell lifts, the bars grow, the gear turns and the house bounces. If your phone’s animations are turned off, none of this moves.",
+      "short": "tab icons move",
+      "text": "Tap a tab and its icon moves: the fork and knife wiggle, the dumbbell lifts, the house bounces. With your phone’s animations off, they stay still.",
       "where": "home"
     },
     {
-      "icon": "map",
-      "title": "One map for each walk",
-      "sub": "The maps no longer pile up",
-      "text": "On a recorded walk’s page, going to the walk before or after with the arrows left the earlier map on the page, so the maps piled up. Now only the map of the walk you’re on shows, and its route still draws itself.",
-      "where": "fitness"
+      "fix": true
     }
   ],
   "releases": [

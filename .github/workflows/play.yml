@@ -77,6 +77,7 @@ jobs:
           node scripts/build-web.cjs
           npx playwright install --with-deps chromium
           node tests/version.cjs
+          node tests/whats-new.cjs
           node tests/smoke.cjs
           node tests/user.cjs
         env:
