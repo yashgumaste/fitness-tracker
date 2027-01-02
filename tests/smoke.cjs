@@ -1529,6 +1529,18 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
     await p.emulateMedia({reducedMotion:'reduce'});await tab(0);await W(500);const w2=await num();await btn('Add 250 ml');await W(60);
     const still=await n('.lm-pop,.lm-roll.on,.lm-roll.wait'),w3=await num();await p.emulateMedia({reducedMotion:null});await p.evaluate(()=>window.scrollTo(0,0));
     if(still||w3===w2)throw new Error(`animations off: ${still} moving, water ${w2} to ${w3}`);});
+  await step('From walk to walk with the arrows: only that walk’s map shows',async()=>{
+    // two recorded walks in the afternoon, next to each other (the morning's walk was typed in: no map)
+    await p.evaluate(()=>{const mk=(id,at,lat,km)=>{const s=new Date(`2026-11-09T${at}:00+05:30`).getTime(),pts=[];for(let i=0;i<=40;i++)pts.push([i*30,lat+i*km*.0002,72.86,10,i*35]);
+      window.__lmTest.addTrack({id,start:s,end:s+1200000,kind:'walk',altSrc:'gps',movingMs:1200000,steps:1400,distGps:km*1000,distSteps:0,pts});};mk('nav1','15:30',19.06,1.42);mk('nav2','17:30',19.09,1.31);});
+    await tab(2);await W(500);await p.evaluate(()=>{const e=[...document.querySelectorAll('button')].find(b=>/1\.3 km/.test(b.textContent)&&/1,400 steps/.test(b.textContent));if(!e)throw new Error('no card for the walk');e.click();});
+    const see=async(l,km,n)=>{if(l)await p.evaluate(l=>document.querySelector(`.dock [aria-label="${l}"]`).click(),l);await W(900);   // not a real tap: the clock stands still here, so the double-tap guard would take the second one
+      
+      const r=await p.evaluate(()=>{const m=[...document.querySelectorAll('[aria-label="Route map"]')];return{km:document.querySelector('.x-card.mint.sa .x-num').textContent,maps:m.length,del:document.querySelectorAll('.x-wrap .lm-hold').length,tile:m.length?m[0].parentElement.querySelector('img').src:''};});
+      if((km&&r.km!==km)||r.maps!==n||r.del!==n)throw new Error(`${l||'opened'}: should show ${km||'a walk'} with ${n} map and ${n} delete button, not ${JSON.stringify(r)}`);return r.tile;};
+    const a=await see('','1.31',1),b=await see('Previous walk','1.42',1);if(a===b)throw new Error('the map is still the other walk’s');
+    await see('Previous walk','',0);await see('Next walk','1.42',1);if(await see('Next walk','1.31',1)!==a)throw new Error('back at the first walk, its map should be back');
+    await p.evaluate(()=>['nav1','nav2'].forEach(i=>window.__lmTest.dropTrack(i)));await p.evaluate(()=>window.__lmBack());await W(700);});
   await step('Google Play: an update waiting shows as a reminder, and opens the Play Store page',async()=>{
     await tab(4);await click('.x-item','About & updates');await W(300);
     if(!PLAY){if(await p.$('[data-play-listing]'))throw new Error('the GitHub version has no Play Store button');await p.click('[aria-label="Back to settings"]');await W(300);await tab(0);return;}
