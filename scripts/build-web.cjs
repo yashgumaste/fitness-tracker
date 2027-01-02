@@ -19,7 +19,11 @@ const jsx=html.slice(i+tag.length,j);
 const out=esbuild.transformSync(jsx,{loader:'jsx',minify:true,target:'es2019',legalComments:'none'});
 html=html.slice(0,i)+'<script>'+out.code+'</script>'+html.slice(j+9);
 // What's new: the changelog travels inside the app, so the history works offline
-const cl=fs.readFileSync(path.join(root,'changelog.json'),'utf8');JSON.parse(cl);
+const cl=fs.readFileSync(path.join(root,'changelog.json'),'utf8');
+{ // its wording rules (brief, no bug described): a local build stops, CI only warns (changelog.cjs hides what's risky)
+  const bad=require('./whats-new.cjs').problems(JSON.parse(cl).unreleased);
+  if(bad.length){console.error('changelog.json, "unreleased" (see CLAUDE.md):\n- '+bad.join('\n- '));if(!process.env.CI)process.exit(1);}
+}
 {const L=require('./app-icons.cjs').LOGO;html=html.replace('__LOGO_BODY__',L.body).replace('__LOGO_LEAF__',L.leaf);}
 // Icons: Material Symbols Rounded, cut down by scripts/icons.py into src/icons.woff2 (light) and icons-dark.woff2.
 // The emoji in src/icons.json draw as their icons wherever they're in the text ('LM Emo', limited to those characters);
