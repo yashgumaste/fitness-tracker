@@ -9,6 +9,14 @@
       "where": "diet"
     },
     {
+      "icon": "local_cafe",
+      "title": "Every cup in one place",
+      "sub": "Coffee and tea from your meals too",
+      "text": "A coffee or chai you type inside a meal (“2 eggs and 1 masala chai”) now also shows under Coffee & tea in Food, with the meal it’s in, so the cups and caffeine there match the Caffeine page. Its calories stay in the meal and are counted once. Tap it to open the meal. Past days show it too.",
+      "img": "docs/whatsnew/meal-coffees.png",
+      "where": "diet"
+    },
+    {
       "icon": "map",
       "title": "Watch your route again",
       "sub": "It draws itself on the map",

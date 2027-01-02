@@ -142,6 +142,10 @@ async function day(b){
   await part(me,'Water from Home',async()=>{await me.tab('Home');await me.tap(me.btn('Add 250 ml'));await me.tap(me.btn('Add 500 ml'));await me.see(/\b0?\.?75 ?L|750/i);});
   await part(me,'A coffee',async()=>{await me.tab('Home');await me.tap(me.btn('Add 1 cup of coffee'),700);await me.tap(me.btn('Caffeine: the day'),700);await me.see(/\d+ ?mg/);await me.pic('coffee');
     await me.open();});
+  await part(me,'A chai typed in a meal: under Coffee & tea too',async()=>{
+    await me.add(/Food/);await p.locator('.x-sheet textarea').fill('2 idli and 1 masala chai');await me.tap(me.btn('Save','.x-sheet-head'));await me.gone();
+    await me.tab('Food');const row=p.locator('[data-coffee-food] .x-entry').filter({hasText:'Masala chai'});await row.filter({hasText:/In your/}).waitFor();
+    await me.see(/2 cups · ≈105 mg caffeine/);await me.pic('meal-chai');await me.tap(row,700);await me.see('2 idli and 1 masala chai');await me.open();});
   // before the walk: a walk ticks off the day's cardio by itself
   await part(me,'Workout: an exercise done',async()=>{await me.tab('Fitness');const n=await me.btn('Mark done').count();await me.tap(me.btn('Mark done'),700);
     if(await me.btn('Mark done').count()!==n-1)throw new Error('the exercise is not marked done');await me.pic('workout');});

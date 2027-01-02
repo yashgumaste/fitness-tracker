@@ -37,7 +37,7 @@ The Food page shows each meal of the day with its macros. The coach reads your d
 
 ### Caffeine: every coffee, against your own limit
 
-Log coffee and tea in cups: 1 cup, 1 small cup, filter coffee, the drinks of Nescafé and Tata MyBistro machines, or anything you type or say. The drinks you log most come first. The limit comes from your profile (ICMR's 300 mg a day, less when you're light or under 18), with a last coffee time from when you usually go to bed. Amounts are estimates: machine makers don't publish theirs. Milk and sugar count in Fuel and Tummy.
+Log coffee and tea in cups: 1 cup, 1 small cup, filter coffee, the drinks of Nescafé and Tata MyBistro machines, or anything you type or say. The drinks you log most come first, and a chai typed inside a meal counts too: Food lists it under Coffee & tea, with the meal it's in. The limit comes from your profile (ICMR's 300 mg a day, less when you're light or under 18), with a last coffee time from when you usually go to bed. Amounts are estimates: machine makers don't publish theirs. Milk and sugar count in Fuel and Tummy.
 
 <img src="docs/screenshots/caffeine.png" width="200">
 

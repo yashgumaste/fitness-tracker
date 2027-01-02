@@ -1315,12 +1315,13 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
       return{said:rd('two small strong filter coffees with jaggery at 11'),mach:C.read('strong cappuccino from nescafe premio',o).c.m,mine:rd('office coffee'),odd:C.read('coconut coffee',o).sure,sugar:rd('coffee without sugar'),
         mg:[{d:'cup',sz:'r',st:'r',n:1},{d:'cup',sz:'s',st:'r',n:1},{d:'cup',sz:'r',st:'s',n:1},{d:'cappuccino',sz:'l',st:'r',n:2}].map(c=>C.calc(c).mg).join(),black:C.calc({d:'black',n:1}).kcal,
         food:['poha and 2 cups of chai','tea biscuits','coffee cake','2 chapati, dal','idli, 1 filter coffee','1 cup no sugar tea','bina cheeni ki chai','poha, no tea','2 tea spoons honey','500 ml coke'].map(food=>C.mg({food})).join(),
+        named:C.named({food:'1 plate upma 1 cup coffee without sugar, 2 masala chai and tea biscuits',mealType:'Breakfast'}).map(x=>x.name+x.n+'='+x.mg).join()+'/'+[{food:'2 chai',mealType:'Snack',skip:true},{food:'Filter coffee',mealType:'Coffee',caf:{mg:100}},{food:'dal rice'}].map(e=>C.named(e).length).join(),
         plain:[rd('bina cheeni chai'),rd('sugar free chai').replace(/,\w+$/,'')].join(' '),
         lim:[{kg:62,age:30},{kg:45,age:30},{kg:50,age:15},{kg:80,preg:true},{kg:80,own:400},{}].map(x=>C.limit(x).day).join(),once:C.limit({kg:62}).once,
         half:Math.round(C.level([{ts:H(0),mg:100}],H(5))),none:C.level([{ts:H(1),mg:100}],H(0)),
         us:C.usuals([1,2,3,4].map(i=>({ts:H(-24*i),c:{d:'cappuccino'}})).concat([1,2].map(i=>({ts:H(-24*i-5),c:{d:'chai'}})),[{ts:H(-30),c:{d:'latte'}}]),now).map(u=>u.c.d+u.n).join(),
         bad:C.machines.flatMap(m=>m[2]).filter(i=>!C.drinks.some(d=>d.id===i)).join()};});
-    const want={said:'filter,2,s,s,jaggery,11:00,true',mach:'premio',mine:'Office coffee,1,s,s,jaggery,,true',odd:false,sugar:'cup,1,r,r,none,,true',mg:'60,40,90,126',black:0,food:'90,0,0,0,100,45,45,0,0,35',plain:'chai,1,r,r,none,,true chai,1,r,r,none,',lim:'300,255,150,200,400,300',once:185,half:50,none:0,us:'cappuccino4,chai2',bad:''};
+    const want={said:'filter,2,s,s,jaggery,11:00,true',mach:'premio',mine:'Office coffee,1,s,s,jaggery,,true',odd:false,sugar:'cup,1,r,r,none,,true',mg:'60,40,90,126',black:0,food:'90,0,0,0,100,45,45,0,0,35',named:'Coffee1=60,2 × Masala chai2=90/0,0,0',plain:'chai,1,r,r,none,,true chai,1,r,r,none,',lim:'300,255,150,200,400,300',once:185,half:50,none:0,us:'cappuccino4,chai2',bad:''};
     for(const k in want)if(r[k]!==want[k])throw new Error(`${k}: got ${r[k]}, want ${want[k]}`);
     const diet=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('lm-diet-v1')||'[]').filter(e=>e.caf));
     const t0=await p.evaluate(()=>Date.now());await p.clock.setFixedTime(new Date('2026-11-09T13:05:00+05:30'));
@@ -1366,10 +1367,23 @@ const shots=path.join(__dirname,'..','test-results');fs.mkdirSync(shots,{recursi
       await p.click('[data-caf-tog="jit"]');await W();await close();
       // in Tummy and in Food, and never as a meal
       await tab(1);await W(500);if(!/Coffee & tea[\s\S]*155 mg/.test(await p.$eval('[data-coffee-food]',e=>e.innerText)))throw new Error('Food should list the coffees');
+      // a drink named in a meal is listed there too, with its meal; the meal keeps its calories. On past days as well
+      const cof=()=>p.$eval('[data-coffee-food]',e=>e.innerText),eaten=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('lm-diet-v1')).filter(e=>e.mealType!=='Coffee').length);
+      if(await p.$('[data-caf-inmeal]'))throw new Error('no meal names a drink yet');const meals=await eaten();
+      await p.evaluate(()=>window.__lmLogOpen('food-say',{kind:'food-say',text:'idli and 1 masala chai',meal:'Breakfast'}));await W(600);await click('.x-sheet .x-btn','Save');await W(1800);await tab(1);await W(400);
+      if(await eaten()!==meals+1)throw new Error('the meal with a chai was not saved');
+      {const t=await cof();if(!/3 cups · ≈200 mg caffeine/.test(t)||!/Masala chai\s*≈45 mg caffeine\s*\S*\s*In your breakfast/.test(t)||!/stay in the meal/.test(t))throw new Error('Food should list the chai in breakfast: '+t);}
+      await click('.x-seg button','History');await W(300);await click('.x-seg button','Every day');await W(500);
+      if(!/Coffee & tea\s*3 cups · ≈200 mg/.test(await p.$eval('section[aria-label="Coffee"]',e=>e.innerText)))throw new Error('the day in History should list it too');
+      await click('.x-seg button','Today');await W(400);
+      await p.click('[data-caf-inmeal]');await W(500);if(!(await has('idli and 1 masala chai'))&&!/idli and 1 masala chai/.test(await p.$$eval('.x-sheet textarea',l=>l.map(x=>x.value).join())))throw new Error('tapping it should open its meal');
+      await click('.x-sheet-foot .x-btn','Hold to delete');await W(200);await click('.x-sheet-foot .x-btn','Confirm delete');await W(1500);
+      if(await eaten()!==meals||await p.$('[data-caf-inmeal]'))throw new Error('deleting the meal should take its chai away');
       await p.click('[data-tummy-gauge]');await W(600);{const l=await p.$eval('[data-tummy-coffee]',e=>e.innerText);if((l.match(/You had .+ at \d+:\d\d [AP]M/g)||[]).length!==2||!/kcal/.test(l))throw new Error('Tummy should say which coffees you had, and when: '+l);}
       if(await p.$$eval('[data-tummy-cup]',e=>e.length)!==2)throw new Error('Tummy’s day should mark 2 coffees');await close();
     }finally{
       // leave the day as it was
+      await close();
       for(let i=0;i<4&&(await diet()).length;i++){await tab(1);await W(300);const id=await p.$('[data-coffee-food] .x-entry');if(!id)break;await id.click();await W(400);await click('.x-sheet-foot .x-btn','Hold to delete');await W(200);await click('.x-sheet-foot .x-btn','Confirm delete');await W(1500);}
       await p.clock.setFixedTime(t0);await W(300);}
     if((await diet()).length)throw new Error('coffees left behind');});
