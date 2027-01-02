@@ -414,13 +414,6 @@
       "date": "2026-12-22",
       "items": [
         {
-          "icon": "shield",
-          "title": "Safer app AI",
-          "sub": "A new check from Google Play for each request",
-          "text": "The app’s AI now gets a new one-time check from Google Play for every request, so nobody can copy one from a phone and use up the day’s AI for everyone. You might notice AI answers taking a moment longer to start.",
-          "store": "play"
-        },
-        {
           "icon": "schedule",
           "title": "Say when you ate",
           "sub": "“at 1:30 pm” sets the time for you",
@@ -434,6 +427,12 @@
           "sub": "No more “… no, …” in what the coach suggests",
           "text": "Rest of today sometimes showed the coach changing its mind mid-line, like “1 cup plain curd… no, 1 cup low-fat curd”. Now you only see its final pick, written as a clean list, and the coach is told to decide before it writes.",
           "where": "diet"
+        },
+        {
+          "icon": "bug_report",
+          "text": "Bug fixes",
+          "fix": true,
+          "store": "play"
         }
       ]
     },
@@ -449,11 +448,9 @@
           "where": "diet"
         },
         {
-          "icon": "lock",
-          "title": "Health data asks first",
-          "sub": "The ↻ on Rest of today now asks too",
-          "text": "Fixed: tapping ↻ on Rest of today could send your health conditions, your doctor’s food advice and how you’re feeling to the AI even if you hadn’t allowed it. Now it asks first, like the coach does, and nothing goes until you tap Allow.",
-          "where": "diet"
+          "icon": "bug_report",
+          "text": "Bug fixes",
+          "fix": true
         }
       ]
     },
