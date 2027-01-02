@@ -1,6 +1,17 @@
 {
   "unreleased": [
     {
+      "icon": "barcode_scanner",
+      "title": "Scan a packet",
+      "sub": "See what’s inside before you buy",
+      "short": "you can scan a packet’s barcode",
+      "text": "Scan a packet’s barcode to see its sugar, fat, salt and ingredients in plain words, with a simple rating. Nothing is logged until you tap Add to my food.",
+      "key": true,
+      "where": "diet",
+      "show": true,
+      "img": "docs/whatsnew/scan-packet.png"
+    },
+    {
       "icon": "restaurant",
       "title": "Your meal’s calories pop up",
       "sub": "Right after you log it",

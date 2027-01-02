@@ -114,6 +114,9 @@ function phoneWithHealth(walking){
     await u.p.evaluate(()=>window.__lmLogOpen('Dinner'));await u.W(700);
     await u.p.evaluate(()=>document.querySelector('.x-sheet [data-speak=sheet]').click());await u.W();
     await says(u);};
+  // a scanned packet (a made-up product): the scanner and Open Food Facts are stand-ins
+  const packet=async u=>{await u.tab(1);
+    await u.p.evaluate(()=>{window.LMNative.scan={start:async()=>'8901234567890',lookup:async()=>({product_name:'Butter biscuits',brands:'Sample Foods',quantity:'120 g',product_quantity:'120',product_quantity_unit:'g',serving_size:'4 biscuits (40 g)',serving_quantity:'40',nutriments:{'energy-kcal_100g':480,proteins_100g:7,carbohydrates_100g:68,fat_100g:20,sugars_100g:24,'saturated-fat_100g':9.5,sodium_100g:.36},ingredients_text_en:'Refined Wheat Flour (Maida), Sugar, Palm Oil, Invert Syrup, Milk Solids, Raising Agents (INS 503, INS 500), Emulsifier (INS 322)',allergens_tags:['en:gluten','en:milk'],nova_group:4})};document.querySelector('[data-scan-btn]').click();});await u.W(900);};
   const caffeine=async u=>{await u.tab(0);
     for(const [at,size] of [['08:10','r'],['11:20','s']]){await u.p.clock.setFixedTime(new Date(`2026-11-09T${at}:00+05:30`));await u.p.click(`[data-caf-add="${size}"]`);await u.W(1200);}
     await u.p.clock.setFixedTime(new Date(LUNCH));await u.W(300);
@@ -170,6 +173,7 @@ function phoneWithHealth(walking){
     phone({},[['settings',page()],['ai',page('Free (Gemini)')],['theme',page('Look & feel')],['colour_picker',page('Look & feel',u=>u.click('.x-btn','Make your own colour'))]]),
     phone({},[['coach_style',page('Coach style')],['coach',u=>u.open('coach')]]),
     phone({at:LUNCH},[['tummy',tummy],['tummy_sheet',sheet],['caffeine',caffeine]]),
+    phone({at:LUNCH},[['packet',packet]]),
     phone({},[['voice',listening]]),
     phone({},[['log_food',async u=>{await u.tab(0);await u.open('Dinner');await u.p.fill('.x-sheet textarea','2 chapati, dal, kobi sabji');}]]),
     phone({theme:'light'},[['home_light',u=>u.tab(0)]]),

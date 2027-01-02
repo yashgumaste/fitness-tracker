@@ -564,8 +564,10 @@
 
   /* ── Updates: ask GitHub for the latest release (public repo, no login needed) ── */
   const REPO='yashgumaste/fitness-tracker';
-  const newerThan=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);
-    for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d>0;}return false;};
+  // 2.0-beta.3 comes after 2.0-beta.2 and before 2.0
+  const newerThan=(a,b)=>{const n=v=>{const [m,p]=String(v).split('-beta.');return[...m.split('.').map(Number),p?+p:Infinity];},x=n(a),y=n(b);
+    while(x.length<y.length)x.splice(-1,0,0);while(y.length<x.length)y.splice(-1,0,0);
+    for(let i=0;i<x.length;i++)if((x[i]||0)!==(y[i]||0))return(x[i]||0)>(y[i]||0);return false;};
   const STORE='__STORE__';   // 'play' in the Google Play build: Play updates the app, so no update checks here
   // Google Play build: Play's own in-app updates check (PlayUpdatePlugin) says whether a newer version is waiting
   const PU=plug('PlayUpdate');
@@ -767,6 +769,22 @@
       return WG.live({on:true}).catch(()=>({on:false}));}
   };
 
+  /* ── Scan a packet: Google's barcode scanner, and the open database Open Food Facts (native/ScanPlugin.kt) ── */
+  const SC=plug('Scan');
+  const SCAN_FIELDS='code,product_name,product_name_en,generic_name,generic_name_en,brands,quantity,product_quantity,product_quantity_unit,serving_size,serving_quantity,nutriments,ingredients_text,ingredients_text_en,additives_tags,allergens_tags,traces_tags,nova_group,ingredients_analysis_tags,categories_tags,lang';
+  const scan={
+    // the number under the barcode, '' if the scanner was closed. Rejects: code 'downloading' or 'unavailable'
+    start:()=>SC?SC.start().then(r=>(r&&r.code)||''):Promise.reject(lmErr('No scanner here','unavailable')),
+    // the product as Open Food Facts gives it, null if it isn't there. Rejects: code 'offline' or 'busy'
+    lookup:async code=>{let status,body;
+      if(SC){const r=await SC.lookup({code,fields:SCAN_FIELDS});status=+r.status;body=r.body;}
+      else{let r;try{r=await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?lc=en&fields=${SCAN_FIELDS}`);}catch(_){throw lmErr('Couldn’t reach Open Food Facts','offline');}status=r.status;body=await r.text();}
+      if(status===404)return null;
+      if(status!==200)throw lmErr('Open Food Facts is busy','busy');
+      let j;try{j=JSON.parse(body);}catch(_){throw lmErr('Open Food Facts is busy','busy');}
+      return j&&j.status!==0&&j.product?j.product:null;}
+  };
+
   /* ── Say what you ate: the phone's speech input turns it into text (native/SpeechPlugin.kt) ── */
   const SP=plug('Speech');
   let speechOk=null;
@@ -794,11 +812,12 @@
       return{stop:()=>SP.stop().catch(()=>{}),cancel:()=>SP.cancel().catch(()=>{})};}
   };
 
-  window.LMNative={hc,speech,phoneSteps,backGesture,widgets,printer,provider,setProvider:p=>{try{localStorage.setItem('lm-ai-provider',p);}catch(_){}},hasFreeKey,
+  window.LMNative={hc,speech,scan,phoneSteps,backGesture,widgets,printer,provider,setProvider:p=>{try{localStorage.setItem('lm-ai-provider',p);}catch(_){}},hasFreeKey,
     proStarted,appAI:{on:IS_PLAY,status:appStatus,allowance,claim,isOwner,people,shareInvite,takeCode,check:proCheck},billing,
     setGeminiKey:async k=>{gemKeyCache=k||null;await kv.set('gemini_key',k||null);},hasGeminiKey:async()=>!!(await kv.get('gemini_key')),
 isNative,kv,ask:askChecked,online,usage,MODELS,setKey:async k=>{keyCache=k||null;await kv.set('anthropic_key',k||null);},hasKey:async()=>!!(await apiKey()),
-    report,reportInfo,walk,drive,planLogs,testLog,clearLog,planWater,reminderExtras,testNotification,takeLoggedWater,planMove,testMove,shareBackup,openUrl,bars,setIcon,iconFor,logo:LOGO,checkUpdate,openStore,downloadUpdate,updateStatus,installUpdate,installSource,rawBase:RAW,version:'__APP_VERSION__',
+    report,reportInfo,walk,drive,planLogs,testLog,clearLog,planWater,reminderExtras,testNotification,takeLoggedWater,planMove,testMove,shareBackup,openUrl,bars,setIcon,iconFor,logo:LOGO,checkUpdate,openStore,downloadUpdate,updateStatus,installUpdate,installSource,rawBase:/beta/.test('__APP_VERSION__')?RAW.replace('/main/','/__COMMIT__/'):RAW,   // a beta's pictures aren't on main yet
+    version:'__APP_VERSION__',
     tick,cheer,shareApp,eraseAll,appLink:APP_LINK,store:'__STORE__',releasesUrl:'https://github.com/'+REPO+'/releases/latest'};
   window.LMNative.watchTheme=watchTheme;
 })();

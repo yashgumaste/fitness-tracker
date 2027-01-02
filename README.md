@@ -35,6 +35,13 @@ The Food page shows each meal of the day with its macros. The coach reads your d
 |:-:|:-:|:-:|:-:|
 | <img src="docs/screenshots/food.png" width="180"> | <img src="docs/screenshots/coach.png" width="180"> | <img src="docs/screenshots/coach_style.png" width="180"> | <img src="docs/screenshots/food_history.png" width="180"> |
 
+### Scan a packet: see what's inside before you buy
+Point your phone at a packet's barcode and see a simple rating with the reasons, sugar, saturated fat and salt marked high, medium or low, and the ingredients in plain words, with palm oil, hidden sugars and additives pointed out. It also says whether a serving fits what you have left today. You're only looking: nothing is logged unless you tap **Add to my food** and say how much you ate.
+
+Product facts come from [Open Food Facts](https://world.openfoodfacts.org), an open database filled in by volunteers ([ODbL](https://opendatacommons.org/licenses/odbl/1-0/)). If a packet isn't there, photograph its label for the AI to read, or type the numbers; your phone remembers it.
+
+<img src="docs/screenshots/packet.png" width="200">
+
 ### Caffeine: every coffee, against your own limit
 
 Log coffee and tea in cups: 1 cup, 1 small cup, filter coffee, the drinks of Nescafé and Tata MyBistro machines, or anything you type or say. The drinks you log most come first, and a chai typed inside a meal counts too: Food lists it under Coffee & tea, with the meal it's in. The limit comes from your profile (ICMR's 300 mg a day, less when you're light or under 18), with a last coffee time from when you usually go to bed. Amounts are estimates: machine makers don't publish theirs. Milk and sugar count in Fuel and Tummy.
