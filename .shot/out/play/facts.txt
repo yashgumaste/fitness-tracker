@@ -1,0 +1,9 @@
+shown: 1
+told: toldAt" value="1798890432365
+TAP Not now at 437 1063
+after Not now: 0
+told later: toldAt" value="1798890472145
+TAP Update at 237 957
+after Update: 0
+opened:     topResumedActivity=ActivityRecord{558424a u0 com.android.vending/com.google.android.finsky.unauthenticated.activity.UnauthenticatedMainActivity t12}
+real check: 0
