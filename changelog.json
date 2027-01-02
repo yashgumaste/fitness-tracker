@@ -62,6 +62,13 @@
       "sub": "Each in its own way",
       "text": "Tap a tab at the bottom and its icon moves: the fork and knife wiggle, the dumbbell lifts, the bars grow, the gear turns and the house bounces. If your phone’s animations are turned off, none of this moves.",
       "where": "home"
+    },
+    {
+      "icon": "map",
+      "title": "One map for each walk",
+      "sub": "The maps no longer pile up",
+      "text": "On a recorded walk’s page, going to the walk before or after with the arrows left the earlier map on the page, so the maps piled up. Now only the map of the walk you’re on shows, and its route still draws itself.",
+      "where": "fitness"
     }
   ],
   "releases": [

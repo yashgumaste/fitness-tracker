@@ -7957,7 +7957,8 @@ Reply with ONLY this JSON:
           <div className="x-sub" style={{lineHeight:1.5}}>Found from your phone’s steps, so distance, pace and stride (≈) are estimated from your steps. Next time, tap <b>Start a walk</b> to record the route, pace for each km and climb.</div>
           {date===TODAY&&!rec&&<button className="x-btn" onClick={()=>startRecording('walk')}>▶  Start a walk</button>}</div>}
         {w.src==='manual'&&<button className="x-btn outline" onClick={()=>openWalk(date,w.slot)}>Edit this walk</button>}
-        {gps&&<HoldBtn key={w.trackId} className="x-btn ghost" label={`Hold to delete this ${hike?'hike':'walk'}`} confirm={`Confirm: delete this ${hike?'hike':'walk'}`}
+        {/* not the map's key: two siblings with one key, and React leaves the old map behind on the next walk */}
+        {gps&&<HoldBtn key={`del${w.trackId}`} className="x-btn ghost" label={`Hold to delete this ${hike?'hike':'walk'}`} confirm={`Confirm: delete this ${hike?'hike':'walk'}`}
           onDone={()=>{setTracks(p=>{const n={...p};delete n[w.trackId];return n;});setActPage(null);showToast(hike?'Hike deleted':'Walk deleted');}}/>}
       </div>
     </div>);
